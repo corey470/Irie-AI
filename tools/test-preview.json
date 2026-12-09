@@ -1,0 +1,21 @@
+{
+  "steps": [
+    { "goto": "http://127.0.0.1:4310/login", "wait": 1800 },
+    { "eval": "(() => { const set=(el,v)=>{const s=Object.getOwnPropertyDescriptor(el.constructor.prototype,'value').set;s.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));}; const i=document.querySelector('input[type=email]'); const p=document.querySelector('input[type=password]'); set(i,'render2@studio.com'); set(p,'tender-render-123'); return 'ok'; })()" },
+    { "eval": "[...document.querySelectorAll('button')].find(b=>/Log in/.test(b.textContent)).click()" },
+    { "wait": 2200 },
+    { "goto": "http://127.0.0.1:4310/projects", "wait": 2000 },
+    { "eval": "(() => { const a=document.querySelector('article a'); a.click(); return a.textContent; })()" },
+    { "wait": 2500 },
+    { "eval": "(() => { const f=[...document.querySelectorAll('div[style*=\"scale\"]')]; if(!f.length) return 'no-preview'; const r=f[0].getBoundingClientRect(); return {w:Math.round(r.width),h:Math.round(r.height),text:f[0].innerText.slice(0,120).replace(/\\n/g,' | ')}; })()" },
+    { "eval": "(() => { const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Settings'); b&&b.click(); return 'settings'; })()" },
+    { "wait": 500 },
+    { "eval": "(() => { const el=[...document.querySelectorAll('h3')].find(h=>/Settings/.test(h.textContent)); return el ? el.parentElement.innerText.slice(0,300).replace(/\\n/g,' | ') : 'none'; })()" },
+    { "eval": "(() => { const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Functions'); b&&b.click(); return 'functions'; })()" },
+    { "wait": 500 },
+    { "eval": "(() => { const el=[...document.querySelectorAll('h3')].find(h=>/Functions/.test(h.textContent)); return el ? el.parentElement.innerText.slice(0,300).replace(/\\n/g,' | ') : 'none'; })()" },
+    { "eval": "(() => { const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Prompt'); b&&b.click(); return 'prompt'; })()" },
+    { "wait": 500 },
+    { "eval": "(() => { const el=[...document.querySelectorAll('h3')].find(h=>/System prompt/.test(h.textContent)); return el ? el.parentElement.innerText.slice(0,260).replace(/\\n/g,' | ') : 'none'; })()" }
+  ]
+}

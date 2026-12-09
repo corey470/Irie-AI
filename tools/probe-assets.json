@@ -1,0 +1,12 @@
+{
+  "steps": [
+    { "goto": "http://localhost:5173/about", "wait": 2200 },
+    {
+      "eval": "(() => { const imgs=[...document.querySelectorAll('img')]; return imgs.map(i=>({src:i.getAttribute('src'),ok:i.complete&&i.naturalWidth>0,w:i.naturalWidth})); })()"
+    },
+    { "goto": "http://localhost:5173/", "wait": 2000 },
+    {
+      "eval": "(() => { const imgs=[...document.querySelectorAll('img')]; return imgs.map(i=>({src:i.getAttribute('src'),ok:i.complete&&i.naturalWidth>0})); })()"
+    }
+  ]
+}

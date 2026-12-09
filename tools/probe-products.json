@@ -1,0 +1,19 @@
+{
+  "steps": [
+    { "goto": "http://127.0.0.1:4310/ai-receptionist-builder", "wait": 2200, "label": "receptionist", "probe": true },
+    { "eval": "(() => ({ h1: document.querySelector('h1')?.textContent, h2: [...document.querySelectorAll('h2')].map(h=>h.textContent.trim()).slice(0,8), steps: [...document.querySelectorAll('h3')].map(h=>h.textContent.trim()), ctas: [...document.querySelectorAll('a')].filter(a=>/Start your build|See how/.test(a.textContent)).map(a=>a.textContent.trim()+' → '+a.getAttribute('href')), tableRows: document.querySelectorAll('.grid.grid-cols-3').length, scrollH: document.body.scrollHeight }))()" },
+    { "goto": "http://127.0.0.1:4310/ai-website-builder", "wait": 1800, "label": "website", "probe": true },
+    { "eval": "(() => ({ h1: document.querySelector('h1')?.textContent, h2: [...document.querySelectorAll('h2')].map(h=>h.textContent.trim()).slice(0,6), steps: [...document.querySelectorAll('h3')].map(h=>h.textContent.trim()).slice(0,6) }))()" },
+    { "goto": "http://127.0.0.1:4310/talking-websites", "wait": 1800, "label": "talking", "probe": true },
+    { "eval": "(() => ({ h1: document.querySelector('h1')?.textContent, h2: [...document.querySelectorAll('h2')].map(h=>h.textContent.trim()), talkBtn: [...document.querySelectorAll('span')].some(s=>s.textContent.trim()==='Talk') }))()" },
+    { "goto": "http://127.0.0.1:4310/retell-ai-builder", "wait": 1800, "label": "retell", "probe": true },
+    { "eval": "(() => ({ h1: document.querySelector('h1')?.textContent, h2: [...document.querySelectorAll('h2')].map(h=>h.textContent.trim()).slice(0,8) }))()" },
+    { "goto": "http://127.0.0.1:4310/integrations", "wait": 1800, "label": "integrations", "probe": true },
+    { "eval": "(() => ({ h1: document.querySelector('h1')?.textContent, groups: [...document.querySelectorAll('h2')].map(h=>h.textContent.trim()), cards: document.querySelectorAll('img').length, brokenImgs: [...document.querySelectorAll('img')].filter(i=>i.complete&&i.naturalWidth===0).map(i=>i.getAttribute('src')) }))()" },
+    { "goto": "http://127.0.0.1:4310/", "wait": 2000, "label": "home-footer" },
+    { "eval": "(() => { const f=document.querySelector('footer'); return { footerLinks: [...f.querySelectorAll('a')].map(a=>a.getAttribute('href')), footerH: Math.round(f.getBoundingClientRect().height) }; })()" },
+    { "eval": "(() => { const b=[...document.querySelectorAll('header button')].find(x=>/Products/.test(x.textContent)); b.click(); return 'opened'; })()" },
+    { "wait": 400 },
+    { "eval": "[...document.querySelectorAll('header nav a')].map(a=>a.getAttribute('href')).join(' | ')" }
+  ]
+}

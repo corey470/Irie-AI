@@ -1,0 +1,188 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const DATA_DIR = path.join(process.cwd(), 'data');
+const DB_PATH = path.join(DATA_DIR, 'db.json');
+
+const empty = { users: [], sessions: [], projects: [], events: [], userTemplates: [] };
+
+function load() {
+  try {
+    return { ...empty, ...JSON.parse(fs.readFileSync(DB_PATH, 'utf8')) };
+  } catch {
+    return structuredClone(empty);
+  }
+}
+
+let db = load();
+let flushTimer = null;
+
+export function persist() {
+  if (flushTimer) return;
+  flushTimer = setTimeout(() => {
+    flushTimer = null;
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmp = DB_PATH + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(db, null, 1));
+    fs.renameSync(tmp, DB_PATH);
+  }, 30);
+}
+
+export const db_ = () => db;
+
+export const id = (prefix) => `${prefix}_${crypto.randomBytes(9).toString('base64url')}`;
+
+export function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+export function verifyPassword(password, stored = '') {
+  const [salt, hash] = stored.split(':');
+  if (!salt || !hash) return false;
+  const test = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(test, 'hex'));
+}
+
+export function createUser({ email, password, name }) {
+  const user = {
+    id: id('usr'),
+    email: String(email).toLowerCase().trim(),
+    name: name || String(email).split('@')[0],
+    password: hashPassword(password),
+    plan: 'free',
+    credits: 50,
+    favoriteModels: [],
+    onboarding: true,
+    theme: 'light',
+    createdAt: new Date().toISOString(),
+  };
+  db.users.push(user);
+  persist();
+  return user;
+}
+
+export function findUserByEmail(email) {
+  return db.users.find((u) => u.email === String(email).toLowerCase().trim()) || null;
+}
+
+export function findUser(id_) {
+  return db.users.find((u) => u.id === id_) || null;
+}
+
+export function createSession(userId) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  db.sessions.push({ token, userId, createdAt: Date.now() });
+  persist();
+  return token;
+}
+
+export function sessionUser(token) {
+  if (!token) return null;
+  const s = db.sessions.find((x) => x.token === token);
+  if (!s) return null;
+  return findUser(s.userId);
+}
+
+export function destroySession(token) {
+  db.sessions = db.sessions.filter((s) => s.token !== token);
+  persist();
+}
+
+/* ---------------------------------------------------------------- */
+/* User templates                                                    */
+/* ---------------------------------------------------------------- */
+
+export function templatesFor(userId) {
+  return (db.userTemplates || []).filter((t) => t.userId === userId);
+}
+
+export function templateById(userId, id) {
+  return templatesFor(userId).find((t) => t.id === id) || null;
+}
+
+export function saveUserTemplate(userId, template) {
+  db.userTemplates = db.userTemplates || [];
+  const existing = db.userTemplates.find((t) => t.id === template.id && t.userId === userId);
+  if (existing) {
+    Object.assign(existing, template, { updatedAt: new Date().toISOString() });
+    persist();
+    return existing;
+  }
+  db.userTemplates.push({ ...template, userId, createdAt: new Date().toISOString() });
+  persist();
+  return db.userTemplates[db.userTemplates.length - 1];
+}
+
+export function deleteUserTemplate(userId, id) {
+  const before = (db.userTemplates || []).length;
+  db.userTemplates = (db.userTemplates || []).filter((t) => !(t.id === id && t.userId === userId));
+  persist();
+  return db.userTemplates.length < before;
+}
+
+export function addEvent(userId, kind, detail = {}) {
+  db.events.push({ id: id('evt'), userId, kind, detail, at: new Date().toISOString() });
+  persist();
+}
+
+export function publicUser(u) {
+  if (!u) return null;
+  const { password, ...rest } = u;
+  return rest;
+}
+
+export function spendCredits(user, amount, reason) {
+  if (user.credits < amount) return false;
+  user.credits -= amount;
+  addEvent(user.id, 'credits', { amount: -amount, reason });
+  persist();
+  return true;
+}
+
+export function projectsFor(userId) {
+  return db.projects.filter((p) => p.userId === userId).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+}
+
+export function projectById(pid) {
+  return db.projects.find((p) => p.id === pid) || null;
+}
+
+export function createProject(userId, data) {
+  const project = {
+    id: id('prj'),
+    userId,
+    kind: data.kind || 'agent',
+    name: data.name || 'Untitled project',
+    templateId: data.templateId || null,
+    industry: data.industry || null,
+    business: data.business || {},
+    tone: data.tone || 'warm',
+    status: 'draft',
+    slug: null,
+    site: null,
+    agent: null,
+    chat: data.chat || [],
+    step: data.step || 'start',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  db.projects.push(project);
+  persist();
+  return project;
+}
+
+export function siteBySlug(slug) {
+  return db.projects.find((p) => p.slug === slug && p.status === 'published') || null;
+}
+
+export function uniqueSlug(base) {
+  let slug = base;
+  let n = 1;
+  while (db.projects.some((p) => p.slug === slug)) {
+    n += 1;
+    slug = `${base}-${n}`;
+  }
+  return slug;
+}

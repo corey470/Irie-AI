@@ -1,0 +1,21 @@
+{
+  "steps": [
+    { "goto": "http://localhost:5173/", "wait": 2500, "label": "home", "probe": true },
+    {
+      "eval": "(() => { const h=document.querySelector('h1'); const cs=getComputedStyle(h); const r=h.getBoundingClientRect(); const hero=document.querySelector('section'); const btn=[...document.querySelectorAll('button')].find(b=>/Build Agent/.test(b.textContent)); const br=btn&&btn.getBoundingClientRect(); return { h1Text:h.textContent, h1Size:cs.fontSize, h1Weight:cs.fontWeight, h1Top:Math.round(r.top), heroBg:getComputedStyle(document.body).backgroundColor, buildBtn: btn?{w:Math.round(br.width),h:Math.round(br.height),bg:getComputedStyle(btn).backgroundColor}:null, font:getComputedStyle(document.body).fontFamily }; })()"
+    },
+    {
+      "eval": "(() => { const nav=document.querySelector('nav[aria-label=Main]'); const logo=document.querySelector('header img'); return { navItems: nav? [...nav.querySelectorAll('li>button,li>a')].map(e=>e.textContent.trim()):null, logoSrc: logo&&logo.getAttribute('src'), headerH: Math.round(document.querySelector('header').getBoundingClientRect().height) }; })()"
+    },
+    {
+      "eval": "(() => { const faq=[...document.querySelectorAll('#faq button')]; return { faqCount: faq.length, firstFaq: faq[0]&&faq[0].textContent.trim(), faqOpen: faq[0]&&faq[0].getAttribute('aria-expanded') }; })()"
+    },
+    { "goto": "http://localhost:5173/pricing", "wait": 2000, "label": "pricing", "probe": true },
+    { "goto": "http://localhost:5173/integrations", "wait": 2000, "label": "integrations", "probe": true },
+    { "goto": "http://localhost:5173/about", "wait": 2000, "label": "about", "probe": true },
+    { "goto": "http://localhost:5173/ai-website-builder", "wait": 2000, "label": "website-builder", "probe": true },
+    { "goto": "http://localhost:5173/login", "wait": 1800, "label": "login", "probe": true },
+    { "goto": "http://localhost:5173/signup", "wait": 1800, "label": "signup", "probe": true },
+    { "goto": "http://localhost:5173/nope", "wait": 1800, "label": "404", "probe": true }
+  ]
+}

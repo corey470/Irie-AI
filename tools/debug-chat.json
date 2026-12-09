@@ -1,0 +1,15 @@
+{
+  "steps": [
+    { "goto": "http://localhost:5173/login", "wait": 1500 },
+    { "eval": "(() => { const set=(el,v)=>{const s=Object.getOwnPropertyDescriptor(el.constructor.prototype,'value').set;s.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));}; const i=document.querySelector('input[type=email]'); const p=document.querySelector('input[type=password]'); set(i,'flow2@studio.com'); set(p,'tender-flow-123'); return 'ok'; })()" },
+    { "eval": "(() => { [...document.querySelectorAll('button')].find(b=>/Log in/.test(b.textContent)).click(); return 'go'; })()" },
+    { "wait": 2000 },
+    { "goto": "http://localhost:5173/projects", "wait": 1500 },
+    { "eval": "document.querySelectorAll('article').length + ' cards'" },
+    { "eval": "(() => { const a=document.querySelector('article a'); a.click(); return a.textContent; })()" },
+    { "wait": 2000 },
+    { "eval": "location.pathname" },
+    { "eval": "document.querySelectorAll('textarea').length + ' textareas'" },
+    { "eval": "document.body.innerText.slice(0, 400)" }
+  ]
+}

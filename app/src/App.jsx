@@ -1,0 +1,106 @@
+import React from 'react';
+import { RouterProvider, useRouter } from './lib/router.jsx';
+import { SessionProvider } from './lib/session.jsx';
+
+import Header from './components/Header.jsx';
+import Footer from './components/Footer.jsx';
+
+import Home from './pages/Home.jsx';
+import About from './pages/marketing/About.jsx';
+import Integrations from './pages/marketing/Integrations.jsx';
+import Pricing from './pages/marketing/Pricing.jsx';
+import Privacy from './pages/marketing/Privacy.jsx';
+import Terms from './pages/marketing/Terms.jsx';
+import Usage from './pages/marketing/Usage.jsx';
+import ReceptionistBuilder from './pages/marketing/ReceptionistBuilder.jsx';
+import RetellBuilder from './pages/marketing/RetellBuilder.jsx';
+import WebsiteBuilder from './pages/marketing/WebsiteBuilder.jsx';
+import TalkingWebsites from './pages/marketing/TalkingWebsites.jsx';
+
+import Login from './pages/auth/Login.jsx';
+import Signup from './pages/auth/Signup.jsx';
+
+import Projects from './pages/app/Projects.jsx';
+import NewProject from './pages/app/NewProject.jsx';
+import Builder from './pages/app/Builder.jsx';
+import Settings from './pages/app/Settings.jsx';
+import TemplateDesigner from './pages/app/TemplateDesigner.jsx';
+import PublishedSite from './pages/site/PublishedSite.jsx';
+import NotFound from './pages/NotFound.jsx';
+
+function Marketing({ children }) {
+  return (
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <Header />
+      <main className="flex-1">{children}</main>
+      <Footer />
+    </div>
+  );
+}
+
+function Routes({ path }) {
+  switch (path) {
+    case '/':
+      return <Marketing><Home /></Marketing>;
+    case '/about':
+      return <Marketing><About /></Marketing>;
+    case '/integrations':
+      return <Marketing><Integrations /></Marketing>;
+    case '/pricing':
+      return <Marketing><Pricing /></Marketing>;
+    case '/privacy':
+      return <Marketing><Privacy /></Marketing>;
+    case '/terms':
+      return <Marketing><Terms /></Marketing>;
+    case '/usage':
+      return <Marketing><Usage /></Marketing>;
+    case '/ai-receptionist-builder':
+      return <Marketing><ReceptionistBuilder /></Marketing>;
+    case '/retell-ai-builder':
+      return <Marketing><RetellBuilder /></Marketing>;
+    case '/ai-website-builder':
+      return <Marketing><WebsiteBuilder /></Marketing>;
+    case '/talking-websites':
+      return <Marketing><TalkingWebsites /></Marketing>;
+    case '/login':
+      return <Login />;
+    case '/signup':
+      return <Signup />;
+    case '/projects':
+      return <Projects />;
+    case '/projects/new':
+      return <NewProject />;
+    case '/settings':
+      return <Settings />;
+    case '/templates/new':
+      return <TemplateDesigner />;
+    default:
+      if (path.startsWith('/projects/') && path.split('/')[2]) {
+        return <Builder id={path.split('/')[2]} />;
+      }
+      return <Marketing><NotFound /></Marketing>;
+  }
+}
+
+function Shell() {
+  const { path } = useRouter();
+  // Strip the query and hash — routing is by pathname only.
+  const clean = path.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+
+  // Published sites render as their own document, without the app chrome.
+  if (clean.startsWith('/s/') || clean.startsWith('/share/')) {
+    return <PublishedSite slug={clean.split('/')[2] || ''} />;
+  }
+
+  return <Routes path={clean} />;
+}
+
+export default function App() {
+  return (
+    <SessionProvider>
+      <RouterProvider>
+        <Shell />
+      </RouterProvider>
+    </SessionProvider>
+  );
+}

@@ -1,0 +1,13 @@
+{
+  "width": 1440,
+  "height": 900,
+  "steps": [
+    { "goto": "http://127.0.0.1:4310/", "wait": 2500, "screenshot": "shots/final-home.png" },
+    { "goto": "http://127.0.0.1:4310/pricing", "wait": 2000, "screenshot": "shots/final-pricing.png" },
+    { "goto": "http://127.0.0.1:4310/integrations", "wait": 2000, "screenshot": "shots/final-integrations.png" },
+    { "goto": "http://127.0.0.1:4310/about", "wait": 2000, "screenshot": "shots/final-about.png" },
+    { "goto": "http://127.0.0.1:4310/ai-website-builder", "wait": 2000, "screenshot": "shots/final-website-builder.png" },
+    { "goto": "http://127.0.0.1:4310/login", "wait": 1800, "screenshot": "shots/final-login.png" },
+    { "goto": "http://127.0.0.1:4310/signup", "wait": 1800, "screenshot": "shots/final-signup.png" }
+  ]
+}

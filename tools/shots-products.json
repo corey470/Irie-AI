@@ -1,0 +1,10 @@
+{
+  "steps": [
+    { "goto": "http://127.0.0.1:4310/ai-receptionist-builder", "wait": 2400, "screenshot": "shots/page-receptionist.png" },
+    { "goto": "http://127.0.0.1:4310/ai-website-builder", "wait": 2000, "screenshot": "shots/page-website.png" },
+    { "goto": "http://127.0.0.1:4310/talking-websites", "wait": 2000, "screenshot": "shots/page-talking.png" },
+    { "goto": "http://127.0.0.1:4310/retell-ai-builder", "wait": 2000, "screenshot": "shots/page-retell.png" },
+    { "goto": "http://127.0.0.1:4310/integrations", "wait": 2000, "screenshot": "shots/page-integrations.png" },
+    { "goto": "http://127.0.0.1:4310/", "wait": 2400, "screenshot": "shots/final-home.png" }
+  ]
+}

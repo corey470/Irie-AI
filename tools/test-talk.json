@@ -1,0 +1,22 @@
+{
+  "steps": [
+    { "goto": "http://127.0.0.1:4310/s/tonys-dental-2", "wait": 2200 },
+    { "eval": "(() => { const b=[...document.querySelectorAll('button')].find(x=>/Talk/.test(x.textContent)); b&&b.click(); return 'open'; })()" },
+    { "wait": 600 },
+    { "eval": "(() => { const i=[...document.querySelectorAll('input')].find(x=>/Ask a question/.test(x.getAttribute('placeholder')||'')); const s=Object.getOwnPropertyDescriptor(i.constructor.prototype,'value').set; s.call(i,'Do you take new patients?'); i.dispatchEvent(new Event('input',{bubbles:true})); return 'ok'; })()" },
+    { "wait": 150 },
+    { "eval": "[...document.querySelectorAll('form button')].pop().click()" },
+    { "wait": 900 },
+    { "eval": "[...document.querySelectorAll('p')].map(p=>p.textContent.trim()).slice(-3).join(' || ')" },
+    { "eval": "(() => { const i=[...document.querySelectorAll('input')].find(x=>/Ask a question/.test(x.getAttribute('placeholder')||'')); const s=Object.getOwnPropertyDescriptor(i.constructor.prototype,'value').set; s.call(i,'what are your hours?'); i.dispatchEvent(new Event('input',{bubbles:true})); return 'ok'; })()" },
+    { "wait": 150 },
+    { "eval": "[...document.querySelectorAll('form button')].pop().click()" },
+    { "wait": 900 },
+    { "eval": "[...document.querySelectorAll('p')].map(p=>p.textContent.trim()).slice(-3).join(' || ')" },
+    { "eval": "(() => { const i=[...document.querySelectorAll('input')].find(x=>/Ask a question/.test(x.getAttribute('placeholder')||'')); const s=Object.getOwnPropertyDescriptor(i.constructor.prototype,'value').set; s.call(i,'how much does a cleaning cost?'); i.dispatchEvent(new Event('input',{bubbles:true})); return 'ok'; })()" },
+    { "wait": 150 },
+    { "eval": "[...document.querySelectorAll('form button')].pop().click()" },
+    { "wait": 900 },
+    { "eval": "[...document.querySelectorAll('p')].map(p=>p.textContent.trim()).slice(-3).join(' || ')" }
+  ]
+}

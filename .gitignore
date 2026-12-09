@@ -1,0 +1,66 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build output
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Runtime data — this holds accounts, password hashes and API keys.
+# It must never be committed.
+app/data/
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.json
+*-settings.json
+
+# Screenshots and scratch output from the test harness
+shots/
+*.log
+/tmp/
+.cache/
+
+# The captured reference site and its frame-by-frame analysis. These are
+# someone else's material and a working artefact — neither belongs in the repo.
+site/
+extract/
+.tendo_frame_analysis/
+home.html
+sitemap.xml
+assets.txt
+headers.txt
+h2.txt
+img.txt
+media.txt
+routes.txt
+
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# Coverage and test artefacts
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+
+# Local MCP / tool state
+.mcp.json
+.claude/
+.cursor/

@@ -1,0 +1,389 @@
+# Irie AI
+
+**Build AI receptionists and one-page websites for local businesses — with a
+voice on them that answers, books and tells the truth.**
+
+A guided chat asks the few questions that matter. A deterministic generator
+writes the site copy, the layout and the receptionist's prompt. You review the
+facts before anything goes live. Then the site talks.
+
+> A regular AI website is a one-off payment. A website with a receptionist
+> attached is a service you can keep selling.
+
+---
+
+## What it is
+
+| Product | What it does |
+| --- | --- |
+| **AI Receptionist** | A voice agent that answers calls, checks a calendar and books appointments. Deployed into **your own Retell AI account** — you keep the number, the agent and the call data. |
+| **AI Website** | A one-page site written from the business's real details. Exports to a single self-contained HTML file. |
+| **AI Talking Website** | The website *and* the receptionist, wired together — the visitor can talk and book without leaving the page. |
+| **Template Designer** | Describe a template in a sentence, or set one by hand. Live preview of the real generator. Saved templates work like the built-in ones. |
+
+Everything is real. There is no scripted fallback, no mocked provider, no
+fake booking. If a service is not connected, the app says so plainly.
+
+---
+
+## Running it
+
+```bash
+cd app
+npm install          # once
+npm run build        # build the client into app/dist
+npm start            # serve the API + the built client on :4310
+```
+
+The app is then at <http://127.0.0.1:4310>.
+
+For development with hot reload, run the API and Vite side by side:
+
+```bash
+npm start            # terminal 1 — API on :4310
+npm run dev          # terminal 2 — Vite on :5173, proxying /api to :4310
+```
+
+### What you need
+
+| To use | You need |
+| --- | --- |
+| The builder, the templates, the facts gate | Nothing. It all works offline. |
+| A talking agent | [Ollama](https://ollama.com) running locally, **or** an OpenRouter / OpenAI / Anthropic key. |
+| Real bookings | A Cal.com API key and event type id — or the built-in **test calendar**. |
+| A spoken voice | Nothing — the browser's own speech API works out of the box. Or point it at a local open-source server (VoiceStudio, LocalAI, Piper's HTTP server). |
+| Phone calls | A Retell AI API key. |
+
+Everything is opt-in. The site works with no agent; the agent works with no
+calendar; the voice works with no server.
+
+---
+
+## Architecture
+
+```
+Browser
+  ├─ React app (Vite)          src/pages, src/components
+  │    └─ api()                src/lib/api.js  — one fetch wrapper
+  └─ Published site            /s/:slug  → SiteRenderer
+       └─ motion runtime       shared/siteMotion.js
+
+Express API                    server/index.js
+  ├─ store.js                  JSON persistence (app/data/db.json)
+  ├─ llm.js                    provider layer + streaming + tool calls
+  ├─ calendar.js               test calendar + Cal.com
+  ├─ tts.js                    local speech server / ElevenLabs
+  ├─ research.js               fetch a business, propose facts
+  ├─ templateDesign.js         a brief → a validated template
+  └─ chat.js                   the guided builder state machine
+
+Shared                         shared/
+  ├─ generate.js               buildSite() / buildAgent()
+  ├─ templates.js              17 templates, 15 hero layouts
+  ├─ templateSchema.js         the editable shape of a template
+  ├─ siteMotion.js             the motion system + runtime
+  ├─ exportSite.js             a site → one self-contained HTML file
+  ├─ agentConfig.js            persona, outcome, capability allowlist
+  ├─ calendarConfig.js         calendar tools + providers
+  ├─ industries.js             11 industry packs
+  └─ products.js               the product family
+```
+
+**54 modules · 16,120 lines · 55 API routes · 165 exports.**
+
+The full graph, the route table and every module's exports are in
+**[docs/CODEGRAPH.md](docs/CODEGRAPH.md)** — generated from the source with
+`node tools/codegraph.mjs`, so it cannot drift.
+
+---
+
+## The talking-site layer
+
+The product thesis: **a regular AI website is dead — sell AI talking
+websites.** Four layers, and all four have to work together.
+
+### 1. Business facts, reviewed before use
+
+Paste a business website and Tender fetches it, reads it, and proposes a
+**facts packet** — name, city, address, phone, hours, description, services.
+Anything the model could not confirm is listed as unconfirmed rather than
+guessed.
+
+The packet is a proposal, not a fact. It cannot be approved until the
+conflicts are resolved, and a conflict is two *authoritative* sources
+disagreeing — the researched website against what the project already says.
+Approving does not wave a conflict through; someone has to look at both values
+and choose. That is the **"Fix Mia's hours"** action.
+
+### 2. One outcome, one allowlist
+
+The agent has a name (Mia by default), **one** outcome, and a capability list
+it may not exceed:
+
+| Outcome | May |
+| --- | --- |
+| Book visitors into appointments | check availability, book, look up, reschedule, cancel |
+| Give them the phone number | check availability, look up, transfer |
+| Take a message | check availability, look up, message |
+
+The prompt states what it may do and that it may not do anything else. A
+capability that writes outside Tender — booking, cancelling — stays behind a
+human approval.
+
+### 3. The invitation
+
+The agent can offer to talk, but it is deliberately restrained:
+
+- **off by default**, and blocked until the facts are approved
+- the first invitation waits; the source looped every five seconds, which is
+  an unvalidated setting and is not the default here
+- three frequencies to choose from — gentle, balanced, persistent
+- **a dismissal is remembered** and the invitation never comes back
+- it never interrupts while the visitor is already talking
+- the phone number and the booking link stay on the page either way
+- the visitor is told when calls are recorded, if they are
+
+### 4. The action
+
+The agent gets real **tool-calling**. It can check availability, book, look
+up, move and cancel appointments — but only the ones its capability list
+allows, and only through a connection the business approved.
+
+| Provider | What it is |
+| --- | --- |
+| **Test calendar** | Records bookings on the server. Every event is stamped as a test. This is how the flow is verified before a live calendar is touched. |
+| **Cal.com** | The real API. Needs an API key and an event type id, and stays read-only until someone approves bookings on it. |
+
+Times are handled in **UTC** end to end — the slots the agent offers and the
+slots the calendar records are the same string.
+
+The rule the brief insists on is enforced in code: `book_appointment` returns
+`confirmed: true` only when the calendar accepted it. A conflict, an
+unreachable calendar or a missing field produces an error, and the agent is
+told to say it could not complete the booking rather than inventing one.
+
+---
+
+## Real models, not simulated ones
+
+Four providers behind one interface:
+
+| Provider | Notes |
+| --- | --- |
+| **Ollama** | Local, free, tool-capable. The default when it is running. |
+| **OpenRouter** | Any model, paid or free. Free models are the `:free` suffix and `openrouter/free` — not "zero price", which can mean a model that cannot chat. |
+| **OpenAI-compatible** | Any endpoint that speaks the protocol, including a local one. |
+| **Anthropic** | Claude, with streaming and tool calls. |
+
+A saved provider is **authoritative** — there is no silent fallback to
+Ollama, because a silent fallback is how you end up shipping something
+different from what you tested. A bad key is reported as a bad key.
+
+Streaming is normalised across all four, and the abort is wired to the
+**response** closing, not the request body being read — otherwise every
+stream dies the instant it starts.
+
+---
+
+## Motion
+
+Every template has a **motion profile** — part of its theme, so a template's
+character is never just its colours.
+
+| Profile | How it moves |
+| --- | --- |
+| Cinematic | Slow clip-path reveals, deep parallax, pinned media panels. |
+| Crisp | Quick, confident fades. Clean and fast. |
+| Calm | Long, soft fades and generous space. Nothing jumps. |
+| Bold | Hard-edged reveals, skewed marquees, strong movement. |
+| Editorial | Type-led reveals with columns moving at different speeds. |
+
+The vocabulary is the scroll-film one — character-split hero reveals,
+clip-path reveals, parallax, sticky split panels, counters, marquees and
+velocity skew — rebuilt natively. **No library, no CDN.** The same module
+ships in the app and in the static export, so a downloaded site moves exactly
+like the published one.
+
+The runtime costs almost nothing: one passive scroll listener, one
+`requestAnimationFrame`, and **no layout reads inside the frame**. Element
+positions are measured once and on resize; the per-frame maths uses
+`scrollY` only.
+
+With `prefers-reduced-motion` the site becomes a **static poster edition** —
+every effect off, nothing hidden, and the reveals simply do not exist.
+
+---
+
+## Making templates
+
+The seventeen built-in templates are a starting point, not the limit. The
+**template designer** at `/templates/new` lets you make your own two ways.
+
+**Describe it.** Write a brief — *"a dark, serious law firm site: deep
+charcoal, warm off-white text, one muted gold accent, square corners,
+high-contrast serif headings"* — and a model turns it into a theme, a motion
+profile and a **section plan with per-section variants**.
+
+The hero is chosen explicitly, never by habit: `cinematic`, `immersive`,
+`poster`, `fullscreen`, `wide-photo`, `portrait`, `personal`, `booking`,
+`centered`, `wordmark`, `minimal`, `bold`, `oversized`, `dreamy` or `split`.
+Services choose between `cards`, `price`, `feature`, `tiles`, `numbered`,
+`list` and `soft`. The built-in templates use **fifteen distinct hero layouts**
+between them, because a template that always opens the same way is the
+clearest sign nobody designed it.
+
+**Or set it by hand.** Seven colour pickers, a heading-font picker, weight,
+two radius sliders, an all-caps toggle, a motion picker, and a section list
+you can reorder, add and remove.
+
+The panel on the right is a **live preview of the real generator** — the same
+`buildSite` that publishes — with four sample businesses to check the design
+against.
+
+Nothing generated can break the renderer: colours must be six-digit hex,
+radii are clamped, font stacks come from a curated list, and section blocks
+are checked against the catalogue. A bad value is repaired, not rendered.
+
+---
+
+## A voice
+
+The receptionist can speak in two ways.
+
+**The browser's own voice** works with no key and no server, so the talking
+site talks the moment it is published. The visitor turns it on themselves, the
+reply is always on screen as well, and a browser that cannot speak loses
+nothing.
+
+**A server voice** is better quality and works in every browser. Two real
+providers:
+
+| Provider | Endpoint |
+| --- | --- |
+| **Local speech server** | Any open-source server on this machine that speaks the OpenAI audio protocol. VoiceStudio is one; so are LocalAI, Kokoro and Piper's HTTP server. **Nothing leaves the computer.** |
+| ElevenLabs (cloud) | The hosted service. It works, but the text goes off the machine. |
+
+The settings page **probes the usual ports** and offers whatever answers, so
+an open-source server that is already running is one click away rather than a
+URL to guess at. It lists that server's voices and has a test button.
+
+A provider that fails reports **its own** error — a bad key returns
+ElevenLabs' `401 Unauthorized`, and a voice profile that needs a reference
+transcript returns the engine's own message. There is never a silent fallback
+to fake audio.
+
+---
+
+## Checks
+
+```bash
+node tools/test-motion.mjs   http://127.0.0.1:4310   # 14  motion, variants, export
+node tools/test-designer.mjs http://127.0.0.1:4310   # 24  brief → template → project
+node tools/test-voice.mjs    http://127.0.0.1:4310   # 15  speech providers are real
+node tools/test-calendar.mjs http://127.0.0.1:4310   # 16  calendar, allowlist, approvals
+node tools/test-talking.mjs  http://127.0.0.1:4310   # 25  facts gate, scope, invitation
+node tools/test-llm.mjs      http://127.0.0.1:4310   # 12  providers and streaming
+node tools/test-providers.mjs http://127.0.0.1:4310  # 17  catalogue, free labelling
+node tools/test-templates.mjs http://127.0.0.1:4310  # 17  every template builds
+node tools/test-export.mjs   http://127.0.0.1:4310   #  3  self-contained export
+node tools/test-links.mjs    9333 http://127.0.0.1:4310 # 340 links and anchors
+node tools/test-product-connections.mjs 9333 http://127.0.0.1:4310
+```
+
+The browser harness drives headless Chrome over CDP:
+
+```bash
+node tools/probe.mjs 9333 plan.json     # run a scripted plan
+node tools/flow.mjs  9333 http://127.0.0.1:4310
+node tools/flow-site.mjs 9333 http://127.0.0.1:4310 hugo
+node tools/codegraph.mjs                  # regenerate docs/CODEGRAPH.md
+node tools/restart.sh                     # restart the API, freeing the port
+```
+
+**143 automated checks, all green** — plus a link and anchor sweep over 340
+links, and a product-connection check that every product page reaches the right
+builder.
+
+---
+
+## Build notes
+
+### What this started as
+
+A reconstruction of the public `buildtendo.com` product surface, rebuilt
+until it was a working product rather than a screenshot. The blueprint behind
+it was a talk about *"regular AI websites are dead — sell AI talking
+websites"*, together with a written critique of that talk.
+
+The critique is what shaped the build. It called the five-second prompt loop
+unvalidated, the revenue and conversion figures unproven, and live calendars,
+scraping and public deployment things that need human approval. So:
+
+- the invitation waits, and a dismissal is permanent
+- the agent's capabilities are an allowlist, not a description
+- facts are reviewed and conflicts are resolved by a person before approval
+- the test calendar exists so a live calendar never has to be the first one
+- **no revenue or conversion claim appears anywhere in this product**,
+  because there is no measured evidence for one
+
+### Decisions worth knowing about
+
+**The generator is deterministic.** Given the same business and template it
+writes the same site. That is what makes a template a *template* rather than
+a lottery, and it is what lets the preview show the real thing.
+
+**Everything the model touches is validated.** Colours are checked as hex,
+radii are clamped, font stacks come from a list, section blocks come from a
+catalogue, and tool arguments are parsed before they reach a calendar. A
+generated template can be wrong; it cannot be broken.
+
+**Plans are accepted in more than one shape.** Models return a section plan
+as `["hero:centered", ...]` or as `[{type: 'hero', variant: 'centered'}]`.
+Both are accepted, because dropping a good plan over a formatting difference
+would be silly. The same reasoning applies to tool arguments, which arrive as
+a JSON string from one provider and an object from another.
+
+**The motion system is native.** GSAP and Lenis are the obvious tools, but a
+multi-tenant generator that ships static HTML would pay for them on every
+site, and the export would need them too. The same effects, about four
+kilobytes, no dependency.
+
+**Silence is better than a wrong answer.** A provider that fails reports its
+own error. A calendar that is unreachable is reported as unreachable. A
+booking that was not confirmed is not described as confirmed.
+
+### Things that are not done
+
+Stated plainly, so nobody has to guess:
+
+- **No live calendar is connected by default.** The Cal.com write path is
+  implemented and its endpoints are verified against the live API, but a
+  successful booking has not been made against a real account — that needs
+  your key and event type. The sandbox path is fully exercised.
+- **No revenue claims.** There is no pricing model wired to a payment
+  provider, and no measured conversion data exists, so the marketing pages
+  make no numbers up.
+- **The legal pages need your entity.** The operator and jurisdiction are
+  placeholders. They should not ship as they are.
+- **The server binds to `127.0.0.1`.** Publishing to a domain needs a host
+  and a reverse proxy.
+- **One headless-Chrome quirk is unresolved.** Chrome's surface capture
+  returns a blank image for published sites hosted inside the React app. The
+  DOM, the computed styles and a real browser are all correct, and the static
+  export renders in headless without trouble — so it is a capture-path
+  artifact rather than a rendering fault, but it has not been fully isolated.
+
+### A note on provenance
+
+The reference product's captured pages and assets are **not** in this
+repository, and neither is the working capture folder. What is here is an
+independent implementation informed by studying them. The `Geist` fonts are
+SIL Open Font License. The integration logos are third-party marks, present
+so the integrations page can name what it connects to.
+
+---
+
+## Licence
+
+No licence file is included yet. Add one before you distribute this — an
+unlicensed public repository defaults to "all rights reserved".
