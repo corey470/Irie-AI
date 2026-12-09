@@ -66,9 +66,12 @@ calendar; the voice works with no server.
 ```
 Browser
   ├─ React app (Vite)          src/pages, src/components
+  │    ├─ workspace shell      src/components/Workspace.jsx
+  │    │    └─ /projects, /projects/templates, /projects/usage, /projects/keys
   │    └─ api()                src/lib/api.js  — one fetch wrapper
-  └─ Published site            /s/:slug  → SiteRenderer
-       └─ motion runtime       shared/siteMotion.js
+  ├─ Published site            /s/:slug  → SiteRenderer
+  │    └─ motion runtime       shared/siteMotion.js
+  └─ Demo and shared drafts    /demo/:id, /preview/:token  → SiteRenderer
 
 Express API                    server/index.js
   ├─ store.js                  JSON persistence (app/data/db.json)
@@ -77,7 +80,8 @@ Express API                    server/index.js
   ├─ tts.js                    local speech server / ElevenLabs
   ├─ research.js               fetch a business, propose facts
   ├─ templateDesign.js         a brief → a validated template
-  └─ chat.js                   the guided builder state machine
+  ├─ chat.js                   the guided builder state machine
+  └─ index.js                  projects, share tokens, previews, plans, auth
 
 Shared                         shared/
   ├─ generate.js               buildSite() / buildAgent()
@@ -87,11 +91,13 @@ Shared                         shared/
   ├─ exportSite.js             a site → one self-contained HTML file
   ├─ agentConfig.js            persona, outcome, capability allowlist
   ├─ calendarConfig.js         calendar tools + providers
-  ├─ industries.js             11 industry packs
+  ├─ showcase.js               the ten demo sites + agent demo calls
+  ├─ siteImages.js             vendored demo imagery per template
+  ├─ industries.js             14 industry packs
   └─ products.js               the product family
 ```
 
-**54 modules · 16,120 lines · 55 API routes · 165 exports.**
+**68 modules · 18,930 lines · 61 API routes · 176 exports.**
 
 The full graph, the route table and every module's exports are in
 **[docs/CODEGRAPH.md](docs/CODEGRAPH.md)** — generated from the source with
@@ -385,7 +391,7 @@ node tools/test-llm.mjs      http://127.0.0.1:4310   # 12  providers and streami
 node tools/test-providers.mjs http://127.0.0.1:4310  # 17  catalogue, free labelling
 node tools/test-templates.mjs http://127.0.0.1:4310  # 17  every template builds
 node tools/test-export.mjs   http://127.0.0.1:4310   #  3  self-contained export
-node tools/test-links.mjs    9333 http://127.0.0.1:4310 # 340 links and anchors
+node tools/test-links.mjs    9333 http://127.0.0.1:4310 # 481 links and anchors
 node tools/test-product-connections.mjs 9333 http://127.0.0.1:4310
 ```
 
@@ -448,6 +454,21 @@ multi-tenant generator that ships static HTML would pay for them on every
 site, and the export would need them too. The same effects, about four
 kilobytes, no dependency.
 
+**A sidebar item is a route.** Home, Templates, Usage and Keys are four
+pages in one shell, not four anchors on one page. The rail is a single
+component that each page passes its active id to; moving between them is a
+client-side navigation, and the active item carries `aria-current`. A
+workspace that only *looks* multi-page is the thing this avoids.
+
+**A share link is a capability, not a login.** A draft preview at
+`/preview/<token>` works without an account, carries no account data, is not
+the published slug, and stops working the moment sharing is revoked. Sending
+a client a link should never mean handing them a session.
+
+**Plans move; money does not (yet).** Plan state, publish gating and credits
+are real code paths. The billing panel changes them without charging and
+says so, because a fake checkout would be worse than an honest local mode.
+
 **Silence is better than a wrong answer.** A provider that fails reports its
 own error. A calendar that is unreachable is reported as unreachable. A
 booking that was not confirmed is not described as confirmed.
@@ -460,9 +481,8 @@ Stated plainly, so nobody has to guess:
   implemented and its endpoints are verified against the live API, but a
   successful booking has not been made against a real account — that needs
   your key and event type. The sandbox path is fully exercised.
-- **No revenue claims.** There is no pricing model wired to a payment
-  provider, and no measured conversion data exists, so the marketing pages
-  make no numbers up.
+- **No revenue claims.** No payment provider is wired up and no measured
+  conversion data exists, so the marketing pages make no numbers up.
 - **The legal pages need your entity.** The operator and jurisdiction are
   placeholders. They should not ship as they are.
 - **The server binds to `127.0.0.1`.** Publishing to a domain needs a host
@@ -475,7 +495,7 @@ Stated plainly, so nobody has to guess:
 - **No referrals, engagement analytics or call reporting.** The original
   product has a referrals page and an engagement view built on call minutes;
   this build records builds, publishes and plan changes only, so those screens
-  are absent rather than invented. The Usage panel shows what is actually
+  are absent rather than invented. The Usage page shows what is actually
   recorded.
 - **Google sign-in is absent.** It needs OAuth credentials. Email and password
   work, including reset.
