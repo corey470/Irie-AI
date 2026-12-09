@@ -1755,3 +1755,48 @@
 @media (max-width: 63.999rem) {
   .rail-close { display: grid; }
 }
+
+/* workspace page panels */
+.ws-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 22px;
+}
+.ws-stat {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.ws-stat-value { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.ws-stat-label { margin-top: 2px; font-size: 11px; color: var(--muted-foreground); }
+.ws-table {
+  margin-top: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  overflow: hidden;
+}
+.ws-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.ws-row:first-child { border-top: 0; }
+.ws-row-head {
+  background: color-mix(in oklab, var(--foreground) 3%, transparent);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+@media (max-width: 47.999rem) {
+  .ws-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ws-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ws-row > :last-child { display: none; }
+}

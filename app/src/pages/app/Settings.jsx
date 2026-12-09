@@ -102,7 +102,7 @@ function UsageSection() {
                   <li key={`${e.kind}-${e.at || i}-${i}`} className="flex items-center justify-between gap-3 py-2 text-xs">
                     <span className="text-foreground">{e.kind}</span>
                     <span className="truncate text-muted-foreground">
-                      {e.data?.template || e.data?.slug || e.data?.project || e.data?.plan || ''}
+                      {e.detail?.template || e.detail?.slug || e.detail?.project || e.detail?.plan || ''}
                     </span>
                     <span className="shrink-0 tabular-nums text-muted-foreground">
                       {e.at ? new Date(e.at).toLocaleDateString() : ''}
@@ -207,7 +207,7 @@ function BillingSection() {
   );
 }
 
-export default function Settings() {
+export default function Settings({ embedded = false }) {
   const { user, ready } = useSession();
   const { navigate } = useRouter();
 
@@ -460,29 +460,38 @@ export default function Settings() {
   const active = providers.find((p) => p.id === provider) || providers[0];
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <header className="border-b border-border">
-        <div className="mx-auto flex h-14 w-full max-w-[1304px] items-center justify-between gap-3 px-6">
-          <Link to="/projects" aria-label="Irie AI projects" className="-ml-1 flex shrink-0 items-center gap-2.5">
-            <Logo />
-          </Link>
-          <Link to="/projects" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-            Back to projects
-          </Link>
-        </div>
-      </header>
+    <div className={embedded ? '' : 'flex min-h-screen flex-col bg-background text-foreground'}>
+      {!embedded ? (
+        <header className="border-b border-border">
+          <div className="mx-auto flex h-14 w-full max-w-[1304px] items-center justify-between gap-3 px-6">
+            <Link to="/projects" aria-label="Irie AI projects" className="-ml-1 flex shrink-0 items-center gap-2.5">
+              <Logo />
+            </Link>
+            <Link to="/projects" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+              Back to projects
+            </Link>
+          </div>
+        </header>
+      ) : null}
 
-      <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-12">
-        <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
+      <main className={embedded ? 'pt-10 pb-10' : 'mx-auto w-full max-w-2xl flex-1 px-6 py-12'}>
+        <h1 className={embedded ? 'text-2xl font-semibold tracking-tight' : 'text-3xl font-semibold tracking-tight'}>
+          {embedded ? 'Keys' : 'Settings'}
+        </h1>
         <p className="mt-2 text-body leading-relaxed text-muted-foreground">
-          Your plan, the models that answer, the voice that speaks, and the Retell account your
-          receptionists deploy into. Everything here is optional.
+          {embedded
+            ? 'The models that answer, the voice that speaks, and the Retell account your receptionists deploy into. Everything here is optional.'
+            : 'Your plan, the models that answer, the voice that speaks, and the Retell account your receptionists deploy into. Everything here is optional.'}
         </p>
 
-        <BillingSection />
-        <UsageSection />
+        {!embedded ? (
+          <>
+            <BillingSection />
+            <UsageSection />
+          </>
+        ) : null}
 
-        <h2 className="mt-14 text-2xl font-semibold tracking-tight">Language model</h2>
+        <h2 className={embedded ? 'mt-8 text-2xl font-semibold tracking-tight' : 'mt-14 text-2xl font-semibold tracking-tight'}>Language model</h2>
         <p className="mt-2 text-body leading-relaxed text-muted-foreground">
           Irie AI answers with a real model. Nothing is simulated — if no model is connected, the
           receptionist says so instead of replying.

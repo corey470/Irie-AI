@@ -44,7 +44,8 @@ const ROUTES = [
   '/', '/about', '/integrations', '/pricing', '/privacy', '/terms', '/usage',
   '/ai-receptionist-builder', '/ai-website-builder', '/talking-websites',
   '/retell-ai-builder', '/login', '/signup', '/forgot-password', '/reset-password',
-  '/projects', '/projects/new', '/settings', '/templates', '/templates/new', '/nope',
+  '/projects', '/projects/new', '/projects/templates', '/projects/usage', '/projects/keys',
+  '/settings', '/templates', '/templates/new', '/nope',
 ];
 
 // Routes whose last segment is a runtime id rather than a fixed name.

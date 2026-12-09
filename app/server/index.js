@@ -479,7 +479,7 @@ app.post('/api/plan', auth, (req, res) => {
 });
 
 app.get('/api/usage', auth, (req, res) => {
-  const events = db_.events.filter((e) => e.userId === req.user.id);
+  const events = db_().events.filter((e) => e.userId === req.user.id);
   const projects = projectsFor(req.user.id);
   ok(res, {
     credits: req.user.credits,

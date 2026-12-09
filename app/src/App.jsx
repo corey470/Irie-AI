@@ -30,6 +30,9 @@ import NewProject from './pages/app/NewProject.jsx';
 import Builder from './pages/app/Builder.jsx';
 import Settings from './pages/app/Settings.jsx';
 import TemplateDesigner from './pages/app/TemplateDesigner.jsx';
+import WorkspaceTemplates from './pages/app/WorkspaceTemplates.jsx';
+import WorkspaceUsage from './pages/app/WorkspaceUsage.jsx';
+import WorkspaceKeys from './pages/app/WorkspaceKeys.jsx';
 import PublishedSite from './pages/site/PublishedSite.jsx';
 import NotFound from './pages/NotFound.jsx';
 
@@ -85,6 +88,12 @@ function Routes({ path }) {
       return <Settings />;
     case '/templates/new':
       return <TemplateDesigner />;
+    case '/projects/templates':
+      return <WorkspaceTemplates />;
+    case '/projects/usage':
+      return <WorkspaceUsage />;
+    case '/projects/keys':
+      return <WorkspaceKeys />;
     default:
       if (path.startsWith('/projects/') && path.split('/')[2]) {
         return <Builder id={path.split('/')[2]} />;

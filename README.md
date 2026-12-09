@@ -21,6 +21,7 @@ facts before anything goes live. Then the site talks.
 | **AI Talking Website** | The website *and* the receptionist, wired together — the visitor can talk and book without leaving the page. |
 | **Template Designer** | Describe a template in a sentence, or set one by hand. Live preview of the real generator. Saved templates work like the built-in ones. |
 | **Template showcase** | Ten finished demo sites you can open and scroll before signing up, with posters, hover loops and real recorded agent calls. |
+| **Workspace** | Home, Templates, Usage and Keys as four real pages in one shell, with the project list in the rail and a separate page per project. |
 
 Everything is real. There is no scripted fallback, no mocked provider, no
 fake booking. If a service is not connected, the app says so plainly.
@@ -255,6 +256,29 @@ are checked against the catalogue. A bad value is repaired, not rendered.
 
 ---
 
+## The workspace
+
+Every sidebar option is a page of its own, inside one shell:
+
+| Route | Page |
+| --- | --- |
+| `/projects` | **Home** — the project list, filters, previews and demo shelves |
+| `/projects/templates` | **Templates** — agent demos, website demos, talking demos, blank designs |
+| `/projects/usage` | **Usage** — credits, projects, builds, published count and recorded events |
+| `/projects/keys` | **Keys** — the language-model provider, voice server and Retell account |
+| `/projects/<id>` | A project: chat, facts, agent, website and publish |
+
+The rail itself is the same component on each one: brand, New project, the
+four nav items, grouped projects with their live dots, credits, Upgrade plan
+and the account menu. Routing is client-side, so moving between them does not
+reload the app; the active item is marked with `aria-current="page"`. On
+phones the rail becomes a drawer with a scrim and a close button.
+
+Billing and account settings stay on `/settings`, which is where Upgrade
+plan, Billing in the account menu and the plan CTAs on the pricing page lead.
+
+---
+
 ## Sharing a draft
 
 A project does not have to be published to be shown to a client. **Share
@@ -377,7 +401,7 @@ node tools/restart.sh                     # restart the API, freeing the port
 
 The suite covers all seventeen template renders, fourteen motion assertions,
 three exports, twenty-four designer assertions and the calendar sandbox, plus
-a **429-link sweep across 21 routes** (every internal link and anchor), and a
+a **481-link sweep across 24 routes** (every internal link and anchor), and a
 product-connection check that every product page reaches the right builder.
 
 ---
