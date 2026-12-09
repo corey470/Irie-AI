@@ -30,28 +30,47 @@ function useTheme(site) {
   };
 }
 
-const Photo = ({ label, theme, height = 320, radius }) => (
-  <div
-    className="r-parallax"
-    data-parallax="0.26"
-    style={{
-      height,
-      borderRadius: radius,
-      background: `linear-gradient(135deg, ${theme.accent} 0%, ${theme.accent2} 100%)`,
-      display: 'flex',
-      alignItems: 'flex-end',
-      padding: 16,
-      color: theme.accentInk,
-      fontFamily: theme.mono,
-      fontSize: 12,
-      letterSpacing: '0.08em',
-      textTransform: 'uppercase',
-      opacity: 0.92,
-    }}
-  >
-    {label}
-  </div>
-);
+const Photo = ({ label, theme, height = 320, radius, src = null, fill = false, alt = '' }) => {
+  const box = {
+    height: fill ? '100%' : height,
+    borderRadius: radius,
+    overflow: src ? 'hidden' : 'visible',
+    background: src ? theme.surface : `linear-gradient(135deg, ${theme.accent} 0%, ${theme.accent2} 100%)`,
+  };
+  if (src) {
+    return (
+      <div className="r-parallax" data-parallax="0.26" style={box}>
+        <img
+          src={src}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', display: 'block' }}
+        />
+      </div>
+    );
+  }
+  return (
+    <div
+      className="r-parallax"
+      data-parallax="0.26"
+      style={{
+        ...box,
+        display: 'flex',
+        alignItems: 'flex-end',
+        padding: 16,
+        color: theme.accentInk,
+        fontFamily: theme.mono,
+        fontSize: 12,
+        letterSpacing: '0.08em',
+        textTransform: 'uppercase',
+        opacity: 0.92,
+      }}
+    >
+      {label}
+    </div>
+  );
+};
 
 function Nav({ s, theme }) {
   const links = s.links || [];
@@ -209,7 +228,7 @@ function Hero({ s, theme, brand }) {
         }}
       >
         <div className="r-parallax" data-parallax="0.2" style={{ position: 'absolute', inset: '-10% 0', opacity: 0.28 }}>
-          <Photo label={brand?.name} theme={{ ...theme, bg: theme.ink, ink: theme.bg }} height={520} radius={0} />
+          <Photo label={brand?.name} theme={{ ...theme, bg: theme.ink, ink: theme.bg }} height={520} radius={0} src={s.photo} fill />
         </div>
         <div style={{ position: 'relative', maxWidth: '760px', margin: '0 auto', textAlign: 'center' }}>
           <div style={{ color: theme.accent }}>{eyebrow}</div>
@@ -299,7 +318,7 @@ function Hero({ s, theme, brand }) {
         style={{ position: 'relative', minHeight: '78vh', display: 'grid', alignItems: 'end', padding: '72px 32px', overflow: 'hidden' }}
       >
         <div className="r-parallax" data-parallax="0.26" style={{ position: 'absolute', inset: '-14% 0', opacity: 0.4 }}>
-          <Photo label={brand?.name} theme={{ ...theme, bg: theme.ink, ink: theme.bg }} height={560} radius={0} />
+          <Photo label={brand?.name} theme={{ ...theme, bg: theme.ink, ink: theme.bg }} height={560} radius={0} src={s.photo} fill />
         </div>
         <div style={{ position: 'relative', maxWidth: '720px' }}>
           <div style={{ color: theme.accent }}>{eyebrow}</div>
@@ -323,7 +342,7 @@ function Hero({ s, theme, brand }) {
           <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 12, marginTop: 28 }}>{actions}</div>
         </div>
         <div style={{ margin: '48px 0 0' }}>
-          <Photo label={brand?.name} theme={theme} height={380} radius={0} />
+          <Photo label={brand?.name} theme={theme} height={380} radius={0} src={s.photo} />
         </div>
       </section>
     );
@@ -342,7 +361,7 @@ function Hero({ s, theme, brand }) {
           background: theme.bg,
         }}
       >
-        <Photo label={brand?.name} theme={theme} height={520} radius={theme.cardRadius} />
+        <Photo label={brand?.name} theme={theme} height={520} radius={theme.cardRadius} src={s.photo} />
         <div>
           {eyebrow}
           {title}
@@ -523,7 +542,7 @@ function Hero({ s, theme, brand }) {
         }}
       >
         <div className="r-pin-media">
-          <Photo label={brand?.name} theme={theme} height={440} radius={theme.cardRadius} />
+          <Photo label={brand?.name} theme={theme} height={440} radius={theme.cardRadius} src={s.photo} />
         </div>
         <div>
           {eyebrow}
@@ -564,7 +583,7 @@ function Hero({ s, theme, brand }) {
       }}
     >
       {text}
-      <Photo label={brand?.name} theme={theme} height={360} radius={theme.cardRadius} />
+      <Photo label={brand?.name} theme={theme} height={360} radius={theme.cardRadius} src={s.photo} />
     </section>
   );
 }
@@ -901,9 +920,20 @@ function Services({ s, theme }) {
   );
 }
 
+// The motion runtime counts up any [data-count] node. Only a value that
+// starts with a number can be counted; everything else ("Same day") stays
+// as written. The suffix is whatever follows the number.
+const COUNT_VALUE = /^([-+]?\d[\d,]*(?:\.\d+)?)([\s\S]*)$/;
+
+function counterFor(value) {
+  const m = String(value ?? '').match(COUNT_VALUE);
+  if (!m) return null;
+  return { count: m[1].replace(/,/g, ''), suffix: m[2] };
+}
+
 function Stats({ s, theme }) {
   const variant = s.variant || 'band';
-  const items = s.items || [];
+  const items = (s.items || []).map((it) => ({ ...it, counter: counterFor(it.value) }));
 
   // Impact: the numbers sit on a dark band and fill the width.
   if (variant === 'impact') {
@@ -914,8 +944,8 @@ function Stats({ s, theme }) {
             <div key={it.label}>
               <p
                 className="r-count"
-                data-count={numericPart(it.value)}
-                data-suffix={suffixPart(it.value)}
+                data-count={it.counter ? it.counter.count : undefined}
+                data-suffix={it.counter ? it.counter.suffix : undefined}
                 style={{ fontFamily: theme.display, fontWeight: theme.displayWeight, fontSize: 'clamp(2.25rem, 5vw, 3.75rem)', letterSpacing: theme.tracking, margin: 0, color: theme.accent }}
               >
                 {it.value}
@@ -935,8 +965,8 @@ function Stats({ s, theme }) {
           <div key={it.label}>
             <p
               className="r-count"
-              data-count={numericPart(it.value)}
-              data-suffix={suffixPart(it.value)}
+              data-count={it.counter ? it.counter.count : undefined}
+              data-suffix={it.counter ? it.counter.suffix : undefined}
               style={{ fontFamily: theme.display, fontWeight: theme.displayWeight, fontSize: 'clamp(1.75rem, 3.5vw, 2.75rem)', letterSpacing: theme.tracking, margin: 0, color: theme.ink }}
             >
               {it.value}
@@ -1052,11 +1082,11 @@ function Gallery({ s, theme }) {
         <Eyebrow theme={theme}>{s.eyebrow}</Eyebrow>
         {s.title ? <Heading theme={theme}>{s.title}</Heading> : null}
         <div style={{ marginTop: 28 }}>
-          <Photo label={`${s.eyebrow} 1`} theme={theme} height={380} radius={theme.cardRadius} />
+          <Photo label={`${s.eyebrow} 1`} theme={theme} height={380} radius={theme.cardRadius} src={s.images?.[0] || null} />
         </div>
         <div style={{ display: 'grid', gap: 10, marginTop: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
           {Array.from({ length: Math.min(count - 1, 4) }).map((_, i) => (
-            <Photo key={i} label={`${s.eyebrow} ${i + 2}`} theme={theme} height={140} radius={theme.radius} />
+            <Photo key={i} label={`${s.eyebrow} ${i + 2}`} theme={theme} height={140} radius={theme.radius} src={s.images?.[(i + 1) % Math.max(1, s.images?.length || 1)] || null} />
           ))}
         </div>
       </Section>
@@ -1069,7 +1099,7 @@ function Gallery({ s, theme }) {
       {s.title ? <Heading theme={theme}>{s.title}</Heading> : null}
       <div style={{ display: 'grid', gap: 12, marginTop: 28, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
         {Array.from({ length: count }).map((_, i) => (
-          <Photo key={i} label={`${s.eyebrow} ${i + 1}`} theme={theme} height={200} radius={theme.radius} />
+          <Photo key={i} label={`${s.eyebrow} ${i + 1}`} theme={theme} height={200} radius={theme.radius} src={s.images?.length ? s.images[i % s.images.length] : null} />
         ))}
       </div>
     </Section>
@@ -1115,7 +1145,7 @@ function Team({ s, theme }) {
       <div style={{ display: 'grid', gap: 20, marginTop: 32, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
         {(s.members || []).map((m) => (
           <div key={m.name}>
-            <Photo label={m.name} theme={theme} height={220} radius={theme.radius} />
+            <Photo label={m.name} theme={theme} height={220} radius={theme.radius} src={s.images?.length ? s.images[(s.members || []).indexOf(m) % s.images.length] : null} />
             <h3 style={{ fontFamily: theme.display, fontWeight: theme.displayWeight, margin: '14px 0 0', fontSize: 17 }}>{m.name}</h3>
             <p style={{ color: theme.muted, fontSize: 14, margin: '4px 0 0' }}>{m.role}</p>
           </div>
@@ -1275,6 +1305,37 @@ function Cta({ s, theme }) {
   );
 }
 
+// Text-led heroes get one full-bleed photograph underneath, so a template
+// without a picture hero still reads as a finished page rather than a
+// colour block.
+function HeroBand({ photo, theme }) {
+  return (
+    <div style={{ padding: '0 32px 8px', background: theme.bg }}>
+      <div
+        className="r-parallax"
+        data-parallax="0.18"
+        style={{
+          maxWidth: 1080,
+          margin: '0 auto',
+          aspectRatio: '21 / 9',
+          maxHeight: 520,
+          overflow: 'hidden',
+          borderRadius: theme.cardRadius,
+          background: theme.surface,
+        }}
+      >
+        <img
+          src={photo}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function Footer({ s, theme }) {
   return (
     <footer style={{ padding: '40px 32px', borderTop: `1px solid ${theme.line}`, background: theme.bg }}>
@@ -1316,6 +1377,34 @@ export default function SiteRenderer({ site, brand, showTalk = true }) {
   if (!site) return null;
   const motion = site.motion || 'cinematic';
   const sections = site.sections || [];
+
+  // Anchor targets for the in-site nav (#services, #about, #visit, #faq).
+  // The first section of a type owns the id; repeats get a suffix so the
+  // document never carries duplicates.
+  const sectionIds = {};
+  const idFor = (type) => {
+    const base = {
+      services: 'services',
+      pillars: 'services',
+      specs: 'services',
+      menu: 'services',
+      about: 'about',
+      story: 'about',
+      bio: 'about',
+      visit: 'visit',
+      contact: 'visit',
+      faq: 'faq',
+      gallery: 'gallery',
+      work: 'work',
+      team: 'team',
+      events: 'events',
+      schedule: 'schedule',
+      testimonials: 'testimonials',
+    }[type];
+    if (!base) return undefined;
+    sectionIds[base] = (sectionIds[base] || 0) + 1;
+    return sectionIds[base] === 1 ? base : `${base}-${sectionIds[base]}`;
+  };
 
   const body = sections.map((s, i) => {
     const inner = (() => {
@@ -1369,9 +1458,16 @@ export default function SiteRenderer({ site, brand, showTalk = true }) {
             return null;
         }
     })();
+    const textOnlyHero =
+      s.type === 'hero' &&
+      s.photo &&
+      !['cinematic', 'poster', 'immersive', 'wide-photo', 'portrait', 'personal', 'split'].includes(
+        s.variant || 'split'
+      );
     return (
-      <div key={i} className="r-sec r-reveal">
+      <div key={i} id={idFor(s.type)} className="r-sec r-reveal">
         {inner}
+        {textOnlyHero ? <HeroBand photo={s.photo} theme={theme} /> : null}
       </div>
     );
   });

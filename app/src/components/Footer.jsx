@@ -86,8 +86,8 @@ export default function Footer() {
             <h2 className="text-compact font-medium text-foreground">Start building</h2>
             <ul className="mt-3 space-y-2">
               {[
-                ['Agent templates', '/signup?agent=dental'],
-                ['Site templates', '/signup?template=auralink'],
+                ['All templates', '/templates'],
+                ['Site templates', '/templates'],
                 ['Integrations', '/integrations'],
                 ['Pricing', '/pricing'],
               ].map(([label, to]) => (

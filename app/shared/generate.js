@@ -3,6 +3,7 @@
 // one-page site (copy + section plan) and/or a phone-receptionist agent config.
 import { INDUSTRIES, industryById } from './industries.js';
 import { agentConfigFor, capabilityLabels } from './agentConfig.js';
+import { siteImagesFor } from './siteImages.js';
 import { templateById, VOICES } from './templates.js';
 
 const hash = (str = '') => {
@@ -104,6 +105,9 @@ export function buildSite({
   const email = business.email?.trim() || `hello@${slugify(name)}.com`;
   const ctx = { name, city, phone, email };
   const seed = `${name}|${tpl.id}|${ind.id}`;
+  // A project can supply its own photographs; otherwise the template's demo
+  // set carries the page so no section has to fall back to a colour block.
+  const images = business.images || siteImagesFor(tpl.id) || null;
 
   const custom = (business.services || []).filter(Boolean);
   const services = (custom.length ? custom : ind.services).map((s, i) =>
@@ -161,7 +165,7 @@ export function buildSite({
           chips: ind.trust.slice(0, 3).map((c) => fill(c, ctx)),
           rating: '4.9',
           reviews: 128 + (hash(seed) % 190),
-          photo: business.photo || null,
+          photo: business.photo || images?.hero || null,
         });
         break;
       case 'trust':
@@ -237,10 +241,11 @@ export function buildSite({
           eyebrow: 'Gallery',
           title: type === 'gallery' ? 'A look inside' : '',
           count: 6,
+          images: images?.gallery || [],
         });
         break;
       case 'rail':
-        add('gallery', { variant: 'rail', eyebrow: 'Selected', title: 'The collection', count: 5 });
+        add('gallery', { variant: 'rail', eyebrow: 'Selected', title: 'The collection', count: 5, images: images?.gallery || [] });
         break;
       case 'work':
         add('gallery', {
@@ -248,6 +253,7 @@ export function buildSite({
           eyebrow: 'Work',
           title: 'Recent projects',
           count: 6,
+          images: images?.gallery || [],
         });
         break;
       case 'testimonials':
@@ -265,6 +271,7 @@ export function buildSite({
         add('team', {
           eyebrow: 'The team',
           title: 'People you will meet',
+          images: images?.gallery || [],
           members: [
             { name: business.owner || `${name.split(' ')[0]} ${pick(['Alvarez', 'Chen', 'Okafor', 'Bennett'], seed)}`, role: 'Founder' },
             { name: pick(['Priya Raman', 'Jonah Weiss', 'Lena Ortiz', 'Sam Whitaker'], seed + '2'), role: pick(['Lead', 'Senior specialist', 'Client care'], seed + '3') },
@@ -369,6 +376,7 @@ export function buildSite({
     animation: Number(animation) || 2,
     brand: { name, mark: initials(name), city, phone, email, industry: ind.id, label: ind.label },
     meta,
+    images,
     sections,
     tone,
     generatedAt: new Date().toISOString(),

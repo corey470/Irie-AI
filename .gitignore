@@ -34,7 +34,8 @@ shots/
 
 # The captured reference site and its frame-by-frame analysis. These are
 # someone else's material and a working artefact — neither belongs in the repo.
-site/
+# Anchored so the app's own src/pages/site/ is not caught by it.
+/site/
 extract/
 .tendo_frame_analysis/
 home.html

@@ -4,6 +4,7 @@ import { useSession, logout } from '../lib/session.jsx';
 import { Button, Logo } from './Ui.jsx';
 import { PRODUCTS } from './Product.jsx';
 import { TEMPLATES, AGENT_TEMPLATES } from '../../shared/templates.js';
+import { SHOWCASE, demoHref } from '../../shared/showcase.js';
 
 function Menu({ label, children, align = 'center' }) {
   const [open, setOpen] = useState(false);
@@ -82,9 +83,20 @@ export default function Header() {
               </div>
             </Menu>
             <Menu label="Templates">
+              <Link to="/templates" className="mb-1 flex items-center justify-between rounded-xl bg-secondary px-3 py-2 hover:bg-muted">
+                <span className="text-sm font-medium">All templates</span>
+                <span className="text-micro text-muted-foreground">{TEMPLATES.length} live demos</span>
+              </Link>
               <div className="grid grid-cols-2 gap-1">
                 {TEMPLATES.map((t) => (
-                  <Link key={t.id} to={`/signup?template=${t.id}`} className="rounded-xl px-3 py-2 hover:bg-secondary">
+                  <Link
+                    key={t.id}
+                    to={(() => {
+                      const demo = SHOWCASE.find((x) => x.templateId === t.id);
+                      return demo ? demoHref(demo.id) : '/templates';
+                    })()}
+                    className="rounded-xl px-3 py-2 hover:bg-secondary"
+                  >
                     <span className="flex items-center gap-1.5">
                       <span className="block text-sm font-medium">{t.label}</span>
                       {t.premium ? (

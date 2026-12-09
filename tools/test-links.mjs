@@ -43,11 +43,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ROUTES = [
   '/', '/about', '/integrations', '/pricing', '/privacy', '/terms', '/usage',
   '/ai-receptionist-builder', '/ai-website-builder', '/talking-websites',
-  '/retell-ai-builder', '/login', '/signup', '/projects', '/projects/new', '/settings', '/nope',
+  '/retell-ai-builder', '/login', '/signup', '/projects', '/projects/new', '/settings',
+  '/templates', '/templates/new', '/nope',
 ];
 
 // Routes whose last segment is a runtime id rather than a fixed name.
-const DYNAMIC = [/^\/projects\/[^/]+$/, /^\/s\/[^/]+$/, /^\/share\/[^/]+$/];
+const DYNAMIC = [
+  /^\/projects\/[^/]+$/,
+  /^\/s\/[^/]+$/,
+  /^\/share\/[^/]+$/,
+  /^\/demo\/[^/]+$/,
+];
 const routeExists = (p) => ROUTES.includes(p) || DYNAMIC.some((re) => re.test(p));
 
 async function main() {

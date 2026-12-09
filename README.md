@@ -20,6 +20,7 @@ facts before anything goes live. Then the site talks.
 | **AI Website** | A one-page site written from the business's real details. Exports to a single self-contained HTML file. |
 | **AI Talking Website** | The website *and* the receptionist, wired together — the visitor can talk and book without leaving the page. |
 | **Template Designer** | Describe a template in a sentence, or set one by hand. Live preview of the real generator. Saved templates work like the built-in ones. |
+| **Template showcase** | Ten finished demo sites you can open and scroll before signing up, with posters, hover loops and real recorded agent calls. |
 
 Everything is real. There is no scripted fallback, no mocked provider, no
 fake booking. If a service is not connected, the app says so plainly.
@@ -209,8 +210,16 @@ The runtime costs almost nothing: one passive scroll listener, one
 positions are measured once and on resize; the per-frame maths uses
 `scrollY` only.
 
+The marketing homepage uses the same vocabulary as one pinned **scroll
+film**: three beats — the brief, the build, the handover — share a single
+sticky stage, with the camera moving through a real site, a live talk card
+and a publish pill as you scroll. One passive listener, one rect read per
+frame, transform and opacity only; the copy crossfades on the same progress
+value that drives the camera.
+
 With `prefers-reduced-motion` the site becomes a **static poster edition** —
-every effect off, nothing hidden, and the reveals simply do not exist.
+every effect off, nothing hidden, the film turns into a plain three-step
+section, and the reveals simply do not exist.
 
 ---
 
@@ -243,6 +252,31 @@ against.
 Nothing generated can break the renderer: colours must be six-digit hex,
 radii are clamped, font stacks come from a curated list, and section blocks
 are checked against the catalogue. A bad value is repaired, not rendered.
+
+---
+
+## The showcase: templates you can open
+
+The homepage and `/templates` do not show screenshots of templates. They show
+the pages:
+
+- **Posters** are real captures of each template, and the same page is served
+  as a **hover loop** (muted, inline, five to nine seconds), so a tile moves
+  only when a pointer asks it to.
+- **Demo previews** live at `/demo/<id>` — the full one-page site, generated
+  by the same `buildSite` that publishes, with a floating bar to go back or
+  use the template. There is no iframe and no recording of a site that does
+  not exist.
+- **Recorded agent demos** sit beside the site tiles. Four trades, real
+  audio, played in place with the waveform as the scrubber.
+- **Project previews** in the workspace show the template's poster for a
+  built site, or a composed card for an agent, so the list looks like the
+  projects rather than a table of names.
+
+The demo imagery is vendored under `public/site-images` (one hero and a
+gallery per template) so the previews render offline and the export stays
+self-contained. A project can supply its own `business.images` and replace
+the whole set.
 
 ---
 
@@ -372,14 +406,24 @@ Stated plainly, so nobody has to guess:
   DOM, the computed styles and a real browser are all correct, and the static
   export renders in headless without trouble — so it is a capture-path
   artifact rather than a rendering fault, but it has not been fully isolated.
+- **The demo media needs a licence for production.** The showcase posters,
+  hover loops and recorded agent calls under `public/showcase`,
+  `public/audio/hero` and `public/site-images` came from the reference
+  product's public demo pages. They make the clone comparable, but they are
+  not ours to ship commercially. Replace them with owned captures and owned
+  recordings before launch.
 
 ### A note on provenance
 
-The reference product's captured pages and assets are **not** in this
-repository, and neither is the working capture folder. What is here is an
-independent implementation informed by studying them. The `Geist` fonts are
-SIL Open Font License. The integration logos are third-party marks, present
-so the integrations page can name what it connects to.
+The application code is an independent implementation, informed by studying
+the reference product. The demo *media* is the exception: the showcase
+posters and loops, the four recorded agent calls, and the per-template
+photographs under `public/site-images` are copied from the reference
+product's public demo pages so the clone can be compared against it. They are
+placeholders with a clear provenance, not licence-clean assets — see the note
+in Things that are not done. The `Geist` fonts are SIL Open Font License. The
+integration logos are third-party marks, present so the integrations page can
+name what it connects to.
 
 ---
 

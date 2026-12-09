@@ -2,15 +2,28 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useRouter } from '../lib/router.jsx';
 import { useSession } from '../lib/session.jsx';
 import { post } from '../lib/api.js';
-import { TEMPLATES, AGENT_TEMPLATES } from '../../shared/templates.js';
+import { TEMPLATES, AGENT_TEMPLATES, templateById } from '../../shared/templates.js';
 import { PRODUCTS as PRODUCT_CATALOG } from '../../shared/products.js';
+import { SHOWCASE, demoHref } from '../../shared/showcase.js';
 import DeviceMockup from '../components/DeviceMockup.jsx';
+import ScrollFilm from '../components/ScrollFilm.jsx';
+import ShowcaseTile from '../components/ShowcaseTile.jsx';
+import Reveal from '../components/Reveal.jsx';
 
 // The templates the original site puts in its public rail.
 const PUBLIC_TEMPLATE_IDS = [
   'auralink', 'encore', 'fizz', 'folio', 'katachi',
   'mono', 'optimus', 'spacex', 'stillness', 'terra',
 ];
+
+// The composer's website tab shows three finished pages, not three swatches.
+const HOME_PREVIEWS = ['mono', 'katachi', 'essence']
+  .map((id) => SHOWCASE.find((s) => s.id === id))
+  .filter(Boolean);
+
+const HOME_DEMOS = ['tonys-dental', 'speakwell', 'spacex', 'vibe-bistro', 'stillness', 'terra']
+  .map((id) => SHOWCASE.find((s) => s.id === id))
+  .filter(Boolean);
 
 const MODELS = [
   { name: 'Gemini 4 Neon', logo: '/logos/gemini.svg' },
@@ -370,16 +383,29 @@ function Home() {
                       ) : (
                         <div className="relative mx-auto w-full max-w-[760px] px-6">
                           <div className="grid gap-3 sm:grid-cols-3">
-                            {TEMPLATES.slice(0, 3).map((t, i) => (
-                                <div
-                                  key={t.id}
-                                  className={`relative overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-stage ${i === 0 ? 'sm:scale-105' : ''}`}
+                            {HOME_PREVIEWS.map((s, i) => {
+                              const t = templateById(s.templateId) || {};
+                              return (
+                                <Link
+                                  key={s.id}
+                                  to={demoHref(s.id)}
+                                  className={`group relative overflow-hidden rounded-2xl border border-border bg-card shadow-stage ${i === 0 ? 'sm:scale-105' : ''}`}
                                 >
-                                  <div className="h-28 rounded-xl" style={{ background: t.theme.accent }} />
-                                  <p className="mt-3 text-base text-foreground">{t.label}</p>
-                                  <p className="mt-1 truncate text-compact leading-[18px] text-muted-foreground">{t.tagline}</p>
-                                </div>
-                              ))}
+                                  <div className="relative aspect-[960/616] overflow-hidden">
+                                    <img
+                                      src={s.poster}
+                                      alt={`${t.label || s.title} template preview`}
+                                      loading="lazy"
+                                      className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+                                    />
+                                  </div>
+                                  <div className="px-4 py-3">
+                                    <p className="text-base text-foreground">{t.label}</p>
+                                    <p className="mt-1 truncate text-compact leading-[18px] text-muted-foreground">{t.tagline}</p>
+                                  </div>
+                                </Link>
+                              );
+                            })}
                           </div>
                         </div>
                       )}
@@ -426,6 +452,10 @@ function Home() {
         </div>
       </section>
 
+      {/* The build, in one take: a pinned, scrubbed tour of the three
+          moves the product makes. It is the page's one piece of theatre. */}
+      <ScrollFilm />
+
       <section className="mx-auto flex max-w-[1304px] flex-col gap-7 px-6 py-16 sm:gap-9 sm:py-20">
         <h2 className="mx-auto max-w-3xl text-center text-[clamp(1.625rem,4.25vw,2.25rem)] font-semibold leading-[1.15] tracking-tight">
           Build with your favorite models
@@ -443,6 +473,42 @@ function Home() {
               <img src={m.logo} alt="" className="size-4.5 shrink-0 object-contain sm:size-5 md:size-6" />
               <span className="min-w-0 text-compact leading-tight font-medium text-balance sm:text-base">{m.name}</span>
             </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Ten finished pages, each one a live demo rather than a picture. */}
+      <section id="demos" className="mx-auto w-full max-w-[1304px] px-6 py-16 sm:py-24">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div className="max-w-xl">
+            <p className="text-compact text-muted-foreground">Demo previews</p>
+            <h2 className="mt-3 text-[clamp(1.625rem,4.25vw,2.25rem)] font-semibold leading-[1.15] tracking-tight">
+              Open a finished site.<span className="block">Then make it yours.</span>
+            </h2>
+            <p className="mt-4 text-body leading-relaxed text-muted-foreground">
+              Every tile below is the real page, generated by the same engine that writes yours.
+              Open one, scroll it, then change every word before you publish.
+            </p>
+          </div>
+          <Link
+            to="/templates"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-border px-5 text-sm font-medium transition-colors hover:bg-secondary"
+          >
+            All 10 templates
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" className="size-3.5" aria-hidden="true">
+              <path d="M204,64V168a12,12,0,0,1-24,0V93L72.49,200.49a12,12,0,0,1-17-17L163,76H88a12,12,0,0,1,0-24H192A12,12,0,0,1,204,64Z" />
+            </svg>
+          </Link>
+        </div>
+
+        <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {HOME_DEMOS.map((s, i) => (
+            <Reveal key={s.id} delay={Math.min(i, 4) * 70}>
+              <ShowcaseTile
+                item={{ ...s, templateLabel: templateById(s.templateId)?.label || s.templateId }}
+                to={demoHref(s.id)}
+              />
+            </Reveal>
           ))}
         </div>
       </section>

@@ -6,6 +6,8 @@ import Header from './components/Header.jsx';
 import Footer from './components/Footer.jsx';
 
 import Home from './pages/Home.jsx';
+import Templates from './pages/Templates.jsx';
+import DemoSite from './pages/site/DemoSite.jsx';
 import About from './pages/marketing/About.jsx';
 import Integrations from './pages/marketing/Integrations.jsx';
 import Pricing from './pages/marketing/Pricing.jsx';
@@ -42,6 +44,8 @@ function Routes({ path }) {
   switch (path) {
     case '/':
       return <Marketing><Home /></Marketing>;
+    case '/templates':
+      return <Marketing><Templates /></Marketing>;
     case '/about':
       return <Marketing><About /></Marketing>;
     case '/integrations':
@@ -90,6 +94,12 @@ function Shell() {
   // Published sites render as their own document, without the app chrome.
   if (clean.startsWith('/s/') || clean.startsWith('/share/')) {
     return <PublishedSite slug={clean.split('/')[2] || ''} />;
+  }
+
+  // Template demos are full-page sites too: the visitor is looking at the
+  // finished page, not at the marketing shell around it.
+  if (clean.startsWith('/demo/')) {
+    return <DemoSite id={clean.split('/')[2] || ''} />;
   }
 
   return <Routes path={clean} />;

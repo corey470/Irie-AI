@@ -1,10 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useRouter } from '../../lib/router.jsx';
-import { api, del } from '../../lib/api.js';
+import { api, del, patch, post } from '../../lib/api.js';
 import { useSession, logout } from '../../lib/session.jsx';
 import { Logo, Badge, Spinner } from '../../components/Ui.jsx';
-import { AGENT_TEMPLATES, TALKING_TEMPLATES, TEMPLATES } from '../../../shared/templates.js';
-import { post } from '../../lib/api.js';
+import ShowcaseTile from '../../components/ShowcaseTile.jsx';
+import AudioDemo from '../../components/AudioDemo.jsx';
+import {
+  SHOWCASE,
+  WEBSITE_SHOWCASE,
+  TALKING_SHOWCASE,
+  AGENT_SHOWCASE,
+  demoHref,
+} from '../../../shared/showcase.js';
+import { AGENT_TEMPLATES, TALKING_TEMPLATES, TEMPLATES, templateById } from '../../../shared/templates.js';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -12,38 +20,74 @@ const FILTERS = [
   { id: 'website', label: 'Websites' },
 ];
 
-function Shelf({ title, sub, items, starting }) {
-  return (
-    <section className="mt-12">
-      <h2 className="text-heading">{title}</h2>
-      <p className="mt-1 text-compact leading-relaxed text-muted-foreground">{sub}</p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {items.map((it) => (
-          <button
-            key={it.id}
-            type="button"
-            disabled={starting === it.id}
-            onClick={it.start}
-            className="group rounded-2xl border border-border bg-card p-5 text-left transition-colors hover:border-border-strong disabled:opacity-50"
-          >
-            <span className="flex items-center gap-2">
-              <span className="size-2 shrink-0 rounded-full" style={{ background: it.accent }} aria-hidden="true" />
-              <span className="text-sm font-semibold">{it.label}</span>
-            </span>
-            <span className="mt-1.5 block text-compact leading-relaxed text-muted-foreground">{it.blurb}</span>
-            <span className="mt-3 inline-flex items-center gap-1 text-micro text-muted-foreground transition-colors group-hover:text-foreground">
-              {starting === it.id ? 'Starting…' : 'Start from this template'}
-            </span>
-          </button>
-        ))}
-      </div>
-    </section>
-  );
-}
+const KIND_LABEL = {
+  agent: 'Agent',
+  website: 'Website',
+  both: 'Talking website',
+};
 
-function kindLabel(project) {
-  if (project.kind === 'both') return 'Talking website';
-  return project.kind === 'website' ? 'Website' : 'Agent';
+// The poster that belongs to a project's template, when the template is in
+// the public showcase. A built project uses the same design, so the tile is
+// a fair preview rather than a picture of some other site.
+const posterFor = (templateId) => SHOWCASE.find((s) => s.templateId === templateId)?.poster || null;
+
+const when = (iso) => {
+  if (!iso) return '';
+  const then = new Date(iso).getTime();
+  if (!then) return '';
+  const mins = Math.round((Date.now() - then) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString();
+};
+
+const initials = (name = '') =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase() || 'IA';
+
+function ProjectPreview({ project }) {
+  const tpl = templateById(project.templateId);
+  const poster = posterFor(project.templateId);
+  const accent = tpl?.theme?.accent || '#31c8df';
+  const name = project.business?.name || project.name || 'Untitled';
+  const headline = project.site?.sections?.find((s) => s.type === 'hero')?.title;
+
+  if (poster && project.kind !== 'agent') {
+    return (
+      <div className="proj-shot">
+        <img src={poster} alt="" loading="lazy" />
+        <span className="proj-shot-tag">{tpl?.label || 'Template'}</span>
+      </div>
+    );
+  }
+
+  if (project.kind === 'agent') {
+    return (
+      <div className="proj-shot proj-shot-agent" style={{ background: `linear-gradient(135deg, ${accent} 0%, #101615 100%)` }}>
+        <span className="proj-agent-mark">{initials(name)}</span>
+        <span className="proj-agent-line">
+          <i />
+          Answers on the first ring
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="proj-shot proj-shot-blank" style={{ background: `linear-gradient(135deg, ${accent}1f 0%, #ffffff 70%)` }}>
+      <span className="proj-blank-eyebrow">{KIND_LABEL[project.kind] || 'Project'}</span>
+      <span className="proj-blank-title">{headline || name}</span>
+    </div>
+  );
 }
 
 export default function Projects() {
@@ -54,13 +98,22 @@ export default function Projects() {
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [newOpen, setNewOpen] = useState(false);
+  const [menuFor, setMenuFor] = useState(null);
+  const [renaming, setRenaming] = useState(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const [headOpen, setHeadOpen] = useState(false);
+  const newRef = useRef(null);
+  const headRef = useRef(null);
 
   useEffect(() => {
     if (ready && !user) navigate('/login');
   }, [ready, user, navigate]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) return undefined;
     let alive = true;
     api('/api/projects')
       .then((data) => {
@@ -73,14 +126,36 @@ export default function Projects() {
     };
   }, [user]);
 
-  const startAgent = async (template) => {
-    setStarting(template.id);
+  useEffect(() => {
+    if (!newOpen) return undefined;
+    const onDoc = (e) => {
+      if (newRef.current && !newRef.current.contains(e.target)) setNewOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [newOpen]);
+
+  useEffect(() => {
+    if (!headOpen) return undefined;
+    const onDoc = (e) => {
+      if (headRef.current && !headRef.current.contains(e.target)) setHeadOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [headOpen]);
+
+  useEffect(() => {
+    if (!menuFor) return undefined;
+    const close = () => setMenuFor(null);
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [menuFor]);
+
+  const create = async (payload, key) => {
+    setStarting(key);
+    setError('');
     try {
-      const data = await post('/api/projects', {
-        kind: 'agent',
-        templateId: template.template,
-        business: { industry: template.industry },
-      });
+      const data = await post('/api/projects', payload);
       navigate(`/projects/${data.project.id}`);
     } catch (e) {
       setError(e.message);
@@ -88,37 +163,38 @@ export default function Projects() {
     }
   };
 
-  const startSite = async (template) => {
-    setStarting(template.id);
-    try {
-      const data = await post('/api/projects', {
+  const startDemo = (item) =>
+    create(
+      {
+        kind: item.kind === 'talking' ? 'both' : 'website',
+        templateId: item.templateId,
+        business: item.business,
+      },
+      item.id
+    );
+
+  const startAgent = (item) =>
+    create(
+      {
+        kind: 'agent',
+        templateId: item.templateId,
+        business: { name: item.business, industry: item.templateId === 'business' ? 'consultant' : item.templateId },
+      },
+      item.id
+    );
+
+  const startFromTemplate = (template) =>
+    create(
+      {
         kind: 'website',
         templateId: template.id,
-        business: {},
-      });
-      navigate(`/projects/${data.project.id}`);
-    } catch (e) {
-      setError(e.message);
-      setStarting(null);
-    }
-  };
-
-  const startTalking = async (template) => {
-    setStarting(template.id);
-    try {
-      const data = await post('/api/projects', {
-        kind: 'both',
-        templateId: template.template,
-        business: { industry: template.industry },
-      });
-      navigate(`/projects/${data.project.id}`);
-    } catch (e) {
-      setError(e.message);
-      setStarting(null);
-    }
-  };
+        business: { services: [] },
+      },
+      template.id
+    );
 
   const remove = async (id) => {
+    setConfirmDelete(null);
     setProjects((p) => p.filter((x) => x.id !== id));
     try {
       await del(`/api/projects/${id}`);
@@ -127,241 +203,470 @@ export default function Projects() {
     }
   };
 
+  const togglePublish = async (project) => {
+    setMenuFor(null);
+    setError('');
+    setNotice('');
+    try {
+      if (project.status === 'published') {
+        await post(`/api/projects/${project.id}/unpublish`, {});
+        setProjects((all) =>
+          all.map((p) => (p.id === project.id ? { ...p, status: 'draft' } : p))
+        );
+        setNotice('Unpublished. The link is offline until you publish again.');
+        return;
+      }
+      const data = await post(`/api/projects/${project.id}/publish`, {});
+      setProjects((all) =>
+        all.map((p) => (p.id === project.id ? { ...p, ...data.project } : p))
+      );
+      setNotice(`Published at ${data.url}`);
+    } catch (e) {
+      setError(e.code === 'plan' ? 'Publishing needs a plan — see pricing.' : e.message);
+    }
+  };
+
+  const beginRename = (project) => {
+    setMenuFor(null);
+    setRenaming(project.id);
+    setRenameValue(project.name);
+  };
+
+  const saveRename = async (project) => {
+    const name = renameValue.trim();
+    setRenaming(null);
+    if (!name || name === project.name) return;
+    setProjects((all) => all.map((p) => (p.id === project.id ? { ...p, name } : p)));
+    try {
+      await patch(`/api/projects/${project.id}`, { name });
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
   const shown = projects.filter((p) => {
-    if (filter === 'all') return true;
+    if (filter === 'agent') return p.kind === 'agent' || p.kind === 'both';
     if (filter === 'website') return p.kind === 'website' || p.kind === 'both';
-    return p.kind === 'agent' || p.kind === 'both';
+    return true;
   });
 
+  const groups = [
+    { id: 'agent', label: 'Agents', items: projects.filter((p) => p.kind === 'agent' || p.kind === 'both') },
+    { id: 'website', label: 'Websites', items: projects.filter((p) => p.kind === 'website' || p.kind === 'both') },
+  ];
+
+  if (!ready) return null;
+
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <div className="flex min-h-screen flex-1">
-        {/* The rail the source dashboard used: home, engagement, usage, keys. */}
-        <aside className="hidden w-56 shrink-0 flex-col border-r border-border bg-sidebar p-4 lg:flex">
-          <Link to="/" aria-label="Irie AI home" className="mb-6 flex items-center gap-2.5 px-2">
+    <div className="app-shell">
+      <aside className="app-rail">
+        <div className="rail-top">
+          <Link to="/" aria-label="Irie AI home" className="rail-logo">
             <Logo />
           </Link>
-          <nav className="space-y-0.5">
-            {[
-              ['Home', '/projects'],
-              ['Engagement', '/usage'],
-              ['Usage', '/usage'],
-              ['Keys', '/settings'],
-            ].map(([label, to]) => (
-              <Link
-                key={label}
-                to={to}
-                className={`block rounded-lg px-2.5 py-1.5 text-sm transition-colors ${
-                  label === 'Home'
-                    ? 'bg-secondary font-medium text-foreground'
-                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
-                }`}
-              >
-                {label}
-              </Link>
-            ))}
-          </nav>
-          <div className="mt-6">
-            <p className="px-2.5 text-micro font-medium uppercase tracking-widest text-muted-foreground">
-              Agents
-            </p>
-            <Link
-              to="/projects/new"
-              className="mt-1 block rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            >
-              + New agent
-            </Link>
-            <Link
-              to="/projects/new"
-              className="block rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            >
-              + New website
-            </Link>
-          </div>
-          <div className="mt-auto border-t border-border pt-4">
-            <p className="truncate px-2.5 text-sm text-muted-foreground">{user?.name || user?.email}</p>
+          <div className="rail-new" ref={newRef}>
             <button
               type="button"
-              onClick={logout}
-              className="mt-1 block rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              className="rail-new-btn"
+              aria-expanded={newOpen}
+              onClick={() => setNewOpen((v) => !v)}
             >
-              Log out
+              <svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z" />
+              </svg>
+              New project
             </button>
-          </div>
-        </aside>
-
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="border-b border-border">
-            <div className="mx-auto flex h-14 w-full max-w-[1304px] items-center justify-between gap-2 px-6">
-              <Link to="/" aria-label="Irie AI home" className="-ml-1 flex w-fit items-center gap-2.5 lg:hidden">
-                <Logo withWord={false} />
-              </Link>
-              <div className="flex items-center gap-3">
-                {user ? (
-                  <>
-                    <span className="hidden text-sm text-muted-foreground sm:inline">{user.email}</span>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/templates/new')}
-                      className="hidden h-9 items-center gap-1.5 rounded-lg border border-border px-3.5 text-sm font-medium transition-colors hover:bg-secondary sm:inline-flex"
-                    >
-                      Make a template
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/projects/new')}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-                    >
-                      New project
-                    </button>
-                  </>
-                ) : null}
+            {newOpen ? (
+              <div className="rail-new-menu">
+                {[
+                  { kind: 'agent', label: 'New agent', blurb: 'Books calls and messages' },
+                  { kind: 'website', label: 'New website', blurb: 'A one-page site' },
+                  { kind: 'both', label: 'New talking website', blurb: 'Site with a receptionist' },
+                ].map((k) => (
+                  <button
+                    key={k.kind}
+                    type="button"
+                    onClick={() => {
+                      setNewOpen(false);
+                      create({ kind: k.kind, business: {} }, `new-${k.kind}`);
+                    }}
+                  >
+                    <span className="rail-new-dot" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">{k.label}</span>
+                      <span className="block text-micro text-muted-foreground">{k.blurb}</span>
+                    </span>
+                  </button>
+                ))}
               </div>
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-[1304px] flex-1 px-6 py-12">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-semibold tracking-tight">Projects</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Every receptionist and website you build, in one list.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {user ? (
-              <Badge tone="neutral">
-                {user.credits} credits · {user.plan}
-              </Badge>
             ) : null}
           </div>
         </div>
 
-        <Shelf
-          title="Agent Templates"
-          sub="A receptionist with its prompt, voice and functions already written."
-          items={AGENT_TEMPLATES.map((a) => ({
-            id: a.id,
-            label: a.label,
-            blurb: a.blurb,
-            accent: '#31c8df',
-            start: () => startAgent(a),
-          }))}
-          starting={starting}
-        />
+        <nav className="rail-nav" aria-label="Workspace">
+          <Link to="/projects" className="rail-link is-active" aria-current="page">
+            Home
+          </Link>
+          <Link to="/templates" className="rail-link">
+            Templates
+          </Link>
+          <Link to="/usage" className="rail-link">
+            Usage
+          </Link>
+          <Link to="/settings" className="rail-link">
+            Keys
+          </Link>
+        </nav>
 
-        <Shelf
-          title="Website Templates"
-          sub="A site on a finished design. Change every word before it goes live."
-          items={TEMPLATES.filter((t) => !t.premium)
-            .slice(0, 8)
-            .map((t) => ({
-              id: t.id,
-              label: t.label,
-              blurb: t.tagline,
-              accent: t.theme.accent,
-              start: () => startSite(t),
-            }))}
-          starting={starting}
-        />
-
-        <Shelf
-          title="AI Talking Website Templates"
-          sub="A site with its receptionist already attached — the agent, the booking flow and the template, wired for one trade."
-          items={TALKING_TEMPLATES.map((t) => ({
-            id: t.id,
-            label: t.label,
-            blurb: t.blurb,
-            accent: '#7c5cff',
-            start: () => startTalking(t),
-          }))}
-          starting={starting}
-        />
-
-        <div className="mt-8 flex items-center gap-2">
-          {FILTERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setFilter(f.id)}
-              className={`rounded-full px-3.5 py-1.5 text-sm transition-colors ${
-                filter === f.id ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
-              }`}
-            >
-              {f.label}
-            </button>
+        <div className="rail-projects">
+          <p className="rail-heading">Projects</p>
+          {groups.map((g) => (
+            <div key={g.id} className="rail-group">
+              <p className="rail-group-name">{g.label}</p>
+              {g.items.slice(0, 6).map((p) => (
+                <Link key={p.id} to={`/projects/${p.id}`} className="rail-project">
+                  <span className={`rail-dot ${p.status === 'published' ? 'is-live' : ''}`} />
+                  <span className="truncate">{p.name}</span>
+                </Link>
+              ))}
+              {g.items.length === 0 ? (
+                <button
+                  type="button"
+                  className="rail-project rail-create"
+                  onClick={() => create({ kind: g.id, business: {} }, `rail-${g.id}`)}
+                >
+                  <span className="rail-plus">+</span>
+                  New {g.id === 'agent' ? 'agent' : 'website'}
+                </button>
+              ) : null}
+              {g.items.length > 6 ? (
+                <Link to={`/projects?show=${g.id}`} className="rail-viewall">
+                  View all
+                </Link>
+              ) : null}
+            </div>
           ))}
         </div>
 
-        {error ? <p className="mt-6 text-sm text-destructive">{error}</p> : null}
+        <div className="rail-foot">
+          <div className="rail-credits">
+            <span>{user?.credits ?? 0} credits</span>
+            <span className="rail-plan">{user?.plan || 'free'}</span>
+          </div>
+          <Link to="/pricing" className="rail-upgrade">
+            Upgrade
+          </Link>
+          <div className="rail-account">
+            <span className="rail-avatar" aria-hidden="true">
+              {initials(user?.name || user?.email || '')}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-micro text-muted-foreground">
+              {user?.email}
+            </span>
+            <button type="button" onClick={logout} className="rail-logout">
+              Log out
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <main className="app-main">
+        <div className="app-mobile">
+          <Link to="/" aria-label="Irie AI home">
+            <Logo withWord={false} />
+          </Link>
+          <Link to="/projects/new" className="app-mobile-new">
+            New project
+          </Link>
+        </div>
+
+        <header className="app-head">
+          <div>
+            <h1 className="app-title">Projects</h1>
+            <p className="app-sub">
+              Every receptionist and website you build, in one list.
+            </p>
+          </div>
+          <div className="app-head-actions">
+            <div className="seg" role="group" aria-label="Filter projects">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className="seg-item"
+                  aria-pressed={filter === f.id}
+                  onClick={() => setFilter(f.id)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <div className="app-new" ref={headRef}>
+              <button
+                type="button"
+                className="app-new-btn"
+                aria-expanded={headOpen}
+                onClick={() => setHeadOpen((v) => !v)}
+              >
+                <svg width="13" height="13" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                  <path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z" />
+                </svg>
+                New project
+              </button>
+              {headOpen ? (
+                <div className="app-new-menu">
+                  {[
+                    { kind: 'agent', label: 'New agent', blurb: 'Books calls and messages' },
+                    { kind: 'website', label: 'New website', blurb: 'A one-page site' },
+                    { kind: 'both', label: 'New talking website', blurb: 'Site with a receptionist' },
+                  ].map((k) => (
+                    <button
+                      key={k.kind}
+                      type="button"
+                      onClick={() => {
+                        setHeadOpen(false);
+                        create({ kind: k.kind, business: {} }, `head-${k.kind}`);
+                      }}
+                    >
+                      <span className="rail-new-dot" />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium">{k.label}</span>
+                        <span className="block text-micro text-muted-foreground">{k.blurb}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </header>
+
+        {error ? <p className="app-error">{error}</p> : null}
+        {notice ? <p className="app-notice">{notice}</p> : null}
 
         {loading ? (
-          <div className="mt-12 flex items-center justify-center text-muted-foreground">
+          <div className="app-loading">
             <Spinner />
           </div>
         ) : shown.length === 0 ? (
-          <div className="mt-12 rounded-2xl border border-dashed border-border px-6 py-16 text-center">
-            <h2 className="text-heading">Nothing here yet</h2>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-              Start from a template or describe the business in one sentence. You can change everything later.
-            </p>
-            <button
-              type="button"
-              onClick={() => navigate('/projects/new')}
-              className="mt-6 inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
-            >
-              New project
-            </button>
-          </div>
+          <section className="app-empty">
+            <div>
+              <p className="app-empty-eyebrow">Projects</p>
+              <h2>Start with a demo, or with a sentence.</h2>
+              <p>
+                {projects.length
+                  ? 'No project matches this filter. Clear the filter to see the rest.'
+                  : 'Pick a finished site below, or describe a business in the chat and Irie writes the site and the receptionist.'}
+              </p>
+              <div className="app-empty-actions">
+                <button type="button" onClick={() => create({ kind: 'both', business: {} }, 'empty-both')}>
+                  New talking website
+                </button>
+                <button
+                  type="button"
+                  className="is-quiet"
+                  onClick={() => create({ kind: 'agent', business: {} }, 'empty-agent')}
+                >
+                  New agent
+                </button>
+              </div>
+            </div>
+          </section>
         ) : (
-          <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="proj-grid">
             {shown.map((p) => (
-              <article key={p.id} className="group rounded-2xl border border-border bg-card p-5 transition-colors hover:border-border-strong">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <Link to={`/projects/${p.id}`} className="text-heading underline-offset-4 hover:underline">
-                      {p.name}
-                    </Link>
-                    <p className="mt-1 text-compact text-muted-foreground">
-                      {kindLabel(p)} · {p.business?.city || 'No city yet'}
-                    </p>
+              <article key={p.id} className="proj-card">
+                <Link to={`/projects/${p.id}`} className="proj-open">
+                  <ProjectPreview project={p} />
+                </Link>
+                <div className="proj-body">
+                  <div className="proj-title-row">
+                    {renaming === p.id ? (
+                      <input
+                        className="proj-rename"
+                        autoFocus
+                        value={renameValue}
+                        onChange={(e) => setRenameValue(e.target.value)}
+                        onBlur={() => saveRename(p)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') saveRename(p);
+                          if (e.key === 'Escape') setRenaming(null);
+                        }}
+                        aria-label="Project name"
+                      />
+                    ) : (
+                      <Link to={`/projects/${p.id}`} className="proj-title">
+                        {p.name}
+                      </Link>
+                    )}
+                    <div className="proj-menu-wrap">
+                      <button
+                        type="button"
+                        className="proj-menu-btn"
+                        aria-label={`Actions for ${p.name}`}
+                        aria-expanded={menuFor === p.id}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setMenuFor(menuFor === p.id ? null : p.id);
+                        }}
+                      >
+                        <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                          <circle cx="128" cy="60" r="12" />
+                          <circle cx="128" cy="128" r="12" />
+                          <circle cx="128" cy="196" r="12" />
+                        </svg>
+                      </button>
+                      {menuFor === p.id ? (
+                        <div className="proj-menu" onMouseDown={(e) => e.stopPropagation()}>
+                          <button type="button" onClick={() => navigate(`/projects/${p.id}`)}>
+                            Open project
+                          </button>
+                          {p.status === 'published' && p.slug ? (
+                            <a href={`/s/${p.slug}`} target="_blank" rel="noreferrer" onClick={() => setMenuFor(null)}>
+                              View live site
+                            </a>
+                          ) : null}
+                          <button type="button" onClick={() => togglePublish(p)}>
+                            {p.status === 'published' ? 'Unpublish' : 'Publish'}
+                          </button>
+                          <button type="button" onClick={() => beginRename(p)}>
+                            Rename
+                          </button>
+                          <button
+                            type="button"
+                            className="is-danger"
+                            onClick={() => {
+                              setMenuFor(null);
+                              setConfirmDelete(p);
+                            }}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
                   </div>
-                  <Badge tone={p.status === 'published' ? 'good' : 'neutral'}>
-                    {p.status === 'published' ? 'Published' : 'Draft'}
-                  </Badge>
-                </div>
-                <div className="mt-4 flex items-center gap-2">
-                  <Link
-                    to={`/projects/${p.id}`}
-                    className="inline-flex h-8 items-center rounded-lg bg-secondary px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-                  >
-                    Open
-                  </Link>
-                  {p.slug ? (
-                    <a
-                      href={`/s/${p.slug}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                      View live
-                    </a>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => remove(p.id)}
-                    className="ml-auto text-micro text-muted-foreground transition-colors hover:text-destructive"
-                  >
-                    Delete
-                  </button>
+                  <p className="proj-meta">
+                    {KIND_LABEL[p.kind] || 'Project'}
+                    {p.business?.city ? ` · ${p.business.city}` : ''}
+                    {p.updatedAt ? ` · ${when(p.updatedAt)}` : ''}
+                  </p>
+                  <div className="proj-foot">
+                    <Badge tone={p.status === 'published' ? 'good' : 'neutral'}>
+                      {p.status === 'published' ? 'Published' : 'Draft'}
+                    </Badge>
+                    <Link to={`/projects/${p.id}`} className="proj-open-link">
+                      Open
+                    </Link>
+                  </div>
                 </div>
               </article>
             ))}
           </div>
         )}
+
+        <section className="app-demos" aria-labelledby="demos-heading">
+          <div className="app-demos-head">
+            <div>
+              <h2 id="demos-heading">Start from a demo</h2>
+              <p>Real templates and real recorded calls. Open one, then make it yours.</p>
+            </div>
+            <Link to="/templates" className="app-demos-link">
+              All templates
+              <svg width="12" height="12" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M204,64V168a12,12,0,0,1-24,0V93L72.49,200.49a12,12,0,0,1-17-17L163,76H88a12,12,0,0,1,0-24H192A12,12,0,0,1,204,64Z" />
+              </svg>
+            </Link>
+          </div>
+
+          <div className="app-demos-row">
+            <p className="app-demos-label">Agent demos</p>
+            <div className="au-grid">
+              {AGENT_SHOWCASE.map((a) => (
+                <AudioDemo key={a.id} item={a} onUse={startAgent} />
+              ))}
+            </div>
+          </div>
+
+          <div className="app-demos-row">
+            <p className="app-demos-label">Website templates</p>
+            <div className="sc-grid-5">
+              {WEBSITE_SHOWCASE.map((s) => (
+                <ShowcaseTile
+                  key={s.id}
+                  item={{ ...s, templateLabel: templateById(s.templateId)?.label || s.templateId }}
+                  to={demoHref(s.id)}
+                  onUse={startDemo}
+                  useLabel="Use"
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="app-demos-row">
+            <p className="app-demos-label">Talking website templates</p>
+            <div className="sc-grid-5">
+              {TALKING_SHOWCASE.map((s) => (
+                <ShowcaseTile
+                  key={s.id}
+                  item={{ ...s, templateLabel: templateById(s.templateId)?.label || s.templateId }}
+                  to={demoHref(s.id)}
+                  onUse={startDemo}
+                  useLabel="Use"
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="app-shelf">
+          <div className="app-demos-head">
+            <div>
+              <h2>Or start from a blank template</h2>
+              <p>The full set, including the premium designs.</p>
+            </div>
+          </div>
+          <div className="app-shelf-grid">
+            {TEMPLATES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className="app-shelf-item"
+                onClick={() => startFromTemplate(t)}
+                disabled={starting === t.id}
+              >
+                <span className="app-shelf-dot" style={{ background: t.theme.accent }} />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">{t.label}</span>
+                  <span className="block truncate text-micro text-muted-foreground">{t.tagline}</span>
+                </span>
+                {t.premium ? <span className="app-shelf-pro">Pro</span> : null}
+              </button>
+            ))}
+          </div>
+        </section>
       </main>
+
+      {confirmDelete ? (
+        <div className="app-modal" role="dialog" aria-modal="true" aria-labelledby="del-title">
+          <div className="app-modal-card">
+            <h2 id="del-title">Delete {confirmDelete.name}?</h2>
+            <p>
+              The project and its site are removed. This cannot be undone, and a published link
+              stops working.
+            </p>
+            <div className="app-modal-actions">
+              <button type="button" className="is-quiet" onClick={() => setConfirmDelete(null)}>
+                Keep it
+              </button>
+              <button type="button" className="is-danger" onClick={() => remove(confirmDelete.id)}>
+                Delete project
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }

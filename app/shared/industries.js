@@ -604,6 +604,168 @@ export const INDUSTRIES = {
       { q: 'What are your hours?', a: 'Monday to Thursday 9 to 6, Friday until 4.' },
     ],
   },
+
+  tech: {
+    id: 'tech',
+    label: 'Technology',
+    aliases: ['tech', 'software', 'saas', 'startup', 'app', 'platform', 'ai', 'data'],
+    taglines: [
+      'Software that earns its place in the day',
+      'Built for the work, not the demo',
+    ],
+    blurb:
+      'A product team building tools people actually keep using — considered interfaces, honest limits, and a roadmap you can read.',
+    about: [
+      'We ship in small pieces and say what changed. No silent releases, no surprise pricing changes, no features that only exist in a launch post.',
+      'The product is the documentation: every screen explains itself, every plan lists its limits, and support is a person who knows the code.',
+    ],
+    services: [
+      { name: 'The product', desc: 'The full workspace, on every plan.', duration: 'Free to start' },
+      { name: 'Import and setup', desc: 'We move your data and set the defaults.', duration: '1 week' },
+      { name: 'Team rollout', desc: 'Seats, permissions and a short training call.', duration: '2 weeks' },
+      { name: 'Custom work', desc: 'An integration or workflow we do not ship yet.', duration: 'Scoped' },
+    ],
+    hours: [
+      { d: 'Monday', h: '9:00 – 18:00' },
+      { d: 'Tuesday', h: '9:00 – 18:00' },
+      { d: 'Wednesday', h: '9:00 – 18:00' },
+      { d: 'Thursday', h: '9:00 – 18:00' },
+      { d: 'Friday', h: '9:00 – 16:00' },
+    ],
+    trust: ['No lock-in', 'Data export on every plan', 'Human support', 'Published uptime'],
+    stats: [
+      { value: '99.98%', label: 'Uptime, last 12 months' },
+      { value: '12k', label: 'Teams using it' },
+      { value: '< 2h', label: 'Median support reply' },
+    ],
+    testimonials: [
+      { quote: 'We replaced three tools with this and the team stopped complaining. That is the review.', name: 'Tomas L.', detail: 'Head of operations' },
+      { quote: 'The export actually works. We tested it before we committed, and it is still true a year later.', name: 'Aisha K.', detail: 'CTO' },
+      { quote: 'Support answered with the fix, not a link to the docs. Rare enough to mention.', name: 'Devon P.', detail: 'Team lead' },
+    ],
+    faqs: [
+      { q: 'Can we export our data?', a: 'Yes, on every plan, in open formats. There is no export fee and no waiting period.' },
+      { q: 'How does pricing work?', a: 'Per seat, billed monthly or yearly. Every plan page lists the limits in plain numbers.' },
+      { q: 'Is there a free trial?', a: 'Yes, the full product for fourteen days, with no card required.' },
+      { q: 'Where is the data stored?', a: 'In your region by default, with encryption at rest and in transit.' },
+    ],
+    agentJobs: ['Answer product and pricing questions', 'Book a demo', 'Send setup docs', 'Route bug reports'],
+    agentGreeting:
+      'Hi, {name}. Want a quick tour, or do you have a question about pricing or setup?',
+    agentFaqs: [
+      { q: 'Can we export our data?', a: 'Yes, on every plan, in open formats.' },
+      { q: 'How does pricing work?', a: 'Per seat, monthly or yearly, with limits listed in plain numbers.' },
+      { q: 'How do we start?', a: 'A fourteen-day trial, no card, and a demo if you want one.' },
+    ],
+  },
+
+  studio: {
+    id: 'studio',
+    label: 'Studio',
+    aliases: ['studio', 'architect', 'architecture', 'design', 'interior', 'furniture', 'maker', 'workshop'],
+    taglines: [
+      'Considered spaces, made to be lived in',
+      'Drawn once, built properly',
+    ],
+    blurb:
+      'A design studio for homes, interiors and furniture — working in a small number of projects at a time, from first sketch to the final fixture.',
+    about: [
+      'We take on a handful of projects a year so the drawings get the attention they need. The person you meet is the person who details the work.',
+      'Materials are chosen early and priced before they are specified. If something is not possible at the budget, we say so at the sketch, not on site.',
+    ],
+    services: [
+      { name: 'Full architecture', desc: 'Concept, planning and site oversight.', duration: '6–12 months' },
+      { name: 'Interiors', desc: 'Layouts, joinery and finishes.', duration: '3–6 months' },
+      { name: 'Furniture', desc: 'Pieces drawn for one room or a run.', duration: '8–16 weeks' },
+      { name: 'Consultation', desc: 'A working session on your plans.', duration: '2 hours' },
+    ],
+    hours: [
+      { d: 'Monday', h: '9:00 – 18:00' },
+      { d: 'Tuesday', h: '9:00 – 18:00' },
+      { d: 'Wednesday', h: '9:00 – 18:00' },
+      { d: 'Thursday', h: '9:00 – 18:00' },
+      { d: 'Friday', h: '9:00 – 16:00' },
+    ],
+    trust: ['Small project list', 'Fixed drawing stages', 'Materials priced early', 'Local makers'],
+    stats: [
+      { value: '24', label: 'Projects completed' },
+      { value: '6', label: 'Projects a year' },
+      { value: '12 yrs', label: 'In practice' },
+    ],
+    testimonials: [
+      { quote: 'They caught a cost problem at the sketch stage, before we had fallen in love with it. That saved the project.', name: 'Ruth and Alan M.', detail: 'House extension' },
+      { quote: 'The joinery drawings were so clear the builder asked who did them.', name: 'Nadia S.', detail: 'Kitchen' },
+      { quote: 'A small studio that behaves like a big one, without the layers.', name: 'Jon W.', detail: 'Furniture commission' },
+    ],
+    faqs: [
+      { q: 'How many projects do you take on?', a: 'About six a year, so every drawing gets proper attention.' },
+      { q: 'Do you work with our builder?', a: 'Yes. We are happy to coordinate with a builder you trust, or recommend two or three we have worked with.' },
+      { q: 'What does a first meeting cost?', a: 'The first conversation is free. A working consultation is two hours, quoted before it is booked.' },
+      { q: 'Can you work to a fixed budget?', a: 'Yes. We price materials at the sketch stage and tell you early if the brief and the budget disagree.' },
+    ],
+    agentJobs: ['Book consultations', 'Answer questions about scope and timelines', 'Send the studio profile', 'Qualify new projects'],
+    agentGreeting:
+      'Hello, {name}. Would you like to book a consultation, or ask about a project you have in mind?',
+    agentFaqs: [
+      { q: 'How many projects do you take on?', a: 'About six a year, so every drawing gets proper attention.' },
+      { q: 'Do you work with our builder?', a: 'Yes, or we can recommend builders we have worked with.' },
+      { q: 'What does a first meeting cost?', a: 'The first conversation is free; a working consultation is quoted first.' },
+    ],
+  },
+
+  brand: {
+    id: 'brand',
+    label: 'Brand',
+    aliases: ['brand', 'drinks', 'food', 'product', 'ecommerce', 'shop', 'retail', 'coffee'],
+    taglines: [
+      'Made in small runs, meant to be used',
+      'One product, done properly',
+    ],
+    blurb:
+      'An independent brand making a short range of products with a plain ingredient list, a fair price, and packaging you keep.',
+    about: [
+      'We make a small number of things and try to make them well. When a flavour or a size stops working, it leaves the range instead of staying on a shelf.',
+      'Everything is made in small runs with suppliers we can name. If something is out of stock, it is because it is being made, not because it is being promoted.',
+    ],
+    services: [
+      { name: 'The original', desc: 'The one that started it. Always in stock.', duration: 'From $6' },
+      { name: 'The range', desc: 'Four flavours, no fillers.', duration: 'From $24' },
+      { name: 'Wholesale', desc: 'Cases for shops, cafés and studios.', duration: 'From 24 units' },
+      { name: 'Gifting', desc: 'A box, a card, and no plastic.', duration: 'From $40' },
+    ],
+    hours: [
+      { d: 'Monday', h: '9:00 – 17:00' },
+      { d: 'Tuesday', h: '9:00 – 17:00' },
+      { d: 'Wednesday', h: '9:00 – 17:00' },
+      { d: 'Thursday', h: '9:00 – 17:00' },
+      { d: 'Friday', h: '9:00 – 15:00' },
+    ],
+    trust: ['Small-run production', 'Named suppliers', 'Recyclable packaging', 'Ships in 48 hours'],
+    stats: [
+      { value: '4.8', label: 'Average rating' },
+      { value: '38k', label: 'Orders shipped' },
+      { value: '48h', label: 'Dispatch time' },
+    ],
+    testimonials: [
+      { quote: 'The only one of these I have re-ordered. The flavour is not trying too hard.', name: 'Cass M.', detail: 'Customer since launch' },
+      { quote: 'Packaging arrived without a box inside a box. Small thing, but it matters.', name: 'Owen R.', detail: 'Gift order' },
+      { quote: 'We stock it in the café and it sells out before the other fridge does.', name: 'Lena F.', detail: 'Wholesale' },
+    ],
+    faqs: [
+      { q: 'Where do you ship?', a: 'Across the country in 48 hours, with free shipping over $40.' },
+      { q: 'What is in it?', a: 'The full ingredient list is on every product page, in the same order as the label.' },
+      { q: 'Do you offer wholesale?', a: 'Yes, from 24 units. We will send a price list and a sample box.' },
+      { q: 'Is the packaging recyclable?', a: 'Yes. The can, the cap and the carton are all recyclable, and there is no plastic wrap.' },
+    ],
+    agentJobs: ['Answer product questions', 'Take wholesale enquiries', 'Help with an order', 'Send the price list'],
+    agentGreeting:
+      'Hi, {name}. Want to know what is in stock, or are you asking about a wholesale order?',
+    agentFaqs: [
+      { q: 'Where do you ship?', a: 'Across the country in 48 hours, free over $40.' },
+      { q: 'Do you offer wholesale?', a: 'Yes, from 24 units, with a sample box.' },
+      { q: 'What is in it?', a: 'The full ingredient list is on every product page.' },
+    ],
+  },
 };
 
 export const INDUSTRY_IDS = Object.keys(INDUSTRIES);
