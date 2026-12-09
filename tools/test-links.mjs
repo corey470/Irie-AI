@@ -43,8 +43,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ROUTES = [
   '/', '/about', '/integrations', '/pricing', '/privacy', '/terms', '/usage',
   '/ai-receptionist-builder', '/ai-website-builder', '/talking-websites',
-  '/retell-ai-builder', '/login', '/signup', '/projects', '/projects/new', '/settings',
-  '/templates', '/templates/new', '/nope',
+  '/retell-ai-builder', '/login', '/signup', '/forgot-password', '/reset-password',
+  '/projects', '/projects/new', '/settings', '/templates', '/templates/new', '/nope',
 ];
 
 // Routes whose last segment is a runtime id rather than a fixed name.

@@ -1,10 +1,11 @@
 import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import {
   addEvent, createProject, createSession, createUser, db_, deleteUserTemplate, destroySession,
-  findUserByEmail, id, persist, projectById, projectsFor, publicUser, saveUserTemplate,
+  findUserByEmail, hashPassword, id, persist, projectById, projectsFor, publicUser, saveUserTemplate,
   sessionUser, siteBySlug, spendCredits, templateById as userTemplateById, templatesFor,
   uniqueSlug, verifyPassword,
 } from './store.js';
@@ -111,6 +112,49 @@ app.post('/api/auth/login', (req, res) => {
 app.post('/api/auth/logout', (req, res) => {
   destroySession(req.cookies[COOKIE]);
   res.clearCookie(COOKIE);
+  ok(res, { ok: true });
+});
+
+/**
+ * Password reset without an email provider.
+ *
+ * The response is always the same so it cannot be used to discover which
+ * addresses have accounts. In this self-hosted build the reset link is
+ * written to the server log for the operator to pass on; a deployment with
+ * an email provider sends the same link instead.
+ */
+app.post('/api/auth/forgot', (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const user = findUserByEmail(email);
+  let link = null;
+  if (email && user) {
+    const token = crypto.randomBytes(24).toString('base64url');
+    user.resetToken = token;
+    user.resetExpires = Date.now() + 60 * 60 * 1000;
+    persist();
+    const origin = `${req.protocol}://${req.get('host')}`;
+    link = `${origin}/reset-password?token=${token}`;
+    console.log(`[password reset] ${user.email}: ${link}`);
+  }
+  ok(res, { sent: true });
+});
+
+app.post('/api/auth/reset', (req, res) => {
+  const { token, password } = req.body || {};
+  if (!token || !String(token).trim()) return res.status(400).json({ error: 'That reset link is missing its token.' });
+  if (!password || String(password).length < 8) {
+    return res.status(400).json({ error: 'Use at least 8 characters.' });
+  }
+  const user = db_().users.find((u) => u.resetToken && u.resetToken === token);
+  if (!user || !user.resetExpires || user.resetExpires < Date.now()) {
+    return res.status(400).json({ error: 'That reset link has expired. Request a new one.' });
+  }
+  user.password = hashPassword(password);
+  delete user.resetToken;
+  delete user.resetExpires;
+  db_().sessions = db_().sessions.filter((s) => s.userId !== user.id);
+  persist();
+  addEvent(user.id, 'reset-password', {});
   ok(res, { ok: true });
 });
 
@@ -366,11 +410,69 @@ app.post('/api/projects/:id/unpublish', auth, (req, res) => {
   ok(res, { project: projectPublic(p) });
 });
 
+/**
+ * Share a draft with a client before it is published. Returns the token URL;
+ * calling it again reuses the same link so a sent link never changes.
+ */
+app.post('/api/projects/:id/share', auth, (req, res) => {
+  const p = projectById(req.params.id);
+  if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
+  if (!p.site && !p.agent) return res.status(400).json({ error: 'Build it first.' });
+  if (!p.shareToken) p.shareToken = crypto.randomBytes(18).toString('base64url');
+  p.sharedAt = new Date().toISOString();
+  persist();
+  const origin = `${req.protocol}://${req.get('host')}`;
+  ok(res, { share: { token: p.shareToken, url: `${origin}/preview/${p.shareToken}`, createdAt: p.sharedAt } });
+});
+
+app.delete('/api/projects/:id/share', auth, (req, res) => {
+  const p = projectById(req.params.id);
+  if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
+  p.shareToken = null;
+  p.sharedAt = null;
+  persist();
+  ok(res, { share: null });
+});
+
+/**
+ * Duplicate a project as a starting point for the next client. The copy is a
+ * full project: same business, template, site and agent, with a new id and a
+ * draft status. Nothing is shared between the two afterwards.
+ */
+app.post('/api/projects/:id/duplicate', auth, (req, res) => {
+  const src = projectById(req.params.id);
+  if (!src || src.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
+  const copy = createProject(req.user.id, {
+    kind: src.kind,
+    name: `${src.name} (copy)`,
+    templateId: src.templateId,
+    industry: src.industry,
+    business: structuredClone(src.business || {}),
+    tone: src.tone,
+    step: src.step,
+    chat: structuredClone(src.chat || []),
+  });
+  copy.site = src.site ? structuredClone(src.site) : null;
+  copy.agent = src.agent ? structuredClone(src.agent) : null;
+  copy.facts = src.facts ? structuredClone(src.facts) : null;
+  copy.animation = src.animation || 2;
+  copy.updatedAt = new Date().toISOString();
+  addEvent(req.user.id, 'duplicate', { from: src.id, project: copy.id });
+  persist();
+  ok(res, { project: projectPublic(copy) });
+});
+
 app.post('/api/plan', auth, (req, res) => {
   const { plan } = req.body || {};
-  req.user.plan = ['free', 'starter', 'pro'].includes(plan) ? plan : 'free';
-  if (plan === 'starter') req.user.credits += 200;
-  if (plan === 'pro') req.user.credits += 600;
+  req.user.plan = ['free', 'starter', 'plus', 'pro'].includes(plan) ? plan : 'free';
+  // Included credits are granted once per plan on this local build. Real
+  // billing renews them from a Stripe webhook; without a provider, granting
+  // on every switch would let anyone farm credits by toggling plans.
+  const grants = { starter: 400, plus: 1000, pro: 3000 };
+  if (grants[plan] && !req.user[`granted_${plan}`]) {
+    req.user.credits += grants[plan];
+    req.user[`granted_${plan}`] = new Date().toISOString();
+  }
   addEvent(req.user.id, 'plan', { plan: req.user.plan });
   persist();
   ok(res, { user: publicUser(req.user) });
@@ -424,6 +526,29 @@ app.get('/api/sites/:slug', (req, res) => {
   });
 });
 
+
+/**
+ * A shared preview is a project shown to someone who is not signed in.
+ * The token is the credential: it can be revoked, it is not the slug of a
+ * published site, and it stops working the moment sharing is turned off.
+ */
+app.get('/api/preview/:token', (req, res) => {
+  const p = db_().projects.find((x) => x.shareToken && x.shareToken === req.params.token);
+  if (!p) return res.status(404).json({ error: 'This preview link is no longer active.' });
+  if (!p.site && !p.agent) return res.status(404).json({ error: 'This project has not been built yet.' });
+  ok(res, {
+    site: p.site || null,
+    agent: p.agent
+      ? {
+          name: p.agent.name,
+          persona: p.agent.persona,
+          greeting: p.agent.greeting,
+          faqs: p.agent.faqs,
+        }
+      : null,
+    project: { name: p.name, kind: p.kind, templateId: p.templateId, business: p.business },
+  });
+});
 
 /* ---------------------------------------------------------------- */
 /* Research, facts review and agent configuration                     */

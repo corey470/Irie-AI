@@ -18,6 +18,7 @@ export default function Signup() {
   const agent = query.get('agent');
   const prompt = query.get('prompt');
   const kind = query.get('kind');
+  const plan = query.get('plan');
 
   const submit = async (e) => {
     e.preventDefault();
@@ -26,6 +27,12 @@ export default function Signup() {
     try {
       await post('/api/auth/signup', { email, password, name });
       await refresh();
+      // A plan chosen on the pricing page is confirmed in Billing, never
+      // silently charged: this build has no payment provider.
+      if (plan && ['starter', 'plus', 'pro'].includes(plan)) {
+        navigate('/settings#billing');
+        return;
+      }
       const params = new URLSearchParams();
       if (template) params.set('template', template);
       if (agent) params.set('agent', agent);

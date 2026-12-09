@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useRouter } from '../../lib/router.jsx';
-import { api } from '../../lib/api.js';
+import { api, post } from '../../lib/api.js';
 import { useSession } from '../../lib/session.jsx';
 import { Logo, Badge, Spinner } from '../../components/Ui.jsx';
 import ModelPicker from '../../components/ModelPicker.jsx';
@@ -35,6 +35,177 @@ const FALLBACK_PROVIDERS = [
     needsKey: true,
   },
 ];
+
+const PLANS = [
+  { id: 'starter', name: 'Starter', price: 20, credits: 400 },
+  { id: 'plus', name: 'Plus', price: 40, credits: 1000 },
+  { id: 'pro', name: 'Pro', price: 100, credits: 3000 },
+];
+
+function UsageSection() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    api('/api/usage')
+      .then((d) => alive && setData(d))
+      .catch((e) => alive && setError(e.message));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return (
+    <section id="usage" className="mt-6 rounded-2xl border border-border bg-card p-6 scroll-mt-24">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">Usage</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            What this account has built and published. Nothing here is estimated.
+          </p>
+        </div>
+        <Link to="/usage" className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">
+          Limits and refunds
+        </Link>
+      </div>
+
+      {error ? <p className="mt-4 text-sm text-destructive">{error}</p> : null}
+      {!data && !error ? (
+        <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+          <Spinner /> Loading usage…
+        </div>
+      ) : null}
+
+      {data ? (
+        <>
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              ['Credits', data.credits],
+              ['Projects', data.totals.projects],
+              ['Published', data.totals.published],
+              ['Builds', data.totals.builds],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl border border-border px-3 py-2.5">
+                <p className="text-lg font-semibold tabular-nums">{value}</p>
+                <p className="text-xs text-muted-foreground">{label}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4">
+            <p className="text-xs font-medium text-foreground">Recent activity</p>
+            {data.events.length === 0 ? (
+              <p className="mt-2 text-xs text-muted-foreground">No events yet. Build a project and it appears here.</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-border">
+                {data.events.slice(0, 6).map((e, i) => (
+                  <li key={`${e.kind}-${e.at || i}-${i}`} className="flex items-center justify-between gap-3 py-2 text-xs">
+                    <span className="text-foreground">{e.kind}</span>
+                    <span className="truncate text-muted-foreground">
+                      {e.data?.template || e.data?.slug || e.data?.project || e.data?.plan || ''}
+                    </span>
+                    <span className="shrink-0 tabular-nums text-muted-foreground">
+                      {e.at ? new Date(e.at).toLocaleDateString() : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+function BillingSection() {
+  const { user, setUser } = useSession();
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+
+  const change = async (plan) => {
+    setBusy(plan);
+    setError('');
+    setNote('');
+    try {
+      const data = await post('/api/plan', { plan });
+      setUser(data.user);
+      setNote(
+        plan === 'free'
+          ? 'Switched to Free. Published projects go offline until a plan is active again.'
+          : `Switched to ${plan[0].toUpperCase()}${plan.slice(1)}. ${data.user.credits} credits on the account.`
+      );
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const current = user?.plan || 'free';
+
+  return (
+    <section id="billing" className="mt-8 rounded-2xl border border-border bg-card p-6 scroll-mt-24">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">Plan and billing</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Publishing needs a plan. Building, previews and exports do not.
+          </p>
+        </div>
+        <Badge tone={current === 'free' ? 'neutral' : 'good'}>
+          {current === 'free' ? 'Free' : `${current[0].toUpperCase()}${current.slice(1)}`} · {user?.credits ?? 0} credits
+        </Badge>
+      </div>
+
+      <div className="mt-5 grid gap-2 sm:grid-cols-3">
+        {PLANS.map((p) => {
+          const active = current === p.id;
+          return (
+            <div
+              key={p.id}
+              className={`rounded-xl border p-4 ${active ? 'border-foreground' : 'border-border'}`}
+            >
+              <p className="text-sm font-medium">{p.name}</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums">${p.price}</p>
+              <p className="text-xs text-muted-foreground">per month · {p.credits.toLocaleString()} credits</p>
+              <button
+                type="button"
+                disabled={active || busy === p.id}
+                onClick={() => change(p.id)}
+                className="mt-3 inline-flex h-8 w-full items-center justify-center rounded-lg border border-border text-xs font-medium transition-colors hover:bg-secondary disabled:opacity-50"
+              >
+                {active ? 'Current plan' : busy === p.id ? 'Switching…' : `Switch to ${p.name}`}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {current !== 'free' ? (
+        <button
+          type="button"
+          disabled={busy === 'free'}
+          onClick={() => change('free')}
+          className="mt-4 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground disabled:opacity-50"
+        >
+          {busy === 'free' ? 'Switching…' : 'Cancel and move to Free'}
+        </button>
+      ) : null}
+
+      {error ? <p className="mt-4 text-xs text-destructive">{error}</p> : null}
+      {note ? <p className="mt-4 text-xs text-muted-foreground">{note}</p> : null}
+
+      <p className="mt-5 border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
+        <strong className="font-medium text-foreground">This build has no payment provider connected.</strong>{' '}
+        Switching a plan changes the account immediately and charges nothing. Included credits are
+        granted once per plan here; a real deployment renews them from Stripe and puts Checkout in front
+        of this control — the plan gating and credits logic behind it is already real.
+      </p>
+    </section>
+  );
+}
 
 export default function Settings() {
   const { user, ready } = useSession();
@@ -302,7 +473,16 @@ export default function Settings() {
       </header>
 
       <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-12">
-        <h1 className="text-3xl font-semibold tracking-tight">Language model</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
+        <p className="mt-2 text-body leading-relaxed text-muted-foreground">
+          Your plan, the models that answer, the voice that speaks, and the Retell account your
+          receptionists deploy into. Everything here is optional.
+        </p>
+
+        <BillingSection />
+        <UsageSection />
+
+        <h2 className="mt-14 text-2xl font-semibold tracking-tight">Language model</h2>
         <p className="mt-2 text-body leading-relaxed text-muted-foreground">
           Irie AI answers with a real model. Nothing is simulated — if no model is connected, the
           receptionist says so instead of replying.
@@ -590,7 +770,7 @@ export default function Settings() {
           </div>
         </div>
 
-        <div className="mt-10 border-t border-border pt-10">
+        <div id="keys" className="mt-10 border-t border-border pt-10 scroll-mt-24">
           <h2 className="text-lg font-semibold tracking-tight">Retell AI account</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             Connect a Retell API key and Irie AI can create the agent inside your own account. The key

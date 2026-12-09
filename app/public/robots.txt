@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+# Private workspace and shared previews are not for crawlers.
+Disallow: /projects
+Disallow: /preview/
+Disallow: /settings
+Disallow: /login
+Disallow: /signup

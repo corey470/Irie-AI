@@ -45,7 +45,7 @@ export default function Pricing() {
             <li className="flex items-start gap-2 text-sm text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" className="mt-0.5 size-3.5 shrink-0 text-foreground"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>Limited integrations</li>
           </ul>
           <div className="mt-auto pt-8">
-            <a className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-center text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40" href="/signup">Get Starter</a>
+            <a className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-center text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40" href="/signup?plan=starter">Get Starter</a>
             <p className="mt-2 text-center text-micro text-muted-foreground">No commitment · Cancel anytime</p>
           </div>
         </section>
@@ -64,7 +64,7 @@ export default function Pricing() {
             <li className="flex items-start gap-2 text-sm text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" className="mt-0.5 size-3.5 shrink-0 text-foreground"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>All integrations</li>
           </ul>
           <div className="mt-auto pt-8">
-            <a className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-center text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40" href="/signup">Get Plus</a>
+            <a className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-center text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40" href="/signup?plan=plus">Get Plus</a>
             <p className="mt-2 text-center text-micro text-muted-foreground">No commitment · Cancel anytime</p>
           </div>
         </section>
@@ -83,7 +83,7 @@ export default function Pricing() {
             <li className="flex items-start gap-2 text-sm text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" className="mt-0.5 size-3.5 shrink-0 text-foreground"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>All integrations</li>
           </ul>
           <div className="mt-auto pt-8">
-            <a className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-center text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40" href="/signup">Get Pro</a>
+            <a className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-center text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40" href="/signup?plan=pro">Get Pro</a>
             <p className="mt-2 text-center text-micro text-muted-foreground">No commitment · Cancel anytime</p>
           </div>
         </section>

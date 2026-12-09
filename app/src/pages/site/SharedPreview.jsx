@@ -1,0 +1,92 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from '../../lib/router.jsx';
+import SiteRenderer from '../../components/SiteRenderer.jsx';
+import { Spinner } from '../../components/Ui.jsx';
+
+// A shared draft, opened by someone who is not signed in. The token is the
+// credential and it can be revoked; this page never exposes the account.
+export default function SharedPreview({ token }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!data) return undefined;
+    const previous = document.title;
+    document.title = data.site?.meta?.title || data.project?.name || 'Shared preview';
+    return () => {
+      document.title = previous;
+    };
+  }, [data]);
+
+  useEffect(() => {
+    let alive = true;
+    fetch(`/api/preview/${encodeURIComponent(token)}`, { credentials: 'omit' })
+      .then((r) => r.json().then((body) => ({ ok: r.ok, body })))
+      .then(({ ok, body }) => {
+        if (!alive) return;
+        if (!ok) setError(body?.error || 'This preview link is not available.');
+        else setData(body);
+      })
+      .catch(() => alive && setError('Could not load this preview.'));
+    return () => {
+      alive = false;
+    };
+  }, [token]);
+
+  if (error) {
+    return (
+      <div className="flex min-h-screen items-center justify-center px-6 text-center">
+        <div>
+          <p className="text-micro uppercase tracking-widest text-muted-foreground">Preview</p>
+          <h1 className="mt-3 text-2xl font-semibold">This link is not active.</h1>
+          <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">{error}</p>
+          <Link to="/" className="mt-6 inline-flex h-10 items-center rounded-full bg-foreground px-5 text-sm text-background">
+            Irie AI
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-muted-foreground">
+        <Spinner />
+      </div>
+    );
+  }
+
+  const name = data.project?.name || data.site?.brand?.name || 'Shared preview';
+
+  return (
+    <div className="demo-page">
+      {data.site ? (
+        <SiteRenderer site={data.site} brand={data.site.brand} showTalk={false} />
+      ) : (
+        <div className="flex min-h-screen items-center justify-center px-6 text-center">
+          <div className="max-w-md">
+            <p className="text-micro uppercase tracking-widest text-muted-foreground">Agent preview</p>
+            <h1 className="mt-3 text-3xl font-semibold">{data.agent?.name || name}</h1>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              {data.agent?.greeting || 'This agent is ready for its first call.'}
+            </p>
+            <p className="mt-4 text-xs text-muted-foreground">
+              This is the receptionist only — the full experience is on the published site.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="demo-float" role="region" aria-label="Preview controls">
+        <div className="demo-float-meta">
+          <span className="demo-float-dot" aria-hidden="true" />
+          <span className="demo-float-label">Shared preview</span>
+          <span className="demo-float-title">{name}</span>
+        </div>
+        <Link to="/signup" className="demo-float-use">
+          Build your own
+        </Link>
+      </div>
+    </div>
+  );
+}

@@ -255,6 +255,47 @@ are checked against the catalogue. A bad value is repaired, not rendered.
 
 ---
 
+## Sharing a draft
+
+A project does not have to be published to be shown to a client. **Share
+preview…** in the project menu creates a token link at `/preview/<token>`.
+That page renders the real site without the app shell, works without an
+account, and is revoked from the same dialog. The token is the credential:
+it is not the published slug, it carries no account data, and turning
+sharing off makes the link return "not active" immediately.
+
+The token is created once and reused, so a link already sent to a client
+does not change when you press Share again.
+
+## Plans and billing
+
+Plans are real account state — `free`, `starter`, `plus`, `pro` — and
+publishing is genuinely gated on them (the API returns `402` and a `plan`
+code on Free). The billing panel is in **Settings → Plan and billing**, and
+it is also where "Upgrade plan" and the pricing page land.
+
+**No payment provider is connected in this build.** Switching a plan changes
+the account immediately and charges nothing; included credits are granted
+once per plan so the control cannot be used to farm credits. A deployment
+that takes money puts Stripe Checkout in front of that control and renews the
+grant from the webhook — the gating and credit logic behind it is already
+real, and the UI says plainly that nothing was charged.
+
+## Accounts and password reset
+
+Email and password only, hashed with scrypt, sessions in an httpOnly cookie.
+`/forgot-password` creates a one-time reset link that expires in an hour and
+invalidates every session for that account when used.
+
+There is no email provider in this build, so the link is written to the
+server log (`[password reset] email: link`) and the page says so. That is
+deliberate: a reset flow that pretends to send an email would be worse than
+one that tells you where the link is. A deployment with SMTP sends the same
+link instead. **Google sign-in is not implemented** — it needs OAuth
+credentials this build does not have.
+
+---
+
 ## The showcase: templates you can open
 
 The homepage and `/templates` do not show screenshots of templates. They show
@@ -334,9 +375,10 @@ node tools/codegraph.mjs                  # regenerate docs/CODEGRAPH.md
 node tools/restart.sh                     # restart the API, freeing the port
 ```
 
-**143 automated checks, all green** — plus a link and anchor sweep over 340
-links, and a product-connection check that every product page reaches the right
-builder.
+The suite covers all seventeen template renders, fourteen motion assertions,
+three exports, twenty-four designer assertions and the calendar sandbox, plus
+a **429-link sweep across 21 routes** (every internal link and anchor), and a
+product-connection check that every product page reaches the right builder.
 
 ---
 
@@ -406,6 +448,17 @@ Stated plainly, so nobody has to guess:
   DOM, the computed styles and a real browser are all correct, and the static
   export renders in headless without trouble — so it is a capture-path
   artifact rather than a rendering fault, but it has not been fully isolated.
+- **No referrals, engagement analytics or call reporting.** The original
+  product has a referrals page and an engagement view built on call minutes;
+  this build records builds, publishes and plan changes only, so those screens
+  are absent rather than invented. The Usage panel shows what is actually
+  recorded.
+- **Google sign-in is absent.** It needs OAuth credentials. Email and password
+  work, including reset.
+- **No email delivery.** The password-reset link is written to the server log
+  for the operator, and the page says so.
+- **No Stripe checkout.** Plan state, gating and credits are real; charging is
+  not connected, and the billing panel says so before anything changes.
 - **The demo media needs a licence for production.** The showcase posters,
   hover loops and recorded agent calls under `public/showcase`,
   `public/audio/hero` and `public/site-images` came from the reference

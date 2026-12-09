@@ -8,6 +8,7 @@ import Footer from './components/Footer.jsx';
 import Home from './pages/Home.jsx';
 import Templates from './pages/Templates.jsx';
 import DemoSite from './pages/site/DemoSite.jsx';
+import SharedPreview from './pages/site/SharedPreview.jsx';
 import About from './pages/marketing/About.jsx';
 import Integrations from './pages/marketing/Integrations.jsx';
 import Pricing from './pages/marketing/Pricing.jsx';
@@ -21,6 +22,8 @@ import TalkingWebsites from './pages/marketing/TalkingWebsites.jsx';
 
 import Login from './pages/auth/Login.jsx';
 import Signup from './pages/auth/Signup.jsx';
+import ForgotPassword from './pages/auth/ForgotPassword.jsx';
+import ResetPassword from './pages/auth/ResetPassword.jsx';
 
 import Projects from './pages/app/Projects.jsx';
 import NewProject from './pages/app/NewProject.jsx';
@@ -70,6 +73,10 @@ function Routes({ path }) {
       return <Login />;
     case '/signup':
       return <Signup />;
+    case '/forgot-password':
+      return <ForgotPassword />;
+    case '/reset-password':
+      return <ResetPassword />;
     case '/projects':
       return <Projects />;
     case '/projects/new':
@@ -100,6 +107,11 @@ function Shell() {
   // finished page, not at the marketing shell around it.
   if (clean.startsWith('/demo/')) {
     return <DemoSite id={clean.split('/')[2] || ''} />;
+  }
+
+  // A shared draft preview. The token is a capability, not a session.
+  if (clean.startsWith('/preview/')) {
+    return <SharedPreview token={clean.split('/')[2] || ''} />;
   }
 
   return <Routes path={clean} />;

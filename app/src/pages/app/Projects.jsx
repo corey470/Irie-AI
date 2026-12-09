@@ -105,6 +105,12 @@ export default function Projects() {
   const [renameValue, setRenameValue] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [headOpen, setHeadOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [shareFor, setShareFor] = useState(null);
+  const [share, setShare] = useState(null);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
   const newRef = useRef(null);
   const headRef = useRef(null);
 
@@ -143,6 +149,15 @@ export default function Projects() {
     document.addEventListener('mousedown', onDoc);
     return () => document.removeEventListener('mousedown', onDoc);
   }, [headOpen]);
+
+  useEffect(() => {
+    if (!accountOpen) return undefined;
+    const onDoc = (e) => {
+      if (!e.target.closest('.rail-account')) setAccountOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [accountOpen]);
 
   useEffect(() => {
     if (!menuFor) return undefined;
@@ -192,6 +207,63 @@ export default function Projects() {
       },
       template.id
     );
+
+  const openShare = async (project) => {
+    setMenuFor(null);
+    setShareFor(project);
+    setShare(null);
+    setCopied(false);
+    setShareBusy(true);
+    setError('');
+    try {
+      const data = await post(`/api/projects/${project.id}/share`, {});
+      setShare(data.share);
+    } catch (e) {
+      setError(e.message);
+      setShareFor(null);
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const revokeShare = async () => {
+    if (!shareFor) return;
+    setShareBusy(true);
+    try {
+      await del(`/api/projects/${shareFor.id}/share`);
+      setShare(null);
+      setCopied(false);
+      setNotice('Sharing is off. The old preview link no longer opens.');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const copyShare = async () => {
+    if (!share?.url) return;
+    try {
+      await navigator.clipboard.writeText(share.url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      const input = document.querySelector('.share-link');
+      input?.select();
+    }
+  };
+
+  const duplicate = async (project) => {
+    setMenuFor(null);
+    setError('');
+    try {
+      const data = await post(`/api/projects/${project.id}/duplicate`, {});
+      setProjects((all) => [data.project, ...all]);
+      setNotice(`Duplicated as “${data.project.name}”.`);
+    } catch (e) {
+      setError(e.message);
+    }
+  };
 
   const remove = async (id) => {
     setConfirmDelete(null);
@@ -259,11 +331,19 @@ export default function Projects() {
 
   return (
     <div className="app-shell">
-      <aside className="app-rail">
+      {drawerOpen ? <button type="button" className="app-drawer-scrim" aria-label="Close menu" onClick={() => setDrawerOpen(false)} /> : null}
+      <aside className={`app-rail ${drawerOpen ? 'is-open' : ''}`}>
         <div className="rail-top">
-          <Link to="/" aria-label="Irie AI home" className="rail-logo">
-            <Logo />
-          </Link>
+          <div className="rail-brand">
+            <Link to="/" aria-label="Irie AI home" className="rail-logo">
+              <Logo />
+            </Link>
+            <button type="button" className="rail-close" aria-label="Close menu" onClick={() => setDrawerOpen(false)}>
+              <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z" />
+              </svg>
+            </button>
+          </div>
           <div className="rail-new" ref={newRef}>
             <button
               type="button"
@@ -304,16 +384,16 @@ export default function Projects() {
         </div>
 
         <nav className="rail-nav" aria-label="Workspace">
-          <Link to="/projects" className="rail-link is-active" aria-current="page">
+          <Link to="/projects" className="rail-link is-active" aria-current="page" onClick={() => setDrawerOpen(false)}>
             Home
           </Link>
           <Link to="/templates" className="rail-link">
             Templates
           </Link>
-          <Link to="/usage" className="rail-link">
+          <Link to="/settings#usage" className="rail-link">
             Usage
           </Link>
-          <Link to="/settings" className="rail-link">
+          <Link to="/settings#keys" className="rail-link">
             Keys
           </Link>
         </nav>
@@ -353,25 +433,55 @@ export default function Projects() {
             <span>{user?.credits ?? 0} credits</span>
             <span className="rail-plan">{user?.plan || 'free'}</span>
           </div>
-          <Link to="/pricing" className="rail-upgrade">
-            Upgrade
+          <Link to="/settings#billing" className="rail-upgrade">
+            Upgrade plan
           </Link>
           <div className="rail-account">
-            <span className="rail-avatar" aria-hidden="true">
-              {initials(user?.name || user?.email || '')}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-micro text-muted-foreground">
-              {user?.email}
-            </span>
-            <button type="button" onClick={logout} className="rail-logout">
-              Log out
+            <button
+              type="button"
+              className="rail-account-btn"
+              aria-expanded={accountOpen}
+              onClick={() => setAccountOpen((v) => !v)}
+            >
+              <span className="rail-avatar" aria-hidden="true">
+                {initials(user?.name || user?.email || '')}
+              </span>
+              <span className="min-w-0 flex-1 truncate">{user?.email}</span>
+              <svg width="12" height="12" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35A8,8,0,0,1,213.66,101.66Z" />
+              </svg>
             </button>
+            {accountOpen ? (
+              <div className="rail-account-menu">
+                <Link to="/settings" onClick={() => setAccountOpen(false)}>
+                  Settings
+                </Link>
+                <Link to="/settings#billing" onClick={() => setAccountOpen(false)}>
+                  Billing
+                </Link>
+                <a href="mailto:mail@irie.ai">Help</a>
+                <button type="button" onClick={logout}>
+                  Log out
+                </button>
+              </div>
+            ) : null}
           </div>
         </div>
       </aside>
 
       <main className="app-main">
         <div className="app-mobile">
+          <button
+            type="button"
+            className="app-mobile-menu"
+            aria-label="Open menu"
+            aria-expanded={drawerOpen}
+            onClick={() => setDrawerOpen(true)}
+          >
+            <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+              <path d="M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128ZM40,76H216a12,12,0,0,0,0-24H40a12,12,0,0,0,0,24ZM216,180H40a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24Z" />
+            </svg>
+          </button>
           <Link to="/" aria-label="Irie AI home">
             <Logo withWord={false} />
           </Link>
@@ -527,6 +637,12 @@ export default function Projects() {
                               View live site
                             </a>
                           ) : null}
+                          <button type="button" onClick={() => openShare(p)}>
+                            Share preview…
+                          </button>
+                          <button type="button" onClick={() => duplicate(p)}>
+                            Duplicate
+                          </button>
                           <button type="button" onClick={() => togglePublish(p)}>
                             {p.status === 'published' ? 'Unpublish' : 'Publish'}
                           </button>
@@ -647,6 +763,51 @@ export default function Projects() {
           </div>
         </section>
       </main>
+
+      {shareFor ? (
+        <div className="app-modal" role="dialog" aria-modal="true" aria-labelledby="share-title">
+          <div className="app-modal-card">
+            <h2 id="share-title">Share a preview</h2>
+            <p>
+              A private link to <strong className="font-medium text-foreground">{shareFor.name}</strong>. It works
+              without an account, and it stops working when you turn sharing off.
+            </p>
+            {shareBusy && !share ? (
+              <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+                <Spinner /> Creating the link…
+              </div>
+            ) : null}
+            {share ? (
+              <>
+                <div className="share-row">
+                  <input className="share-link" readOnly value={share.url} onFocus={(e) => e.target.select()} />
+                  <button type="button" className="share-copy" onClick={copyShare}>
+                    {copied ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+                <div className="share-actions">
+                  <a href={share.url} target="_blank" rel="noreferrer" className="share-open">
+                    Open preview
+                  </a>
+                  <button type="button" className="is-quiet" onClick={revokeShare} disabled={shareBusy}>
+                    {shareBusy ? 'Stopping…' : 'Stop sharing'}
+                  </button>
+                </div>
+              </>
+            ) : null}
+            {!shareBusy && !share ? (
+              <p className="mt-4 text-xs text-muted-foreground">
+                Sharing is off for this project. Create a link to send it to a client.
+              </p>
+            ) : null}
+            <div className="app-modal-actions">
+              <button type="button" className="is-quiet" onClick={() => setShareFor(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {confirmDelete ? (
         <div className="app-modal" role="dialog" aria-modal="true" aria-labelledby="del-title">

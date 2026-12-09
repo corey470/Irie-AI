@@ -68,6 +68,11 @@ export default function Login() {
                 className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors placeholder:text-faint focus:border-border-strong focus-visible:ring-2 focus-visible:ring-ring/25"
               />
             </label>
+            <p className="-mt-1 text-right text-xs">
+              <Link to="/forgot-password" className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
+                Forgot your password?
+              </Link>
+            </p>
             {error ? <p className="text-sm text-destructive">{error}</p> : null}
             <button
               type="submit"
