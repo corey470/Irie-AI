@@ -77,7 +77,9 @@ export default function SharedPreview({ token }) {
         </div>
       )}
 
-      <div className="demo-float" role="region" aria-label="Preview controls">
+      <div className="demo-float" style={data.site?.design?.cinematic ? {
+        position: 'static', transform: 'none', margin: '1rem auto', width: 'max-content',
+      } : undefined} role="region" aria-label="Preview controls">
         <div className="demo-float-meta">
           <span className="demo-float-dot" aria-hidden="true" />
           <span className="demo-float-label">Shared preview</span>

@@ -48,7 +48,7 @@ export const CINEMATIC_CSS = `
 .cine-hero[data-shot="framed"] .cine-shot-media::after{background:linear-gradient(90deg,var(--cine-night),transparent 39%),linear-gradient(0deg,rgba(8,16,20,.8),transparent 65%)}
 .cine-hero-copy{padding:clamp(3rem,7vw,7rem) var(--gutter);max-width:68rem;transform:translateY(calc(var(--cine-progress)*-.75rem))}
 .cine-location{color:var(--cine-accent);font-size:.8rem;text-transform:uppercase;letter-spacing:.15em;font-weight:620;padding-bottom:1rem}
-.cine-hero h1{font-size:clamp(3.1rem,8.1vw,8.8rem);letter-spacing:-.078em;line-height:.93;font-weight:650;max-width:12ch;text-wrap:balance;overflow-wrap:anywhere}
+.cine-hero h1{font-size:clamp(3.1rem,8.1vw,8.8rem);letter-spacing:-.06em;word-spacing:.025em;line-height:.95;font-weight:650;max-width:12ch;text-wrap:balance;overflow-wrap:anywhere}
 .cine-hero-copy .cine-intro{max-width:37ch;font-size:clamp(1rem,1.55vw,1.25rem);margin-top:1.4rem}
 .cine-actions{margin-top:1.65rem}
 .cine-visit-link{font-size:.88rem;font-weight:600;text-decoration:underline!important;text-underline-offset:.28em}
@@ -130,10 +130,21 @@ export function startCinematicMotion(root) {
     }
   }
   function queue() { if (!queued) queued = requestAnimationFrame(update); }
+  function filmFailed() {
+    delete hero.dataset.playing;
+    delete hero.dataset.film;
+    queue();
+  }
   addEventListener('scroll', queue, { passive: true });
   addEventListener('resize', queue);
   video?.addEventListener('loadeddata', queue);
   video?.addEventListener('seeked', queue);
+  video?.addEventListener('error', filmFailed);
+  if (video && video.getAttribute('src') !== video.dataset.src) {
+    delete hero.dataset.playing;
+    hero.dataset.film = '';
+    video.src = video.dataset.src;
+  }
   queue();
   return () => {
     cancelAnimationFrame(queued);
@@ -141,6 +152,7 @@ export function startCinematicMotion(root) {
     removeEventListener('resize', queue);
     video?.removeEventListener('loadeddata', queue);
     video?.removeEventListener('seeked', queue);
+    video?.removeEventListener('error', filmFailed);
   };
 }
 
@@ -160,6 +172,7 @@ export function CinematicPage({ site, includeStyles = true }) {
   const [night, paper, accent, line] = palettes[design.cinematic.palette] || palettes.tidal;
   const phone = String(business.phone || '').replace(/[^+\d]/g, '');
   const booking = /^https:\/\//i.test(site.booking || '') ? site.booking : null;
+  const showCity = business.city && !design.headline.toLowerCase().includes(business.city.toLowerCase());
   const action = booking ? (design.action || 'Book a visit') : phone ? 'Call us' : 'Explore services';
   const actionHref = booking || (phone ? `tel:${phone}` : serviceSection ? '#services' : '#contact');
   const cta = () => h('a', { className: 'cine-button', href: actionHref }, action, h('span', { 'aria-hidden': true }, '↗'));
@@ -178,9 +191,9 @@ export function CinematicPage({ site, includeStyles = true }) {
       h('div', { className: 'cine-shot' },
         h('div', { className: 'cine-shot-media', 'aria-hidden': true },
           photo && h('img', { src: photo, alt: '', fetchPriority: 'high' }),
-          video && h('video', { src: video, poster: photo || undefined, muted: true, playsInline: true, preload: 'auto' })),
+          video && h('video', { 'data-src': video, poster: photo || undefined, muted: true, playsInline: true, preload: 'auto' })),
         h('div', { className: 'cine-hero-copy' },
-          business.city && h('p', { className: 'cine-location' }, business.city),
+          showCity && h('p', { className: 'cine-location' }, business.city),
           h('h1', null, design.headline),
           h('p', { className: 'cine-intro' }, design.intro),
           h('div', { className: 'cine-actions' }, cta(), serviceSection && (booking || phone) &&

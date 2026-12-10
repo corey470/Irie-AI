@@ -112,9 +112,9 @@ export async function falModel(id) {
   const model = models.find((item) => item.endpoint_id === id);
   if (!model) throw fail(404, 'fal did not list that model.');
   const doc = model.openapi || {};
-  const [route, operation] = Object.entries(doc.paths || {}).find(([, path]) => path.post) || [];
-  const endpoint = route?.slice(1);
-  const input = operation?.post.requestBody?.content?.['application/json']?.schema;
+  const paths = doc.paths || {};
+  const operation = paths[`/${id}`]?.post || Object.values(paths).find((route) => route.post)?.post;
+  const input = operation?.requestBody?.content?.['application/json']?.schema;
   const schema = resolveSchema(doc, input);
   const fields = Object.entries(schema?.properties || {}).map(([name, property]) => {
     const resolved = resolveSchema(doc, property) || property;
@@ -125,13 +125,17 @@ export async function falModel(id) {
       type, values, defaultValue: property.default, required: schema.required?.includes(name) || false };
   });
   const photoField = ['image_urls', 'image_url', 'start_image_url', 'first_frame_url', 'input_image_url'].find((name) => fields.some((field) => field.name === name));
-  return { ...catalogModel(model), endpoint: endpointId.test(endpoint || '') ? endpoint : id, fields, photoField };
+  return { ...catalogModel(model), endpoint: id, fields, photoField };
 }
 
 export async function submitFal(userId, model, input) {
-  const { request_id } = await request(`${queue}/${model.endpoint}`, requireKey(userId), input);
+  const { request_id, status_url, response_url } = await request(`${queue}/${model.endpoint}`, requireKey(userId), input);
   if (typeof request_id !== 'string' || !/^[a-z0-9-]{16,64}$/i.test(request_id)) throw fail(502, 'fal did not return a request ID.');
-  return request_id;
+  return {
+    requestId: request_id,
+    statusUrl: queueUrl(status_url, request_id, '/status'),
+    responseUrl: queueUrl(response_url, request_id),
+  };
 }
 
 function falFile(value) {
@@ -222,15 +226,24 @@ export async function saveFalMedia(value, kind) {
   return `/api/fal/assets/${name}`;
 }
 
+function queueUrl(value, requestId, suffix = '') {
+  if (typeof value !== 'string' || !value.startsWith(`${queue}/`)) return null;
+  const path = value.slice(queue.length + 1);
+  const tail = `/requests/${requestId}${suffix}`;
+  if (!path.endsWith(tail)) return null;
+  const model = path.slice(0, -tail.length);
+  return endpointId.test(model) ? value : null;
+}
+
 export async function checkFal(userId, job) {
   const route = `${queue}/${job.endpoint.split('/').slice(0, 2).join('/')}/requests/${job.requestId}`;
   const key = requireKey(userId);
-  const result = await request(`${route}/status`, key);
+  const result = await request(queueUrl(job.statusUrl, job.requestId, '/status') || `${route}/status`, key);
   if (result.status === 'IN_QUEUE') return { state: 'queued' };
   if (result.status === 'IN_PROGRESS') return { state: 'running' };
   if (result.error) throw fail(422, 'fal could not run this model. Check its request history for the provider error.');
   if (result.status !== 'COMPLETED') throw fail(502, 'fal reported an unexpected request status.');
-  const output = await request(route, key);
+  const output = await request(queueUrl(result.response_url, job.requestId) || queueUrl(job.responseUrl, job.requestId) || route, key);
   const files = resultFiles(output);
   const metadata = JSON.stringify(output, (_, value) => typeof value === 'string' && value.length > 12_000
     ? value.slice(0, 12_000) + '…' : value, 2).slice(0, 60_000);

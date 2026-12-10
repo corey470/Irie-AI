@@ -16,7 +16,7 @@ function approvedPhoto(project) {
 }
 
 function mediaState(project) {
-  const { requestId, endpoint, ...job } = project.mediaJob || {};
+  const { requestId, endpoint, statusUrl, responseUrl, ...job } = project.mediaJob || {};
   return { job: job.id ? job : null, hasPhoto: Boolean(approvedPhoto(project)), selected: project.siteMedia || null, artDirection: project.site?.design?.artDirection || null };
 }
 
@@ -101,7 +101,7 @@ export function addFalRoutes(app, auth, projectPublic) {
       p.mediaJob = job;
       persist();
       try {
-        Object.assign(job, { state: 'queued', requestId: await submitFal(req.user.id, model, input) });
+        Object.assign(job, await submitFal(req.user.id, model, input), { state: 'queued' });
       } catch (error) {
         Object.assign(job, { state: 'failed', error: error.status ? error.message : 'Check fal request history before running again.' });
         throw error;
