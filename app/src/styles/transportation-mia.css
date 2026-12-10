@@ -41,3 +41,5 @@
   display: block; width: 100%; min-width: 0; height: 42px; border: 1px solid #b6b4a7;
   border-radius: .4rem; padding: .45rem .6rem; color: #1a2220; background: #fff; font-size: 16px;
 }
+
+.mia-share-label{background:#182323;color:#f4f2ec;padding:.45rem .9rem;text-align:center;font:600 .75rem/1.45 system-ui,sans-serif;letter-spacing:.025em}

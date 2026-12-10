@@ -158,6 +158,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const [typed, setTyped] = useState(() => job ? '' : initialUrl || '');
   const [turns, setTurns] = useState([]);
   const [provider, setProvider] = useState(null);
+  const [talkingPreview, setTalkingPreview] = useState('');
   const [connectModel, setConnectModel] = useState(false);
   const [pending, setPending] = useState('');
   const [error, setError] = useState('');
@@ -367,6 +368,17 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
     });
   }
 
+  async function shareTalkingPreview() {
+    setPending('share');
+    setError('');
+    try {
+      await post(`${projectPath}/mia/share-demo`, {});
+      const { share } = await post(`${projectPath}/share`, {});
+      setTalkingPreview(share.url);
+    } catch (failure) { setError(failure.message); }
+    finally { setPending(''); }
+  }
+
   function stop() {
     post(`${projectPath}/design-site/stop`, {}).catch((error) => setError(error.message));
   }
@@ -503,8 +515,19 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                     <button type="button" className="studio-secondary" onClick={() => move('start')}>Design and motion</button>
                     <button type="button" className="studio-secondary" onClick={() => move('media')}>Create visuals with fal</button>
                     <button type="button" className="studio-secondary" onClick={() => move('booking')}>Appointments</button>
+                    {talking && (!project.miaPreview || project.voiceDemo) && !talkingPreview ? (
+                      <button type="button" className="studio-secondary" onClick={shareTalkingPreview} disabled={locked}>
+                        {pending === 'share' ? 'Preparing voice preview…' : 'Share talking preview'}
+                      </button>
+                    ) : null}
                     {talking && project.agent ? <button type="button" className="studio-secondary" onClick={onAgentSettings}>Configure Mia</button> : null}
                   </div>
+                  {talkingPreview ? (
+                    <label className="studio-field">Talking preview link
+                      <input type="url" readOnly value={talkingPreview} onFocus={(event) => event.target.select()} />
+                      <a className="irie-quiet" href={talkingPreview} target="_blank" rel="noreferrer">Open talking preview ↗</a>
+                    </label>
+                  ) : null}
                 </>
               ) : null}
               {!reading && !building && phase === 'media' ? (

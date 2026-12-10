@@ -4,6 +4,7 @@ import { heroPhoto, heroScene, heroVideo } from './heroMedia.js';
 
 const palettes = {
   tidal: ['#101b20', '#eff5ed', '#c2e38f', '#304448'],
+  harbor: ['#101c2b', '#eff5fa', '#ffa866', '#22405d'],
   nocturne: ['#141723', '#f1effa', '#d8d0fb', '#393954'],
   terracotta: ['#241815', '#fff1df', '#f7b298', '#523a31'],
 };
@@ -35,6 +36,7 @@ export const CINEMATIC_CSS = `
 .cine-nav,.cine-actions{display:flex;align-items:center;flex-wrap:wrap;gap:clamp(.6rem,2vw,1.65rem)}
 .cine-nav{font-size:.86rem;justify-content:flex-end}
 .cine-button{display:inline-flex;min-height:44px;align-items:center;gap:.8rem;padding:.65rem 1.18rem;background:var(--cine-accent);color:var(--cine-night)!important;font-size:.9rem;font-weight:650;border-radius:3px;line-height:1.25}
+.cine-button{border:0;cursor:pointer}
 .cine-button:hover{filter:brightness(1.11)}
 .cine-hero{background:var(--cine-night);position:relative;--cine-progress:0}
 .cine-hero[data-film]{min-height:146svh}
@@ -166,7 +168,7 @@ export function startCinematicMotion(root) {
 
 export const cinematicScript = `(${startCinematicMotion.toString()})(document.querySelector('.cine-site'));`;
 
-export function CinematicPage({ site, includeStyles = true }) {
+export function CinematicPage({ site, includeStyles = true, onTalk }) {
   const design = site.design;
   const business = design.business;
   const root = useRef(null);
@@ -178,7 +180,7 @@ export function CinematicPage({ site, includeStyles = true }) {
   const story = design.story;
   const serviceSection = site.sections.find(section => section.type === 'services');
   const otherSections = site.sections.filter(section => section.type !== 'services');
-  const [night, paper, accent, line] = palettes[design.cinematic.palette] || palettes.tidal;
+  const [night, paper, accent, line] = palettes[story?.palette || design.cinematic.palette] || palettes.tidal;
   const phone = String(business.phone || '').replace(/[^+\d]/g, '');
   const booking = /^https:\/\//i.test(site.booking || '') ? site.booking : null;
   const showCity = business.city && !design.headline.toLowerCase().includes(business.city.toLowerCase());
@@ -205,8 +207,11 @@ export function CinematicPage({ site, includeStyles = true }) {
           showCity && h('p', { className: 'cine-location' }, business.city),
           h('h1', null, design.headline),
           h('p', { className: 'cine-intro' }, design.intro),
-          h('div', { className: 'cine-actions' }, cta(), (story || serviceSection) && (booking || phone) &&
-            h('a', { className: 'cine-visit-link', href: '#services' }, 'Explore services ↓'))))),
+          h('div', { className: 'cine-actions' },
+            onTalk ? h('button', { type: 'button', className: 'cine-button', onClick: onTalk }, 'Talk to Mia') : cta(),
+            onTalk && booking
+              ? h('a', { className: 'cine-visit-link', href: booking }, action)
+              : (story || serviceSection) && (booking || phone) && h('a', { className: 'cine-visit-link', href: '#services' }, 'Explore services ↓'))))),
     story ? h(CinematicStory, { story, renderScene: () => scene && h(WebsiteScene, { scene }), renderAction: cta })
       : h(Fragment, null,
     serviceSection && h('section', { className: 'cine-chapter', id: 'services' },

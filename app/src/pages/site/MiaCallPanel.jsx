@@ -147,12 +147,12 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
         </header>
         <p role="status">{state === 'ready'
           ? useVoiceBooking ? 'Ask Mia for a time and book by voice.'
-            : useLive ? 'Ask Mia for an appointment time.' : 'Start a call and ask Mia for a test appointment.'
+            : useLive ? 'Ask Mia for an appointment time.' : settings.demoOnly ? 'Ask a question about the business or try scheduling a practice visit.' : 'Start a call and ask Mia for a test appointment.'
           : statusCopy[state]}</p>
         {rideBookingUrl ? (
           <a className="mia-text" href={rideBookingUrl} target="_blank" rel="noreferrer">Request a ride ↗</a>
         ) : null}
-        {!rideBookingUrl && !busy && !proposed ? (
+        {!settings.demoOnly && !rideBookingUrl && !busy && !proposed ? (
           <div className="mia-calendar-controls">
             <button type="button" className="mia-text" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
               {calendarUrl ? 'Cal.com settings' : 'Connect Cal.com'}
@@ -163,7 +163,7 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
             }} /> Use test calendar</label> : null}
           </div>
         ) : null}
-        {!rideBookingUrl && calendarOpen && !busy && !proposed ? (
+        {!settings.demoOnly && !rideBookingUrl && calendarOpen && !busy && !proposed ? (
           <form className="mia-form" onSubmit={(event) => { event.preventDefault(); connectCalendar(); }}>
             <label>Public Cal.com event link
               <input type="url" required placeholder="https://cal.com/your-business/appointment"

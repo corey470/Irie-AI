@@ -35,10 +35,11 @@ export function normalizeStory(value, photoFor = heroPhoto, copy = plain) {
   const fleet = article(value?.fleet);
   const details = Array.isArray(value?.opening?.details) ? value.opening.details.slice(0, 3).map(article).filter(Boolean) : [];
   const destinations = Array.isArray(value?.directory?.destinations) ? value.directory.destinations.slice(0, 5)
-    .map(item => ({ code: copy(item?.code, 12), name: copy(item?.name, 65) })).filter(item => item.code && item.name) : [];
+    .map(item => ({ code: copy(item?.code, 12), name: copy(item?.name, 65) })).filter(item => item.name) : [];
   const continues = Array.isArray(value?.continues) ? value.continues.slice(0, 3).map(article).filter(Boolean) : [];
   if (!opening || !directory || !closing || !(destinations.length || continues.length)) return null;
   return {
+    ...(value.palette === 'harbor' ? { palette: 'harbor' } : {}),
     opening: { ...opening, photo: photo(value.opening.photo), details },
     directory: { ...directory, destinations },
     continues,
@@ -73,6 +74,9 @@ export const CINEMATIC_STORY_CSS = `
 .story-routes .story-stops{padding:0;list-style:none;margin:clamp(1.55rem,3.9vw,3.8rem) 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:color-mix(in srgb,var(--cine-night) 30%,var(--cine-accent))}
 .story-stops li{background:var(--cine-accent);padding:clamp(.9rem,2.7vw,2.45rem);border-block:1px solid color-mix(in srgb,var(--cine-night) 28%,transparent);display:grid;gap:.75rem}
 .story-code{font-size:clamp(2.2rem,8vw,8.35rem);font-weight:700;line-height:.9;letter-spacing:-.095em;white-space:nowrap}
+.story-stops[data-cities]{grid-template-columns:repeat(4,minmax(0,1fr))}
+.story-stops[data-cities] li{height:100%;align-content:center}
+.story-stops[data-cities] span{font-size:clamp(1.05rem,2.1vw,2.3rem);font-weight:670;line-height:1.08;letter-spacing:-.026em}
 .story-stops li:only-child{grid-column:1/-1}
 .story-stops span:last-child{font-size:clamp(.78rem,1.4vw,1.12rem);align-self:end}
 .story-routes .story-rule{height:3px;background:var(--cine-night);transform:scaleX(var(--story-progress,1));transform-origin:left}
@@ -100,6 +104,7 @@ export const CINEMATIC_STORY_CSS = `
  .story-opening{grid-template-areas:'intro' 'portrait' 'details'}
  .story-portrait{justify-self:start;max-width:none}
  .story-stops li{padding-inline:clamp(.65rem,3vw,1.9rem)}
+ .story-stops[data-cities]{grid-template-columns:repeat(2,minmax(0,1fr))}
  .story-code{font-size:clamp(1.9rem,10.5vw,4.5rem)}
 }
 @media(prefers-reduced-motion:reduce){
@@ -127,8 +132,9 @@ export function CinematicStory({ story, renderScene, renderAction }) {
     walkthrough && h(TripWalkthrough, { walkthrough }),
     h('section', { className: 'story-section story-routes', id: 'services', 'data-story-motion': '' },
       h('div', { className: 'story-route-top' }, h('h2', null, directory.heading), h('p', null, directory.body)),
-      directory.destinations.length > 0 && h('ul', { className: 'story-stops' }, directory.destinations.map(({ code, name }) =>
-        h('li', { key: code }, h('span', { className: 'story-code' }, code), h('span', null, name)))),
+      directory.destinations.length > 0 && h('ul', { className: 'story-stops', 'data-cities': directory.destinations.every(item => !item.code) ? '' : undefined },
+        directory.destinations.map(({ code, name }) =>
+          h('li', { key: name }, code && h('span', { className: 'story-code' }, code), h('span', null, name)))),
       h('div', { className: 'story-rule', 'aria-hidden': true })),
     continues.length > 0 && h('div', { className: 'story-section story-continues' }, continues.map(({ heading, body }) =>
       h('article', { key: heading }, h('h2', null, heading), h('p', null, body)))),

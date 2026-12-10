@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from '../../lib/router.jsx';
 import SiteRenderer from '../../components/SiteRenderer.jsx';
+import MiaCallPanel from './MiaCallPanel.jsx';
 import { Spinner } from '../../components/Ui.jsx';
 
 // A shared draft, opened by someone who is not signed in. The token is the
@@ -8,6 +9,7 @@ import { Spinner } from '../../components/Ui.jsx';
 export default function SharedPreview({ token }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [talkOpen, setTalkOpen] = useState(false);
 
   useEffect(() => {
     if (!data) return undefined;
@@ -60,8 +62,9 @@ export default function SharedPreview({ token }) {
 
   return (
     <div className="demo-page">
+      {data.voiceDemo ? <div className="mia-share-label">Irie AI website preview · Practice appointments</div> : null}
       {data.site ? (
-        <SiteRenderer site={data.site} brand={data.site.brand} showTalk={false} />
+        <SiteRenderer site={data.site} brand={data.site.brand} onTalk={data.voiceDemo ? () => setTalkOpen(true) : undefined} />
       ) : (
         <div className="flex min-h-screen items-center justify-center px-6 text-center">
           <div className="max-w-md">
@@ -77,7 +80,10 @@ export default function SharedPreview({ token }) {
         </div>
       )}
 
-      <div className="demo-float" style={data.site?.design?.cinematic ? {
+      {data.voiceDemo ? (
+        <MiaCallPanel endpoint={`/api/preview/${encodeURIComponent(token)}/mia`} businessName={data.site.brand?.name || name}
+          settings={{ demoOnly: true }} open={talkOpen} setOpen={setTalkOpen} />
+      ) : <div className="demo-float" style={data.site?.design?.cinematic ? {
         position: 'static', transform: 'none', margin: '1rem auto', width: 'max-content',
       } : undefined} role="region" aria-label="Preview controls">
         <div className="demo-float-meta">
@@ -88,7 +94,7 @@ export default function SharedPreview({ token }) {
         <Link to="/signup" className="demo-float-use">
           Build your own
         </Link>
-      </div>
+      </div>}
     </div>
   );
 }

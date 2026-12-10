@@ -18,7 +18,7 @@ import { authoredTemplateFor, AUTHORED_ASSET_DIRS } from '../shared/authored/ind
 import { designWebsite } from './websiteDesign.js';
 import { addFalRoutes } from './falRoutes.js';
 import { addMiaCalendarDemoRoute } from './miaCalendarDemo.js';
-import { addTransportationMiaRoutes } from './transportationMia.js';
+import { addTransportationMiaRoutes, canShareMia } from './transportationMia.js';
 import { FAL_ASSETS, FAL_ASSET_FILE } from './fal.js';
 import { businessWebsiteUrl } from './publicSite.js';
 import { ANIMATION_LEVELS, TEMPLATES } from '../shared/templates.js';
@@ -803,6 +803,7 @@ app.get('/api/preview/:token', (req, res) => {
         }
       : null,
     project: { name: p.name, kind: p.kind, templateId: p.templateId, business: p.business },
+    voiceDemo: canShareMia(p),
   });
 });
 
@@ -1780,6 +1781,7 @@ function projectPublic(p) {
     websiteResearchJob: p.websiteResearchJob || null,
     studio: p.studio || null,
     miaPreview: Boolean(p.miaPreview?.agentId),
+    voiceDemo: canShareMia(p),
     websiteBuilding: websiteBuilds.has(p.id),
     animation: p.animation || 2,
   };

@@ -1369,7 +1369,7 @@ export default function SiteRenderer(props) {
     import('@google/model-viewer').catch((error) => console.error('Could not load the 3D viewer.', error));
   }, [scene]);
 
-  if (site?.design?.cinematic) return <CinematicPage site={site} />;
+  if (site?.design?.cinematic) return <CinematicPage site={site} onTalk={props.onTalk} />;
   const authored = authoredTemplateFor(site?.design);
   const page = authored ? <AuthoredSite site={site} template={authored} />
     : site?.design ? <DesignedPage site={site} /> : <TemplateSite {...props} />;
