@@ -10,6 +10,7 @@ import Templates from './pages/Templates.jsx';
 import DemoSite from './pages/site/DemoSite.jsx';
 import SharedPreview from './pages/site/SharedPreview.jsx';
 import OwnerSitePreview from './pages/site/OwnerSitePreview.jsx';
+import TransportationMia from './pages/site/TransportationMia.jsx';
 import StudioStarter from './pages/site/StudioStarter.jsx';
 import About from './pages/marketing/About.jsx';
 import Integrations from './pages/marketing/Integrations.jsx';
@@ -127,6 +128,8 @@ function Shell() {
   if (clean.startsWith('/preview/')) {
     return <SharedPreview token={clean.split('/')[2] || ''} />;
   }
+
+  if (clean === '/irie-transportation-mia') return <TransportationMia />;
 
   if (clean.startsWith('/draft/')) {
     const id = clean.split('/')[2];

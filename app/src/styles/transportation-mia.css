@@ -1,0 +1,32 @@
+.mia-preview { position: fixed; inset: 0; background: #f7f4ef; }
+.mia-preview iframe { display: block; width: 100%; height: 100%; border: 0; }
+.mia-dock {
+  position: absolute; z-index: 10;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  right: calc(1rem + env(safe-area-inset-right));
+  max-width: calc(100% - 2rem);
+  color: #1a2220;
+}
+.mia-panel {
+  box-sizing: border-box; display: grid; gap: .8rem; padding: 1.15rem;
+  width: min(21rem, 100%); background: #fcfaf6; border: 1px solid #dfd9ce;
+  border-radius: 1rem; box-shadow: 0 10px 32px #22231e32;
+}
+.mia-panel header { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; }
+.mia-panel h1 { margin: 0; font-size: 1.25rem; font-weight: 700; }
+.mia-panel p { margin: 0; font-size: .9rem; line-height: 1.55; }
+.mia-panel header p { color: #4e5954; font-size: .8rem; }
+.mia-panel .mia-confirmation { padding: .8rem; border-radius: .5rem; background: #e6efe6; }
+.mia-close { min-width: 44px; min-height: 44px; margin: -.4rem -.4rem 0 0; color: #26362c; font-size: 1.5rem; }
+.mia-primary, .mia-secondary {
+  display: inline-flex; min-height: 46px; align-items: center; justify-content: center;
+  padding: .65rem 1.15rem; border: 1px solid #253a31; border-radius: 2rem;
+  font: inherit; font-weight: 650; text-decoration: none; cursor: pointer;
+}
+.mia-primary { background: #253a31; color: #fffaf0; }
+.mia-secondary { background: #fcfaf6; color: #253a31; }
+.mia-access {
+  display: grid; place-content: center; justify-items: center; text-align: center; gap: 1rem;
+  min-height: 100svh; padding: 1.5rem; color: #253a31; background: #f7f4ef;
+}
+.mia-access h1 { font-size: clamp(1.6rem, 6vw, 3rem); font-weight: 700; }

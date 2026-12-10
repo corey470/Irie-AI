@@ -8,7 +8,9 @@ import { Logo } from '../../components/Ui.jsx';
 export default function Login() {
   const { navigate } = useRouter();
   const { refresh } = useSession();
-  const entry = projectQuery(useQuery());
+  const query = useQuery();
+  const entry = projectQuery(query);
+  const miaPreview = query.get('preview') === 'mia';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -21,7 +23,7 @@ export default function Login() {
     try {
       await post('/api/auth/login', { email, password });
       await refresh();
-      navigate(entry ? `/projects/new${entry}` : '/projects');
+      navigate(miaPreview ? '/irie-transportation-mia' : entry ? `/projects/new${entry}` : '/projects');
     } catch (err) {
       setError(err.message || 'Could not sign in.');
     } finally {

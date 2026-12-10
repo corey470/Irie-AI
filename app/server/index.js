@@ -16,6 +16,7 @@ import { exportSiteHtml } from '../shared/exportSite.js';
 import { authoredTemplateFor, AUTHORED_ASSET_DIRS } from '../shared/authored/index.js';
 import { designWebsite } from './websiteDesign.js';
 import { addFalRoutes } from './falRoutes.js';
+import { addTransportationMiaRoutes } from './transportationMia.js';
 import { FAL_ASSETS, FAL_ASSET_FILE } from './fal.js';
 import { businessWebsiteUrl } from './publicSite.js';
 import { ANIMATION_LEVELS, TEMPLATES } from '../shared/templates.js';
@@ -134,6 +135,7 @@ function auth(req, res, next) {
 const ok = (res, data) => res.json(data);
 
 addFalRoutes(app, auth, projectPublic);
+addTransportationMiaRoutes(app, auth);
 
 app.post('/api/auth/signup', (req, res) => {
   const { email, password, name } = req.body || {};
