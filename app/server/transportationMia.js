@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { bookAppointment, checkAvailability } from './calendar.js';
+import { bookLiveMia, calEventLink, liveMiaSlots, miaAttendee, miaTimeZone, miaToday } from './miaCal.js';
 import { getRetellSettings, retellCall } from './retell.js';
 
 export const miaConfigPath = path.resolve('data', 'transportation-mia.json');
 export const MIA_API = '/api/transportation-mia';
 export const MIA_ORIGIN = 'https://stage-irie-ai.coreysteward.com';
-const timeZone = 'America/New_York';
+const timeZone = miaTimeZone;
 const namespacePattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const dateFormat = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
 const slotFormat = new Intl.DateTimeFormat('en-US', {
@@ -30,31 +31,38 @@ export const miaAgentName = 'Mia · Irie Transportation (test preview)';
 
 export const miaResponseEngine = {
   general_prompt: [
-    'You are Mia, the voice receptionist in the private Irie Transportation website test.',
+    'You are Mia, the voice receptionist for Irie Transportation.',
     'Irie Transportation offers private rides from New Smyrna Beach and nearby communities, including airport transfers to Orlando International, Orlando Sanford, and Daytona Beach, plus cruise transfers to Port Canaveral and rides for events.',
     'Speak naturally and keep replies brief. Do not quote fares or claim live ride availability.',
-    'You can schedule one test appointment per call. This is a sample scheduling conversation and never a ride reservation. Do not ask for names, addresses, phone numbers, emails, or payment details.',
-    'Interpret dates in Eastern Time. The current local date is {{irie_today}}. For any booking request, use check_test_times. If the caller did not specify a date, omit date to get the next available options. Offer at most three returned options, using the displayed Eastern time.',
-    'After the caller explicitly confirms a specific time, use book_test_time with the exact ISO start returned by check_test_times. Only confirm when the tool returns confirmed true. Read back the Eastern time and say it is a test appointment.',
+    'The calendar mode is {{irie_calendar_mode}}. If it is live, you can check and help book a real appointment. In any other mode, tell callers they are using the test calendar. An appointment is separate from a ride reservation.',
+    'Interpret dates in Eastern Time. Today is {{irie_today}}. For any booking request, call check_appointment_times. Omit date to see the next options or send a local date as YYYY-MM-DD. Offer at most three returned options using the display times.',
+    'When the caller selects a specific time, call select_appointment_time with the exact start value you received. In live mode, the caller enters their name and email and clicks Confirm appointment on the site. Do not collect contact or payment details by voice.',
+    'If the tool returns needs_confirmation, read back the time and tell the caller to complete the form on the page. If they say they submitted the form, call check_booking_status. Only describe an appointment as confirmed if the calendar returns confirmed true. If host approval is pending, say the request was sent. For test appointments, say the confirmation is for a test.',
     'If a time is unavailable, offer other times. End the call when they say goodbye or ask to hang up.',
   ].join('\n'),
-  begin_message: 'Hi, this is Mia with Irie Transportation. This is a test call. I can help you try booking a sample appointment. What day works for you?',
+  begin_message: 'Hi, this is Mia with Irie Transportation. I can help you find an appointment. What day works for you?',
   start_speaker: 'agent',
   model_config: { type: 'cascading', primary: { model: 'gpt-5-mini' }, temperature: 0.2 },
   general_tools: [
     {
-      type: 'custom', name: 'check_test_times', description: 'Check open sample appointment times. Pass a local date if the caller gives one.',
-      url: `${MIA_ORIGIN}${MIA_API}/tools/times`, method: 'POST', timeout_ms: 5000,
+      type: 'custom', name: 'check_appointment_times', description: 'Check open appointment times. Pass a local date if the caller gives one.',
+      url: `${MIA_ORIGIN}${MIA_API}/tools/times`, method: 'POST', timeout_ms: 14000,
       headers: { Authorization: 'Bearer {{irie_test_tool_token}}' },
       parameters: { type: 'object', properties: { date: { type: 'string', description: 'Optional Eastern Time date as YYYY-MM-DD.' } } },
     },
     {
-      type: 'custom', name: 'book_test_time', description: 'Confirm one sample appointment after the caller explicitly agrees to an offered time.',
+      type: 'custom', name: 'select_appointment_time', description: 'Select an offered time after the caller agrees. In live mode, the browser asks the caller for confirmation.',
       url: `${MIA_ORIGIN}${MIA_API}/tools/book`, method: 'POST', timeout_ms: 5000,
       headers: { Authorization: 'Bearer {{irie_test_tool_token}}' },
-      parameters: { type: 'object', properties: { start: { type: 'string', description: 'Exact ISO timestamp returned by check_test_times.' } }, required: ['start'] },
+      parameters: { type: 'object', properties: { start: { type: 'string', description: 'Exact ISO timestamp returned by check_appointment_times.' } }, required: ['start'] },
     },
-    { type: 'end_call', name: 'end_call', description: 'End the test call when the caller asks to hang up or says goodbye.' },
+    {
+      type: 'custom', name: 'check_booking_status', description: 'Check whether the caller confirmed the appointment using the website form.',
+      url: `${MIA_ORIGIN}${MIA_API}/tools/status`, method: 'POST', timeout_ms: 5000,
+      headers: { Authorization: 'Bearer {{irie_test_tool_token}}' },
+      parameters: { type: 'object', properties: {} },
+    },
+    { type: 'end_call', name: 'end_call', description: 'End the call when the caller asks to hang up or says goodbye.' },
   ],
 };
 
@@ -66,6 +74,27 @@ export function miaAgent(llmId, voiceId) {
     max_call_duration_ms: callDuration,
     end_call_after_silence_ms: 30_000,
     data_storage_setting: 'basic_attributes_only',
+  };
+}
+
+function saveConfig(value) {
+  const temp = miaConfigPath + '.' + randomUUID() + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(value), { mode: 0o600, flag: 'wx' });
+  fs.renameSync(temp, miaConfigPath);
+}
+
+function liveRange(days) {
+  const today = miaToday();
+  const until = new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  return [today, until];
+}
+
+function bookingOutcome(session) {
+  const booking = session.booking || null;
+  return {
+    confirmed: booking?.status === 'confirmed',
+    booking,
+    status: booking?.status || (session.proposed ? 'needs_confirmation' : 'no_appointment'),
   };
 }
 
@@ -92,15 +121,34 @@ export function addTransportationMiaRoutes(app, auth) {
     next();
   };
 
-  app.get(MIA_API, auth, owned, (req, res) => res.json({ ready: true }));
+  app.get(MIA_API, auth, owned, (req, res) => res.json({ ready: true, calendarUrl: req.mia.calendarUrl || null }));
+
+  app.put(`${MIA_API}/calendar`, auth, owned, async (req, res) => {
+    try {
+      const event = calEventLink(req.body?.url);
+      await liveMiaSlots(event, ...liveRange(14));
+      saveConfig({ ...config(), calendarUrl: event.url });
+      res.json({ calendarUrl: event.url });
+    } catch (error) {
+      res.status(error.status === 400 || error.status === 404 ? 400 : 502).json({
+        error: error.status === 400 || error.status === 404 ? 'Use the public link to a specific Cal.com appointment type.'
+          : 'Irie AI could not verify availability for that Cal.com link.',
+      });
+    }
+  });
+
+  app.delete(`${MIA_API}/calendar`, auth, owned, (req, res) => {
+    saveConfig({ ...req.mia, calendarUrl: null });
+    res.json({ calendarUrl: null });
+  });
 
   app.get(`${MIA_API}/website`, auth, owned, (req, res) => {
     const file = path.resolve('dist', 'irie-transportation-preview.html');
     const html = fs.readFileSync(file, 'utf8')
-      .replace(/href="https:\/\/(?:www\.)?irietransportation\.com\/book\.html"/g, 'href="#mia-test-call" data-mia-booking');
+      .replace(/href="https:\/\/(?:www\.)?irietransportation\.com\/book\.html"/g, 'href="#mia-appointment" data-mia-booking');
     const bridge = `<script>
       document.querySelectorAll('[data-mia-booking]').forEach(link => {
-        link.textContent = 'Try a test appointment';
+        link.textContent = ${JSON.stringify(req.mia.calendarUrl ? 'Book an appointment with Mia' : 'Try a test appointment')};
         link.addEventListener('click', event => {
           event.preventDefault();
           parent.postMessage('irie-open-mia', location.origin);
@@ -122,15 +170,20 @@ export function addTransportationMiaRoutes(app, auth) {
     if (starting || attempts.length >= 8) return res.status(429).json({ error: 'Please wait before starting another test call.' });
     starting = true;
     attempts.push(now);
+    const requestedLive = req.body?.live === true;
+    const calendarUrl = requestedLive ? req.mia.calendarUrl : null;
     const token = randomBytes(32).toString('base64url');
     try {
+      if (requestedLive && !calendarUrl) return res.status(409).json({ error: 'Connect a Cal.com appointment link before starting a live booking call.' });
       const result = await retellCall('/v3/create-web-call', {
         method: 'POST', apiKey, timeout: 10_000,
         body: { agent_id: req.mia.agentId, agent_version: 'latest',
-          retell_llm_dynamic_variables: { irie_today: dateFormat.format(new Date()), irie_test_tool_token: token } },
+          retell_llm_dynamic_variables: {
+            irie_today: miaToday(), irie_calendar_mode: calendarUrl ? 'live' : 'test', irie_test_tool_token: token,
+          } },
       });
       if (!result?.access_token || !result.call_id || result.transport !== 'gateway') throw new Error('Invalid web call response.');
-      sessions.set(result.call_id, { token, expires: Date.now() + 15 * 60_000, offered: new Set(), toolCount: 0 });
+      sessions.set(result.call_id, { token, calendarUrl, expires: Date.now() + 15 * 60_000, offered: new Set(), toolCount: 0 });
       res.json({ accessToken: result.access_token, callId: result.call_id, transport: result.transport, iceServers: result.ice_servers });
     } catch (error) {
       res.status(502).json({ error: error.status === 401 || error.status === 403
@@ -140,7 +193,42 @@ export function addTransportationMiaRoutes(app, auth) {
   });
 
   app.get(`${MIA_API}/booking/:callId`, auth, owned, (req, res) => {
-    res.json({ booking: sessions.get(req.params.callId)?.booking || null });
+    const session = sessions.get(req.params.callId);
+    const active = session?.expires > Date.now() ? session : null;
+    res.json({ booking: active?.booking || null, proposed: active?.proposed || null });
+  });
+
+  app.post(`${MIA_API}/booking/:callId`, auth, owned, async (req, res) => {
+    if (!req.is('application/json')) return res.sendStatus(415);
+    const session = sessions.get(req.params.callId);
+    if (!session?.calendarUrl || session.expires <= Date.now() || session.calendarUrl !== req.mia.calendarUrl) {
+      return res.status(409).json({ error: 'The Cal.com connection changed or this appointment expired. Start a new call.' });
+    }
+    if (session.booking) return res.json({ booking: session.booking });
+    const start = req.body?.start;
+    if (!session.proposed || session.proposed.start !== start || Date.parse(start) <= Date.now()) {
+      return res.status(409).json({ error: 'Ask Mia for an available appointment time.' });
+    }
+    if (session.bookingPending) return res.status(409).json({ error: 'The appointment is being submitted.' });
+    if (session.uncertain) return res.status(409).json({ error: 'Check your Cal.com bookings before trying again. Cal.com did not confirm the last request.' });
+    let attendee;
+    try { attendee = miaAttendee(req.body); }
+    catch (error) { return res.status(400).json({ error: error.message }); }
+    session.bookingPending = true;
+    try {
+      const result = await bookLiveMia(calEventLink(session.calendarUrl), start, attendee);
+      session.booking = { ...result, display: slotFormat.format(new Date(result.start)) };
+      session.proposed = null;
+      res.json({ booking: session.booking });
+    } catch (error) {
+      if (!error.status || error.status >= 500) session.uncertain = true;
+      if (error.status === 409) session.proposed = null;
+      res.status(409).json({
+        error: session.uncertain ? 'Cal.com did not confirm the request. Check Cal.com before trying again.'
+          : error.status === 409 ? 'That time is no longer available. Ask Mia for another time.'
+          : 'Cal.com did not accept the appointment. Check your details or use the Cal.com booking page.',
+      });
+    } finally { session.bookingPending = false; }
   });
 
   app.post(`${MIA_API}/tools/:action`, async (req, res) => {
@@ -156,31 +244,49 @@ export function addTransportationMiaRoutes(app, auth) {
     const { ownerId, sandboxNamespace } = settings;
     const args = req.body.args || {};
     try {
+      const live = Boolean(session.calendarUrl);
+      if (live && session.calendarUrl !== settings.calendarUrl) return res.json({ error: 'The Cal.com connection changed. Start a new call.' });
+      if (req.params.action === 'status') return res.json(bookingOutcome(session));
       if (req.params.action === 'times') {
-        const availableDays = testDates();
-        const dates = args.date ? availableDays.filter((date) => date === args.date) : availableDays;
-        const availability = await Promise.all(dates.map((date) => checkAvailability(ownerId, { date, sandboxNamespace })));
-        const slots = availability.flatMap(({ slots }) => slots).slice(0, 8)
-          .map((start) => ({ start, display: slotFormat.format(new Date(start)) }));
+        let starts;
+        if (live) {
+          const [first, last] = liveRange(30);
+          const date = typeof args.date === 'string' ? args.date : '';
+          if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < first || date > last || !Number.isFinite(Date.parse(date)))) {
+            return res.json({ slots: [], firstDate: first, lastDate: last, timeZone });
+          }
+          starts = await liveMiaSlots(calEventLink(session.calendarUrl), date || first, date || liveRange(14)[1]);
+        } else {
+          const days = testDates();
+          const dates = args.date ? days.filter((date) => date === args.date) : days;
+          const availability = await Promise.all(dates.map((date) => checkAvailability(ownerId, { date, sandboxNamespace })));
+          starts = availability.flatMap(({ slots }) => slots);
+        }
+        const slots = starts.slice(0, 8).map((start) => ({ start, display: slotFormat.format(new Date(start)) }));
         slots.forEach(({ start }) => session.offered.add(start));
-        return res.json({ test: true, slots, availableDates: availableDays, timeZone });
+        return res.json({ test: !live, slots, timeZone });
       }
       if (req.params.action !== 'book') return res.sendStatus(404);
-      if (session.booking) return res.json({ test: true, confirmed: true, booking: session.booking });
-      if (!session.offered.has(args.start) || !testDates().includes(args.start.slice(0, 10))) {
-        return res.json({ confirmed: false, error: 'Choose an available time returned by check_test_times.' });
+      if (session.booking) return res.json(bookingOutcome(session));
+      if (!session.offered.has(args.start) || Date.parse(args.start) <= Date.now()) {
+        return res.json({ confirmed: false, error: 'Choose an available time returned by check_appointment_times.' });
+      }
+      if (live) {
+        if (session.bookingPending || session.uncertain) return res.json(bookingOutcome(session));
+        session.proposed = { start: args.start, display: slotFormat.format(new Date(args.start)) };
+        return res.json({ ...bookingOutcome(session), selected: session.proposed });
       }
       if (session.bookingPending) return res.json({ confirmed: false, error: 'The test calendar is still confirming this time.' });
       session.bookingPending = true;
       try {
         const result = await bookAppointment(ownerId, { sandboxNamespace, start: args.start, name: 'Mia preview visitor' });
         const { id, start } = result.booking;
-        session.booking = { id, start, display: slotFormat.format(new Date(start)) };
+        session.booking = { id, start, status: 'confirmed', test: true, display: slotFormat.format(new Date(start)) };
         return res.json({ test: true, confirmed: true, booking: session.booking });
       } finally { session.bookingPending = false; }
     } catch (error) {
       const conflict = error.code === 'calendar_conflict';
-      return res.json({ confirmed: false, error: conflict ? 'That time is no longer available.' : 'The test calendar could not complete the request.' });
+      return res.json({ confirmed: false, error: conflict ? 'That time is no longer available.' : 'The calendar could not complete the request.' });
     }
   });
 }

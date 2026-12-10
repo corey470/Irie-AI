@@ -10,7 +10,7 @@ export default function Login() {
   const { refresh } = useSession();
   const query = useQuery();
   const entry = projectQuery(query);
-  const miaPreview = query.get('preview') === 'mia';
+  const miaPreview = query.get('preview');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -23,7 +23,7 @@ export default function Login() {
     try {
       await post('/api/auth/login', { email, password });
       await refresh();
-      navigate(miaPreview ? '/irie-transportation-mia' : entry ? `/projects/new${entry}` : '/projects');
+      navigate(miaPreview === 'mia-calendar' ? '/irie-transportation-mia?calendar=1' : miaPreview === 'mia' ? '/irie-transportation-mia' : entry ? `/projects/new${entry}` : '/projects');
     } catch (err) {
       setError(err.message || 'Could not sign in.');
     } finally {

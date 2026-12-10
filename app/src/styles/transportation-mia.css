@@ -30,3 +30,14 @@
   min-height: 100svh; padding: 1.5rem; color: #253a31; background: #f7f4ef;
 }
 .mia-access h1 { font-size: clamp(1.6rem, 6vw, 3rem); font-weight: 700; }
+
+.mia-panel { max-height: calc(100dvh - 2rem - env(safe-area-inset-bottom)); overflow-y: auto; }
+.mia-calendar-controls { display: flex; gap: .4rem .8rem; flex-wrap: wrap; align-items: center; font-size: .85rem; }
+.mia-text { width: fit-content; text-align: left; color: #253a31; text-decoration: underline; min-height: 32px; }
+.mia-check { display: flex; align-items: center; gap: .35rem; }
+.mia-form { display: grid; gap: .65rem; min-width: 0; }
+.mia-form label { display: grid; gap: .25rem; min-width: 0; font-size: .85rem; font-weight: 550; }
+.mia-form input {
+  display: block; width: 100%; min-width: 0; height: 42px; border: 1px solid #b6b4a7;
+  border-radius: .4rem; padding: .45rem .6rem; color: #1a2220; background: #fff; font-size: 16px;
+}
