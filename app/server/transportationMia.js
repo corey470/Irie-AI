@@ -148,6 +148,13 @@ function testDates() {
   return Array.from({ length: 7 }, (_, index) => new Date(base + (index + 1) * 86_400_000).toISOString().slice(0, 10));
 }
 
+function callerTurnCount(call) {
+  if (Array.isArray(call.transcript_object) && call.transcript_object.length) {
+    return call.transcript_object.filter((utterance) => utterance.role === 'user').length;
+  }
+  return typeof call.transcript === 'string' ? (call.transcript.match(/^User:/gim) || []).length : 0;
+}
+
 function tokenMatches(authorization, token) {
   const actual = Buffer.from(authorization || '');
   const expected = Buffer.from(`Bearer ${token}`);
@@ -352,11 +359,35 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
         slots.forEach(({ start }) => session.offered.add(start));
         return res.json({ test: !live, slots, timeZone });
       }
-      if (req.params.action === 'confirm') {
-        if (!session.voiceBooking || args.caller_confirmed !== true) {
-          return res.json({ confirmed: false, status: 'confirmation_required', error: 'Ask the caller to confirm the selected time aloud before booking.' });
+      if (req.params.action === 'prepare' || req.params.action === 'confirm') {
+        if (!session.voiceBooking) return res.sendStatus(404);
+        if (session.booking || session.bookingPending || session.uncertain) return res.json(bookingOutcome(session));
+        if (req.params.action === 'prepare') {
+          const selected = session.proposed;
+          if (!selected || selected.start !== args.start || Date.parse(selected.start) <= Date.now()) {
+            return res.json({ confirmed: false, status: 'time_unavailable', error: 'Choose a valid time before preparing a booking.' });
+          }
+          let attendee;
+          try { attendee = miaAttendee(args, true); }
+          catch (error) { return res.json({ confirmed: false, status: 'invalid_contact', error: error.message }); }
+          const callerTurns = callerTurnCount(call);
+          if (!callerTurns) {
+            return res.json({ confirmed: false, status: 'confirmation_unavailable', error: 'Call context is unavailable. No appointment was created.' });
+          }
+          const confirmationId = randomUUID();
+          session.confirmation = { id: confirmationId, start: selected.start, name: attendee.name, phone: attendee.phoneNumber, callerTurns };
+          setTimeout(() => {
+            if (session.confirmation?.id === confirmationId) session.confirmation = null;
+          }, 90_000).unref();
+          return res.json({ confirmed: false, status: 'awaiting_spoken_yes',
+            confirmation_id: confirmationId, display: selected.display, phone_last_four: attendee.phoneNumber.slice(-4) });
         }
-        return res.json(await submitLiveAppointment(session, args, 'irie-ai-mia'));
+        const details = session.confirmation;
+        if (!details || details.id !== args.confirmation_id || args.caller_confirmed !== true || callerTurnCount(call) <= details.callerTurns) {
+          return res.json({ confirmed: false, status: 'confirmation_required', error: 'Read back the prepared details and wait for a new yes from the caller.' });
+        }
+        session.confirmation = null;
+        return res.json(await submitLiveAppointment(session, details, 'irie-ai-mia'));
       }
       if (req.params.action !== 'book') return res.sendStatus(404);
       if (session.booking) return res.json(bookingOutcome(session));
@@ -366,6 +397,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
       if (live) {
         if (session.bookingPending || session.uncertain) return res.json(bookingOutcome(session));
         session.bookingError = null;
+        session.confirmation = null;
         session.proposed = { start: args.start, display: slotFormat.format(new Date(args.start)) };
         return res.json({ ...bookingOutcome(session), selected: session.proposed });
       }

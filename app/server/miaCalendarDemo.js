@@ -9,7 +9,7 @@ const name = 'Juniper Studio';
 const description = 'An independent design studio for brand identity and websites.';
 const services = ['Brand identity', 'Website design', 'Project planning'];
 const flowsInProgress = new Set();
-const voiceRevision = 1;
+const voiceRevision = 2;
 
 function createDemo(userId) {
   const business = { name, city: '', phone: '', address: '', hours: '', description, services };
@@ -44,7 +44,8 @@ function demoEngine(projectId) {
       'The calendar mode is {{irie_calendar_mode}}. Live mode uses real Cal.com availability. In test mode, explain that times and confirmations use a sample calendar.',
       'Use Eastern Time. Today is {{irie_today}}. For an appointment request, call check_appointment_times. Pass an Eastern date as YYYY-MM-DD if they name a day, or omit it for the next openings. Offer up to three returned times.',
       'When the caller picks a time, call select_appointment_time with the exact start returned by the tool. In live mode, ask for their name and callback number. Collect those aloud and do not ask for email or send them to a form.',
-      'Read back the chosen appointment time and the last four digits of the callback number. Ask the caller whether they want you to book it. After they explicitly say yes, call confirm_appointment_by_phone with the same start, their name, the spoken digits as a string, and caller_confirmed true.',
+      'Once you have a time, name, and callback number, call prepare_appointment_by_phone. It only reviews details. Use its display time and last four digits to ask, “Should I book that for you?” End your turn and wait for a NEW response to that question. Earlier agreement to the time or providing a number is not final approval.',
+      'Only after the caller explicitly answers yes to that review, call confirm_appointment_by_phone with the confirmation ID returned by the preparation tool and caller_confirmed true. If any detail changes, prepare and ask again.',
       'Say the appointment is booked only if the booking tool returns confirmed true. If pending, tell them the request was sent for approval. If the phone number is invalid, ask for it again. If the time was taken, check for another. If confirmation is unknown, tell them you could not verify the booking and do not try again in the same call. For a test appointment, confirm only that the sample booking succeeded.',
       'End the call if they say goodbye or ask to hang up.',
     ].join('\n'),
@@ -54,18 +55,18 @@ function demoEngine(projectId) {
         if (tool.type !== 'custom') return tool;
         const url = tool.url.replace(MIA_API, base);
         const descriptions = {
-          select_appointment_time: 'Select an agreed time. In live mode, gather their name and phone number and ask for verbal confirmation next.',
+          select_appointment_time: 'Select an agreed time. For live booking, collect name and phone and run the preparation tool next.',
           check_booking_status: 'Check whether Cal.com accepted the appointment or whether the request still needs approval.',
         };
         return { ...tool, url, description: descriptions[tool.name] || tool.description };
       }),
       {
         type: 'custom',
-        name: 'confirm_appointment_by_phone',
-        description: 'Make a real appointment after the caller has explicitly confirmed the selected time and provided a name and callback number.',
-        url: `${MIA_ORIGIN}${base}/tools/confirm`,
+        name: 'prepare_appointment_by_phone',
+        description: 'Validate the selected time and contact details. Read back the returned time and last four digits, then ask the caller for a new yes in a separate turn.',
+        url: `${MIA_ORIGIN}${base}/tools/prepare`,
         method: 'POST',
-        timeout_ms: 14000,
+        timeout_ms: 5000,
         headers: { Authorization: 'Bearer {{irie_test_tool_token}}' },
         parameters: {
           type: 'object',
@@ -73,9 +74,25 @@ function demoEngine(projectId) {
             start: { type: 'string', description: 'Exact ISO timestamp from the selected appointment.' },
             name: { type: 'string', description: 'The name the caller provided.' },
             phone: { type: 'string', description: 'The caller’s callback number. Include a country code if given.' },
-            caller_confirmed: { type: 'boolean', description: 'True only when the caller explicitly said to book the selected time.' },
           },
-          required: ['start', 'name', 'phone', 'caller_confirmed'],
+          required: ['start', 'name', 'phone'],
+        },
+      },
+      {
+        type: 'custom',
+        name: 'confirm_appointment_by_phone',
+        description: 'Create the real booking only after the caller responds yes to the spoken review of the prepared time and phone number.',
+        url: `${MIA_ORIGIN}${base}/tools/confirm`,
+        method: 'POST',
+        timeout_ms: 14000,
+        headers: { Authorization: 'Bearer {{irie_test_tool_token}}' },
+        parameters: {
+          type: 'object',
+          properties: {
+            confirmation_id: { type: 'string', description: 'The ID returned by prepare_appointment_by_phone.' },
+            caller_confirmed: { type: 'boolean', description: 'True only after a new yes in response to the spoken review.' },
+          },
+          required: ['confirmation_id', 'caller_confirmed'],
         },
       },
     ],

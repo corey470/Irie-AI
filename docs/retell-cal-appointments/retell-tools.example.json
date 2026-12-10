@@ -1,0 +1,126 @@
+[
+  {
+    "type": "custom",
+    "name": "check_appointment_times",
+    "description": "Check the calendar for openings.",
+    "url": "https://example.com/api/appointments/tools/times",
+    "method": "POST",
+    "timeout_ms": 14000,
+    "headers": {
+      "Authorization": "Bearer {{irie_test_tool_token}}"
+    },
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "description": "Optional local date as YYYY-MM-DD."
+        }
+      }
+    }
+  },
+  {
+    "type": "custom",
+    "name": "select_appointment_time",
+    "description": "Select the time the caller chose.",
+    "url": "https://example.com/api/appointments/tools/book",
+    "method": "POST",
+    "timeout_ms": 5000,
+    "headers": {
+      "Authorization": "Bearer {{irie_test_tool_token}}"
+    },
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "string",
+          "description": "Exact ISO timestamp previously returned by check_appointment_times."
+        }
+      },
+      "required": [
+        "start"
+      ]
+    }
+  },
+  {
+    "type": "custom",
+    "name": "prepare_appointment_by_phone",
+    "description": "Validate the selected time and contact details so the agent can read them back.",
+    "url": "https://example.com/api/appointments/tools/prepare",
+    "method": "POST",
+    "timeout_ms": 5000,
+    "headers": {
+      "Authorization": "Bearer {{irie_test_tool_token}}"
+    },
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "string",
+          "description": "Exact ISO timestamp previously returned by check_appointment_times."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name given by the caller."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Callback number spoken by the caller."
+        }
+      },
+      "required": [
+        "start",
+        "name",
+        "phone"
+      ]
+    }
+  },
+  {
+    "type": "custom",
+    "name": "confirm_appointment_by_phone",
+    "description": "Book a selected time only after the caller says yes.",
+    "url": "https://example.com/api/appointments/tools/confirm",
+    "method": "POST",
+    "timeout_ms": 14000,
+    "headers": {
+      "Authorization": "Bearer {{irie_test_tool_token}}"
+    },
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "confirmation_id": {
+          "type": "string",
+          "description": "ID returned by prepare_appointment_by_phone."
+        },
+        "caller_confirmed": {
+          "type": "boolean",
+          "description": "True only after the caller says yes to the spoken review in a new turn."
+        }
+      },
+      "required": [
+        "confirmation_id",
+        "caller_confirmed"
+      ]
+    }
+  },
+  {
+    "type": "custom",
+    "name": "check_booking_status",
+    "description": "Check the outcome of the selected appointment.",
+    "url": "https://example.com/api/appointments/tools/status",
+    "method": "POST",
+    "timeout_ms": 5000,
+    "headers": {
+      "Authorization": "Bearer {{irie_test_tool_token}}"
+    },
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "type": "end_call",
+    "name": "end_call",
+    "description": "End the call when the caller says goodbye or asks to hang up."
+  }
+]

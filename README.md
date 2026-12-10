@@ -52,7 +52,7 @@ npm run dev          # terminal 2 — Vite on :5173, proxying /api to :4310
 | --- | --- |
 | The builder, the templates, the facts gate | Nothing. It all works offline. |
 | A talking agent | [Ollama](https://ollama.com) running locally, **or** an OpenRouter / OpenAI / Anthropic key. |
-| Real bookings | A Cal.com API key and event type id — or the built-in **test calendar**. |
+| Real bookings | Use a [Cal.com phone-booking link with Retell](docs/retell-cal-appointments/README.md). The workspace calendar connection also supports an API key and event type ID. |
 | A spoken voice | Nothing — the browser's own speech API works out of the box. Or point it at a local open-source server (VoiceStudio, LocalAI, Piper's HTTP server). |
 | Phone calls | A Retell AI API key. |
 
@@ -106,6 +106,8 @@ The full graph, the route table and every module's exports are in
 ---
 
 ## The talking-site layer
+
+[Retell, Cal.com and fal integration guide](docs/retell-cal-appointments/README.md)
 
 The product thesis: **a regular AI website is dead — sell AI talking
 websites.** Four layers, and all four have to work together.
