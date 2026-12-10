@@ -92,11 +92,54 @@ function liveRange(days) {
 
 function bookingOutcome(session) {
   const booking = session.booking || null;
+  const status = session.bookingPending ? 'booking_in_progress'
+    : session.bookingError?.status || (session.proposed
+      ? session.voiceBooking ? 'needs_voice_confirmation' : 'needs_confirmation'
+      : 'no_appointment');
   return {
     confirmed: booking?.status === 'confirmed',
     booking,
-    status: booking?.status || (session.proposed ? 'needs_confirmation' : 'no_appointment'),
+    status: booking?.status || status,
+    ...(session.bookingError ? { error: session.bookingError.message } : {}),
   };
+}
+
+async function submitLiveAppointment(session, input, source) {
+  const start = input?.start;
+  if (session.booking || session.bookingPending || session.uncertain) return bookingOutcome(session);
+  if (!session.proposed || session.proposed.start !== start || Date.parse(start) <= Date.now()) {
+    return { confirmed: false, status: 'time_unavailable', error: 'Ask Mia for an available appointment time.' };
+  }
+
+  let attendee;
+  try { attendee = miaAttendee(input, session.voiceBooking); }
+  catch (error) { return { confirmed: false, status: 'invalid_contact', error: error.message }; }
+
+  session.bookingPending = true;
+  session.bookingError = null;
+  try {
+    const result = await bookLiveMia(calEventLink(session.calendarUrl), start, attendee, source);
+    session.booking = { ...result, display: slotFormat.format(new Date(result.start)) };
+    session.proposed = null;
+  } catch (error) {
+    if (!error.status || error.status >= 500) {
+      session.uncertain = true;
+      session.bookingError = { status: 'confirmation_unknown', message: 'Cal.com did not confirm the request. Check Cal.com before trying again.' };
+    } else if (error.status === 409 || error.code === 'slot_unavailable') {
+      session.proposed = null;
+      session.offered.delete(start);
+      session.bookingError = { status: 'time_unavailable', message: 'That time is no longer available. Ask Mia for another time.' };
+    } else {
+      const message = error.code === 'phone_required' ? 'Cal.com needs a valid phone number.'
+        : error.code === 'email_required' && session.voiceBooking ? 'This Cal.com event still requires an email. Set the event to Phone in Cal.com.'
+        : 'Cal.com did not accept the appointment. You can check details on the Cal.com booking page.';
+      session.bookingError = { status: 'booking_rejected', message };
+    }
+    console.warn('Mia booking failed', { project: session.scope, providerStatus: error.status, category: session.bookingError.status, code: error.code });
+  } finally {
+    session.bookingPending = false;
+  }
+  return bookingOutcome(session);
 }
 
 function testDates() {
@@ -169,7 +212,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
   app.get(base, auth, owned, (req, res) => {
     const bookRides = req.mia.bookingProvider === 'book-rides';
     res.json({ ready: true, calendarUrl: bookRides ? null : req.mia.calendarUrl || null,
-      rideBookingUrl: bookRides ? rideBookingUrl : null });
+      rideBookingUrl: bookRides ? rideBookingUrl : null, voiceBooking: !bookRides && req.mia.voiceBooking === true });
   });
 
   app.put(`${base}/calendar`, auth, owned, async (req, res) => {
@@ -243,7 +286,8 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
           } },
       });
       if (!result?.access_token || !result.call_id || result.transport !== 'gateway') throw new Error('Invalid web call response.');
-      sessions.set(result.call_id, { scope, token, calendarUrl, expires: Date.now() + 15 * 60_000, offered: new Set(), toolCount: 0 });
+      sessions.set(result.call_id, { scope, token, calendarUrl, voiceBooking: Boolean(calendarUrl && req.mia.voiceBooking),
+        expires: Date.now() + 15 * 60_000, offered: new Set(), toolCount: 0 });
       res.json({ accessToken: result.access_token, callId: result.call_id, transport: result.transport, iceServers: result.ice_servers });
     } catch (error) {
       res.status(502).json({ error: error.status === 401 || error.status === 403
@@ -254,7 +298,9 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
 
   app.get(`${base}/booking/:callId`, auth, owned, (req, res) => {
     const session = sessionFor(req, req.params.callId);
-    res.json({ booking: session?.booking || null, proposed: session?.proposed || null });
+    res.json({ booking: session?.booking || null, proposed: session?.proposed || null,
+      bookingError: session?.voiceBooking ? session.bookingError?.message || '' : '',
+      bookingPending: Boolean(session?.bookingPending) });
   });
 
   app.post(`${base}/booking/:callId`, auth, owned, async (req, res) => {
@@ -263,32 +309,12 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     if (!session?.calendarUrl || (req.mia.bookingProvider === 'book-rides' || session.calendarUrl !== req.mia.calendarUrl)) {
       return res.status(409).json({ error: 'The Cal.com connection changed or this appointment expired. Start a new call.' });
     }
-    if (session.booking) return res.json({ booking: session.booking });
-    const start = req.body?.start;
-    if (!session.proposed || session.proposed.start !== start || Date.parse(start) <= Date.now()) {
-      return res.status(409).json({ error: 'Ask Mia for an available appointment time.' });
-    }
-    if (session.bookingPending) return res.status(409).json({ error: 'The appointment is being submitted.' });
-    if (session.uncertain) return res.status(409).json({ error: 'Check your Cal.com bookings before trying again. Cal.com did not confirm the last request.' });
-    let attendee;
-    try { attendee = miaAttendee(req.body); }
-    catch (error) { return res.status(400).json({ error: error.message }); }
-    session.bookingPending = true;
-    try {
-      const source = req.params.projectId ? 'irie-ai-mia' : undefined;
-      const result = await bookLiveMia(calEventLink(session.calendarUrl), start, attendee, source);
-      session.booking = { ...result, display: slotFormat.format(new Date(result.start)) };
-      session.proposed = null;
-      res.json({ booking: session.booking });
-    } catch (error) {
-      if (!error.status || error.status >= 500) session.uncertain = true;
-      if (error.status === 409) session.proposed = null;
-      res.status(409).json({
-        error: session.uncertain ? 'Cal.com did not confirm the request. Check Cal.com before trying again.'
-          : error.status === 409 ? 'That time is no longer available. Ask Mia for another time.'
-          : 'Cal.com did not accept the appointment. Check your details or use the Cal.com booking page.',
-      });
-    } finally { session.bookingPending = false; }
+    if (session.voiceBooking) return res.status(409).json({ error: 'Confirm your appointment by speaking to Mia.' });
+    const outcome = await submitLiveAppointment(session, req.body, req.params.projectId ? 'irie-ai-mia' : undefined);
+    if (outcome.booking) return res.json({ booking: outcome.booking });
+    res.status(outcome.status === 'invalid_contact' ? 400 : 409).json({
+      error: outcome.error || 'The appointment is being submitted.',
+    });
   });
 
   app.post(`${base}/tools/:action`, async (req, res) => {
@@ -326,6 +352,12 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
         slots.forEach(({ start }) => session.offered.add(start));
         return res.json({ test: !live, slots, timeZone });
       }
+      if (req.params.action === 'confirm') {
+        if (!session.voiceBooking || args.caller_confirmed !== true) {
+          return res.json({ confirmed: false, status: 'confirmation_required', error: 'Ask the caller to confirm the selected time aloud before booking.' });
+        }
+        return res.json(await submitLiveAppointment(session, args, 'irie-ai-mia'));
+      }
       if (req.params.action !== 'book') return res.sendStatus(404);
       if (session.booking) return res.json(bookingOutcome(session));
       if (!session.offered.has(args.start) || Date.parse(args.start) <= Date.now()) {
@@ -333,6 +365,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
       }
       if (live) {
         if (session.bookingPending || session.uncertain) return res.json(bookingOutcome(session));
+        session.bookingError = null;
         session.proposed = { start: args.start, display: slotFormat.format(new Date(args.start)) };
         return res.json({ ...bookingOutcome(session), selected: session.proposed });
       }

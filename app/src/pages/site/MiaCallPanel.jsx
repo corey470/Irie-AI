@@ -28,6 +28,7 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
   const attempt = useRef(0);
   const busy = state === 'starting' || state === 'live';
   const useLive = Boolean(calendarUrl && !testCall);
+  const useVoiceBooking = useLive && settings.voiceBooking;
 
   useEffect(() => () => { ++attempt.current; client.current?.stopCall(); }, []);
 
@@ -40,13 +41,18 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
         if (active) {
           if (value.booking) setBooking(value.booking);
           setProposed(value.proposed);
+          if (useVoiceBooking) {
+            setBookingError(value.bookingError || '');
+            setBookingBusy(value.bookingPending);
+          }
         }
       } catch { /* Call audio and the booking response are independent. */ }
     }
     update();
-    const timer = busy ? setInterval(update, 2000) : null;
-    return () => { active = false; clearInterval(timer); };
-  }, [endpoint, callId, busy]);
+    const timer = busy || useVoiceBooking ? setInterval(update, 2000) : null;
+    const cutoff = busy ? null : setTimeout(() => clearInterval(timer), 12_000);
+    return () => { active = false; clearInterval(timer); clearTimeout(cutoff); };
+  }, [endpoint, callId, busy, useVoiceBooking]);
 
   async function start() {
     const current = ++attempt.current;
@@ -54,6 +60,7 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
     setBooking(null);
     setProposed(null);
     setBookingError('');
+    setBookingBusy(false);
     setCallId('');
     setAudioBlocked(false);
     setState('starting');
@@ -139,7 +146,8 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
           <button type="button" className="mia-close" aria-label="Close Mia" onClick={close}>×</button>
         </header>
         <p role="status">{state === 'ready'
-          ? useLive ? 'Ask Mia for an appointment time.' : 'Start a call and ask Mia for a test appointment.'
+          ? useVoiceBooking ? 'Ask Mia for a time and book by voice.'
+            : useLive ? 'Ask Mia for an appointment time.' : 'Start a call and ask Mia for a test appointment.'
           : statusCopy[state]}</p>
         {rideBookingUrl ? (
           <a className="mia-text" href={rideBookingUrl} target="_blank" rel="noreferrer">Request a ride ↗</a>
@@ -161,6 +169,7 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
               <input type="url" required placeholder="https://cal.com/your-business/appointment"
                 value={calendarInput} onChange={(event) => setCalendarInput(event.target.value)} disabled={calendarBusy} />
             </label>
+            {settings.voiceBooking ? <p>Use an event set to collect a phone number in Cal.com.</p> : null}
             <button type="submit" className="mia-secondary" disabled={calendarBusy}>{calendarBusy ? 'Checking availability…' : 'Connect for live booking'}</button>
             {calendarUrl ? <button type="button" className="mia-text" onClick={() => connectCalendar(true)} disabled={calendarBusy}>Disconnect calendar</button> : null}
           </form>
@@ -169,7 +178,12 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
         {error ? <p role="alert">{error}</p> : null}
         {booking ? <p className="mia-confirmation" role="status"><strong>{booking.test ? 'Test appointment confirmed'
           : booking.status === 'confirmed' ? 'Appointment confirmed' : 'Appointment request sent'}</strong><br />{booking.display}</p> : null}
-        {proposed && !booking ? (
+        {proposed && !booking && useVoiceBooking ? (
+          <p role="status"><strong>Selected time</strong><br />{proposed.display}<br />
+            {bookingBusy ? 'Waiting for Cal.com…' : busy ? 'Confirm the time aloud with Mia.'
+              : bookingError ? 'Check the booking status before trying again.' : 'Start another call to finish booking.'}</p>
+        ) : null}
+        {proposed && !booking && !useVoiceBooking ? (
           <form className="mia-form" onSubmit={confirmAppointment}>
             <p><strong>Review your appointment</strong><br />{proposed.display}</p>
             <label>Name<input name="name" autoComplete="name" required maxLength={120} /></label>

@@ -49,7 +49,15 @@ async function calRequest(endpoint, version, { query, body } = {}) {
   } catch { throw fail(502, 'Cal.com did not respond.'); }
   const result = await response.json().catch(() => null);
   if (!response.ok || result?.status !== 'success') {
-    throw fail(response.ok ? 502 : response.status, 'Cal.com could not complete the request.');
+    const message = result?.error?.message;
+    const status = response.ok ? 502 : response.status;
+    const error = fail(status, 'Cal.com could not complete the request.');
+    if (typeof message === 'string' && status === 400) {
+      if (/attendeePhoneNumber|phoneNumber/i.test(message)) error.code = 'phone_required';
+      else if (/attendeeEmail|attendee.email/i.test(message)) error.code = 'email_required';
+      else if (/is not available|no longer available|already booked|meeting in the past/i.test(message)) error.code = 'slot_unavailable';
+    }
+    throw error;
   }
   return result.data;
 }
@@ -70,10 +78,18 @@ export async function liveMiaSlots(event, start, end) {
     .map((date) => new Date(date).toISOString()))];
 }
 
-export function miaAttendee(input = {}) {
+export function miaAttendee(input = {}, phoneOnly = false) {
   const name = typeof input.name === 'string' ? input.name.trim() : '';
   const email = typeof input.email === 'string' ? input.email.trim() : '';
-  const phoneNumber = typeof input.phone === 'string' ? input.phone.trim().replace(/[\s()-]/g, '') : '';
+  const phone = typeof input.phone === 'string' ? input.phone.trim().replace(/[\s().-]/g, '') : '';
+  const phoneNumber = phoneOnly && /^\d{10}$/.test(phone) ? `+1${phone}`
+    : phoneOnly && /^1\d{10}$/.test(phone) ? `+${phone}` : phone;
+  if (phoneOnly) {
+    if (!name || name.length > 120 || !/^\+[1-9]\d{6,14}$/.test(phoneNumber)) {
+      throw fail(400, 'Give Mia your name and a valid phone number. Include the country code for numbers outside the US and Canada.');
+    }
+    return { name, phoneNumber, timeZone: miaTimeZone };
+  }
   if (!name || name.length > 120 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     || (phoneNumber && !/^\+[1-9]\d{6,14}$/.test(phoneNumber))) {
     throw fail(400, 'Enter your name, a valid email address, and an international phone number if needed.');
@@ -85,7 +101,7 @@ export async function bookLiveMia(event, start, attendee, source = 'irie-transpo
   const data = await calRequest('bookings', bookingVersion, {
     body: { ...event.selector, start, attendee, metadata: { source } },
   });
-  if (!data?.uid || !Number.isFinite(Date.parse(data.start))) {
+  if (!data?.uid || Date.parse(data.start) !== Date.parse(start) || !['accepted', 'confirmed', 'pending'].includes(data.status)) {
     throw fail(502, 'Cal.com did not return a booking confirmation.');
   }
   return {

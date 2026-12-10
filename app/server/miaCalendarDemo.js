@@ -9,6 +9,7 @@ const name = 'Juniper Studio';
 const description = 'An independent design studio for brand identity and websites.';
 const services = ['Brand identity', 'Website design', 'Project planning'];
 const flowsInProgress = new Set();
+const voiceRevision = 1;
 
 function createDemo(userId) {
   const business = { name, city: '', phone: '', address: '', hours: '', description, services };
@@ -42,13 +43,42 @@ function demoEngine(projectId) {
       'You help callers schedule a 15-minute project intro on the studio calendar. Keep replies brief and conversational.',
       'The calendar mode is {{irie_calendar_mode}}. Live mode uses real Cal.com availability. In test mode, explain that times and confirmations use a sample calendar.',
       'Use Eastern Time. Today is {{irie_today}}. For an appointment request, call check_appointment_times. Pass an Eastern date as YYYY-MM-DD if they name a day, or omit it for the next openings. Offer up to three returned times.',
-      'When the caller picks a time, call select_appointment_time with the exact start returned by the tool. In live mode, read back the selected time and tell them to enter their name and email and tap Confirm appointment on the page. Do not ask them to speak their contact details.',
-      'If they say they submitted the form, call check_booking_status. Say confirmed only if the tool returns confirmed true. If host approval is pending, say the request was sent. If a time becomes unavailable, offer to check again.',
+      'When the caller picks a time, call select_appointment_time with the exact start returned by the tool. In live mode, ask for their name and callback number. Collect those aloud and do not ask for email or send them to a form.',
+      'Read back the chosen appointment time and the last four digits of the callback number. Ask the caller whether they want you to book it. After they explicitly say yes, call confirm_appointment_by_phone with the same start, their name, the spoken digits as a string, and caller_confirmed true.',
+      'Say the appointment is booked only if the booking tool returns confirmed true. If pending, tell them the request was sent for approval. If the phone number is invalid, ask for it again. If the time was taken, check for another. If confirmation is unknown, tell them you could not verify the booking and do not try again in the same call. For a test appointment, confirm only that the sample booking succeeded.',
       'End the call if they say goodbye or ask to hang up.',
     ].join('\n'),
     begin_message: 'Hi, this is Mia with Juniper Studio. I can check times for a 15-minute project intro. What day works for you?',
-    general_tools: miaResponseEngine.general_tools.map((tool) =>
-      tool.type === 'custom' ? { ...tool, url: tool.url.replace(MIA_API, base) } : tool),
+    general_tools: [
+      ...miaResponseEngine.general_tools.map((tool) => {
+        if (tool.type !== 'custom') return tool;
+        const url = tool.url.replace(MIA_API, base);
+        const descriptions = {
+          select_appointment_time: 'Select an agreed time. In live mode, gather their name and phone number and ask for verbal confirmation next.',
+          check_booking_status: 'Check whether Cal.com accepted the appointment or whether the request still needs approval.',
+        };
+        return { ...tool, url, description: descriptions[tool.name] || tool.description };
+      }),
+      {
+        type: 'custom',
+        name: 'confirm_appointment_by_phone',
+        description: 'Make a real appointment after the caller has explicitly confirmed the selected time and provided a name and callback number.',
+        url: `${MIA_ORIGIN}${base}/tools/confirm`,
+        method: 'POST',
+        timeout_ms: 14000,
+        headers: { Authorization: 'Bearer {{irie_test_tool_token}}' },
+        parameters: {
+          type: 'object',
+          properties: {
+            start: { type: 'string', description: 'Exact ISO timestamp from the selected appointment.' },
+            name: { type: 'string', description: 'The name the caller provided.' },
+            phone: { type: 'string', description: 'The caller’s callback number. Include a country code if given.' },
+            caller_confirmed: { type: 'boolean', description: 'True only when the caller explicitly said to book the selected time.' },
+          },
+          required: ['start', 'name', 'phone', 'caller_confirmed'],
+        },
+      },
+    ],
   };
 }
 
@@ -75,10 +105,16 @@ export function addMiaCalendarDemoRoute(app, auth) {
 
       const project = projectsFor(ownerId).find((p) => p.miaPreview?.demo === 'juniper') || createDemo(ownerId);
       const settings = project.miaPreview;
-      if (!settings.llmId) {
-        const engine = await retellCall('/create-retell-llm', { method: 'POST', apiKey, timeout: 10_000, body: demoEngine(project.id) });
-        if (!engine?.llm_id) throw new Error('Missing response engine.');
+      if (settings.voiceRevision !== voiceRevision) {
+        const path = settings.llmId ? '/update-retell-llm/' + encodeURIComponent(settings.llmId) : '/create-retell-llm';
+        const engine = await retellCall(path, {
+          method: settings.llmId ? 'PATCH' : 'POST', apiKey, timeout: 10_000, body: demoEngine(project.id),
+        });
+        if (!engine?.llm_id || !engine.general_tools?.some((tool) => tool.name === 'confirm_appointment_by_phone')) {
+          throw new Error('Missing voice booking tool.');
+        }
         settings.llmId = engine.llm_id;
+        settings.voiceRevision = voiceRevision;
         persist();
       }
       if (!settings.agentId) {
@@ -92,6 +128,7 @@ export function addMiaCalendarDemoRoute(app, auth) {
       }
       if (!projectById(project.id)) return res.sendStatus(404);
       settings.calendarUrl = event.url;
+      settings.voiceBooking = true;
       persist();
       res.set('Cache-Control', 'private, no-store').json({ projectId: project.id, previewUrl: `${MIA_ORIGIN}/draft/${project.id}` });
     } catch (error) {
