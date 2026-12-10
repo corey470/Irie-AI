@@ -54,6 +54,7 @@ function publicHttps(value) {
 
 const styles = `
 html{scrollbar-width:thin}
+html,body{overflow-x:clip}
 #wrapper>.intro:not(:first-child){margin-top:0}
 #wrapper>section.intro>header h1{overflow-wrap:anywhere;max-width:10ch}
 #wrapper>section.intro>header .brand{font:800 .82rem/1.5 'Raleway',sans-serif;letter-spacing:.18em;text-transform:uppercase;margin:0 0 2rem}
@@ -94,9 +95,14 @@ html{scrollbar-width:thin}
 @media(prefers-reduced-motion:no-preference){
  body[data-motion='2'] .road-photo img,body[data-motion='3'] .road-photo img{transition:opacity 370ms ease-out}
  @supports(animation-timeline:view()){
-  body[data-motion='3'] .road-spread img{animation:open-road-lens linear both;animation-timeline:view();animation-range:entry 0% cover 72%}
+  body[data-motion='2'] #wrapper>section:not(.intro)>.content,body[data-motion='3'] #wrapper>section:not(.intro)>.content{animation:open-road-enter linear both;animation-timeline:view();animation-range:entry 0% entry 72%}
+  body[data-motion='3'] .intro{view-timeline-name:--road-intro}
+  body[data-motion='3'] .road-photo img{animation:open-road-lens linear both;animation-timeline:--road-intro;animation-range:entry 0% exit 100%}
+  body[data-motion='3'] .road-spread{view-timeline-name:--road-spread}
+  body[data-motion='3'] .road-spread img{animation:open-road-lens linear both;animation-timeline:--road-spread;animation-range:entry 0% cover 72%}
  }
 }
+@keyframes open-road-enter{from{opacity:.58;transform:translateY(1.6rem)}to{opacity:1;transform:none}}
 @keyframes open-road-lens{from{transform:scale(1.13)}to{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 `;
