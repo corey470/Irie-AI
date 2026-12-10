@@ -1,4 +1,4 @@
-import { renderSignalBloom, SIGNAL_BLOOM_VERSION } from './authored/signalBloom.js';
+import { authoredTemplateFor } from './authored/index.js';
 // Renders a generated site into one self-contained HTML file.
 //
 // The site is described as data (see shared/generate.js), so the same site
@@ -222,7 +222,8 @@ function renderSection(s) {
 
 export function exportSiteHtml(site, { assetUrl } = {}) {
   if (!site) return null;
-  if (site.design?.sourceTemplate === SIGNAL_BLOOM_VERSION) return renderSignalBloom(site, { assetUrl });
+  const authored = authoredTemplateFor(site.design);
+  if (authored) return authored.render(site, { assetUrl });
   if (site.design) {
     const markup = renderToStaticMarkup(createElement(DesignedPage, { site, includeStyles: false }));
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title || '')}</title><meta name="description" content="${esc(site.meta?.description || '')}"><style>body{margin:0}${DESIGNED_PAGE_CSS}</style></head><body>${markup}</body></html>`;

@@ -13,7 +13,7 @@ import { advance, greeting } from './chat.js';
 import { agentContext } from './agent-context.js';
 import { buildAgent, buildSite, detectIndustry, slugify } from '../shared/generate.js';
 import { exportSiteHtml } from '../shared/exportSite.js';
-import { SIGNAL_BLOOM_ASSET_DIR, SIGNAL_BLOOM_VERSION } from '../shared/authored/signalBloom.js';
+import { authoredTemplateFor, AUTHORED_ASSET_DIRS } from '../shared/authored/index.js';
 import { designWebsite } from './websiteDesign.js';
 import { businessWebsiteUrl } from './publicSite.js';
 import { ANIMATION_LEVELS, TEMPLATES } from '../shared/templates.js';
@@ -707,10 +707,11 @@ app.get('/api/projects/:id/export', auth, (req, res) => {
     }
     site = { ...site, design: { ...site.design, business } };
   }
-  const assetUrl = site.design?.sourceTemplate === SIGNAL_BLOOM_VERSION
+  const authored = authoredTemplateFor(site.design);
+  const assetUrl = authored
     ? (file) => {
-      const bytes = fs.readFileSync(path.join(dist, SIGNAL_BLOOM_ASSET_DIR, file));
-      const mime = file.endsWith('.woff2') ? 'font/woff2' : 'image/webp';
+      const bytes = fs.readFileSync(path.join(dist, authored.assetDir, file));
+      const mime = { '.woff2': 'font/woff2', '.webp': 'image/webp', '.css': 'text/css' }[path.extname(file)];
       return `data:${mime};base64,${bytes.toString('base64')}`;
     }
     : undefined;
@@ -1749,7 +1750,7 @@ const dist = path.join(process.cwd(), 'dist');
 app.use(express.static(dist, {
   index: false,
   setHeaders(res, file) {
-    if (file.startsWith(path.join(dist, SIGNAL_BLOOM_ASSET_DIR)) && file.endsWith('.woff2')) {
+    if (file.endsWith('.woff2') && AUTHORED_ASSET_DIRS.some((dir) => file.startsWith(path.join(dist, dir)))) {
       res.setHeader('Access-Control-Allow-Origin', '*');
     }
   },

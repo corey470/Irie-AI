@@ -1,7 +1,15 @@
-import { SIGNAL_BLOOM_VERSION, signalBloomExample } from './authored/signalBloom.js';
+import { authoredTemplateFor } from './authored/index.js';
+import { OPEN_ROAD_VERSION } from './authored/openRoad.js';
+import { SIGNAL_BLOOM_VERSION } from './authored/signalBloom.js';
 
 export const SITE_STARTS = [
   { id: 'original', label: 'Design from scratch', detail: 'Astra chooses the composition for this business.' },
+  {
+    id: 'open-road', label: 'Open Road',
+    detail: 'Travel editorial with a split page, three landscapes, and room for an itinerary.',
+    hasSampleDraft: true, needsPhoto: true,
+    design: { sourceTemplate: OPEN_ROAD_VERSION },
+  },
   {
     id: 'signal-bloom', label: 'Signal Bloom',
     detail: 'An Irie Sites release page with condensed type, brass accents, and a staged reveal.',
@@ -39,7 +47,8 @@ export function starterExample(id) {
   const starter = siteStarter(id);
   if (!starter) return null;
 
-  if (starter.design.sourceTemplate === SIGNAL_BLOOM_VERSION) return signalBloomExample();
+  const authored = authoredTemplateFor(starter.design);
+  if (authored) return authored.example();
 
   if (starter.id === 'launch') {
     const name = 'Farline Orbital';

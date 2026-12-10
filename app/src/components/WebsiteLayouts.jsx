@@ -8,7 +8,7 @@ export default function WebsiteLayouts() {
   const { user } = useSession();
   return (
     <div className="irie-layout-grid">
-      {SITE_STARTERS.map((starter) => {
+      {SITE_STARTERS.filter(({ hasSampleDraft }) => hasSampleDraft).map((starter) => {
         const preview = `/starter/${starter.id}?gallery=1`;
         return (
           <article className="irie-layout-card" key={starter.id}>
