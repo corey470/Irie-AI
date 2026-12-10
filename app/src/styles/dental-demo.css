@@ -181,6 +181,7 @@
   box-shadow: 0 15px 44px rgb(35 40 27 / 27%);
   scrollbar-color: #9eaa9e #fffcf6;
 }
+.dental-panel[hidden] { display: none; }
 .dental-panel header { display: flex; align-items: center; gap: 0.65rem; padding: 0.85rem 1rem; border-bottom: 1px solid var(--dental-line); }
 .dental-panel header h2 { font-size: 0.9rem; font-weight: 650; }
 .dental-panel header p { margin-top: 0.2rem; color: var(--dental-muted); font-size: 0.75rem; }

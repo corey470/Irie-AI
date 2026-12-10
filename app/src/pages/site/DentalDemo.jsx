@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link } from '../../lib/router.jsx';
-import { speak, speechAvailable, stopSpeaking } from '../../lib/speech.js';
+import MiaAppointmentDemo, { Waveform } from '../../components/MiaAppointmentDemo.jsx';
 import DentalHeroFilm from './DentalHeroFilm.jsx';
 import '../../styles/dental-demo.css';
 
@@ -10,50 +10,19 @@ const SERVICES = [
   ['Whitening consultation', 'Talk through your options and find out what an appointment involves.'],
 ];
 
-const TIMES = ['Monday at 9:00 a.m.', 'Monday at 10:30 a.m.'];
-const GREETING = 'Hi, I’m Mia. What can I help you with today?';
-const ANSWER = 'We offer whitening consultations. Here are two sample openings for Monday.';
-
-function Waveform() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-      <path d="M4 10v4m4-7v10m4-13v16m4-13v10m4-7v4" />
-    </svg>
-  );
-}
-
 export default function DentalDemo({ entry }) {
   const { name, city, hoursText } = entry.business;
   const buildUrl = `/signup?kind=both&template=${entry.templateId}`;
   const panelId = useId();
-  const panelTitle = useId();
   const launcher = useRef(null);
-  const heading = useRef(null);
-  const conversation = useRef(null);
-  const nextAction = useRef(null);
   const services = useRef(null);
   const [open, setOpen] = useState(false);
-  const [asked, setAsked] = useState(false);
-  const [time, setTime] = useState('');
-  const [confirmed, setConfirmed] = useState(false);
-  const [voice, setVoice] = useState(false);
-  const [voiceError, setVoiceError] = useState(false);
-  const confirmation = `Your sample whitening consultation is set for ${time}`;
-  const latestReply = confirmed ? confirmation : asked ? ANSWER : GREETING;
+  const [started, setStarted] = useState(false);
 
-  useEffect(() => {
-    if (open) heading.current?.focus({ preventScroll: true });
-  }, [open]);
-
-  useEffect(() => {
-    if (open && conversation.current) conversation.current.scrollTop = conversation.current.scrollHeight;
-  }, [open, asked, time, confirmed]);
-
-  useEffect(() => {
-    nextAction.current?.focus({ preventScroll: true });
-  }, [asked, confirmed]);
-
-  useEffect(() => () => stopSpeaking(), []);
+  function openTalk() {
+    setStarted(true);
+    setOpen(true);
+  }
 
   useEffect(() => {
     const prefersStill = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -69,23 +38,9 @@ export default function DentalDemo({ entry }) {
     return () => observer.disconnect();
   }, []);
 
-  function readReply(reply) {
-    setVoiceError(false);
-    speak(reply, { voiceId: 'brynne', onError: () => setVoiceError(true) });
-  }
-
   function closeTalk() {
-    stopSpeaking();
-    setVoice(false);
     setOpen(false);
     launcher.current?.focus();
-  }
-
-  function restart() {
-    setAsked(false);
-    setTime('');
-    setConfirmed(false);
-    if (voice) readReply(GREETING);
   }
 
   return (
@@ -102,7 +57,7 @@ export default function DentalDemo({ entry }) {
           <a href="#services">Services</a>
           <a href="#hours">Hours</a>
         </nav>
-        <button type="button" className="dental-button dental-nav-action" onClick={() => setOpen(true)}>Book a demo visit</button>
+        <button type="button" className="dental-button dental-nav-action" onClick={openTalk}>Book a demo visit</button>
       </header>
 
       <main id="clinic">
@@ -111,7 +66,7 @@ export default function DentalDemo({ entry }) {
             <h1 id="dental-title">Gentle dentistry.<br />Room to breathe.</h1>
             <div className="dental-intro-copy">
               <p>Checkups, cleanings and whitening in {city}. Start with a question, or choose a time that works for you.</p>
-              <button type="button" className="dental-button" onClick={() => setOpen(true)}>Try a demo appointment <span aria-hidden="true">↗</span></button>
+              <button type="button" className="dental-button" onClick={openTalk}>Try a demo appointment <span aria-hidden="true">↗</span></button>
             </div>
           </div>
           <DentalHeroFilm suspended={open} />
@@ -146,56 +101,8 @@ export default function DentalDemo({ entry }) {
       <div className="dental-talk" onKeyDown={(event) => {
         if (open && event.key === 'Escape') closeTalk();
       }}>
-        {open ? (
-          <section id={panelId} className="dental-panel" aria-labelledby={panelTitle}>
-            <header>
-              <span className="dental-talk-icon"><Waveform /></span>
-              <div>
-                <h2 id={panelTitle} ref={heading} tabIndex={-1}>Mia, the receptionist</h2>
-                <p>Guided demo · Sample appointments</p>
-              </div>
-              <button className="dental-close" type="button" aria-label="Close conversation" onClick={closeTalk}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
-              </button>
-            </header>
-            <div className="dental-conversation" ref={conversation} role="log" aria-label="Demo transcript">
-              <p><span className="sr-only">Mia: </span>{GREETING}</p>
-              {asked && <><p className="dental-visitor"><span className="sr-only">You: </span>Do you offer whitening consultations?</p><p><span className="sr-only">Mia: </span>{ANSWER}</p></>}
-              {confirmed && <p className="dental-confirmation"><span className="sr-only">Mia: </span>{latestReply} This time is for the demo only.</p>}
-            </div>
-            <div className="dental-options">
-              {confirmed ? (
-                <button className="dental-option" ref={nextAction} type="button" onClick={restart}>Start over</button>
-              ) : !asked ? (
-                <button className="dental-option" ref={nextAction} type="button" onClick={() => {
-                  setAsked(true);
-                  if (voice) readReply(ANSWER);
-                }}>Ask about whitening</button>
-              ) : (
-                <>
-                  <div className="dental-times" aria-label="Sample openings" role="group">
-                    {TIMES.map((slot, index) => (
-                      <button className="dental-option" ref={index === 0 ? nextAction : undefined} key={slot} type="button" aria-pressed={time === slot} onClick={() => setTime(slot)}>{slot}</button>
-                    ))}
-                  </div>
-                  <button className="dental-button" type="button" disabled={!time} onClick={() => {
-                    setConfirmed(true);
-                    if (voice) readReply(confirmation);
-                  }}>Confirm sample appointment</button>
-                </>
-              )}
-              {speechAvailable() && (
-                <button className="dental-audio" type="button" aria-pressed={voice} onClick={() => {
-                  setVoice(!voice);
-                  if (voice) stopSpeaking();
-                  else readReply(latestReply);
-                }}><Waveform /> {voice ? 'Mute Mia' : 'Hear Mia'}</button>
-              )}
-              {voiceError && <p className="dental-audio-error" role="status">Audio is unavailable. You can read the conversation above.</p>}
-            </div>
-          </section>
-        ) : null}
-        <button className="dental-launcher" ref={launcher} type="button" aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => open ? closeTalk() : setOpen(true)}>
+        {started ? <MiaAppointmentDemo panelId={panelId} onClose={closeTalk} hidden={!open} /> : null}
+        <button className="dental-launcher" ref={launcher} type="button" aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => open ? closeTalk() : openTalk()}>
           <span className="dental-talk-icon"><Waveform /></span> Talk to Mia
         </button>
       </div>

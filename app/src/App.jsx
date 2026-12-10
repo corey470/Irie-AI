@@ -51,7 +51,7 @@ function Marketing({ children }) {
 function Routes({ path }) {
   switch (path) {
     case '/':
-      return <Marketing><Home /></Marketing>;
+      return <Home />;
     case '/templates':
       return <Marketing><Templates /></Marketing>;
     case '/about':
