@@ -81,9 +81,9 @@ export function miaAttendee(input = {}) {
   return { name, email, ...(phoneNumber ? { phoneNumber } : {}), timeZone: miaTimeZone };
 }
 
-export async function bookLiveMia(event, start, attendee) {
+export async function bookLiveMia(event, start, attendee, source = 'irie-transportation-mia') {
   const data = await calRequest('bookings', bookingVersion, {
-    body: { ...event.selector, start, attendee, metadata: { source: 'irie-transportation-mia' } },
+    body: { ...event.selector, start, attendee, metadata: { source } },
   });
   if (!data?.uid || !Number.isFinite(Date.parse(data.start))) {
     throw fail(502, 'Cal.com did not return a booking confirmation.');

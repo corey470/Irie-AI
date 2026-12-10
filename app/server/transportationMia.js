@@ -4,6 +4,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { bookAppointment, checkAvailability } from './calendar.js';
 import { bookLiveMia, calEventLink, liveMiaSlots, miaAttendee, miaTimeZone, miaToday } from './miaCal.js';
 import { getRetellSettings, retellCall } from './retell.js';
+import { persist, projectById } from './store.js';
 
 export const miaConfigPath = path.resolve('data', 'transportation-mia.json');
 export const MIA_API = '/api/transportation-mia';
@@ -16,11 +17,9 @@ const slotFormat = new Intl.DateTimeFormat('en-US', {
   timeZone, weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
 });
 const callDuration = 180_000;
-const sessions = new Map();
-let attempts = [];
-let starting = false;
+const projectApi = '/api/projects/:projectId/mia';
 
-function config() {
+export function transportationMiaConfig() {
   try { return JSON.parse(fs.readFileSync(miaConfigPath, 'utf8')); }
   catch (error) {
     if (error.code === 'ENOENT') return null;
@@ -113,29 +112,72 @@ function tokenMatches(authorization, token) {
 }
 
 export function addTransportationMiaRoutes(app, auth) {
+  addMiaRoutes(app, auth, {
+    base: MIA_API,
+    config: transportationMiaConfig,
+    save: (_req, value) => saveConfig(value),
+    unavailable: 'This preview is available to the Irie Transportation account.',
+    website: true,
+  });
+  addMiaRoutes(app, auth, {
+    base: projectApi,
+    config: (req) => projectMia(req.params.projectId),
+    save: (req, value) => {
+      const project = projectById(req.params.projectId);
+      if (project?.userId !== req.user.id) return false;
+      project.miaPreview = { ...project.miaPreview, calendarUrl: value.calendarUrl };
+      persist();
+      return true;
+    },
+    unavailable: 'Mia is unavailable for this talking website.',
+  });
+}
+
+function projectMia(projectId) {
+  const project = projectById(projectId);
+  if (project?.kind !== 'both' || !project.site || !project.miaPreview) return null;
+  return { ...project.miaPreview, ownerId: project.userId };
+}
+
+function addMiaRoutes(app, auth, { base, config, save, unavailable, website = false }) {
+  const sessions = new Map();
+  const limits = new Map();
+  const scopeFor = (req) => req.params.projectId || MIA_API;
+  function sessionFor(req, id) {
+    const session = sessions.get(id);
+    return session?.scope === scopeFor(req) && session.expires > Date.now() ? session : null;
+  }
+
+  function saveCalendar(req, res, calendarUrl) {
+    const settings = config(req);
+    if (!settings || settings.ownerId !== req.user.id || save(req, { ...settings, calendarUrl }) === false) {
+      return res.status(404).json({ error: unavailable });
+    }
+    return res.json({ calendarUrl });
+  }
+
   const owned = (req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
-    const settings = config();
+    const settings = config(req);
     if (!settings?.agentId || req.user.id !== settings.ownerId) {
-      return res.status(404).json({ error: 'This preview is available to the Irie Transportation account.' });
+      return res.status(404).json({ error: unavailable });
     }
     req.mia = settings;
     next();
   };
 
-  app.get(MIA_API, auth, owned, (req, res) => {
+  app.get(base, auth, owned, (req, res) => {
     const bookRides = req.mia.bookingProvider === 'book-rides';
     res.json({ ready: true, calendarUrl: bookRides ? null : req.mia.calendarUrl || null,
       rideBookingUrl: bookRides ? rideBookingUrl : null });
   });
 
-  app.put(`${MIA_API}/calendar`, auth, owned, async (req, res) => {
+  app.put(`${base}/calendar`, auth, owned, async (req, res) => {
     if (req.mia.bookingProvider === 'book-rides') return res.status(409).json({ error: 'Irie Transportation uses Book Rides for real reservations.' });
     try {
       const event = calEventLink(req.body?.url);
       await liveMiaSlots(event, ...liveRange(14));
-      saveConfig({ ...config(), calendarUrl: event.url });
-      res.json({ calendarUrl: event.url });
+      saveCalendar(req, res, event.url);
     } catch (error) {
       res.status(error.status === 400 || error.status === 404 ? 400 : 502).json({
         error: error.status === 400 || error.status === 404 ? 'Use the public link to a specific Cal.com appointment type.'
@@ -144,12 +186,12 @@ export function addTransportationMiaRoutes(app, auth) {
     }
   });
 
-  app.delete(`${MIA_API}/calendar`, auth, owned, (req, res) => {
-    saveConfig({ ...req.mia, calendarUrl: null });
-    res.json({ calendarUrl: null });
+  app.delete(`${base}/calendar`, auth, owned, (req, res) => {
+    if (req.mia.bookingProvider === 'book-rides') return res.status(409).json({ error: 'Irie Transportation uses Book Rides for real reservations.' });
+    saveCalendar(req, res, null);
   });
 
-  app.get(`${MIA_API}/website`, auth, owned, (req, res) => {
+  if (website) app.get(`${base}/website`, auth, owned, (req, res) => {
     const file = path.resolve('dist', 'irie-transportation-preview.html');
     const html = fs.readFileSync(file, 'utf8');
     const bookLinks = /href="https:\/\/(?:www\.)?irietransportation\.com\/book\.html"/g;
@@ -169,7 +211,7 @@ export function addTransportationMiaRoutes(app, auth) {
     res.type('html').send(preview.replace('</body>', bridge + '</body>'));
   });
 
-  app.post(`${MIA_API}/call`, auth, owned, async (req, res) => {
+  app.post(`${base}/call`, auth, owned, async (req, res) => {
     if (!req.is('application/json')) return res.status(415).json({ error: 'Send a JSON request.' });
     const apiKey = getRetellSettings(req.user.id)?.apiKey;
     if (!apiKey) return res.status(409).json({ error: 'Reconnect Retell in Irie AI settings.' });
@@ -177,10 +219,17 @@ export function addTransportationMiaRoutes(app, auth) {
     for (const [id, session] of sessions) {
       if (session.expires <= now) sessions.delete(id);
     }
-    attempts = attempts.filter((time) => time > now - 30 * 60_000);
-    if (starting || attempts.length >= 8) return res.status(429).json({ error: 'Please wait before starting another test call.' });
-    starting = true;
-    attempts.push(now);
+    const cutoff = now - 30 * 60_000;
+    for (const [scope, limit] of limits) {
+      limit.attempts = limit.attempts.filter((time) => time > cutoff);
+      if (!limit.starting && !limit.attempts.length) limits.delete(scope);
+    }
+    const scope = scopeFor(req);
+    const limit = limits.get(scope) || { starting: false, attempts: [] };
+    if (limit.starting || limit.attempts.length >= 8) return res.status(429).json({ error: 'Please wait before starting another test call.' });
+    limit.starting = true;
+    limit.attempts.push(now);
+    limits.set(scope, limit);
     const requestedLive = req.body?.live === true;
     const calendarUrl = requestedLive && req.mia.bookingProvider !== 'book-rides' ? req.mia.calendarUrl : null;
     const token = randomBytes(32).toString('base64url');
@@ -194,25 +243,24 @@ export function addTransportationMiaRoutes(app, auth) {
           } },
       });
       if (!result?.access_token || !result.call_id || result.transport !== 'gateway') throw new Error('Invalid web call response.');
-      sessions.set(result.call_id, { token, calendarUrl, expires: Date.now() + 15 * 60_000, offered: new Set(), toolCount: 0 });
+      sessions.set(result.call_id, { scope, token, calendarUrl, expires: Date.now() + 15 * 60_000, offered: new Set(), toolCount: 0 });
       res.json({ accessToken: result.access_token, callId: result.call_id, transport: result.transport, iceServers: result.ice_servers });
     } catch (error) {
       res.status(502).json({ error: error.status === 401 || error.status === 403
         ? 'Retell did not authorize this test call. Check the API key in settings.'
         : 'Retell could not start this test call. Please try again.' });
-    } finally { starting = false; }
+    } finally { limit.starting = false; }
   });
 
-  app.get(`${MIA_API}/booking/:callId`, auth, owned, (req, res) => {
-    const session = sessions.get(req.params.callId);
-    const active = session?.expires > Date.now() ? session : null;
-    res.json({ booking: active?.booking || null, proposed: active?.proposed || null });
+  app.get(`${base}/booking/:callId`, auth, owned, (req, res) => {
+    const session = sessionFor(req, req.params.callId);
+    res.json({ booking: session?.booking || null, proposed: session?.proposed || null });
   });
 
-  app.post(`${MIA_API}/booking/:callId`, auth, owned, async (req, res) => {
+  app.post(`${base}/booking/:callId`, auth, owned, async (req, res) => {
     if (!req.is('application/json')) return res.sendStatus(415);
-    const session = sessions.get(req.params.callId);
-    if (!session?.calendarUrl || session.expires <= Date.now() || (req.mia.bookingProvider === 'book-rides' || session.calendarUrl !== req.mia.calendarUrl)) {
+    const session = sessionFor(req, req.params.callId);
+    if (!session?.calendarUrl || (req.mia.bookingProvider === 'book-rides' || session.calendarUrl !== req.mia.calendarUrl)) {
       return res.status(409).json({ error: 'The Cal.com connection changed or this appointment expired. Start a new call.' });
     }
     if (session.booking) return res.json({ booking: session.booking });
@@ -227,7 +275,8 @@ export function addTransportationMiaRoutes(app, auth) {
     catch (error) { return res.status(400).json({ error: error.message }); }
     session.bookingPending = true;
     try {
-      const result = await bookLiveMia(calEventLink(session.calendarUrl), start, attendee);
+      const source = req.params.projectId ? 'irie-ai-mia' : undefined;
+      const result = await bookLiveMia(calEventLink(session.calendarUrl), start, attendee, source);
       session.booking = { ...result, display: slotFormat.format(new Date(result.start)) };
       session.proposed = null;
       res.json({ booking: session.booking });
@@ -242,11 +291,11 @@ export function addTransportationMiaRoutes(app, auth) {
     } finally { session.bookingPending = false; }
   });
 
-  app.post(`${MIA_API}/tools/:action`, async (req, res) => {
-    const settings = config();
+  app.post(`${base}/tools/:action`, async (req, res) => {
+    const settings = config(req);
     const call = req.body?.call;
-    const session = sessions.get(call?.call_id);
-    if (!settings?.agentId || !namespacePattern.test(settings.sandboxNamespace) || !session || session.expires <= Date.now()
+    const session = sessionFor(req, call?.call_id);
+    if (!settings?.agentId || !namespacePattern.test(settings.sandboxNamespace) || !session
       || call.agent_id !== settings.agentId || !tokenMatches(req.get('authorization'), session.token)) {
       return res.sendStatus(401);
     }

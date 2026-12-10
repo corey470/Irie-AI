@@ -16,6 +16,7 @@ import { exportSiteHtml } from '../shared/exportSite.js';
 import { authoredTemplateFor, AUTHORED_ASSET_DIRS } from '../shared/authored/index.js';
 import { designWebsite } from './websiteDesign.js';
 import { addFalRoutes } from './falRoutes.js';
+import { addMiaCalendarDemoRoute } from './miaCalendarDemo.js';
 import { addTransportationMiaRoutes } from './transportationMia.js';
 import { FAL_ASSETS, FAL_ASSET_FILE } from './fal.js';
 import { businessWebsiteUrl } from './publicSite.js';
@@ -136,6 +137,7 @@ const ok = (res, data) => res.json(data);
 
 addFalRoutes(app, auth, projectPublic);
 addTransportationMiaRoutes(app, auth);
+addMiaCalendarDemoRoute(app, auth);
 
 app.post('/api/auth/signup', (req, res) => {
   const { email, password, name } = req.body || {};
@@ -273,7 +275,7 @@ app.get('/api/projects/:id/draft', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id || !p.site) return res.status(404).json({ error: 'Website draft not found.' });
   res.setHeader('Cache-Control', 'private, no-store');
-  ok(res, { site: p.site, agent: p.kind === 'both' && p.agent ? {
+  ok(res, { site: p.site, miaPreview: Boolean(p.miaPreview?.agentId), agent: p.kind === 'both' && p.agent ? {
     name: p.agent.name, persona: p.agent.persona,
   } : null });
 });
@@ -1760,6 +1762,7 @@ function projectPublic(p) {
     websiteFacts: p.websiteFacts || null,
     websiteResearchJob: p.websiteResearchJob || null,
     studio: p.studio || null,
+    miaPreview: Boolean(p.miaPreview?.agentId),
     websiteBuilding: websiteBuilds.has(p.id),
     animation: p.animation || 2,
   };

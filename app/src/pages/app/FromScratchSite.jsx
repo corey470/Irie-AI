@@ -514,15 +514,24 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
               ) : null}
               {!reading && !building && phase === 'booking' ? (
                 <>
-                  <form className="irie-stack" onSubmit={saveBooking}>
-                    <label className="studio-field">Booking page
-                      <input type="url" value={setup.booking} onChange={(event) => update('booking', event.target.value)}
-                        placeholder="https://cal.com/your-business/consultation" maxLength={600} disabled={locked} />
-                    </label>
-                    <p>Use a public Cal.com event link or your business’s existing scheduling page.</p>
-                    <button className="studio-primary" type="submit" disabled={locked}>Save booking setup</button>
-                  </form>
-                  <AppointmentTest path={`${projectPath}/appointment-test`} />
+                  {project.miaPreview ? (
+                    <>
+                      <p>Manage the Cal.com event or try a voice booking in your draft preview.</p>
+                      <a className="studio-primary" href={`/draft/${project.id}`} target="_blank" rel="noreferrer">Open Mia preview ↗</a>
+                    </>
+                  ) : (
+                    <>
+                      <form className="irie-stack" onSubmit={saveBooking}>
+                        <label className="studio-field">Booking page
+                          <input type="url" value={setup.booking} onChange={(event) => update('booking', event.target.value)}
+                            placeholder="https://cal.com/your-business/consultation" maxLength={600} disabled={locked} />
+                        </label>
+                        <p>Use a public Cal.com event link or your business’s existing scheduling page.</p>
+                        <button className="studio-primary" type="submit" disabled={locked}>Save booking setup</button>
+                      </form>
+                      <AppointmentTest path={`${projectPath}/appointment-test`} />
+                    </>
+                  )}
                   <Link className="irie-quiet irie-connection-link" to="/projects/keys#calendar">Calendar connections ↗</Link>
                 </>
               ) : null}
