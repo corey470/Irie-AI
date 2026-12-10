@@ -17,7 +17,7 @@ export default function WebsiteLayouts() {
             </Link>
             <div className="irie-layout-copy">
               <h3>{starter.label}</h3>
-              <p>{starter.detail}{starter.needsPhoto ? ' Requires a business photo.' : ''}</p>
+              <p>{starter.detail}{starter.needsPhoto ? ' Add a business photo when you customize it.' : ''}</p>
               <div className="irie-actions">
                 <Link to={preview} className="studio-secondary" aria-label={`Open ${starter.label} preview`}>Preview</Link>
                 <Link to={projectEntry(user, { start: starter.id })} className="studio-primary">Use {starter.label}</Link>

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from '../../lib/router.jsx';
 import { api, post } from '../../lib/api.js';
 import WebsiteModelConnection from '../../components/WebsiteModelConnection.jsx';
+import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
 import { SITE_MOTION, SITE_STARTS, SITE_STARTERS, normaliseStudio, siteStarter } from '../../../shared/websiteStudio.js';
 import '../../styles/website-builder.css';
 
@@ -41,7 +42,7 @@ function businessFields(facts) {
 function draftStage(project, facts, job, manual) {
   if (job?.state === 'running') return 'source';
   if (project.websiteBuilding) return 'build';
-  if (project.site?.design) return 'done';
+  if (project.site?.design && !project.site.example) return 'done';
   if (facts?.reviewedForWebsite) {
     const starter = siteStarter(project.studio?.start);
     return starter && (!starter.needsPhoto || (facts.photo && facts.photoApproved)) ? 'motion' : 'start';
@@ -50,20 +51,9 @@ function draftStage(project, facts, job, manual) {
 }
 
 function Canvas({ project, mobile, setMobile, version, setVersion, starter, reading, building, onShowChat }) {
-  const [width, setWidth] = useState(0);
   const [reload, setReload] = useState(0);
-  const frame = useRef(null);
   const site = project.site;
   const isDraft = Boolean(site && version === 'draft');
-  useEffect(() => {
-    const node = frame.current;
-    const observer = new ResizeObserver(() => setWidth(node.clientWidth));
-    setWidth(node.clientWidth);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  const viewport = mobile ? Math.min(width || 390, 390) : 1280;
-  const scale = mobile ? 1 : Math.min(1, (width || 1280) / viewport);
   const revision = encodeURIComponent(site?.generation?.createdAt || project.updatedAt);
   const preview = isDraft ? `/draft/${project.id}?v=${revision}` : `/starter/${starter}?v=1`;
   return (
@@ -73,7 +63,7 @@ function Canvas({ project, mobile, setMobile, version, setVersion, starter, read
           <button className="irie-compact-only irie-quiet" type="button" onClick={onShowChat}>Builder</button>
           {site ? (
             <select aria-label="Preview version" value={version} onChange={(event) => setVersion(event.target.value)}>
-              <option value="draft">Draft preview</option>
+              <option value="draft">{site.example ? 'Template draft' : 'Draft preview'}</option>
               <option value="starter">Starter preview</option>
             </select>
           ) : <span>Starter preview</span>}
@@ -88,15 +78,12 @@ function Canvas({ project, mobile, setMobile, version, setVersion, starter, read
         </div>
       </header>
       <div className="irie-canvas-bed">
-        <div ref={frame} className="website-builder-frame" data-mobile={mobile}>
-          <iframe key={`${preview}:${mobile}:${reload}`} title={mobile ? 'Mobile website preview' : 'Desktop website preview'}
-            src={`${preview}&r=${reload}`} style={{ width: viewport, height: `${100 / scale}%`, transform: `scale(${scale})` }} />
-        </div>
+        <WebsitePreviewFrame src={`${preview}&r=${reload}`} mobile={mobile} />
       </div>
       <footer className="irie-canvas-foot" aria-live="polite">
         {building ? 'Building a new draft' : reading ? 'Reading the source website' : isDraft
-          ? site.generation ? `Built with ${site.generation.model} · Level ${site.animation}` : 'Saved draft'
-          : `${siteStarter(starter)?.label || 'Layout'} · Tony’s Dental example`}
+          ? site.generation ? `Built with ${site.generation.model} · Level ${site.animation}` : site.example ? 'Template example · Add your business details' : 'Saved draft'
+          : `${siteStarter(starter)?.label || 'Layout'} · ${siteStarter(starter)?.hasSampleDraft ? 'Farline Orbital' : 'Tony’s Dental'} example`}
       </footer>
     </section>
   );
@@ -401,7 +388,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
         <div className="irie-editor-actions">
           {talking && project.agent ? <button className="irie-quiet irie-wide-only" type="button" onClick={onAgentSettings}>Agent settings</button> : null}
           {project.site ? <a className="irie-quiet irie-wide-only" href={`${projectPath}/export`}>Download</a> : null}
-          <button type="button" className="studio-primary" onClick={onPublish} disabled={publishing || locked || !project.site}>
+          <button type="button" className="studio-primary" onClick={onPublish} disabled={publishing || locked || !project.site || project.site.example}>
             {publishing ? 'Publishing…' : 'Publish'}
           </button>
         </div>
@@ -435,7 +422,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                 <>
                   {job?.state === 'failed' ? (
                     <p className="studio-error">I couldn’t read that site. {job.error}</p>
-                  ) : <p>Paste the public website in the message box, or enter the details yourself.</p>}
+                  ) : <p>{project.site?.example ? 'Your template draft is ready to preview. Add your business website or type your details to make it yours.' : 'Paste the public website in the message box, or enter the details yourself.'}</p>}
                   <div className="irie-actions">
                     <button type="button" className="studio-secondary" onClick={() => enterDetails()}>Type business details</button>
                     {job?.state === 'failed' ? <button type="button" className="irie-quiet" onClick={() => { setTyped(job.url); composer.current?.focus(); }}>Try again</button> : null}

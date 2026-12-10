@@ -16,7 +16,7 @@ import { exportSiteHtml } from '../shared/exportSite.js';
 import { designWebsite } from './websiteDesign.js';
 import { businessWebsiteUrl } from './publicSite.js';
 import { ANIMATION_LEVELS, TEMPLATES } from '../shared/templates.js';
-import { normaliseStudio } from '../shared/websiteStudio.js';
+import { LAUNCH_ART, normaliseStudio, siteStarter, starterExample } from '../shared/websiteStudio.js';
 import {
   PROVIDER_IDS,
   chat,
@@ -241,7 +241,15 @@ app.post('/api/projects', auth, (req, res) => {
     name: name || business.name || (kind === 'agent' ? 'Untitled agent' : kind === 'both' ? 'Untitled talking website' : 'Untitled website'),
     step: 'start',
   });
-  if (websiteStudio) project.studio = { ...normaliseStudio({ ...studio, booking: '' }), source: source || '', manual: studio.manual === true };
+  if (websiteStudio) {
+    project.studio = { ...normaliseStudio({ ...studio, booking: '' }), source: source || '', manual: studio.manual === true };
+    const starter = siteStarter(project.studio.start);
+    if (starter?.hasSampleDraft) {
+      project.site = starterExample(starter.id);
+      project.studio.animation = project.site.animation;
+      if (!name && !business.name) project.name = `${starter.label} website`;
+    }
+  }
   const opener = greeting(project);
   project.chat = [...opener];
   persist();
@@ -506,7 +514,7 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
   const animation = Number(req.body?.animation);
   const level = ANIMATION_LEVELS.find((item) => item.level === animation);
   if (typeof model !== 'string' || !model.trim() || !level) return res.status(400).json({ error: 'Choose a model and a motion level.' });
-  const cost = Math.max(1, Math.round((p.site ? 5 : BUILD_COST) * level.credits));
+  const cost = Math.max(1, Math.round((p.site && !p.site.example ? 5 : BUILD_COST) * level.credits));
   if (req.user.credits < cost) return res.status(402).json({ error: 'You don’t have enough build credits.', code: 'credits' });
 
   const controller = new AbortController();
@@ -567,6 +575,7 @@ function integrationName(idOrName) {
 app.post('/api/projects/:id/publish', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
+  if (p.site?.example) return res.status(409).json({ error: 'Build the template with your business details before publishing.' });
   if (!p.site && !p.agent) return res.status(400).json({ error: 'Build it first.' });
   if (req.user.plan === 'free') {
     return res.status(402).json({ error: 'Publishing needs a plan. Plans start at $20 a month.', code: 'plan' });
@@ -685,7 +694,18 @@ app.get('/api/projects/:id/export', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
   if (!p.site) return res.status(400).json({ error: 'This project has no website yet.' });
-  const html = exportSiteHtml(p.site);
+  let site = p.site;
+  if (site.example) {
+    const business = { ...site.design.business };
+    for (const [field, asset] of Object.entries(LAUNCH_ART)) {
+      if (business[field] === asset) {
+        const bytes = fs.readFileSync(path.join(dist, asset));
+        business[field] = `data:image/webp;base64,${bytes.toString('base64')}`;
+      }
+    }
+    site = { ...site, design: { ...site.design, business } };
+  }
+  const html = exportSiteHtml(site);
   const filename = `${slugify(p.business.name || p.name || 'site')}.html`;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);

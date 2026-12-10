@@ -240,3 +240,13 @@
   .irie-public-layouts { width: calc(100% - 2rem); }
   .irie-layout-grid { grid-template-columns: 1fr; }
 }
+
+.irie-starter-preview { min-height: 100svh; height: 100dvh; display: flex; flex-direction: column; }
+.irie-starter-toolbar { border-bottom: 1px solid var(--border); }
+.irie-starter-title { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; }
+.irie-starter-title h1 { font-weight: 680; font-size: 1rem; }
+.irie-starter-frame { background: var(--irie-canvas); padding: clamp(.5rem, 2vw, 1.6rem); flex: 1; min-height: 0; }
+@media (max-width: 530px) {
+  .irie-starter-toolbar { align-items: center; }
+  .irie-starter-title { flex-basis: 100%; }
+}

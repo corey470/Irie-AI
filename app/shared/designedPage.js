@@ -8,6 +8,7 @@ const palettes = {
   wine: ['#f8eff2', '#36232d', '#64354c', '#fff6f9', '#dfcad4'],
   slate: ['#f1f3f8', '#242936', '#303e62', '#f8faff', '#ccd1dd'],
   midnight: ['#161e29', '#edf3f7', '#233a52', '#fffaf0', '#4d5e70'],
+  launch: ['#10151d', '#f6f2e8', '#27394c', '#e7ff99', '#3e4b58'],
 };
 
 export const DESIGNED_PAGE_CSS = `
@@ -106,6 +107,49 @@ export const DESIGNED_PAGE_CSS = `
  .designed-section[data-variant="tiles"] .designed-services,.designed-section[data-variant="feature"] .designed-services{grid-template-columns:1fr}
  .designed-section[data-variant="feature"] .designed-services li:first-child{grid-column:auto}
 }
+
+.designed-site[data-template="launch"]{--page-wrap:min(calc(100% - 4.5rem),82rem);background:var(--paper)}
+.designed-site[data-template="launch"] .designed-nav{min-height:4.7rem;border:0}
+.designed-site[data-template="launch"] .designed-brand{display:inline-flex;align-items:center;gap:.7rem;font-weight:730;letter-spacing:-.035em}
+.designed-site[data-template="launch"] .designed-brand::before{content:"";width:.6rem;height:.6rem;background:var(--accent-ink);border-radius:50%;flex:none}
+.designed-site[data-template="launch"] .designed-nav nav{gap:clamp(.75rem,2.8vw,2rem)}
+.designed-site[data-template="launch"] .designed-nav nav a{color:#dce4ed;font-size:.82rem}
+.designed-hero[data-layout="launch"]{display:grid;grid-template-columns:1fr;width:100%;min-height:clamp(35rem,75vh,57rem);margin:0;background:#151f30;color:var(--ink);isolation:isolate}
+.designed-hero[data-layout="launch"] .designed-hero-media{position:absolute;inset:0;min-height:0;height:100%;aspect-ratio:auto;z-index:-1}
+.designed-hero[data-layout="launch"] .designed-hero-media img{object-position:70% 50%}
+.designed-hero[data-layout="launch"] .designed-hero-media::after{position:absolute;inset:0;content:"";background:linear-gradient(90deg,rgba(12,17,29,.94),rgba(12,17,29,.77) 30%,rgba(12,17,29,.2) 59%,transparent 82%),linear-gradient(0deg,rgba(12,17,29,.65),transparent 50%)}
+.designed-hero[data-layout="launch"] .designed-hero-copy{width:var(--page-wrap);margin:auto auto clamp(2.75rem,7vw,6rem);padding:clamp(3rem,8vw,8rem) 0 0;align-self:end}
+.designed-hero[data-layout="launch"] h1{max-width:11ch;font-size:clamp(4rem,8.1vw,8rem);font-weight:720;line-height:.91;letter-spacing:-.039em;text-wrap:balance}
+.designed-hero[data-layout="launch"] p{max-width:34ch;color:#e3e7eb}
+.designed-site[data-template="launch"] .designed-cta{border-radius:0;min-height:3rem;align-items:center;gap:.65rem;background:var(--accent-ink);color:#182012!important}
+.designed-site[data-template="launch"] .designed-cta::after{content:"↗";font-size:1.05rem}
+.designed-site[data-template="launch"] .designed-section{gap:clamp(1.75rem,5vw,5rem)}
+.designed-site[data-template="launch"] .designed-section h2{font-weight:665;letter-spacing:-.034em}
+.designed-site[data-template="launch"] .designed-copy{color:#d0dae4}
+.designed-site[data-template="launch"] .designed-chapter#about{display:grid;max-width:none;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:center}
+.designed-chapter-media{margin:0;min-width:0}
+.designed-chapter-media img{width:100%;aspect-ratio:16/11;display:block;object-fit:cover;object-position:60% 55%}
+.designed-chapter-copy h2{max-width:13ch}
+.designed-section[data-variant="numbered"]{grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr)}
+.designed-section[data-variant="numbered"] .designed-services{counter-reset:capability}
+.designed-section[data-variant="numbered"] .designed-services li{display:grid;grid-template-columns:2.55rem minmax(0,1fr);gap:.35rem .8rem;padding:1.55rem .2rem;counter-increment:capability;font-weight:650;font-size:clamp(1.2rem,3vw,1.75rem)}
+.designed-section[data-variant="numbered"] .designed-services li::before{grid-row:1/3;content:counter(capability,decimal-leading-zero);color:var(--accent-ink);font:500 .78rem/2.25 ui-monospace,monospace;letter-spacing:.08em}
+.designed-section[data-variant="numbered"] .designed-services p{grid-column:2;margin:0;color:#c3d1de}
+.designed-site[data-template="launch"] .designed-foot{color:#d0dae4}
+@media(max-width:45rem){
+  .designed-site[data-template="launch"]{--page-wrap:calc(100% - 2rem)}
+  .designed-site[data-template="launch"] .designed-nav{min-height:4rem;display:flex;align-items:center;justify-content:space-between}
+  .designed-site[data-template="launch"] .designed-nav nav{gap:.55rem;justify-content:flex-end}
+  .designed-site[data-template="launch"] .designed-nav nav a{font-size:.74rem}
+  .designed-hero[data-layout="launch"]{min-height:clamp(33rem,78svh,43rem)}
+  .designed-hero[data-layout="launch"] .designed-hero-media img{object-position:72% 50%}
+  .designed-hero[data-layout="launch"] .designed-hero-media::after{background:linear-gradient(0deg,rgba(12,17,29,.98),rgba(12,17,29,.78) 40%,rgba(12,17,29,.22) 67%,transparent 88%)}
+  .designed-hero[data-layout="launch"] .designed-hero-copy{margin-bottom:2rem;padding-top:12rem}
+  .designed-hero[data-layout="launch"] h1{font-size:clamp(2.75rem,12.5vw,5.2rem)}
+  .designed-site[data-template="launch"] .designed-chapter#about,.designed-section[data-variant="numbered"]{grid-template-columns:1fr}
+  .designed-chapter-media img{aspect-ratio:16/10}
+  .designed-section[data-variant="numbered"] .designed-services li{grid-template-columns:1.85rem minmax(0,1fr)}
+}
 `;
 
 export function DesignedPage({ site, includeStyles = true }) {
@@ -114,13 +158,15 @@ export function DesignedPage({ site, includeStyles = true }) {
   const [paper, ink, accent, accentInk, line] = palettes[palette] || palettes.ink;
   const number = business.phone.replace(/[^+\d]/g, '');
   const call = /^\+?\d{5,}$/.test(number) ? `tel:${number}` : null;
+  const launch = layout === 'launch';
   const visit = sections.some((section) => section.type === 'visit');
   const services = sections.some((section) => section.type === 'services');
   const booking = /^https:\/\//i.test(site.booking || '') ? site.booking : null;
   const bookingAction = action || 'Book an appointment';
   const offerings = serviceDetails || business.services.map((name) => ({ name }));
   const actions = [
-    ...(services ? [['#services', 'Services']] : []),
+    ...(launch && business.chapter ? [['#about', 'Mission']] : []),
+    ...(services ? [['#services', launch ? 'Capabilities' : 'Services']] : []),
     ...(visit ? [['#visit', 'Contact']] : []),
   ];
   const contact = [
@@ -129,7 +175,7 @@ export function DesignedPage({ site, includeStyles = true }) {
   const heroLink = booking ? [booking, bookingAction] : call ? [call, action || 'Call us'] : visit ? ['#visit', action || 'Get in touch'] : services ? ['#services', action || 'Explore services'] : null;
 
   return h('div', {
-    className: 'designed-site', 'data-level': animation, 'data-type': type, 'data-edition': edition,
+    className: 'designed-site', 'data-level': animation, 'data-type': type, 'data-edition': edition, 'data-template': launch ? 'launch' : undefined,
     style: { '--paper': paper, '--ink': ink, '--accent': accent, '--accent-ink': accentInk, '--line': line },
   },
   includeStyles && h('style', null, DESIGNED_PAGE_CSS),
@@ -148,7 +194,12 @@ export function DesignedPage({ site, includeStyles = true }) {
       ),
       layout !== 'type' && business.photo && h('figure', { className: 'designed-hero-media' }, h('img', { src: business.photo, alt: '', fetchPriority: 'high' })),
     ),
-    sections.map((section) => h('section', { key: section.type, id: section.type, className: 'designed-section designed-wrap', 'data-variant': section.type === 'services' ? servicesLayout : undefined },
+    sections.map((section) => launch && section.type === 'about' && business.chapter
+      ? h('section', { key: section.type, id: section.type, className: 'designed-section designed-wrap designed-chapter' },
+        h('figure', { className: 'designed-chapter-media' },
+          h('img', { src: business.chapter, alt: 'A payload component inside an aerospace hangar', loading: 'lazy' })),
+        h('div', { className: 'designed-chapter-copy' }, h('h2', null, section.heading), h('p', { className: 'designed-copy' }, section.body)))
+      : h('section', { key: section.type, id: section.type, className: 'designed-section designed-wrap', 'data-variant': section.type === 'services' ? servicesLayout : undefined },
       h('div', null, h('h2', null, section.heading), section.type !== 'about' && section.body && h('p', { className: 'designed-copy' }, section.body),
         section.type === 'visit' && booking && h('a', { className: 'designed-cta', href: booking }, bookingAction)),
       section.type === 'about' && h('p', { className: 'designed-copy' }, section.body),
@@ -158,6 +209,7 @@ export function DesignedPage({ site, includeStyles = true }) {
       ])),
     )),
   ),
-  h('footer', { className: 'designed-foot designed-wrap' }, h('span', null, business.name), h('span', null, business.city)),
+  h('footer', { className: 'designed-foot designed-wrap' }, h('span', null, business.name),
+    h('span', null, site.example ? 'Fictional template example' : business.city)),
   );
 }

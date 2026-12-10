@@ -7,7 +7,7 @@ export default function Templates() {
     <div className="irie-public-layouts">
       <header className="irie-layout-heading">
         <h1>Website layouts</h1>
-        <p>Open a full preview, then use the same layout for your business. Each layout can be used for a website or a talking website.</p>
+        <p>Try each template at desktop and phone widths. Pick one to start a website or a talking website in Irie AI.</p>
       </header>
       <WebsiteLayouts />
       <section className="irie-layout-example">

@@ -1,6 +1,11 @@
 export const SITE_STARTS = [
   { id: 'original', label: 'Design from scratch', detail: 'Astra chooses the composition for this business.' },
   {
+    id: 'launch', label: 'Launch', detail: 'A full-bleed hero, an image-led mission chapter, and numbered capabilities.',
+    needsPhoto: true, hasSampleDraft: true,
+    design: { layout: 'launch', palette: 'launch', type: 'sans', servicesLayout: 'numbered' },
+  },
+  {
     id: 'cover', label: 'Image-led', detail: 'A full-width photograph, serif headings, and service cards.',
     needsPhoto: true, design: { layout: 'cover', palette: 'midnight', type: 'serif', servicesLayout: 'tiles' },
   },
@@ -16,6 +21,64 @@ export const SITE_STARTS = [
 
 export const SITE_STARTERS = SITE_STARTS.filter(({ design }) => design);
 export const siteStarter = (id) => SITE_STARTERS.find((item) => item.id === id);
+
+export const LAUNCH_ART = {
+  photo: '/showcase/farline-launch-hero.webp',
+  chapter: '/showcase/farline-payload-hangar.webp',
+};
+
+export function starterExample(id) {
+  const starter = siteStarter(id);
+  if (!starter) return null;
+
+  if (starter.hasSampleDraft) {
+    const name = 'Farline Orbital';
+    const intro = 'Payload integration and launch planning for teams preparing their next mission.';
+    return {
+      example: true,
+      templateId: null,
+      templateLabel: starter.label,
+      animation: 3,
+      brand: { name, city: '', phone: '' },
+      meta: { title: name, description: intro },
+      design: {
+        ...starter.design, edition: 'studio',
+        headline: 'A new route to orbit.',
+        intro,
+        action: 'Explore capabilities',
+        serviceDetails: [
+          { name: 'Mission planning', detail: 'Define the payload requirements and launch milestones with one integration team.' },
+          { name: 'Payload integration', detail: 'Coordinate fit, documentation, and handover from the lab to the launch site.' },
+          { name: 'Launch operations', detail: 'Prepare the ground sequence and launch-day coordination.' },
+        ],
+        business: {
+          name, city: '', phone: '', hours: '', address: '',
+          services: ['Mission planning', 'Payload integration', 'Launch operations'],
+          ...LAUNCH_ART,
+        },
+      },
+      sections: [
+        { type: 'about', heading: 'From the lab to the launch pad.', body: 'Work through the mission plan, payload fit, and launch-day requirements with the people preparing your flight.' },
+        { type: 'services', heading: 'Mission capabilities', body: 'A clear path through each phase of your launch.' },
+      ],
+    };
+  }
+
+  return {
+    animation: 1,
+    design: {
+      ...starter.design, edition: 'studio',
+      headline: 'Make room for better dental care.',
+      intro: 'Cleanings, consultations and restorative care in a light-filled Austin practice.',
+      business: {
+        name: 'Tony’s Dental', city: 'Austin', phone: '', address: '', hours: '',
+        services: ['Routine cleaning', 'Cosmetic consultation', 'Restorative dentistry'],
+        photo: '/showcase/tonys-treatment-room.webp',
+      },
+    },
+    sections: [{ type: 'services', heading: 'Plan your next visit' }],
+  };
+}
 
 export const SITE_MOTION = [
   { value: 1, label: 'Still', detail: 'A static page with quick, direct navigation.' },
