@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 
 const settings = path.resolve('data', 'fal-connections');
 export const FAL_ASSETS = path.resolve('data', 'fal-assets');
-export const FAL_ASSET_FILE = /^[0-9a-f-]{36}\.(?:jpg|png|webp|avif|gif|mp4|webm)$/;
+export const FAL_ASSET_FILE = /^[0-9a-f-]{36}\.(?:jpg|png|webp|avif|gif|mp4|webm|glb)$/;
 const pricingUrl = 'https://api.fal.ai/v1/models/pricing?endpoint_id=google%2Fnano-banana-3';
 const queue = 'https://queue.fal.run';
 const catalogCache = new Map();
@@ -124,7 +124,7 @@ export async function falModel(id) {
     return { name, label: property.title || resolved.title || name, description: property.description || resolved.description,
       type, values, defaultValue: property.default, required: schema.required?.includes(name) || false };
   });
-  const photoField = ['image_urls', 'image_url', 'start_image_url', 'first_frame_url'].find((name) => fields.some((field) => field.name === name));
+  const photoField = ['image_urls', 'image_url', 'start_image_url', 'first_frame_url', 'input_image_url'].find((name) => fields.some((field) => field.name === name));
   return { ...catalogModel(model), endpoint: endpointId.test(endpoint || '') ? endpoint : id, fields, photoField };
 }
 
@@ -151,8 +151,9 @@ function resultFiles(value) {
     const ext = path.extname(url.pathname).toLowerCase();
     const kind = /^image\/(png|jpeg|webp|gif|avif)$/.test(type) || /\.(png|jpe?g|webp|gif|avif)$/.test(ext) ? 'image'
       : type.startsWith('video/') || /\.(mp4|webm|mov)$/.test(ext) ? 'video'
+      : type === 'model/gltf-binary' || ext === '.glb' ? 'scene'
       : type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a)$/.test(ext) ? 'audio' : 'file';
-    if (!files.has(url.href)) files.set(url.href, { url: url.href, kind });
+    if (!files.has(url.href) || files.get(url.href).kind === 'file') files.set(url.href, { url: url.href, kind });
   }
   function visit(item, depth = 0) {
     if (files.size >= 24 || depth > 24 || !item) return;
@@ -170,15 +171,30 @@ function resultFiles(value) {
   return [...files.values()];
 }
 
+function validateGlb(bytes) {
+  try {
+    if (bytes.length < 20 || bytes.toString('ascii', 0, 4) !== 'glTF' || bytes.readUInt32LE(4) !== 2 ||
+        bytes.readUInt32LE(8) !== bytes.length || bytes.readUInt32LE(16) !== 0x4e4f534a) throw new Error();
+    const end = 20 + bytes.readUInt32LE(12);
+    if (end > bytes.length || end > 2_000_000) throw new Error();
+    const doc = JSON.parse(bytes.toString('utf8', 20, end));
+    if (!doc.scenes?.length || !doc.meshes?.length) throw new Error();
+    for (const resource of [...(doc.buffers || []), ...(doc.images || [])]) {
+      if (resource.uri && !/^data:/i.test(resource.uri)) throw new Error();
+    }
+  } catch { throw fail(502, 'fal did not return a usable, self-contained GLB scene.'); }
+}
+
 export async function saveFalMedia(value, kind) {
   const url = falFile(value);
   if (!url) throw fail(502, 'fal returned an unsupported media address.');
   const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30000) });
-  const types = kind === 'video' ? { 'video/mp4': 'mp4', 'video/webm': 'webm' }
+  const types = kind === 'scene' ? { 'model/gltf-binary': 'glb', 'application/octet-stream': 'glb', 'application/gltf-buffer': 'glb' }
+    : kind === 'video' ? { 'video/mp4': 'mp4', 'video/webm': 'webm' }
     : { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/avif': 'avif', 'image/gif': 'gif' };
   const type = response.headers.get('content-type')?.toLowerCase().split(';')[0];
   const ext = Object.hasOwn(types, type) ? types[type] : null;
-  const limit = kind === 'video' ? 35_000_000 : 12_000_000;
+  const limit = kind === 'video' ? 35_000_000 : kind === 'scene' ? 24_000_000 : 12_000_000;
   if (!response.ok || !ext || !response.body || Number(response.headers.get('content-length')) > limit) {
     await response.body?.cancel();
     throw fail(502, 'fal returned a file Irie AI could not use.');
@@ -198,9 +214,11 @@ export async function saveFalMedia(value, kind) {
     await stream.cancel().catch(() => {});
   }
   if (!total) throw fail(502, 'fal returned an empty file.');
+  const bytes = Buffer.concat(chunks);
+  if (ext === 'glb') validateGlb(bytes);
   fs.mkdirSync(FAL_ASSETS, { recursive: true, mode: 0o700 });
   const name = `${randomUUID()}.${ext}`;
-  fs.writeFileSync(path.join(FAL_ASSETS, name), Buffer.concat(chunks), { mode: 0o600, flag: 'wx' });
+  fs.writeFileSync(path.join(FAL_ASSETS, name), bytes, { mode: 0o600, flag: 'wx' });
   return `/api/fal/assets/${name}`;
 }
 

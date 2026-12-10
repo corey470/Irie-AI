@@ -8,7 +8,8 @@ import { authoredTemplateFor } from './authored/index.js';
 import { MOTION_CSS, MOTION_RUNTIME, splitCharsHtml } from './siteMotion.js';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { heroVideoScript } from './heroMedia.js';
+import { CinematicPage, WebsiteScene, CINEMATIC_CSS, SCENE_CSS, cinematicScript } from './cinematicPage.js';
+import { heroPhoto, heroScene, heroVideoScript } from './heroMedia.js';
 import { DesignedPage, DESIGNED_PAGE_CSS } from './designedPage.js';
 
 const esc = (s = '') =>
@@ -221,13 +222,24 @@ function renderSection(s) {
   }
 }
 
-export function exportSiteHtml(site, { assetUrl } = {}) {
+export function exportSiteHtml(site, { assetUrl, modelViewerSource } = {}) {
   if (!site) return null;
+  const scene = heroScene(site.media?.scene);
+  const viewerScript = scene && modelViewerSource
+    ? `<script type="module">${modelViewerSource.replace(/<\/script/gi, '<\\/script')}</script>`
+    : '';
+  const sceneMarkup = scene
+    ? `<style>${SCENE_CSS}</style>${renderToStaticMarkup(createElement(WebsiteScene, { scene, poster: heroPhoto(site.media.image) }))}${viewerScript}`
+    : '';
+  if (site.design?.cinematic) {
+    const markup = renderToStaticMarkup(createElement(CinematicPage, { site, includeStyles: false }));
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title || '')}</title><meta name="description" content="${esc(site.meta?.description || '')}"><style>body{margin:0}${CINEMATIC_CSS}</style></head><body>${markup}<script>${cinematicScript}</script>${viewerScript}</body></html>`;
+  }
   const authored = authoredTemplateFor(site.design);
-  if (authored) return authored.render(site, { assetUrl });
+  if (authored) return authored.render(site, { assetUrl }).replace('</body>', () => `${sceneMarkup}</body>`);
   if (site.design) {
     const markup = renderToStaticMarkup(createElement(DesignedPage, { site, includeStyles: false }));
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title || '')}</title><meta name="description" content="${esc(site.meta?.description || '')}"><style>body{margin:0}${DESIGNED_PAGE_CSS}</style></head><body>${markup}${site.media?.video ? `<script>${heroVideoScript}</script>` : ''}</body></html>`;
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title || '')}</title><meta name="description" content="${esc(site.meta?.description || '')}"><style>body{margin:0}${DESIGNED_PAGE_CSS}</style></head><body>${markup}${site.media?.video ? `<script>${heroVideoScript}</script>` : ''}${sceneMarkup}</body></html>`;
   }
   const meta = site.meta || {};
   const title = meta.title || site.brand?.name || 'Website';
@@ -258,6 +270,7 @@ ${sections}
 <script>
 ${MOTION_RUNTIME}
 </script>
+${sceneMarkup}
 </body>
 </html>
 `;

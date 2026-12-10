@@ -1,4 +1,5 @@
 const imageAsset = /^\/api\/fal\/assets\/[0-9a-f-]{36}\.(jpg|png|webp|gif|avif)$/;
+const sceneAsset = /^\/api\/fal\/assets\/[0-9a-f-]{36}\.glb$/;
 const videoAsset = /^\/api\/fal\/assets\/[0-9a-f-]{36}\.(mp4|webm)$/;
 
 export function heroPhoto(value) {
@@ -14,6 +15,11 @@ export function heroPhoto(value) {
 export function heroVideo(value) {
   if (typeof value !== 'string') return '';
   return videoAsset.test(value) || /^data:video\/(mp4|webm);base64,[a-z0-9+/]+=*$/i.test(value) ? value : '';
+}
+
+export function heroScene(value) {
+  if (typeof value !== 'string') return '';
+  return sceneAsset.test(value) || /^data:model\/gltf-binary;base64,[a-z0-9+/]+=*$/i.test(value) ? value : '';
 }
 
 export function playHeroVideo(video) {

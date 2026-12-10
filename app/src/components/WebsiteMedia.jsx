@@ -3,6 +3,13 @@ import { api } from '../lib/api.js';
 import { Link } from '../lib/router.jsx';
 
 const pending = (job) => ['submitting', 'queued', 'running'].includes(job?.state);
+const categories = {
+  'text-to-image': 'Text to image', 'image-to-image': 'Image to image',
+  'image-to-video': 'Image to video', 'text-to-video': 'Text to video',
+  'image-to-3d': 'Image to 3D', 'text-to-3d': 'Text to 3D',
+};
+const placement = { image: 'Use as hero still', video: 'Use as hero film', scene: 'Add interactive 3D' };
+const slotNames = { image: 'Hero still', video: 'Hero film', scene: 'Interactive 3D' };
 const fieldPriority = ({ name, required }) => name === 'prompt' ? 0 : required ? 1 : 2;
 
 function Field({ field, value = '', onChange, skip }) {
@@ -45,7 +52,7 @@ function ResultFile({ file, index, apply, busy }) {
       {file.kind === 'video' ? <video src={file.url} controls playsInline preload="metadata" /> : null}
       {file.kind === 'audio' ? <audio src={file.url} controls preload="none" /> : null}
       <div className="irie-actions">
-        {['image', 'video'].includes(file.kind) ? <button type="button" className="studio-secondary" onClick={() => apply(index)} disabled={busy}>Use as hero</button> : null}
+        {placement[file.kind] ? <button type="button" className="studio-secondary" onClick={() => apply(index)} disabled={busy}>{placement[file.kind]}</button> : null}
         {link}
       </div>
     </div>
@@ -56,6 +63,7 @@ export default function WebsiteMedia({ path, onApplied }) {
   const [connection, setConnection] = useState(null);
   const [media, setMedia] = useState(null);
   const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('');
   const [deprecated, setDeprecated] = useState(false);
   const [catalog, setCatalog] = useState({ models: [], cursor: null });
   const [loading, setLoading] = useState(true);
@@ -65,7 +73,7 @@ export default function WebsiteMedia({ path, onApplied }) {
   const [fields, setFields] = useState({});
   const [raw, setRaw] = useState(false);
   const [json, setJson] = useState('{}');
-  const [usePhoto, setUsePhoto] = useState(false);
+  const [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -99,7 +107,7 @@ export default function WebsiteMedia({ path, onApplied }) {
   const [reloadCatalog, setReloadCatalog] = useState(0);
   useEffect(() => {
     let active = true;
-    const search = new URLSearchParams({ q: query, deprecated: deprecated ? '1' : '0', cursor: pageCursor });
+    const search = new URLSearchParams({ q: query, category, deprecated: deprecated ? '1' : '0', cursor: pageCursor });
     const timer = setTimeout(async () => {
       try {
         const value = await api(`/api/fal/models?${search}`);
@@ -113,12 +121,13 @@ export default function WebsiteMedia({ path, onApplied }) {
       finally { if (active) setLoading(false); }
     }, pageCursor ? 0 : 250);
     return () => { active = false; clearTimeout(timer); };
-  }, [query, deprecated, pageCursor, reloadCatalog]);
+  }, [query, category, deprecated, pageCursor, reloadCatalog]);
 
-  function search(nextQuery, showDeprecated) {
+  function search(nextQuery, showDeprecated, nextCategory = category) {
     setLoading(true);
     setBrowseError('');
     setQuery(nextQuery);
+    setCategory(nextCategory);
     setDeprecated(showDeprecated);
     setPageCursor('');
   }
@@ -138,7 +147,7 @@ export default function WebsiteMedia({ path, onApplied }) {
     setFields({});
     setRaw(false);
     setJson('{}');
-    setUsePhoto(false);
+    setReference('');
     setError('');
     setNotice('');
   }
@@ -150,37 +159,53 @@ export default function WebsiteMedia({ path, onApplied }) {
     setNotice('');
     try {
       const input = raw ? JSON.parse(json) : Object.fromEntries(model.fields
-        .filter((field) => fields[field.name]?.trim() && (!usePhoto || field.name !== model.photoField))
+        .filter((field) => fields[field.name]?.trim() && (!reference || field.name !== model.photoField))
         .map((field) => [field.name, readValue(field, fields[field.name])]));
       if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Enter a JSON object.');
-      setMedia(await api(mediaPath, { method: 'POST', body: { id, input, usePhoto } }));
+      setMedia(await api(mediaPath, { method: 'POST', body: { id, input, usePhoto: reference === 'business', reference } }));
     } catch (reason) { setError(reason.message); }
     finally { setBusy(false); }
   }
 
-  async function apply(index) {
+  async function updateMedia(index, kind) {
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      const result = await api(mediaPath, { method: 'PUT', body: { jobId: media.job.id, index } });
+      const result = await api(mediaPath, kind
+        ? { method: 'DELETE', body: { kind } }
+        : { method: 'PUT', body: { jobId: media.job.id, index } });
       setMedia(result);
       onApplied(result.project);
-      setNotice(result.project.site ? 'Hero updated in the draft preview.' : 'Hero saved for your next website build.');
+      setNotice(result.project.site ? 'Visuals updated in the draft preview.' : 'Visuals saved for your next website build.');
     } catch (reason) { setError(reason.message); }
     finally { setBusy(false); }
   }
 
+  const brief = model?.category.includes('3d') ? media?.artDirection?.scene
+    : model?.category.includes('video') ? media?.artDirection?.video : media?.artDirection?.image;
+  const canUseBrief = !raw && brief && model?.fields.some((field) => field.name === 'prompt');
   const selected = catalog.models.some((item) => item.id === id);
   const sorted = [...(model?.fields || [])].sort((a, b) => fieldPriority(a) - fieldPriority(b));
   const essential = sorted.filter((field) => fieldPriority(field) < 2);
   const advanced = sorted.filter((field) => fieldPriority(field) === 2);
-  const renderField = (field) => <Field key={field.name} field={field} value={fields[field.name]} skip={usePhoto && field.name === model.photoField}
+  const renderField = (field) => <Field key={field.name} field={field} value={fields[field.name]} skip={Boolean(reference) && field.name === model.photoField}
     onChange={(name, value) => setFields((previous) => ({ ...previous, [name]: value }))} />;
 
   return (
     <div className="irie-stack irie-media">
-      <p>Search fal for image, video, audio, 3D, text, and other models.</p>
+      {Object.entries(slotNames).filter(([kind]) => media?.selected?.[kind]).map(([kind, label]) => (
+        <div className="irie-actions" key={kind}>
+          <a className="irie-quiet" href={media.selected[kind]} target="_blank" rel="noreferrer">{label} ↗</a>
+          <button type="button" className="irie-quiet" disabled={busy} onClick={() => updateMedia(null, kind)}>Remove {label.toLowerCase()}</button>
+        </div>
+      ))}
+      <label className="studio-field">Visual type
+        <select value={category} onChange={(event) => search(query, deprecated, event.target.value)}>
+          <option value="">All fal models</option>
+          {Object.entries(categories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
       <label className="studio-field">Search fal models
         <input type="search" placeholder="Nano Banana 3, GPT Image, Veo…" value={query} onChange={(event) => search(event.target.value, deprecated)} />
       </label>
@@ -202,7 +227,16 @@ export default function WebsiteMedia({ path, onApplied }) {
         <form className="irie-stack" onSubmit={run}>
           {model.description ? <p>{model.description}</p> : null}
           <a className="irie-quiet" href={`https://fal.ai/models/${model.id}`} target="_blank" rel="noreferrer">Model guide and pricing ↗</a>
-          {model.photoField && media?.hasPhoto ? <label className="irie-media-check"><input type="checkbox" checked={usePhoto} onChange={(event) => setUsePhoto(event.target.checked)} /> Use the approved business photo</label> : null}
+          {model.photoField && (media?.hasPhoto || media?.selected?.image) ? (
+            <label className="studio-field">Reference image
+              <select value={reference} onChange={(event) => setReference(event.target.value)}>
+                <option value="">Enter an image URL</option>
+                {media.hasPhoto ? <option value="business">Approved business photo</option> : null}
+                {media.selected?.image ? <option value="hero">Current fal hero still</option> : null}
+              </select>
+            </label>
+          ) : null}
+          {canUseBrief ? <button className="studio-secondary" type="button" onClick={() => setFields((previous) => ({ ...previous, prompt: brief }))}>Use Astra’s visual brief</button> : null}
           {model.fields.length ? <label className="irie-media-check"><input type="checkbox" checked={raw} onChange={(event) => setRaw(event.target.checked)} /> Edit inputs as JSON</label> : null}
           {raw ? (
             <label className="studio-field">Model inputs (JSON)
@@ -226,7 +260,7 @@ export default function WebsiteMedia({ path, onApplied }) {
       {media?.job?.state === 'ready' ? (
         <section className="irie-stack" aria-label="Latest fal result">
           <h2>{media.job.label} results</h2>
-          {media.job.files.map((file, index) => <ResultFile key={file.url} file={file} index={index} apply={apply} busy={busy} />)}
+          {media.job.files.map((file, index) => <ResultFile key={file.url} file={file} index={index} apply={updateMedia} busy={busy} />)}
           {media.job.metadata ? <details open={!media.job.files.length}><summary>Result data</summary><pre>{media.job.metadata}</pre></details> : null}
         </section>
       ) : null}

@@ -17,7 +17,7 @@ function approvedPhoto(project) {
 
 function mediaState(project) {
   const { requestId, endpoint, ...job } = project.mediaJob || {};
-  return { job: job.id ? job : null, hasPhoto: Boolean(approvedPhoto(project)), selected: project.siteMedia || null };
+  return { job: job.id ? job : null, hasPhoto: Boolean(approvedPhoto(project)), selected: project.siteMedia || null, artDirection: project.site?.design?.artDirection || null };
 }
 
 export function addFalRoutes(app, auth, projectPublic) {
@@ -39,7 +39,10 @@ export function addFalRoutes(app, auth, projectPublic) {
   app.get('/api/fal/assets/:name', (req, res) => {
     if (!FAL_ASSET_FILE.test(req.params.name)) return res.sendStatus(404);
     res.sendFile(req.params.name, {
-      root: FAL_ASSETS, maxAge: '1y', immutable: true, headers: { 'X-Content-Type-Options': 'nosniff' },
+      root: FAL_ASSETS, maxAge: '1y', immutable: true, headers: {
+        'X-Content-Type-Options': 'nosniff',
+        ...(req.params.name.endsWith('.glb') ? { 'Content-Type': 'model/gltf-binary' } : {}),
+      },
     }, (error) => { if (error && !res.headersSent) res.sendStatus(404); });
   });
 
@@ -86,8 +89,11 @@ export function addFalRoutes(app, auth, projectPublic) {
     inFlight.add(p.id);
     try {
       const model = await falModel(id);
-      if (usePhoto === true) {
-        const photo = approvedPhoto(p);
+      if (usePhoto === true || req.body?.reference === 'hero') {
+        const image = p.siteMedia?.image;
+        const photo = req.body?.reference === 'hero'
+          ? image && new URL(image, process.env.IRIE_PUBLIC_ORIGIN || `${req.protocol}://${req.get('host')}`).href
+          : approvedPhoto(p);
         if (!photo || !model.photoField) return res.status(400).json({ error: 'Approve a business photo that this model can use.' });
         input[model.photoField] = model.photoField === 'image_urls' ? [photo] : photo;
       }
@@ -107,17 +113,36 @@ export function addFalRoutes(app, auth, projectPublic) {
     finally { inFlight.delete(p.id); }
   });
 
+  app.delete(projectMedia, auth, website, (req, res) => {
+    const p = req.mediaProject;
+    const kind = req.body?.kind;
+    if (!['image', 'video', 'scene'].includes(kind)) return res.status(400).json({ error: 'Pick a media type to remove.' });
+    if (inFlight.has(p.id)) return res.status(409).json({ error: 'Wait for the current fal action to finish.' });
+    if (p.siteMedia?.[kind]) {
+      const media = { ...p.siteMedia };
+      delete media[kind];
+      p.siteMedia = Object.keys(media).length ? media : null;
+      if (p.site?.design) {
+        if (p.status === 'published' && p.publishedSite === undefined) p.publishedSite = p.site;
+        p.site = { ...p.site, media: p.siteMedia };
+      }
+      p.updatedAt = new Date().toISOString();
+      persist();
+    }
+    res.json({ project: projectPublic(p), ...mediaState(p) });
+  });
+
   app.put(projectMedia, auth, website, async (req, res) => {
     const p = req.mediaProject;
     if (inFlight.has(p.id)) return res.status(409).json({ error: 'Wait for the current fal action to finish.' });
     const { jobId, index } = req.body || {};
     const job = p.mediaJob;
     const file = Number.isInteger(index) && job?.id === jobId && job.state === 'ready' && job.files[index];
-    if (!file || !['image', 'video'].includes(file.kind)) return res.status(400).json({ error: 'Choose an image or video from your latest result.' });
+    if (!file || !['image', 'video', 'scene'].includes(file.kind)) return res.status(400).json({ error: 'Choose an image, video or GLB from your latest result.' });
     inFlight.add(p.id);
     try {
       const src = await saveFalMedia(file.url, file.kind);
-      p.siteMedia = { [file.kind]: src };
+      p.siteMedia = { ...p.siteMedia, [file.kind]: src };
       if (p.site?.design) {
         if (p.status === 'published' && p.publishedSite === undefined) p.publishedSite = p.site;
         p.site = { ...p.site, media: p.siteMedia };

@@ -102,7 +102,7 @@ export function starterExample(id) {
 export const SITE_MOTION = [
   { value: 1, label: 'Still', detail: 'A static page with quick, direct navigation.' },
   { value: 2, label: 'Editorial', detail: 'Section entrances and a paced sequence through services.' },
-  { value: 3, label: 'Cinematic', detail: 'Scroll-linked image movement and a more pronounced service sequence.' },
+  { value: 3, label: 'Cinematic', detail: 'A full cinematic story from scratch, with a scroll-scrubbed film and a moving service chapter when media is available.' },
 ];
 
 export function normaliseStudio(input = {}) {

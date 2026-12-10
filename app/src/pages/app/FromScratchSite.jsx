@@ -404,7 +404,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
           <div className="irie-conversation-head">
             <h2>Builder</h2>
             <div className="irie-actions">
-              <button type="button" className="irie-quiet" aria-pressed={phase === 'media'} onClick={() => quickActions('media')}>Media</button>
+              <button type="button" className="irie-quiet" aria-pressed={phase === 'media'} onClick={() => quickActions('media')}>fal visuals</button>
               <button type="button" className="irie-quiet" aria-pressed={phase === 'booking'} onClick={() => quickActions('booking')}>Appointments</button>
             </div>
           </div>
@@ -501,6 +501,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                   <div className="irie-actions">
                     <button type="button" className="studio-secondary" onClick={() => move('facts')}>Business details</button>
                     <button type="button" className="studio-secondary" onClick={() => move('start')}>Design and motion</button>
+                    <button type="button" className="studio-secondary" onClick={() => move('media')}>Create visuals with fal</button>
                     <button type="button" className="studio-secondary" onClick={() => move('booking')}>Appointments</button>
                     {talking && project.agent ? <button type="button" className="studio-secondary" onClick={onAgentSettings}>Configure Mia</button> : null}
                   </div>

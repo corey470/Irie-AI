@@ -1,6 +1,8 @@
 import AuthoredSite from './AuthoredSite.jsx';
 import { authoredTemplateFor } from '../../shared/authored/index.js';
 import React, { useEffect } from 'react';
+import { CinematicPage, WebsiteScene, SCENE_CSS } from '../../shared/cinematicPage.js';
+import { heroPhoto, heroScene } from '../../shared/heroMedia.js';
 import { DesignedPage } from '../../shared/designedPage.js';
 import { MOTION_CSS, MOTION_RUNTIME } from '../../shared/siteMotion.js';
 import splitChars from './splitChars.jsx';
@@ -1360,10 +1362,19 @@ function Footer({ s, theme }) {
 }
 
 export default function SiteRenderer(props) {
-  const authored = authoredTemplateFor(props.site?.design);
-  if (authored) return <AuthoredSite site={props.site} template={authored} />;
-  if (props.site?.design) return <DesignedPage site={props.site} />;
-  return <TemplateSite {...props} />;
+  const { site } = props;
+  const scene = heroScene(site?.media?.scene);
+  useEffect(() => {
+    if (!scene) return;
+    import('@google/model-viewer').catch((error) => console.error('Could not load the 3D viewer.', error));
+  }, [scene]);
+
+  if (site?.design?.cinematic) return <CinematicPage site={site} />;
+  const authored = authoredTemplateFor(site?.design);
+  const page = authored ? <AuthoredSite site={site} template={authored} />
+    : site?.design ? <DesignedPage site={site} /> : <TemplateSite {...props} />;
+  if (!scene) return page;
+  return <>{page}<style>{SCENE_CSS}</style><WebsiteScene scene={scene} poster={heroPhoto(site.media.image)} /></>;
 }
 
 function TemplateSite({ site, brand }) {

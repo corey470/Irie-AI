@@ -726,7 +726,7 @@ app.get('/api/projects/:id/export', auth, (req, res) => {
     : undefined;
   if (site.media) {
     const mime = { '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif',
-      '.mp4': 'video/mp4', '.webm': 'video/webm' };
+      '.mp4': 'video/mp4', '.webm': 'video/webm', '.glb': 'model/gltf-binary' };
     const media = {};
     for (const [kind, url] of Object.entries(site.media)) {
       const name = url.replace(/^\/api\/fal\/assets\//, '');
@@ -736,7 +736,10 @@ app.get('/api/projects/:id/export', auth, (req, res) => {
     }
     site = { ...site, media };
   }
-  const html = exportSiteHtml(site, { assetUrl });
+  const modelViewerSource = site.media?.scene
+    ? fs.readFileSync(new URL('../node_modules/@google/model-viewer/dist/model-viewer.min.js', import.meta.url), 'utf8')
+    : undefined;
+  const html = exportSiteHtml(site, { assetUrl, modelViewerSource });
   const filename = `${slugify(p.business.name || p.name || 'site')}.html`;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
