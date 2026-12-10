@@ -25,8 +25,8 @@ export default function WebsiteModelConnection({ onConnected, onCancel, focusKey
   }
 
   return (
-    <form className="irie-model-connect irie-stack" onSubmit={connect} aria-label="Connect GPT-6.2 Astra">
-      <p>Use an OpenAI or OpenRouter API key with GPT-6.2 Astra access.</p>
+    <form className="irie-model-connect irie-stack" onSubmit={connect} aria-label="Connect a build model">
+      <p>Connect an Anthropic, OpenAI, or OpenRouter API key with access to a supported build model.</p>
       <label className="studio-field">API key
         <input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)}
           autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={520}
@@ -34,7 +34,7 @@ export default function WebsiteModelConnection({ onConnected, onCancel, focusKey
       </label>
       <div className="irie-actions">
         <button className="studio-primary" type="submit" disabled={busy || !apiKey.trim()}>
-          {busy ? 'Checking Astra access…' : 'Verify and connect'}
+          {busy ? 'Checking model access…' : 'Verify and connect'}
         </button>
         {onCancel ? <button className="studio-secondary" type="button" onClick={onCancel} disabled={busy}>Cancel</button> : null}
       </div>

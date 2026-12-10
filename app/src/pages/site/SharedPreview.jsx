@@ -37,8 +37,8 @@ export default function SharedPreview({ token }) {
   }, [token]);
 
   useEffect(() => {
-    if (!data?.voiceDemo || !data.site?.design?.cinematic) return;
-    const hero = document.querySelector('.cine-hero');
+    if (!data?.voiceDemo || !(data.site?.design?.cinematic || data.site?.design?.pagePlan)) return;
+    const hero = document.querySelector('.cine-hero, .plan-hero');
     if (!hero || !window.IntersectionObserver) { setHeroTalkVisible(false); return; }
     const observer = new IntersectionObserver(([entry]) => setHeroTalkVisible(entry.isIntersecting));
     observer.observe(hero);
@@ -92,7 +92,7 @@ export default function SharedPreview({ token }) {
 
       {data.voiceDemo ? (
         <MiaCallPanel endpoint={`/api/preview/${encodeURIComponent(token)}/mia`} businessName={data.site.brand?.name || name}
-          settings={{ demoOnly: true }} launcher={!data.site.design?.cinematic || !heroTalkVisible} open={talkOpen} setOpen={setTalkOpen} />
+          settings={{ demoOnly: true }} launcher={!(data.site.design?.cinematic || data.site.design?.pagePlan) || !heroTalkVisible} open={talkOpen} setOpen={setTalkOpen} />
       ) : <div className="demo-float" style={data.site?.design?.cinematic ? {
         position: 'static', transform: 'none', margin: '1rem auto', width: 'max-content',
       } : undefined} role="region" aria-label="Preview controls">

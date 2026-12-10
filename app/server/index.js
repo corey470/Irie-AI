@@ -556,17 +556,19 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
     p.site = site;
     if (p.siteMedia) p.site.media = p.siteMedia;
     if (p.studio) p.studio = { ...p.studio, model, animation, direction: site.generation.direction };
-    if (p.kind === 'both' && !p.agent) {
+    if (p.kind === 'both') {
       const agentFacts = structuredClone(input);
       delete agentFacts.photo;
       const industry = agentFacts.industry || detectIndustry(agentFacts.name);
       const agent = buildAgent({ business: agentFacts, industry });
-      p.agent = {
-        ...agent,
-        greeting: agent.introduction,
-        faqs: [],
-        activation: { ...agent.activation, factsApproved: true },
-      };
+      if (!p.agent) {
+        p.agent = {
+          ...agent,
+          greeting: agent.introduction,
+          faqs: [],
+          activation: { ...agent.activation, factsApproved: true },
+        };
+      }
       p.facts = agentFacts;
       p.business = { ...p.business, name: agentFacts.name, industry };
     }
@@ -901,6 +903,7 @@ app.patch('/api/projects/:id/facts', auth, (req, res) => {
     if (!facts.name) return res.status(400).json({ error: 'Enter the business name before approving the details.' });
     facts.services = Array.isArray(req.body.services) ? req.body.services.filter((value) => typeof value === 'string').map((value) => value.trim().slice(0, 100)).filter(Boolean).slice(0, 12) : [];
     facts.photoApproved = Boolean(facts.photo && req.body.photoApproved === true && job?.state !== 'failed');
+    facts.sourceMaterialApproved = Boolean(facts.sourceMaterial && req.body.sourceMaterialApproved === true && job?.state !== 'failed');
     facts.approved = true;
     facts.approvedAt = new Date().toISOString();
     facts.reviewedForWebsite = true;

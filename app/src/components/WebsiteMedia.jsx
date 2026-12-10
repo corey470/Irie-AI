@@ -236,7 +236,7 @@ export default function WebsiteMedia({ path, onApplied }) {
               </select>
             </label>
           ) : null}
-          {canUseBrief ? <button className="studio-secondary" type="button" onClick={() => setFields((previous) => ({ ...previous, prompt: brief }))}>Use Astra’s visual brief</button> : null}
+          {canUseBrief ? <button className="studio-secondary" type="button" onClick={() => setFields((previous) => ({ ...previous, prompt: brief }))}>Use the design brief</button> : null}
           {model.fields.length ? <label className="irie-media-check"><input type="checkbox" checked={raw} onChange={(event) => setRaw(event.target.checked)} /> Edit inputs as JSON</label> : null}
           {raw ? (
             <label className="studio-field">Model inputs (JSON)

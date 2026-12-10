@@ -23,7 +23,7 @@ export default function NewProject() {
   const source = query.get('source') || '';
   const requested = query.get('kind');
   const entry = projectQuery(query);
-  const [kind, setKind] = useState(presetAgent ? 'agent' : products.some(({ id }) => id === requested) ? requested : 'website');
+  const [kind, setKind] = useState(presetAgent ? 'agent' : products.some(({ id }) => id === requested) ? requested : 'both');
   const [agentId, setAgentId] = useState(presetAgent?.id || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

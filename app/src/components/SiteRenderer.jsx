@@ -1,6 +1,7 @@
 import AuthoredSite from './AuthoredSite.jsx';
 import { authoredTemplateFor } from '../../shared/authored/index.js';
 import React, { useEffect } from 'react';
+import { PlannedWebsite } from '../../shared/plannedWebsite.js';
 import { CinematicPage, WebsiteScene, SCENE_CSS } from '../../shared/cinematicPage.js';
 import { heroPhoto, heroScene } from '../../shared/heroMedia.js';
 import { DesignedPage } from '../../shared/designedPage.js';
@@ -1369,6 +1370,7 @@ export default function SiteRenderer(props) {
     import('@google/model-viewer').catch((error) => console.error('Could not load the 3D viewer.', error));
   }, [scene]);
 
+  if (site?.design?.pagePlan) return <PlannedWebsite site={site} onTalk={props.onTalk} />;
   if (site?.design?.cinematic) return <CinematicPage site={site} onTalk={props.onTalk} />;
   const authored = authoredTemplateFor(site?.design);
   const page = authored ? <AuthoredSite site={site} template={authored} />

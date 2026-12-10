@@ -9,6 +9,8 @@ import { industryById, INDUSTRIES } from '../shared/industries.js';
 
 import { businessWebsiteUrl, fetchPublicSite } from './publicSite.js';
 
+import { collectWebsiteSources, describeWebsitePage, sourceAttribution } from './websiteSources.js';
+
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
 const photoAttribute = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*(['"])(.*?)\\1`, 'i'))?.[2];
 
@@ -47,11 +49,11 @@ const cache = new Map();
 const CACHE_MS = 15 * 60 * 1000;
 
 /** Fetch a page and strip it down to readable text. */
-export async function fetchPageText(url, { timeout = 15_000, maxBytes = 2_000_000, includePhoto = false } = {}) {
+export async function fetchPageText(url, { timeout = 15_000, maxBytes = 2_000_000, includePhoto = false, includeSource = false, origin } = {}) {
   let page;
   try {
     page = await fetchPublicSite(url, {
-      accept: 'text/html,application/xhtml+xml', types: ['text/html', 'application/xhtml+xml'], maxBytes, timeout,
+      accept: 'text/html,application/xhtml+xml', types: ['text/html', 'application/xhtml+xml'], maxBytes, timeout, origin,
     });
   } catch (err) {
     if (err.name === 'AbortError' || err.name === 'TimeoutError') throw new Error('The site took too long to respond.');
@@ -87,6 +89,7 @@ export async function fetchPageText(url, { timeout = 15_000, maxBytes = 2_000_00
     bytes: page.body.length,
     phoneLinks,
     photo: includePhoto ? await sourcePhoto(html, page.url) : null,
+    ...(includeSource ? { material: describeWebsitePage(html, page.url) } : {}),
   };
 }
 
@@ -124,12 +127,17 @@ export async function researchBusiness(userId, url, { refresh = false, model: ch
       return { ...hit.value, cached: true };
     }
   }
-  const page = await fetchPageText(source, { includePhoto });
+  const page = await fetchPageText(source, { includePhoto, includeSource: websiteBuild });
+  const collected = page.material && await collectWebsiteSources(page.material, async url => {
+    const linked = await fetchPageText(url, { includeSource: true, timeout: 5500, origin: new URL(page.url).origin });
+    page.phoneLinks = [...new Set([...page.phoneLinks, ...linked.phoneLinks])];
+    return linked.material;
+  });
   if (!page.text) throw new Error('The website returned no readable business details.');
   const prompt = [
     `Page title: ${page.title}`,
     `Page text:`,
-    page.text,
+    collected ? collected.pages.map(item => `${item.title} (${item.url})\n${item.text.slice(0, item.url === page.url ? 9500 : 5400)}`).join('\n\n') : page.text,
   ].join('\n');
 
   const { data, model, provider } = await chatJson(userId, {
@@ -142,7 +150,26 @@ export async function researchBusiness(userId, url, { refresh = false, model: ch
   });
 
   const packet = normaliseFacts(data, page);
-  const value = { ...packet, source: page.url, fetchedAt: new Date().toISOString(), model, provider, photo: page.photo };
+  const material = collected && {
+    pages: collected.pages.map(({ url, title }) => ({ url, title })),
+    assets: collected.assets,
+    links: collected.links,
+    staff: packet.staff.flatMap((label) => {
+      const source = sourceAttribution(label.split(' — ')[0], collected.pages);
+      return source ? [{ label, source }] : [];
+    }),
+    reviews: packet.reviews.flatMap((review) => {
+      const quote = review.quote?.split(/\s+/).slice(0, 22).join(' ');
+      const source = sourceAttribution(quote, collected.pages);
+      if (!source) return [];
+      const author = str(review.author);
+      return [{ quote, author: sourceAttribution(author, collected.pages.filter(page => page.url === source)) ? author : '', source }];
+    }),
+  };
+  const value = {
+    ...packet, source: page.url, fetchedAt: new Date().toISOString(), model, provider, photo: page.photo,
+    ...(material ? { sourceMaterial: material } : {}),
+  };
   if (cache.size >= 32) cache.delete(cache.keys().next().value);
   cache.set(key, { at: Date.now(), value });
   return value;

@@ -3,7 +3,7 @@ import { OPEN_ROAD_VERSION } from './authored/openRoad.js';
 import { SIGNAL_BLOOM_VERSION } from './authored/signalBloom.js';
 
 export const SITE_STARTS = [
-  { id: 'original', label: 'Design from scratch', detail: 'Astra chooses the composition for this business.' },
+  { id: 'original', label: 'Design from scratch', detail: 'Irie AI plans the page around the business and its source material.' },
   {
     id: 'open-road', label: 'Open Road',
     detail: 'Travel editorial with a split page, three landscapes, and room for an itinerary.',

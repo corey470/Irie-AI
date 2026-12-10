@@ -38,6 +38,7 @@ function businessFields(facts) {
     ...Object.fromEntries(fields.map(([key]) => [key, facts?.[key] || ''])),
     services: (facts?.services || []).join('\n'),
     photoApproved: Boolean(facts?.photoApproved),
+    sourceMaterialApproved: Boolean(facts?.sourceMaterial && facts.sourceMaterialApproved !== false),
   };
 }
 
@@ -458,6 +459,24 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                       {rows ? <textarea {...props} rows={rows} maxLength={key === 'services' ? 1200 : 450} /> : <input {...props} required={key === 'name'} maxLength={240} />}
                     </label>;
                   })}
+                  {facts?.sourceMaterial ? (
+                    <details className="irie-stack" open>
+                      <summary>Material from the business website</summary>
+                      <ul>
+                        {facts.sourceMaterial.pages.map(page => (
+                          <li key={page.url}><a href={page.url} target="_blank" rel="noreferrer">{page.title || new URL(page.url).pathname} ↗</a></li>
+                        ))}
+                      </ul>
+                      <p>{facts.sourceMaterial.assets.length} media assets · {facts.sourceMaterial.staff.length} team entries · {facts.sourceMaterial.reviews.length} sourced reviews</p>
+                      {facts.sourceMaterial.links.some(link => link.action === 'booking')
+                        ? <p>The builder can use the existing booking link. Set a different link in Appointments if needed.</p> : null}
+                      <label className="irie-media-check">
+                        <input type="checkbox" checked={draft.sourceMaterialApproved} disabled={locked}
+                          onChange={(event) => setDraft(value => ({ ...value, sourceMaterialApproved: event.target.checked }))} />
+                        Use material and links from these pages
+                      </label>
+                    </details>
+                  ) : null}
                   {facts?.photo ? <label className="studio-photo">
                     <img src={facts.photo} alt="Photo from the business website" />
                     <span>Use this photo</span>
@@ -561,7 +580,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
               ) : null}
               {connectModel ? (
                 <div className="irie-connect-inline">
-                  <h3>Connect GPT-6.2 Astra</h3>
+                  <h3>Connect a build model</h3>
                   <WebsiteModelConnection focusKey onCancel={() => setConnectModel(false)} onConnected={(connection) => {
                     setProvider(connection);
                     update('model', connection.model);
@@ -569,7 +588,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                     const url = typed.trim();
                     if (phase === 'source' && isWebsiteAddress(url)) read(url, connection.model);
                     else {
-                      setStatus('Astra is connected.');
+                      setStatus('The build model is connected.');
                       composer.current?.focus();
                     }
                   }} />
@@ -587,11 +606,11 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
             </div>
             <div className="irie-composer-foot">
               <select aria-label="Build model" value={model || ''} disabled={locked || !models.length} onChange={(event) => update('model', event.target.value)}>
-                {!models.length ? <option value="">{provider ? 'GPT-6.2 connection needed' : 'Checking model access…'}</option> : null}
+                {!models.length ? <option value="">{provider ? 'Model connection needed' : 'Checking model access…'}</option> : null}
                 {models.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
               </select>
               {provider && !provider.connected && !connectModel ? (
-                <button className="studio-secondary" type="button" onClick={() => setConnectModel(true)}>Connect Astra</button>
+                <button className="studio-secondary" type="button" onClick={() => setConnectModel(true)}>Connect a model</button>
               ) : null}
             </div>
           </form>

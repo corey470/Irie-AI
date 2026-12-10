@@ -152,7 +152,7 @@ export default function Home() {
             <h2 id="home-how-title">Start with the site<br className="home-desktop-break" /> you already have.</h2>
             <ol className="home-steps">
               <li><strong>Bring in your business.</strong><p>Paste your existing website and review the services and contact details Irie finds.</p></li>
-              <li><strong>Shape the draft with Astra.</strong><p>Choose how much motion you want and preview the result on desktop and phone.</p></li>
+              <li><strong>Build around the business.</strong><p>Choose how much motion you want and preview the result on desktop and phone.</p></li>
               <li><strong>Give visitors a way to book.</strong><p>Add your booking page, or connect Cal.com for appointment scheduling through your receptionist.</p></li>
             </ol>
           </div>

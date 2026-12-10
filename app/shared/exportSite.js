@@ -8,6 +8,7 @@ import { authoredTemplateFor } from './authored/index.js';
 import { MOTION_CSS, MOTION_RUNTIME, splitCharsHtml } from './siteMotion.js';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { PlannedWebsite, PLANNED_WEBSITE_CSS, plannedFilmScript } from './plannedWebsite.js';
 import { CinematicPage, WebsiteScene, CINEMATIC_CSS, SCENE_CSS, cinematicScript } from './cinematicPage.js';
 import { heroPhoto, heroScene, heroVideoScript } from './heroMedia.js';
 import { DesignedPage, DESIGNED_PAGE_CSS } from './designedPage.js';
@@ -231,9 +232,10 @@ export function exportSiteHtml(site, { assetUrl, modelViewerSource } = {}) {
   const sceneMarkup = scene
     ? `<style>${SCENE_CSS}</style>${renderToStaticMarkup(createElement(WebsiteScene, { scene, poster: heroPhoto(site.media.image) }))}${viewerScript}`
     : '';
-  if (site.design?.cinematic) {
-    const markup = renderToStaticMarkup(createElement(CinematicPage, { site, includeStyles: false }));
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title || '')}</title><meta name="description" content="${esc(site.meta?.description || '')}"><style>body{margin:0}${CINEMATIC_CSS}</style></head><body>${markup}<script>${cinematicScript}</script>${viewerScript}</body></html>`;
+  if (site.design?.pagePlan || site.design?.cinematic) {
+    const planned = Boolean(site.design.pagePlan);
+    const markup = renderToStaticMarkup(createElement(planned ? PlannedWebsite : CinematicPage, { site, includeStyles: false }));
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title || '')}</title><meta name="description" content="${esc(site.meta?.description || '')}"><style>body{margin:0}${planned ? PLANNED_WEBSITE_CSS : CINEMATIC_CSS}</style></head><body>${markup}<script>${planned ? plannedFilmScript : cinematicScript}</script>${viewerScript}</body></html>`;
   }
   const authored = authoredTemplateFor(site.design);
   if (authored) return authored.render(site, { assetUrl }).replace('</body>', () => `${sceneMarkup}</body>`);

@@ -28,11 +28,8 @@ const configCache = new Map();
 const CONFIG_CACHE_MS = 60_000;
 const modelCache = new Map();
 const MODEL_CACHE_MS = 60_000;
-const WEBSITE_MODELS = [
-  { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
-  { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
-];
-const WEBSITE_MODEL_SETUP = 'Connect OpenAI or OpenRouter with access to GPT-6.2 to build websites.';
+const WEBSITE_MODEL_SETUP = 'Connect Claude or a compatible OpenAI or OpenRouter model for website builds.';
+const claudeWebsiteModel = /^(?:anthropic\/)?claude-(?:opus|sonnet|fable)-[\d.]+(?:-[\d]+)?$/;
 
 /* ------------------------------------------------------------------ */
 /* Stored settings                                                     */
@@ -567,12 +564,13 @@ const anthropic = {
     );
   },
 
-  async chat(c, { system, messages, model, temperature = 0.4, maxTokens = 400 }) {
+  async chat(c, { system, messages, model, temperature = 0.4, maxTokens = 400, signal }) {
     // Anthropic takes the system prompt separately and requires the first
     // user turn to exist.
     const turns = messages.length ? messages : [{ role: 'user', content: 'Hello.' }];
     const data = await fetchJson(`${anthropic.baseUrl(c)}/messages`, {
       method: 'POST',
+      signal,
       body: {
         model,
         system: system || undefined,
@@ -591,7 +589,7 @@ const anthropic = {
       .join('')
       .trim();
     if (!text) throw new Error('The model returned an empty reply.');
-    return { text, usage: data.usage || {} };
+    return { text, model: data.model, usage: data.usage || {} };
   },
 };
 
@@ -849,10 +847,17 @@ export async function chat(userId, { system, messages, model, strictModel, tempe
 }
 
 function websiteModels(config) {
-  if (!config.ok || !config.hasApiKey || !['openai', 'openrouter'].includes(config.provider)) return [];
-  const prefix = config.provider === 'openrouter' ? 'openai/' : '';
-  return WEBSITE_MODELS.map(({ id, label }) => ({ id: prefix + id, label }))
-    .filter(({ id }) => config.models.includes(id));
+  if (!config.ok || !config.hasApiKey) return [];
+  const selected = [];
+  if (['openrouter', 'anthropic'].includes(config.provider)) {
+    for (const id of config.models.filter(id => claudeWebsiteModel.test(id)).sort().reverse().slice(0, 12)) {
+      const [, family, version] = id.match(/claude-(opus|sonnet|fable)-([\d.]+)/);
+      selected.push({ id, label: `Claude ${family[0].toUpperCase() + family.slice(1)} ${version}` });
+    }
+  }
+  const sol = config.provider === 'openrouter' ? 'openai/gpt-6.2-sol' : 'gpt-6.2-sol';
+  if (['openrouter', 'openai'].includes(config.provider) && config.models.includes(sol)) selected.push({ id: sol, label: 'GPT-6.2 Sol' });
+  return selected;
 }
 
 function publicWebsiteModels(config) {
@@ -873,13 +878,11 @@ export async function websiteModelStatus(userId) {
 export async function connectWebsiteModel(userId, value) {
   const apiKey = typeof value === 'string' ? value.trim() : '';
   if (!/^sk-(?:or-)?[a-z0-9_-]{8,512}$/i.test(apiKey)) {
-    throw Object.assign(new Error('Paste an OpenAI or OpenRouter API key.'), { status: 400 });
+    throw Object.assign(new Error('Paste an Anthropic, OpenAI or OpenRouter API key.'), { status: 400 });
   }
 
-  const provider = apiKey.startsWith('sk-or-') ? openrouter : openai;
-  const baseUrl = provider.defaultBaseUrl;
-  const model = provider === openrouter ? 'openai/gpt-6.2-astra' : 'gpt-6.2-astra';
-  const connection = { provider: provider.id, baseUrl, apiKey, model, enabled: true };
+  const provider = apiKey.startsWith('sk-or-') ? openrouter : apiKey.startsWith('sk-ant-') ? anthropic : openai;
+  const connection = { provider: provider.id, baseUrl: provider.defaultBaseUrl, apiKey, enabled: true };
   let models;
   try {
     if (provider.verifyKey) await provider.verifyKey(connection);
@@ -891,15 +894,14 @@ export async function connectWebsiteModel(userId, value) {
       : 'The provider could not verify the key right now. Try again.';
     throw Object.assign(new Error(message), { status: rejected ? 422 : 502 });
   }
-  if (!models.includes(model)) {
-    throw Object.assign(new Error('This key does not have access to GPT-6.2 Astra. Use a key with Astra access.'), { status: 422 });
-  }
-
-  setUserSettings(userId, connection);
   const config = {
     ...connection, ok: true, providerLabel: provider === openai ? 'OpenAI' : provider.label,
     models, source: 'account', hasApiKey: true,
   };
+  const model = websiteModels(config)[0]?.id;
+  if (!model) throw Object.assign(new Error('This key does not have access to a supported website build model.'), { status: 422 });
+  config.model = model;
+  setUserSettings(userId, { ...connection, model });
   configCache.set(userId, { at: Date.now(), config });
   return publicWebsiteModels(config);
 }
@@ -909,7 +911,7 @@ export async function requireWebsiteModel(userId, model) {
   const models = websiteModels(config);
   if (!models.length) throw Object.assign(new Error(WEBSITE_MODEL_SETUP), { code: 'llm_not_configured' });
   if (!models.some(({ id }) => id === model)) {
-    throw Object.assign(new Error('Choose an available GPT-6.2 model for this website.'), { code: 'model_unavailable' });
+    throw Object.assign(new Error('Choose an available build model for this website.'), { code: 'model_unavailable' });
   }
   return config;
 }
@@ -918,6 +920,11 @@ async function chatWebsite(userId, { system, prompt, model, effort, maxTokens, s
   const config = await requireWebsiteModel(userId, model);
   signal?.throwIfAborted();
   const input = `Return a JSON object for this request.\n\n${prompt}`;
+  if (config.provider === 'anthropic') {
+    const result = await anthropic.chat(config, { system, messages: [{ role: 'user', content: input }], model, maxTokens, signal });
+    if (result.model !== model && !result.model?.startsWith(`${model}-`)) throw new Error('The provider did not confirm the selected build model.');
+    return { ...result, model, provider: config.provider, providerLabel: config.providerLabel };
+  }
   const router = config.provider === 'openrouter';
   const headers = { authorization: `Bearer ${config.apiKey}` };
   const data = router
@@ -929,9 +936,11 @@ async function chatWebsite(userId, { system, prompt, model, effort, maxTokens, s
           model,
           messages: [{ role: 'system', content: system }, { role: 'user', content: input }],
           max_tokens: maxTokens,
-          reasoning: { effort },
-          response_format: { type: 'json_object' },
-          provider: { require_parameters: true },
+          ...(claudeWebsiteModel.test(model) ? {} : {
+            reasoning: { effort },
+            response_format: { type: 'json_object' },
+            provider: { require_parameters: true },
+          }),
         },
       })
     : await fetchJson(`${config.baseUrl}/responses`, {
@@ -949,14 +958,14 @@ async function chatWebsite(userId, { system, prompt, model, effort, maxTokens, s
   const reported = String(data?.model || '').replace(/^openai\//, '');
   const expected = model.replace(/^openai\//, '');
   const alias = reported.startsWith(`${expected}-`) && /^\d{4}-\d{2}-\d{2}$/.test(reported.slice(expected.length + 1));
-  if (reported !== expected && !alias) throw new Error('The provider did not confirm the selected GPT-6.2 model.');
+  if (reported !== expected && !alias) throw new Error('The provider did not confirm the selected build model.');
 
   const text = router
     ? data.choices?.[0]?.message?.content
     : data.output?.filter(({ type }) => type === 'message')
         .flatMap(({ content }) => content || []).filter(({ type }) => type === 'output_text')
         .map(({ text }) => text).join('');
-  if (typeof text !== 'string' || !text.trim()) throw new Error('GPT-6.2 returned an empty reply.');
+  if (typeof text !== 'string' || !text.trim()) throw new Error('The build model returned an empty reply.');
   return { text, model, provider: config.provider, providerLabel: config.providerLabel, usage: data.usage || {} };
 }
 
