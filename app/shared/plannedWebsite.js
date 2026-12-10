@@ -42,14 +42,14 @@ export const PLANNED_WEBSITE_CSS = `
 .plan-hero[data-layout=masthead] .plan-copy{text-align:center;justify-items:center}
 .plan-hero[data-layout=masthead] .plan-actions{justify-content:center}
 .plan-hero[data-layout=masthead] .plan-hero-art{aspect-ratio:2.32;margin:0 var(--pad) var(--pad)}
-.plan-hero[data-layout=proof]{color:var(--paper);background:var(--ink)}
+.plan-hero[data-layout=proof]{color:var(--paper);background:var(--ink);grid-template-columns:minmax(0,1.38fr) minmax(0,.9fr);align-items:center}
 .plan-hero[data-layout=proof] h1{max-width:20ch}
-.plan-hero[data-layout=proof] .plan-copy{border-bottom:1px solid color-mix(in srgb,var(--paper) 26%,transparent)}
+.plan-hero[data-layout=proof] .plan-copy{padding-right:1.8rem}
 .plan-hero[data-layout=proof] .plan-button{background:var(--paper);color:var(--ink)!important}
-.plan-proof{display:grid;grid-template-columns:1.2fr .8fr;gap:clamp(1.5rem,6vw,6rem);align-items:center;padding:1.6rem var(--pad)}
-.plan-proof figure{display:grid;gap:.7rem;max-width:40ch}
+.plan-proof{display:grid;gap:1.5rem;padding:1.6rem var(--pad) 1.6rem 0}
+.plan-proof figure{display:grid;gap:.7rem;max-width:40ch;border-left:2px solid currentColor;padding-left:1rem}
 .plan-proof blockquote{font-size:clamp(1.15rem,2.2vw,1.8rem);line-height:1.32}
-.plan-proof-film{display:grid;grid-template-columns:minmax(5rem,10rem) minmax(0,1fr);gap:.85rem;align-items:center;text-decoration:none;font-size:.94rem;font-weight:650}
+.plan-proof-film{display:grid;gap:.7rem;max-width:32rem;text-decoration:none;font-size:.94rem;font-weight:650}
 .plan-proof-film img{aspect-ratio:1.78;object-fit:cover;border-radius:.2rem}
 .plan-hero[data-layout=cover][data-visual]{align-items:end;min-height:82svh;isolation:isolate;color:#fff}
 .plan-hero[data-layout=cover] .plan-hero-art{position:absolute;inset:0;z-index:-1}
@@ -93,7 +93,9 @@ export const PLANNED_WEBSITE_CSS = `
 @keyframes plan-pan{from{transform:scale(1)}to{transform:scale(1.13)}}
 @keyframes plan-reveal{from{opacity:.6;translate:0 14px}to{opacity:1;translate:0}}
 @media(max-width:46rem){
- .plan-hero[data-layout=split][data-visual],.plan-services[data-layout=list],.plan-proof{grid-template-columns:1fr}
+ .plan-hero[data-layout=split][data-visual],.plan-services[data-layout=list],.plan-hero[data-layout=proof]{grid-template-columns:1fr}
+ .plan-proof{padding:1.6rem var(--pad);border-top:1px solid color-mix(in srgb,var(--paper) 26%,transparent)}
+ .plan-proof-film{grid-template-columns:minmax(5rem,10rem) minmax(0,1fr);align-items:center}
  .plan-hero[data-layout=split] .plan-hero-art{min-height:0;aspect-ratio:1.21}
  .plan-hero[data-layout=masthead] .plan-hero-art{aspect-ratio:1.55}
  .plan-header nav{font-size:.88rem}
@@ -114,13 +116,17 @@ function videoThumbnail(video) {
   return `https://i.ytimg.com/vi/${new URL(video.url).searchParams.get('v')}/hqdefault.jpg`;
 }
 
+function quoteExcerpt(quote) {
+  return quote.split(/\s+/).length === 22 && !/[.!?…]$/.test(quote) ? `${quote}…` : quote;
+}
+
 function ProofStrip({ video, review }) {
   return h('div', { className: 'plan-proof' },
-    h('figure', null,
-      h('blockquote', { cite: review.source }, '“', review.quote, '”'),
-      h('figcaption', null, h('a', { href: review.source }, review.author || 'Read the customer review'))),
     h('a', { className: 'plan-proof-film', href: video.url, target: '_blank', rel: 'noreferrer' },
-      h('img', { src: videoThumbnail(video), alt: '' }), 'Watch the business’s video ↗'));
+      h('img', { src: videoThumbnail(video), alt: '' }), 'Watch the business’s video ↗'),
+    h('figure', null,
+      h('blockquote', { cite: review.source }, '“', quoteExcerpt(review.quote), '”'),
+      h('figcaption', null, h('a', { href: review.source }, review.author || 'Read the customer review'))));
 }
 
 function PlannedHero({ plan, site, onTalk, action }) {
@@ -193,7 +199,7 @@ export function PlannedWebsite({ site, onTalk, includeStyles = true }) {
     reviews: () => h('section', { className: 'plan-band plan-reviews', id: 'reviews' },
       h('header', null, h('h2', null, 'What customers say')),
       h('div', { className: 'plan-quotes' }, plan.reviews.map(({ quote, author, source }) =>
-        h('figure', { key: quote }, h('blockquote', { cite: source }, '“', quote, '”'),
+        h('figure', { key: quote }, h('blockquote', { cite: source }, '“', quoteExcerpt(quote), '”'),
           h('figcaption', null, author && h('p', null, author), h('a', { href: source }, 'Read the original review ↗')))))),
     contact: () => h('section', { className: 'plan-band plan-contact', id: 'contact' },
       h('h2', null, section('visit')?.heading || 'Get in touch'),
