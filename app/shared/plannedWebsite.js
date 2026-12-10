@@ -1,4 +1,4 @@
-import { Fragment, createElement as h, useEffect, useRef } from 'react';
+import { Fragment, createElement as h, useEffect, useRef, useState } from 'react';
 import { heroPhoto, heroScene, heroVideo, playHeroVideo } from './heroMedia.js';
 import { SCENE_CSS, WebsiteScene } from './cinematicPage.js';
 import { displayPhone, featuredReviews, personParts, serviceTitle } from './websiteCuration.js';
@@ -59,8 +59,12 @@ export const PLANNED_WEBSITE_CSS = `
 .plan-hero[data-layout=proof] .plan-button{background:#ffc3aa;color:#372219}
 .plan-hero[data-layout=proof] .plan-location{color:#ffb397}
 .plan-proof-media{padding:clamp(1.3rem,3.4vw,3.4rem) var(--pad) clamp(1.3rem,3.4vw,3.4rem) 0}
-.plan-proof-film{position:relative;display:block;overflow:hidden;border-radius:.6rem;background:#1d3941;aspect-ratio:1.32}
+.plan-proof-film{position:relative;display:block;overflow:hidden;border-radius:.6rem;background:#1d3941;aspect-ratio:1.62;border:0;width:100%;text-align:left;cursor:pointer}
 .plan-proof-film img{position:absolute;inset:0;height:100%;object-fit:cover}
+.plan-film-player{overflow:hidden;border-radius:.55rem;background:#101b1e}
+.plan-film-player iframe{display:block;width:100%;aspect-ratio:16/9;border:0;background:#101b1e}
+.plan-film-options{display:flex;gap:.7rem 1rem;flex-wrap:wrap;justify-content:space-between;padding:.3rem .7rem;color:#f7f5ef}
+.plan-film-options :is(a,button){display:inline-flex;align-items:center;min-height:44px;color:inherit;font:650 .85rem system-ui,sans-serif;background:transparent;border:0;padding:0;cursor:pointer;text-decoration:underline}
 .plan-proof-film::after{content:'';position:absolute;inset:40% 0 0;background:linear-gradient(transparent,#102426e8);pointer-events:none}
 .plan-film-control{position:absolute;z-index:1;left:clamp(.7rem,3vw,1.35rem);bottom:clamp(.7rem,3vw,1.35rem);display:flex;align-items:center;gap:.6rem;color:#fff;font-size:.91rem;font-weight:650}
 .plan-play{display:grid;place-items:center;width:2.5rem;height:2.5rem;border:1px solid #fff9;border-radius:50%;background:#102426a8;font-size:.78rem}
@@ -89,6 +93,7 @@ export const PLANNED_WEBSITE_CSS = `
 .plan-services[data-layout=cards] .plan-service-content>ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
 .plan-services[data-layout=cards] li{background:var(--surface);padding:clamp(1.15rem,3vw,2.8rem);border:0;border-radius:.55rem;min-height:9.5rem}
 .plan-services[data-layout=cards] li:first-child{background:var(--accent);color:var(--paper)}
+.plan-service-link{display:inline-flex;align-items:center;min-height:44px;width:fit-content;font-weight:700;text-underline-offset:.23em}
 .plan-services[data-layout=feature] li:first-child{background:var(--accent);color:var(--paper);padding:clamp(1rem,3vw,3rem);min-height:9rem}
 .plan-services[data-layout=list]{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);gap:clamp(1.45rem,6vw,6rem)}
 .plan-services[data-layout=list] header{margin-bottom:0;align-self:start}
@@ -147,7 +152,7 @@ export const PLANNED_WEBSITE_CSS = `
  .plan-proof-film{aspect-ratio:1.62}
  .plan-hero[data-layout=masthead] .plan-hero-art{aspect-ratio:1.55}
  .plan-header nav,.plan-header-phone{font-size:.82rem}
- .plan-header-actions{width:100%;justify-content:space-between;gap:.8rem}
+ .plan-header-actions{width:100%;justify-content:space-between;gap:.35rem .8rem;flex-wrap:wrap}
  .plan-header-actions nav a{display:inline-flex;align-items:center;min-height:32px}
  .plan-hero[data-layout=cover] .plan-hero-art::after{background:linear-gradient(0deg,#111c29f0,#111c2940 80%)}
  .plan-team .plan-profiles,.plan-team .plan-roster{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -179,14 +184,35 @@ function Wave() {
   return h('span', { className: 'plan-wave', 'aria-hidden': true }, h('i'), h('i'), h('i'));
 }
 
-function VideoLink({ video, name, feature }) {
+function VideoLink({ video, name, feature, interactive = false }) {
+  const [playing, setPlaying] = useState(false);
+  const trigger = useRef(null);
+  const close = useRef(null);
+  useEffect(() => {
+    if (playing) close.current?.focus();
+  }, [playing]);
+  const label = `Watch ${name}’s video`;
+  const frame = feature && h('span', { className: 'plan-film-control' },
+    h('span', { className: 'plan-play', 'aria-hidden': true }, '▶'), label);
+  if (feature && interactive) {
+    const id = new URL(video.url).searchParams.get('v');
+    return h(Fragment, null,
+      h('button', { type: 'button', ref: trigger, className: 'plan-proof-film', hidden: playing, style: playing ? { display: 'none' } : undefined,
+        onClick: () => setPlaying(true) },
+        h('img', { src: videoThumbnail(video), alt: '' }), frame),
+      playing && h('div', { className: 'plan-film-player' },
+        h('iframe', { title: label, src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1`,
+          allow: 'autoplay; encrypted-media; picture-in-picture', allowFullScreen: true }),
+        h('div', { className: 'plan-film-options' },
+          h('button', { type: 'button', ref: close, onClick: () => { setPlaying(false); requestAnimationFrame(() => trigger.current?.focus()); } }, 'Close video'),
+          h('a', { href: video.url, target: '_blank', rel: 'noreferrer' }, 'Open on YouTube ↗'))));
+  }
   return h('a', { className: feature ? 'plan-proof-film' : 'plan-film', href: video.url, target: '_blank', rel: 'noreferrer' },
     h('img', { src: videoThumbnail(video), alt: '', loading: feature ? 'eager' : 'lazy' }),
-    feature ? h('span', { className: 'plan-film-control' }, h('span', { className: 'plan-play', 'aria-hidden': true }, '▶'), `Watch ${name}’s video`)
-      : `Watch ${name}’s video ↗`);
+    frame || label + ' ↗');
 }
 
-function PlannedHero({ plan, site, onTalk, action, callLabel, name }) {
+function PlannedHero({ plan, site, onTalk, action, callLabel, name, interactive }) {
   const { design, media } = site;
   const { business } = design;
   const video = site.animation === 3 && heroVideo(media?.video);
@@ -208,7 +234,7 @@ function PlannedHero({ plan, site, onTalk, action, callLabel, name }) {
       h('div', { className: 'plan-actions' },
         action('plan-button'),
         onTalk && h('button', { className: 'plan-voice', type: 'button', onClick: onTalk }, h(Wave), callLabel))),
-    plan.hero === 'proof' ? h('div', { className: 'plan-proof-media' }, h(VideoLink, { video: plan.video, name, feature: true }))
+    plan.hero === 'proof' ? h('div', { className: 'plan-proof-media' }, h(VideoLink, { video: plan.video, name, feature: true, interactive }))
       : (photo || video) && h('div', { className: 'plan-hero-art' },
         photo && h('img', { src: photo, alt: plan.heroImage?.title || '', fetchPriority: 'high' }),
         video && h('video', { ref: player, 'data-plan-film': '', 'data-src': video, poster: photo || undefined, loop: true, muted: true, preload: 'none', playsInline: true }),
@@ -275,11 +301,13 @@ export function PlannedWebsite({ site, onTalk, includeStyles = true }) {
   const section = kind => site.sections.find(item => item.type === kind);
   const scene = heroScene(site.media?.scene);
   const primaryServices = plan.serviceLayout === 'cards' ? serviceDetails.slice(0,4) : serviceDetails.slice(0,5);
-  const serviceRow = ({ name, detail }) => {
+  const serviceRow = ({ name, detail }, index) => {
     const title = serviceTitle(name);
     const context = title === name ? detail : name.slice(title.length).trim();
     return h('li', { key: name }, h('h3', null, title),
-      context && h('p', null, name === title ? context : context[0].toUpperCase() + context.slice(1)));
+      context && h('p', null, name === title ? context : context[0].toUpperCase() + context.slice(1)),
+      showProof && index === 0 && name === primaryServices[0]?.name && booking &&
+        h('a', { className: 'plan-service-link', href: booking }, actionText, ' ↗'));
   };
   const ownerPhoto = showProfile ? plan.gallery[0] : null;
   const mediaGallery = plan.gallery.filter(item => item !== ownerPhoto && !plan.team.some(person => person.portrait?.url === item.url));
@@ -289,7 +317,9 @@ export function PlannedWebsite({ site, onTalk, includeStyles = true }) {
     ...(!reviews.length ? ['reviews'] : []),
     ...(!mediaGallery.length && !mediaVideo ? ['media'] : []),
   ];
-  const order = plan.order.filter(key => !hide.includes(key));
+  const available = plan.order.filter(key => !hide.includes(key));
+  const sequence = showProof ? ['services', 'about', 'reviews', 'team', 'media', 'contact'] : available;
+  const order = sequence.filter(key => available.includes(key));
   const blocks = {
     about: () => h('section', { className: 'plan-band', id: 'about' },
       h('header', null, h('h2', null, section('about')?.heading)), h('p', null, section('about')?.body)),
@@ -332,7 +362,7 @@ export function PlannedWebsite({ site, onTalk, includeStyles = true }) {
         h('a', { href: '#contact' }, 'Contact')),
       call && h('a', { className: 'plan-header-phone', href: call }, displayPhone(business.phone)))),
   h('main', { id: 'top' },
-    h(PlannedHero, { plan, site, onTalk, action, callLabel, name }),
+    h(PlannedHero, { plan, site, onTalk, action, callLabel, name, interactive: includeStyles }),
     ...order.map(key => h(Fragment, { key }, blocks[key]?.())),
     scene && h(WebsiteScene, { scene })),
   h('footer', { className: 'plan-footer' },
