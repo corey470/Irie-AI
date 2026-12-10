@@ -1,3 +1,5 @@
+import AuthoredSite from './AuthoredSite.jsx';
+import { SIGNAL_BLOOM_VERSION } from '../../shared/authored/signalBloom.js';
 import React, { useEffect } from 'react';
 import { DesignedPage } from '../../shared/designedPage.js';
 import { MOTION_CSS, MOTION_RUNTIME } from '../../shared/siteMotion.js';
@@ -1358,6 +1360,7 @@ function Footer({ s, theme }) {
 }
 
 export default function SiteRenderer(props) {
+  if (props.site?.design?.sourceTemplate === SIGNAL_BLOOM_VERSION) return <AuthoredSite site={props.site} />;
   if (props.site?.design) return <DesignedPage site={props.site} />;
   return <TemplateSite {...props} />;
 }

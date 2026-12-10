@@ -1,5 +1,13 @@
+import { SIGNAL_BLOOM_VERSION, signalBloomExample } from './authored/signalBloom.js';
+
 export const SITE_STARTS = [
   { id: 'original', label: 'Design from scratch', detail: 'Astra chooses the composition for this business.' },
+  {
+    id: 'signal-bloom', label: 'Signal Bloom',
+    detail: 'An Irie Sites release page with condensed type, brass accents, and a staged reveal.',
+    hasSampleDraft: true,
+    design: { sourceTemplate: SIGNAL_BLOOM_VERSION },
+  },
   {
     id: 'launch', label: 'Launch', detail: 'A full-bleed hero, an image-led mission chapter, and numbered capabilities.',
     needsPhoto: true, hasSampleDraft: true,
@@ -31,7 +39,9 @@ export function starterExample(id) {
   const starter = siteStarter(id);
   if (!starter) return null;
 
-  if (starter.hasSampleDraft) {
+  if (starter.design.sourceTemplate === SIGNAL_BLOOM_VERSION) return signalBloomExample();
+
+  if (starter.id === 'launch') {
     const name = 'Farline Orbital';
     const intro = 'Payload integration and launch planning for teams preparing their next mission.';
     return {
