@@ -23,6 +23,7 @@ import {
   chatJson,
   chatStream,
   clearUserSettings,
+  connectWebsiteModel,
   listModelsDetailed,
   providerInfo,
   providerLabel,
@@ -1247,6 +1248,22 @@ app.get('/api/llm/status', auth, async (req, res) => {
     source: config.source,
     hasApiKey: config.hasApiKey,
   });
+});
+
+app.put('/api/llm/website-connection', auth, async (req, res) => {
+  if (!talkAllowed(`website-connection:${req.user.id}`, 8)) {
+    return res.status(429).json({ error: 'Too many connection attempts. Wait a minute and try again.' });
+  }
+  try {
+    const status = await connectWebsiteModel(req.user.id, req.body?.apiKey);
+    res.setHeader('Cache-Control', 'no-store');
+    return ok(res, status);
+  } catch (error) {
+    const status = [400, 422, 502].includes(error.status) ? error.status : 500;
+    return res.status(status).json({
+      error: status === 500 ? 'Irie AI could not save the connection. Try again.' : error.message,
+    });
+  }
 });
 
 app.put('/api/llm/settings', auth, async (req, res) => {

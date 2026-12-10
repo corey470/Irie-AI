@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Workspace from '../../components/Workspace.jsx';
+import WebsiteModelConnection from '../../components/WebsiteModelConnection.jsx';
 import CalendarConnection from '../../components/CalendarConnection.jsx';
 import { api } from '../../lib/api.js';
 import { Link } from '../../lib/router.jsx';
@@ -7,6 +8,7 @@ import '../../styles/website-builder.css';
 
 export default function WorkspaceKeys() {
   const [connections, setConnections] = useState({});
+  const [replaceKey, setReplaceKey] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -31,10 +33,25 @@ export default function WorkspaceKeys() {
       <section className="irie-workspace-page">
         <header><h1>Connections</h1><p>Link the accounts that write sites, answer calls and schedule appointments.</p></header>
         <div className="irie-connection-grid">
-          <section>
+          <section id="models">
             <h2>Website models</h2>
-            <p>{model?.connected ? model.models[0]?.label + ' is available' : model?.unavailable ? 'Could not check the connection' : model ? 'Connect OpenAI or OpenRouter' : 'Checking model access…'}</p>
-            <Link to="/settings#models" className="studio-secondary">Model settings</Link>
+            <div className="irie-model-status">
+              {model?.connected ? (
+                <p role="status">{model.models.map(({ label }) => label).join(', ')} available through {model.providerLabel}.</p>
+              ) : null}
+              {!model ? <p role="status">Checking model access…</p> : null}
+              {model?.unavailable ? <p>Could not check the existing connection.</p> : null}
+              {model && (!model.connected || replaceKey) ? (
+                <WebsiteModelConnection
+                  onConnected={(status) => {
+                    setConnections((current) => ({ ...current, model: status }));
+                    setReplaceKey(false);
+                  }}
+                  onCancel={replaceKey ? () => setReplaceKey(false) : undefined}
+                />
+              ) : null}
+            </div>
+            {model?.connected && !replaceKey ? <button type="button" className="studio-secondary" onClick={() => setReplaceKey(true)}>Replace API key</button> : null}
           </section>
           <section>
             <h2>Retell AI</h2>

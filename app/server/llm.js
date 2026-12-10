@@ -14,6 +14,7 @@
 // server's environment, then auto-detection of a local Ollama.
 
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -118,6 +119,8 @@ export async function resolveConfig(userId) {
   if (cached && cached.ok && Date.now() - cached.at < CONFIG_CACHE_MS) return cached.config;
 
   const config = await resolveConfigUncached(userId);
+  const current = configCache.get(userId);
+  if (current && current !== cached) return current.config;
   if (config.ok) configCache.set(userId, { at: Date.now(), config });
   else if (cached && cached.ok) {
     // The probe just failed — most likely the model server is busy. Keep the
@@ -211,7 +214,8 @@ async function resolveConfigUncached(userId) {
 // every page load. A local model server serialises requests, so this is
 // cached briefly to keep the UI responsive.
 async function listModelsCached(provider, config) {
-  const key = `${provider}:${provider.baseUrl(config)}`;
+  const credential = createHash('sha256').update(config.apiKey || '').digest('hex');
+  const key = `${provider.id}:${provider.baseUrl(config)}:${credential}`;
   const hit = modelCache.get(key);
   if (hit && Date.now() - hit.at < MODEL_CACHE_MS) return hit.models;
   const models = await provider.listModels(config);
@@ -246,7 +250,7 @@ async function fetchJson(url, { method = 'GET', body, headers = {}, timeout = DE
         data?.message ||
         (typeof data === 'string' ? data : '') ||
         `${res.status} ${res.statusText}`;
-      throw new Error(message);
+      throw Object.assign(new Error(message), { status: res.status });
     }
     return data;
   } catch (err) {
@@ -430,7 +434,7 @@ const openrouter = {
   },
 
   async listModels(c) {
-    const data = await fetchJson(`${openrouter.baseUrl(c)}/models`, {
+    const data = await fetchJson(`${openrouter.baseUrl(c)}/models${c.apiKey && openrouter.baseUrl(c) === openrouter.defaultBaseUrl ? '/user' : ''}`, {
       headers: { ...openrouter.headers(c), ...(c.apiKey ? { authorization: `Bearer ${c.apiKey}` } : {}) },
       timeout: 20_000,
     });
@@ -851,16 +855,53 @@ function websiteModels(config) {
     .filter(({ id }) => config.models.includes(id));
 }
 
-export async function websiteModelStatus(userId) {
-  const config = await resolveConfig(userId);
+function publicWebsiteModels(config) {
   const models = websiteModels(config);
   return {
     connected: models.length > 0,
     providerLabel: models.length ? config.providerLabel : null,
-    model: models[0]?.id || null,
+    model: models.find(({ id }) => id === config.model)?.id || models[0]?.id || null,
     models,
     reason: models.length ? null : WEBSITE_MODEL_SETUP,
   };
+}
+
+export async function websiteModelStatus(userId) {
+  return publicWebsiteModels(await resolveConfig(userId));
+}
+
+export async function connectWebsiteModel(userId, value) {
+  const apiKey = typeof value === 'string' ? value.trim() : '';
+  if (!/^sk-(?:or-)?[a-z0-9_-]{8,512}$/i.test(apiKey)) {
+    throw Object.assign(new Error('Paste an OpenAI or OpenRouter API key.'), { status: 400 });
+  }
+
+  const provider = apiKey.startsWith('sk-or-') ? openrouter : openai;
+  const baseUrl = provider.defaultBaseUrl;
+  const model = provider === openrouter ? 'openai/gpt-6.2-astra' : 'gpt-6.2-astra';
+  const connection = { provider: provider.id, baseUrl, apiKey, model, enabled: true };
+  let models;
+  try {
+    if (provider.verifyKey) await provider.verifyKey(connection);
+    models = await provider.listModels(connection);
+  } catch (error) {
+    const rejected = [401, 403].includes(error.status);
+    const message = rejected
+      ? 'The provider rejected this key. Check that it is active and can list models.'
+      : 'The provider could not verify the key right now. Try again.';
+    throw Object.assign(new Error(message), { status: rejected ? 422 : 502 });
+  }
+  if (!models.includes(model)) {
+    throw Object.assign(new Error('This key does not have access to GPT-6.2 Astra. Use a key with Astra access.'), { status: 422 });
+  }
+
+  setUserSettings(userId, connection);
+  const config = {
+    ...connection, ok: true, providerLabel: provider === openai ? 'OpenAI' : provider.label,
+    models, source: 'account', hasApiKey: true,
+  };
+  configCache.set(userId, { at: Date.now(), config });
+  return publicWebsiteModels(config);
 }
 
 export async function requireWebsiteModel(userId, model) {

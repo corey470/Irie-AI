@@ -1,8 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from '../../lib/router.jsx';
 import { api, post } from '../../lib/api.js';
+import WebsiteModelConnection from '../../components/WebsiteModelConnection.jsx';
 import { SITE_MOTION, SITE_STARTS, normaliseStudio } from '../../../shared/websiteStudio.js';
 import '../../styles/website-builder.css';
+
+function isWebsiteAddress(value) {
+  return /^(?:https?:\/\/|[\w.-]+\.[a-z]{2,}(?:[/?#]|$))/i.test(value) && !/\s/.test(value);
+}
 
 const fields = [
   ['name', 'Business name'],
@@ -161,6 +166,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const [typed, setTyped] = useState(() => job ? '' : initialUrl || '');
   const [turns, setTurns] = useState([]);
   const [provider, setProvider] = useState(null);
+  const [connectModel, setConnectModel] = useState(false);
   const [pending, setPending] = useState('');
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
@@ -235,7 +241,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   useEffect(() => {
     const log = transcript.current;
     log?.scrollTo({ top: log.scrollHeight });
-  }, [phase, turns.length, reading, building, status, error]);
+  }, [phase, turns.length, reading, building, status, error, connectModel]);
 
   function move(next) { setPhase(next); setError(''); setStatus(''); }
   function record(prompt, answer) { setTurns((items) => [...items, { prompt, answer }].slice(-24)); }
@@ -251,11 +257,11 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
     } finally { setPending(''); }
   }
 
-  function read(url) {
-    if (!model) { setError('Connect a GPT-6.2 model to read the business website.'); return; }
+  function read(url, selectedModel = model) {
+    if (!selectedModel) { setConnectModel(true); return; }
     move('source');
     work('read', async () => {
-      const result = await post(`${projectPath}/research`, { url, mode: 'from-scratch', model });
+      const result = await post(`${projectPath}/research`, { url, mode: 'from-scratch', model: selectedModel });
       record(questions.source, result.job.url);
       setTyped('');
       onProject((current) => ({ ...current, [jobKey]: result.job }));
@@ -272,7 +278,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
     event.preventDefault();
     const value = typed.trim();
     if (!value || locked) return;
-    if (/^(?:https?:\/\/|[\w.-]+\.[a-z]{2,}(?:[/?#]|$))/i.test(value) && !/\s/.test(value)) {
+    if (isWebsiteAddress(value)) {
       read(value);
       return;
     }
@@ -511,6 +517,22 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                   <Link className="irie-quiet irie-connection-link" to="/projects/keys#calendar">Calendar connections ↗</Link>
                 </>
               ) : null}
+              {connectModel ? (
+                <div className="irie-connect-inline">
+                  <h3>Connect GPT-6.2 Astra</h3>
+                  <WebsiteModelConnection focusKey onCancel={() => setConnectModel(false)} onConnected={(connection) => {
+                    setProvider(connection);
+                    update('model', connection.model);
+                    setConnectModel(false);
+                    const url = typed.trim();
+                    if (phase === 'source' && isWebsiteAddress(url)) read(url, connection.model);
+                    else {
+                      setStatus('Astra is connected.');
+                      composer.current?.focus();
+                    }
+                  }} />
+                </div>
+              ) : null}
               {status ? <p className="studio-note" role="status">{status}</p> : null}
               {error ? <p className="studio-error" role="alert">{error}</p> : null}
             </div>
@@ -526,7 +548,9 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                 {!models.length ? <option value="">{provider ? 'GPT-6.2 connection needed' : 'Checking model access…'}</option> : null}
                 {models.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
               </select>
-              {provider && !provider.connected ? <Link to="/projects/keys#models">Connect a model</Link> : null}
+              {provider && !provider.connected && !connectModel ? (
+                <button className="studio-secondary" type="button" onClick={() => setConnectModel(true)}>Connect Astra</button>
+              ) : null}
             </div>
           </form>
         </section>

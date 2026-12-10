@@ -218,3 +218,9 @@
   .irie-connection-grid > section, .irie-agent-grid { grid-template-columns: minmax(0, 1fr); }
   .irie-connection-grid > section a { justify-self: start; }
 }
+
+.irie-model-connect { width: 100%; max-width: 420px; }
+.irie-model-connect .irie-actions { margin-top: 0; }
+.irie-model-status { display: grid; gap: 12px; }
+.irie-connect-inline { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.irie-connect-inline h3 { margin: 0; font-size: .91rem; font-weight: 650; }
