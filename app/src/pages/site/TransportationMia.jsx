@@ -18,6 +18,7 @@ export default function TransportationMia() {
   const [open, setOpen] = useState(setup);
   const [calendarOpen, setCalendarOpen] = useState(setup);
   const [calendarUrl, setCalendarUrl] = useState('');
+  const [rideBookingUrl, setRideBookingUrl] = useState('');
   const [calendarInput, setCalendarInput] = useState('');
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [calendarError, setCalendarError] = useState('');
@@ -42,6 +43,7 @@ export default function TransportationMia() {
     api(endpoint).then((value) => {
       if (!active) return;
       setAvailable(true);
+      setRideBookingUrl(value.rideBookingUrl || '');
       setCalendarUrl(value.calendarUrl || '');
       setCalendarInput(value.calendarUrl || '');
     }).catch((failure) => {
@@ -170,7 +172,7 @@ export default function TransportationMia() {
 
   return (
     <main className="mia-preview">
-      <iframe ref={frame} title="Irie Transportation website" src={`${endpoint}/website?live=${calendarUrl ? 1 : 0}`} sandbox="allow-scripts" />
+      <iframe ref={frame} title="Irie Transportation website" src={`${endpoint}/website?live=${calendarUrl ? 1 : 0}`} sandbox={rideBookingUrl ? "allow-scripts allow-popups allow-popups-to-escape-sandbox" : "allow-scripts"} />
       <section className="mia-dock" aria-label="Mia voice test">
         {open ? (
           <div className="mia-panel">
@@ -181,7 +183,10 @@ export default function TransportationMia() {
             <p role="status">{state === 'ready'
               ? useLive ? 'Ask Mia for an appointment time.' : 'Start a call and ask Mia for a test appointment.'
               : statusCopy[state]}</p>
-            {!busy && !proposed ? (
+            {rideBookingUrl ? (
+              <a className="mia-text" href={rideBookingUrl} target="_blank" rel="noreferrer">Request a ride ↗</a>
+            ) : null}
+            {!rideBookingUrl && !busy && !proposed ? (
               <div className="mia-calendar-controls">
                 <button type="button" className="mia-text" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
                   {calendarUrl ? 'Cal.com settings' : 'Connect Cal.com'}
@@ -192,7 +197,7 @@ export default function TransportationMia() {
                 }} /> Use test calendar</label> : null}
               </div>
             ) : null}
-            {calendarOpen && !busy && !proposed ? (
+            {!rideBookingUrl && calendarOpen && !busy && !proposed ? (
               <form className="mia-form" onSubmit={(event) => { event.preventDefault(); connectCalendar(); }}>
                 <label>Public Cal.com event link
                   <input type="url" required placeholder="https://cal.com/your-business/appointment"

@@ -8,6 +8,7 @@ import { getRetellSettings, retellCall } from './retell.js';
 export const miaConfigPath = path.resolve('data', 'transportation-mia.json');
 export const MIA_API = '/api/transportation-mia';
 export const MIA_ORIGIN = 'https://stage-irie-ai.coreysteward.com';
+const rideBookingUrl = 'https://irietransportation.com/book.html';
 const timeZone = miaTimeZone;
 const namespacePattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const dateFormat = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -34,6 +35,7 @@ export const miaResponseEngine = {
     'You are Mia, the voice receptionist for Irie Transportation.',
     'Irie Transportation offers private rides from New Smyrna Beach and nearby communities, including airport transfers to Orlando International, Orlando Sanford, and Daytona Beach, plus cruise transfers to Port Canaveral and rides for events.',
     'Speak naturally and keep replies brief. Do not quote fares or claim live ride availability.',
+    'For a real Irie Transportation ride, tell the caller to select Request a ride on the website. Explain that Irie reviews the route and pickup time and follows up with availability and a quote.',
     'The calendar mode is {{irie_calendar_mode}}. If it is live, you can check and help book a real appointment. In any other mode, tell callers they are using the test calendar. An appointment is separate from a ride reservation.',
     'Interpret dates in Eastern Time. Today is {{irie_today}}. For any booking request, call check_appointment_times. Omit date to see the next options or send a local date as YYYY-MM-DD. Offer at most three returned options using the display times.',
     'When the caller selects a specific time, call select_appointment_time with the exact start value you received. In live mode, the caller enters their name and email and clicks Confirm appointment on the site. Do not collect contact or payment details by voice.',
@@ -121,9 +123,14 @@ export function addTransportationMiaRoutes(app, auth) {
     next();
   };
 
-  app.get(MIA_API, auth, owned, (req, res) => res.json({ ready: true, calendarUrl: req.mia.calendarUrl || null }));
+  app.get(MIA_API, auth, owned, (req, res) => {
+    const bookRides = req.mia.bookingProvider === 'book-rides';
+    res.json({ ready: true, calendarUrl: bookRides ? null : req.mia.calendarUrl || null,
+      rideBookingUrl: bookRides ? rideBookingUrl : null });
+  });
 
   app.put(`${MIA_API}/calendar`, auth, owned, async (req, res) => {
+    if (req.mia.bookingProvider === 'book-rides') return res.status(409).json({ error: 'Irie Transportation uses Book Rides for real reservations.' });
     try {
       const event = calEventLink(req.body?.url);
       await liveMiaSlots(event, ...liveRange(14));
@@ -144,8 +151,12 @@ export function addTransportationMiaRoutes(app, auth) {
 
   app.get(`${MIA_API}/website`, auth, owned, (req, res) => {
     const file = path.resolve('dist', 'irie-transportation-preview.html');
-    const html = fs.readFileSync(file, 'utf8')
-      .replace(/href="https:\/\/(?:www\.)?irietransportation\.com\/book\.html"/g, 'href="#mia-appointment" data-mia-booking');
+    const html = fs.readFileSync(file, 'utf8');
+    const bookLinks = /href="https:\/\/(?:www\.)?irietransportation\.com\/book\.html"/g;
+    if (req.mia.bookingProvider === 'book-rides') {
+      return res.type('html').send(html.replace(bookLinks, `href="${rideBookingUrl}" target="_blank" rel="noopener noreferrer"`));
+    }
+    const preview = html.replace(bookLinks, 'href="#mia-appointment" data-mia-booking');
     const bridge = `<script>
       document.querySelectorAll('[data-mia-booking]').forEach(link => {
         link.textContent = ${JSON.stringify(req.mia.calendarUrl ? 'Book an appointment with Mia' : 'Try a test appointment')};
@@ -155,7 +166,7 @@ export function addTransportationMiaRoutes(app, auth) {
         });
       });
     </script>`;
-    res.type('html').send(html.replace('</body>', bridge + '</body>'));
+    res.type('html').send(preview.replace('</body>', bridge + '</body>'));
   });
 
   app.post(`${MIA_API}/call`, auth, owned, async (req, res) => {
@@ -171,7 +182,7 @@ export function addTransportationMiaRoutes(app, auth) {
     starting = true;
     attempts.push(now);
     const requestedLive = req.body?.live === true;
-    const calendarUrl = requestedLive ? req.mia.calendarUrl : null;
+    const calendarUrl = requestedLive && req.mia.bookingProvider !== 'book-rides' ? req.mia.calendarUrl : null;
     const token = randomBytes(32).toString('base64url');
     try {
       if (requestedLive && !calendarUrl) return res.status(409).json({ error: 'Connect a Cal.com appointment link before starting a live booking call.' });
@@ -201,7 +212,7 @@ export function addTransportationMiaRoutes(app, auth) {
   app.post(`${MIA_API}/booking/:callId`, auth, owned, async (req, res) => {
     if (!req.is('application/json')) return res.sendStatus(415);
     const session = sessions.get(req.params.callId);
-    if (!session?.calendarUrl || session.expires <= Date.now() || session.calendarUrl !== req.mia.calendarUrl) {
+    if (!session?.calendarUrl || session.expires <= Date.now() || (req.mia.bookingProvider === 'book-rides' || session.calendarUrl !== req.mia.calendarUrl)) {
       return res.status(409).json({ error: 'The Cal.com connection changed or this appointment expired. Start a new call.' });
     }
     if (session.booking) return res.json({ booking: session.booking });
@@ -245,7 +256,7 @@ export function addTransportationMiaRoutes(app, auth) {
     const args = req.body.args || {};
     try {
       const live = Boolean(session.calendarUrl);
-      if (live && session.calendarUrl !== settings.calendarUrl) return res.json({ error: 'The Cal.com connection changed. Start a new call.' });
+      if (live && (settings.bookingProvider === 'book-rides' || session.calendarUrl !== settings.calendarUrl)) return res.json({ error: 'The Cal.com connection changed. Start a new call.' });
       if (req.params.action === 'status') return res.json(bookingOutcome(session));
       if (req.params.action === 'times') {
         let starts;
