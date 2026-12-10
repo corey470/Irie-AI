@@ -108,13 +108,17 @@ function sandboxSave(store, namespace) {
 }
 
 // A simple set of weekday slots, so the sandbox behaves like a real calendar.
-function slotsForDay(date) {
+function slotsForDay(date, timeZone) {
   const day = new Date(`${date}T00:00:00Z`);
   if (Number.isNaN(day.getTime())) return [];
   const weekday = day.getUTCDay();
   if (weekday === 0) return [];
   const hours = weekday === 6 ? [10, 11, 13, 14] : [9, 10, 11, 13, 14, 15, 16];
-  return hours.map((h) => `${date}T${String(h).padStart(2, '0')}:00:00.000Z`);
+  const offset = timeZone
+    ? new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })
+      .formatToParts(new Date(`${date}T12:00:00Z`)).find(part => part.type === 'timeZoneName').value.slice(3)
+    : '';
+  return hours.map(hour => new Date(`${date}T${String(hour).padStart(2, '0')}:00:00${offset || 'Z'}`).toISOString());
 }
 
 /* ------------------------------------------------------------------ */
@@ -199,7 +203,7 @@ export function calendarStatus(userId) {
  * The result is the calendar's own answer. If it cannot be reached, the
  * error is returned rather than an invented list.
  */
-export async function checkAvailability(userId, { date, sandboxNamespace }) {
+export async function checkAvailability(userId, { date, sandboxNamespace, sandboxTimeZone }) {
   const settings = sandboxNamespace ? null : getCalendarSettings(userId);
   const provider = providerById(settings?.provider) || providerById('sandbox');
 
@@ -225,7 +229,7 @@ export async function checkAvailability(userId, { date, sandboxNamespace }) {
   const taken = new Set(
     store.bookings.filter((b) => b.date === date && b.status !== 'cancelled').map((b) => b.start)
   );
-  const slots = slotsForDay(date).filter((s) => !taken.has(s));
+  const slots = slotsForDay(date, sandboxTimeZone).filter((s) => !taken.has(s));
   return { slots, source: 'sandbox' };
 }
 

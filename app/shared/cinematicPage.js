@@ -78,6 +78,7 @@ export const CINEMATIC_CSS = `
 @media(max-width:48rem){
  .cine-header{min-height:4.3rem;padding-block:.75rem}
  .cine-nav>a:not(.cine-button){display:none}
+ .cine-nav .cine-button{white-space:nowrap;padding-inline:.68rem;gap:.45rem;font-size:.84rem}
  .cine-hero[data-film]{min-height:132svh}
  .cine-shot,.cine-hero[data-film] .cine-shot{min-height:86svh}
  .cine-hero[data-shot="framed"] .cine-shot-media{inset:0}
@@ -183,7 +184,7 @@ export function CinematicPage({ site, includeStyles = true, onTalk }) {
   const [night, paper, accent, line] = palettes[story?.palette || design.cinematic.palette] || palettes.tidal;
   const phone = String(business.phone || '').replace(/[^+\d]/g, '');
   const booking = /^https:\/\//i.test(site.booking || '') ? site.booking : null;
-  const showCity = business.city && !design.headline.toLowerCase().includes(business.city.toLowerCase());
+  const showCity = business.city && !design.headline.toLowerCase().includes(business.city.split(',')[0].trim().toLowerCase());
   const action = booking ? (design.action || 'Book a visit') : phone ? 'Call us' : 'Explore services';
   const actionHref = booking || (phone ? `tel:${phone}` : (story || serviceSection) ? '#services' : '#contact');
   const cta = () => h('a', { className: 'cine-button', href: actionHref }, action, h('span', { 'aria-hidden': true }, '↗'));
@@ -206,9 +207,9 @@ export function CinematicPage({ site, includeStyles = true, onTalk }) {
         h('div', { className: 'cine-hero-copy' },
           showCity && h('p', { className: 'cine-location' }, business.city),
           h('h1', null, design.headline),
-          h('p', { className: 'cine-intro' }, design.intro),
+          h('p', { className: 'cine-intro' }, story?.heroIntro || design.intro),
           h('div', { className: 'cine-actions' },
-            onTalk ? h('button', { type: 'button', className: 'cine-button', onClick: onTalk }, 'Talk to Mia') : cta(),
+            onTalk ? h('button', { type: 'button', className: 'cine-button', 'data-mia-hero': '', onClick: onTalk }, 'Talk to Mia') : cta(),
             onTalk && booking
               ? h('a', { className: 'cine-visit-link', href: booking }, action)
               : (story || serviceSection) && (booking || phone) && h('a', { className: 'cine-visit-link', href: '#services' }, 'Explore services ↓'))))),

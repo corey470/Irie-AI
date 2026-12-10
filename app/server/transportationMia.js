@@ -447,7 +447,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
         } else {
           const days = testDates();
           const dates = args.date ? days.filter((date) => date === args.date) : days;
-          const availability = await Promise.all(dates.map((date) => checkAvailability(ownerId, { date, sandboxNamespace })));
+          const availability = await Promise.all(dates.map((date) => checkAvailability(ownerId, { date, sandboxNamespace, sandboxTimeZone: settings.shareDemo ? timeZone : undefined })));
           starts = availability.flatMap(({ slots }) => slots);
         }
         const slots = starts.slice(0, 8).map((start) => ({ start, display: slotFormat.format(new Date(start)) }));

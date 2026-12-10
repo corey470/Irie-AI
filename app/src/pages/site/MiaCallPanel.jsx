@@ -8,7 +8,7 @@ const statusCopy = {
   ended: 'Call ended. You can start another test.',
 };
 
-export default function MiaCallPanel({ endpoint, businessName, settings, open, setOpen, onCalendarChange, setup = false }) {
+export default function MiaCallPanel({ endpoint, businessName, settings, open, setOpen, onCalendarChange, setup = false, launcher = true }) {
   const [calendarOpen, setCalendarOpen] = useState(setup);
   const [calendarUrl, setCalendarUrl] = useState(settings.calendarUrl || '');
   const rideBookingUrl = settings.rideBookingUrl;
@@ -137,6 +137,7 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
     setOpen(false);
   }
 
+  if (!open && !launcher) return null;
   return (
   <section className="mia-dock" aria-label="Mia voice test">
     {open ? (

@@ -40,6 +40,7 @@ export function normalizeStory(value, photoFor = heroPhoto, copy = plain) {
   if (!opening || !directory || !closing || !(destinations.length || continues.length)) return null;
   return {
     ...(value.palette === 'harbor' ? { palette: 'harbor' } : {}),
+    heroIntro: copy(value.heroIntro, 260),
     opening: { ...opening, photo: photo(value.opening.photo), details },
     directory: { ...directory, destinations },
     continues,
