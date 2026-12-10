@@ -38,12 +38,14 @@ export const CINEMATIC_STORY_CSS = `
 .story-section h3{font-size:clamp(1.4rem,2.6vw,2.65rem);line-height:1.07;letter-spacing:-.039em;text-wrap:balance}
 .story-section p{font-size:clamp(1rem,1.35vw,1.2rem);max-width:44ch}
 .story-copy{display:grid;gap:1.16rem;align-content:start}
-.story-opening{background:var(--cine-paper);color:var(--cine-night);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:center;gap:clamp(2rem,7vw,8rem)}
-.story-opening .story-copy:only-child,.story-fleet .story-copy:only-child{grid-column:1/-1}
-.story-portrait{position:relative;isolation:isolate;max-width:38rem;justify-self:end;width:100%;overflow:hidden;background:var(--cine-line)}
+.story-opening{background:var(--cine-paper);color:var(--cine-night);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);grid-template-areas:'intro portrait' 'details portrait';align-items:start;gap:1.5rem clamp(2rem,7vw,8rem)}
+.story-opening .story-copy{grid-area:intro;align-self:end}
+.story-opening:not(:has(.story-portrait)){grid-template-columns:1fr;grid-template-areas:'intro' 'details'}
+.story-fleet .story-copy:only-child{grid-column:1/-1}
+.story-portrait{grid-area:portrait;align-self:center;position:relative;isolation:isolate;max-width:38rem;justify-self:end;width:100%;overflow:hidden;background:var(--cine-line)}
 .story-portrait img{display:block;width:100%;aspect-ratio:1.04;object-fit:cover;transform:scale(calc(1.02 + var(--story-progress,0)*.055))}
 .story-portrait figcaption{position:absolute;inset:auto 0 0;padding:2rem 1.1rem .85rem;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.82));font-size:.88rem}
-.story-details{list-style:none;padding:0;margin:1.2rem 0 0;max-width:34rem}
+.story-opening .story-details{grid-area:details;list-style:none;padding:0;margin:0;max-width:34rem}
 .story-details li{padding-block:1.1rem;border-top:1px solid color-mix(in srgb,var(--cine-night) 26%,transparent)}
 .story-details h3{font-size:1.12rem;letter-spacing:-.014em;margin-bottom:.34rem}
 .story-details p{font-size:1rem}
@@ -51,7 +53,7 @@ export const CINEMATIC_STORY_CSS = `
 .story-route-top{display:flex;justify-content:space-between;align-items:end;gap:1.3rem 4rem;flex-wrap:wrap}
 .story-route-top h2{max-width:16ch}
 .story-route-top p{padding-bottom:.18rem}
-.story-stops{padding:0;list-style:none;margin:clamp(1.55rem,3.9vw,3.8rem) 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:color-mix(in srgb,var(--cine-night) 30%,var(--cine-accent))}
+.story-routes .story-stops{padding:0;list-style:none;margin:clamp(1.55rem,3.9vw,3.8rem) 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:color-mix(in srgb,var(--cine-night) 30%,var(--cine-accent))}
 .story-stops li{background:var(--cine-accent);padding:clamp(.9rem,2.7vw,2.45rem);border-block:1px solid color-mix(in srgb,var(--cine-night) 28%,transparent);display:grid;gap:.75rem}
 .story-code{font-size:clamp(2.2rem,8vw,8.35rem);font-weight:700;line-height:.9;letter-spacing:-.095em;white-space:nowrap}
 .story-stops li:only-child{grid-column:1/-1}
@@ -75,11 +77,10 @@ export const CINEMATIC_STORY_CSS = `
 .story-closing .cine-button{justify-self:start;margin-top:.15rem}
 @media(max-width:48rem){
  .story-opening,.story-fleet,.story-closing,.story-continues{grid-template-columns:1fr}
+ .story-opening{grid-template-areas:'intro' 'portrait' 'details'}
  .story-portrait{justify-self:start;max-width:none}
- .story-stops{margin-inline:calc(-1 * var(--gutter))}
  .story-stops li{padding-inline:clamp(.65rem,3vw,1.9rem)}
  .story-code{font-size:clamp(1.9rem,10.5vw,4.5rem)}
- .story-details{margin-top:.45rem}
 }
 @media(prefers-reduced-motion:reduce){
  .story-portrait img,.story-routes .story-rule{transform:none}
@@ -99,10 +100,10 @@ export function CinematicStory({ story, renderScene, renderAction }) {
     h('section', { className: 'story-section story-opening' },
       h('div', { className: 'story-copy' },
         h('h2', null, opening.heading),
-        h('p', null, opening.body),
-        opening.details.length > 0 && h('ul', { className: 'story-details' }, opening.details.map(({ heading, body }) =>
-          h('li', { key: heading }, h('h3', null, heading), h('p', null, body))))),
-      storyPhoto(opening.photo, 'story-portrait')),
+        h('p', null, opening.body)),
+      storyPhoto(opening.photo, 'story-portrait'),
+      opening.details.length > 0 && h('ul', { className: 'story-details' }, opening.details.map(({ heading, body }) =>
+        h('li', { key: heading }, h('h3', null, heading), h('p', null, body))))),
     h('section', { className: 'story-section story-routes', id: 'services', 'data-story-motion': '' },
       h('div', { className: 'story-route-top' }, h('h2', null, directory.heading), h('p', null, directory.body)),
       directory.destinations.length > 0 && h('ul', { className: 'story-stops' }, directory.destinations.map(({ code, name }) =>
