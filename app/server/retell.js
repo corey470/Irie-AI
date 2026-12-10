@@ -6,9 +6,9 @@
 // Endpoints used (from the official API reference):
 //   POST /create-retell-llm   create the response engine
 //   POST /create-agent        create the agent, attached to that engine
-//   GET  /list-agents         agents in the account
+//   POST /v2/list-agents      voice agents in the account
 //   GET  /list-voices         available voices
-//   GET  /list-phone-numbers  numbers in the account
+//   POST /v2/list-phone-numbers  numbers in the account
 //   PATCH /update-agent       update an existing agent
 //
 // Every failure surfaces Retell's own message. Nothing here pretends to have
@@ -122,6 +122,24 @@ async function call(path, { method = 'GET', body, apiKey, timeout = 30_000 } = {
   }
 }
 
+async function listAll(endpoint, apiKey, body = {}) {
+  const items = [];
+  const seenCursors = new Set();
+  const query = new URLSearchParams({ limit: '100' });
+  while (true) {
+    const page = await call(`${endpoint}?${query}`, { method: 'POST', body, apiKey });
+    if (!Array.isArray(page?.items) || typeof page.has_more !== 'boolean') {
+      throw new Error('Retell returned an unexpected list response.');
+    }
+    items.push(...page.items);
+    if (!page.has_more) return items;
+    const cursor = page.pagination_key;
+    if (!cursor || seenCursors.has(cursor)) throw new Error('Retell did not return a new pagination cursor.');
+    seenCursors.add(cursor);
+    query.set('pagination_key', cursor);
+  }
+}
+
 /** Verify the key works and report what the account contains. */
 export async function retellStatus(userId) {
   const { apiKey } = getRetellSettings(userId) || {};
@@ -130,18 +148,19 @@ export async function retellStatus(userId) {
   }
   try {
     const [agents, voices, numbers] = await Promise.all([
-      call('/list-agents', { apiKey }),
+      listAll('/v2/list-agents', apiKey, { filter_criteria: { channel: { op: 'eq', value: 'voice' } } }),
       call('/list-voices', { apiKey }),
-      call('/list-phone-numbers', { apiKey }),
+      listAll('/v2/list-phone-numbers', apiKey),
     ]);
+    if (!Array.isArray(voices)) throw new Error('Retell returned an unexpected voice list.');
     return {
       connected: true,
-      agents: (agents.agents || []).length,
-      voices: (voices.voices || []).map((v) => ({ id: v.voice_id, label: v.voice_name || v.voice_id })),
-      numbers: (numbers.phone_numbers || []).map((n) => ({
-        id: n.phone_number_id,
-        number: n.phone_number,
-        agentId: n.agent_id || null,
+      agents: agents.length,
+      voices: voices.map((voice) => ({ id: voice.voice_id, label: voice.voice_name || voice.voice_id })),
+      numbers: numbers.map((number) => ({
+        id: number.phone_number,
+        number: number.phone_number,
+        agentId: number.inbound_agents?.length === 1 ? number.inbound_agents[0].agent_id : null,
       })),
     };
   } catch (err) {

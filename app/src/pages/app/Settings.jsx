@@ -293,8 +293,11 @@ export default function Settings({ embedded = false }) {
       const data = await api('/api/retell/status');
       setRetell(data);
       if (data.connected && data.voices?.length) setRetellVoice((v) => v || data.voices[0].id);
+      return data;
     } catch (e) {
-      setRetell({ connected: false, reason: e.message });
+      const failed = { connected: false, reason: e.message };
+      setRetell(failed);
+      return failed;
     }
   };
 
@@ -390,11 +393,11 @@ export default function Settings({ embedded = false }) {
     try {
       await api('/api/retell/settings', {
         method: 'PUT',
-        body: { apiKey: retellKey, voiceId: retellVoice },
+        body: { apiKey: retellKey.trim() || undefined, voiceId: retellVoice || undefined },
       });
       setRetellKey('');
-      await loadRetell();
-      setRetellMessage('Saved. Checking the account…');
+      const status = await loadRetell();
+      setRetellMessage(status.connected ? 'Retell connection verified.' : null);
     } catch (err) {
       setRetellMessage(err.message);
     } finally {
