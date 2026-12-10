@@ -34,7 +34,7 @@ export default function Reveal({ children, delay = 0, as: Tag = 'div', className
   return (
     <Tag
       ref={ref}
-      className={`r-reveal ${shown ? 'r-reveal-in' : ''} ${className}`}
+      className={`ui-reveal ${shown ? 'ui-reveal-in' : ''} ${className}`}
       style={delay ? { transitionDelay: `${delay}ms` } : undefined}
     >
       {children}

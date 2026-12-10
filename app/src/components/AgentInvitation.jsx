@@ -15,11 +15,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 //
 // The invitation is text. The conversation is the visitor's choice to start.
 
-export default function AgentInvitation({ projectId, businessName, onOpen }) {
+export default function AgentInvitation({ projectId, active, onOpen }) {
   const [state, setState] = useState(null);
   const [visible, setVisible] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const timers = useRef([]);
+  const started = useRef(false);
 
   const clearTimers = () => {
     timers.current.forEach(clearTimeout);
@@ -29,13 +30,13 @@ export default function AgentInvitation({ projectId, businessName, onOpen }) {
   const schedule = useCallback(
     (config) => {
       clearTimers();
-      if (!config?.enabled || config.dismissed) return;
+      if (started.current || !config?.enabled || config.dismissed) return;
 
-      const { firstDelayMs = 20_000, intervalMs = 60_000, maxPrompts = 3 } = config.schedule || {};
+      const { firstDelayMs = 20_000, maxPrompts = 3 } = config.schedule || {};
       const shown = config.promptsShown || 0;
       if (shown >= maxPrompts) return;
 
-      // Show the first one after the delay, then at most every interval.
+      // Give the visitor time to look around before offering to help.
       timers.current.push(
         setTimeout(() => {
           setVisible(true);
@@ -48,6 +49,13 @@ export default function AgentInvitation({ projectId, businessName, onOpen }) {
     },
     [projectId]
   );
+
+  useEffect(() => {
+    if (!active) return;
+    started.current = true;
+    setVisible(false);
+    clearTimers();
+  }, [active]);
 
   useEffect(() => {
     let alive = true;
@@ -83,7 +91,7 @@ export default function AgentInvitation({ projectId, businessName, onOpen }) {
     }
   };
 
-  if (!state || state.blocked || dismissed || !state.enabled) return null;
+  if (!state || active || state.blocked || dismissed || !state.enabled) return null;
 
   const outcomeLine =
     state.outcome === 'call'
@@ -93,7 +101,7 @@ export default function AgentInvitation({ projectId, businessName, onOpen }) {
         : 'Would you like to book an appointment?';
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[80] flex justify-center px-4 pb-4 sm:justify-end sm:pr-6 sm:pb-6">
+    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[80] flex justify-end px-4 pb-4 sm:pr-6">
       {visible ? (
         <div
           role="status"

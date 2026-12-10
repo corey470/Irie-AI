@@ -60,7 +60,12 @@ function ProjectPreview({ project }) {
   const poster = posterFor(project.templateId);
   const accent = tpl?.theme?.accent || '#31c8df';
   const name = project.business?.name || project.name || 'Untitled';
-  const headline = project.site?.sections?.find((s) => s.type === 'hero')?.title;
+  const headline = project.site?.design?.headline || project.site?.sections?.find((s) => s.type === 'hero')?.title;
+  const photo = project.site?.design?.business?.photo;
+
+  if (photo && project.kind !== 'agent') {
+    return <div className="proj-shot"><img src={photo} alt="" loading="lazy" /><span className="proj-shot-tag">{name}</span></div>;
+  }
 
   if (poster && project.kind !== 'agent') {
     return (
@@ -149,7 +154,9 @@ export default function Projects() {
     setStarting(key);
     setError('');
     try {
-      const data = await post('/api/projects', payload);
+      const data = await post('/api/projects', payload.kind === 'agent' ? payload : {
+        ...payload, studio: { start: payload.templateId ? 'feature' : 'original' },
+      });
       navigate(`/projects/${data.project.id}`);
     } catch (e) {
       setError(e.message);
@@ -306,14 +313,7 @@ export default function Projects() {
     { id: 'website', label: 'Websites', items: projects.filter((p) => p.kind === 'website' || p.kind === 'both') },
   ];
 
-  const createFromRail = async (kind) => {
-    try {
-      const data = await post('/api/projects', { kind, business: {} });
-      navigate(`/projects/${data.project.id}`);
-    } catch (e) {
-      setError(e.message);
-    }
-  };
+  const createFromRail = (kind) => create({ kind }, `rail-${kind}`);
 
   if (!ready) return null;
 

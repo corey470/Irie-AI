@@ -1,7 +1,6 @@
 // Template showcase — the ten finished sites the builder shows before
-// anyone signs up. Each one is a real template in shared/templates.js
-// rendered against a demo business, so the preview is the generator
-// itself rather than a picture of it.
+// anyone signs up. Template previews use the generator with demo business
+// data. The dental showcase has a guided visitor experience of its own.
 //
 // `poster` and `loop` are the tiles used on the homepage and in the
 // projects shelf. `preview` is the route for the full-page demo.
@@ -203,12 +202,12 @@ export const SHOWCASE = [
     templateId: 'auralink',
     title: 'Dental clinic',
     kind: 'talking',
-    poster: '/showcase/tonys-dental.jpg',
-    loop: '/showcase/tonys-dental.mp4',
+    poster: '/showcase/tonys-dental-preview.webp',
     business: {
       name: "Tony's Dental",
       industry: 'dental',
       city: 'Austin',
+      photo: '/showcase/tonys-treatment-room.webp',
       phone: '(512) 555-0142',
       email: 'frontdesk@tonysdental.com',
       headline: 'Gentle dental care for the whole family',

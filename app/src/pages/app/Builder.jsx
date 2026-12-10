@@ -4,8 +4,10 @@ import { api, post } from '../../lib/api.js';
 import { useSession } from '../../lib/session.jsx';
 import { Logo, Badge, Spinner, Toast, useToast } from '../../components/Ui.jsx';
 import SiteRenderer from '../../components/SiteRenderer.jsx';
+import Workspace from '../../components/Workspace.jsx';
+import CalendarConnection from '../../components/CalendarConnection.jsx';
+import FromScratchSite from './FromScratchSite.jsx';
 import { OUTCOMES, AGENT_NAMES, CAPABILITIES, INVITATION_FREQUENCIES } from '../../../shared/agentConfig.js';
-import { CALENDAR_PROVIDERS } from '../../../shared/calendarConfig.js';
 import { VOICES, MODEL_CHOICES, TEMPLATES } from '../../../shared/templates.js';
 
 const TABS = [
@@ -16,6 +18,71 @@ const TABS = [
   { id: 'functions', label: 'Functions' },
   { id: 'prompt', label: 'Prompt' },
 ];
+
+function AgentBusiness({ project, onSave, onRead, busy, onOpen }) {
+  const [details, setDetails] = useState(() => ({
+    name: project.business?.name || '',
+    city: project.business?.city || '',
+    phone: project.business?.phone || '',
+    address: project.business?.address || '',
+    hoursText: project.business?.hoursText || '',
+    description: project.business?.description || '',
+    services: (project.business?.services || []).join('\n'),
+    voice: project.business?.voice || project.agent?.voice || VOICES[0].id,
+    model: project.business?.model || project.agent?.model || MODEL_CHOICES.voice[0],
+  }));
+  const [website, setWebsite] = useState(project.researchJob?.url || '');
+  const change = (key) => ({ value: details[key], onChange: (event) => setDetails((current) => ({ ...current, [key]: event.target.value })) });
+  return (
+    <div className="irie-agent-overview">
+      <h2>{project.agent?.persona || project.business?.name || 'Set up your receptionist'}</h2>
+      <form className="irie-agent-section" onSubmit={(event) => { event.preventDefault(); onRead(website); }}>
+        <label className="studio-field">Business website
+          <input value={website} onChange={(event) => setWebsite(event.target.value)} placeholder="https://yourbusiness.com" inputMode="url" />
+        </label>
+        <button className="studio-secondary" type="submit" disabled={busy || !website.trim()}>Read website</button>
+      </form>
+      <form className="irie-agent-section irie-stack" onSubmit={(event) => {
+        event.preventDefault();
+        onSave({ ...details, services: details.services.split('\n').map((name) => name.trim()).filter(Boolean) });
+      }}>
+        <h3>Business information</h3>
+        <div className="irie-agent-grid">
+          <label className="studio-field">Business name<input {...change('name')} required /></label>
+          <label className="studio-field">City or service area<input {...change('city')} /></label>
+        </div>
+        <details>
+          <summary>Phone, hours, address and services</summary>
+          <div className="irie-agent-grid">
+            <label className="studio-field">Phone<input {...change('phone')} /></label>
+            <label className="studio-field">Address<input {...change('address')} /></label>
+            <label className="studio-field">Published hours<input {...change('hoursText')} /></label>
+            <label className="studio-field">Business description<input {...change('description')} /></label>
+            <label className="studio-field">Services<textarea {...change('services')} rows={3} /></label>
+          </div>
+        </details>
+        <h3>Voice and model</h3>
+        <div className="irie-agent-grid">
+          <label className="studio-field">Voice
+            <select {...change('voice')}>{VOICES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select>
+          </label>
+          <label className="studio-field">Agent model
+            <select {...change('model')}>{MODEL_CHOICES.voice.map((model) => <option key={model} value={model}>{model}</option>)}</select>
+          </label>
+        </div>
+        <p className="studio-note">The voice and model apply when you build the agent.</p>
+        <button className="studio-primary" type="submit" disabled={busy || !details.name.trim()}>Save business information</button>
+      </form>
+      <section className="irie-agent-section">
+        <h3>Functions and prompt</h3>
+        <div className="irie-actions">
+          <button className="studio-secondary" type="button" onClick={() => onOpen('agent')}>Agent capabilities</button>
+          <button className="studio-secondary" type="button" onClick={() => onOpen('prompt')}>View prompt</button>
+        </div>
+      </section>
+    </div>
+  );
+}
 
 function Chip({ active, children, onClick, multi }) {
   return (
@@ -132,18 +199,15 @@ export default function Builder({ id }) {
   const [researchUrl, setResearchUrl] = useState('');
   const [researching, setResearching] = useState(false);
   const [savingAgent, setSavingAgent] = useState(false);
-  const [calendar, setCalendar] = useState(null);
-  const [calProvider, setCalProvider] = useState('sandbox');
-  const [calKey, setCalKey] = useState('');
-  const [calEventType, setCalEventType] = useState('');
-  const [calBusy, setCalBusy] = useState(false);
-  const [calMessage, setCalMessage] = useState(null);
   const [animation, setAnimation] = useState(2);
-  const [tab, setTab] = useState('details');
+  const [chosenTab, setTab] = useState(query.get('view') === 'agent' ? 'agent' : null);
   const [draft, setDraft] = useState('');
   const [lastForm, setLastForm] = useState(null);
   const chatEnd = useRef(null);
   const autoPrompt = useRef(query.get('prompt'));
+  const hasWebsite = ['website', 'both'].includes(project?.kind);
+  const scratchByDefault = hasWebsite;
+  const tab = chosenTab || (scratchByDefault ? 'website' : 'details');
 
   useEffect(() => {
     if (ready && !user) navigate('/login');
@@ -170,9 +234,6 @@ export default function Builder({ id }) {
     api('/api/retell/status')
       .then(setRetell)
       .catch(() => setRetell({ connected: false, reason: 'Could not reach the server.' }));
-    api('/api/calendar/status')
-      .then(setCalendar)
-      .catch(() => setCalendar({ connected: false }));
   }, [user]);
 
   useEffect(() => {
@@ -199,13 +260,17 @@ export default function Builder({ id }) {
 
   // Send the prompt captured on the new-project screen, once.
   useEffect(() => {
-    if (!project || !autoPrompt.current) return;
+    if (!project || !autoPrompt.current || scratchByDefault) return;
     const p = autoPrompt.current;
     autoPrompt.current = null;
     send(p);
-  }, [project, send]);
+  }, [project, send, scratchByDefault]);
 
   const build = async () => {
+    if (hasWebsite) {
+      setTab('website');
+      return;
+    }
     setBuilding(true);
     try {
       const data = await post(`/api/projects/${id}/build`, {});
@@ -251,11 +316,12 @@ export default function Builder({ id }) {
     }
   };
 
-  const research = async () => {
-    if (!researchUrl.trim()) return;
+  const research = async (source = researchUrl) => {
+    if (!source.trim()) return;
+    setResearchUrl(source);
     setResearching(true);
     try {
-      const data = await post(`/api/projects/${id}/research`, { url: researchUrl.trim() });
+      const data = await post(`/api/projects/${id}/research`, { url: source.trim() });
       setTab('facts');
       if (data.pending) {
         setToast({ tone: 'good', message: 'Reading the business. This takes a moment.' });
@@ -339,37 +405,17 @@ export default function Builder({ id }) {
     }
   };
 
-  const saveCalendar = async (patch) => {
-    setCalBusy(true);
-    setCalMessage(null);
+  const saveBusiness = async (profile) => {
+    setSavingAgent(true);
     try {
-      const data = await api('/api/calendar/settings', { method: 'PUT', body: patch });
-      setCalendar(data);
-      setCalMessage(data.connected ? `Connected to ${data.providerLabel}.` : data.reason);
-    } catch (e) {
-      setCalMessage({ error: e.message });
-    } finally {
-      setCalBusy(false);
-    }
-  };
-
-  const testBooking = async () => {
-    setCalBusy(true);
-    setCalMessage(null);
-    try {
-      const date = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
-      const data = await post('/api/calendar/test-booking', { date });
-      const data2 = await api('/api/calendar/status');
-      setCalendar(data2);
-      setCalMessage({
-        ok: true,
-        text: `Test booking confirmed for ${data.booking.start}. It is marked as a test and never touches a real diary.`,
+      const { project: current } = await api(`/api/projects/${id}`, {
+        method: 'PATCH', body: { name: profile.name.trim(), business: profile },
       });
-    } catch (e) {
-      setCalMessage({ error: e.message });
-    } finally {
-      setCalBusy(false);
-    }
+      setProject(current);
+      setToast({ tone: 'good', message: 'Business information saved.' });
+    } catch (error) {
+      setToast({ tone: 'error', message: error.message });
+    } finally { setSavingAgent(false); }
   };
 
   const publish = async () => {
@@ -422,24 +468,38 @@ export default function Builder({ id }) {
 
   if (!project) return null;
 
+  if (tab === 'website') {
+    return (
+      <Workspace active="editor" currentProject={project} studio>
+        <FromScratchSite project={project} onProject={setProject} onBuilt={refresh}
+          initialDirection={query.get('prompt') || ''} initialUrl={project.studio?.source || query.get('source') || ''}
+          manual={project.studio?.manual || query.get('entry') === 'manual'}
+          publishing={publishing} onPublish={publish}
+          onAgentSettings={() => setTab('agent')} />
+        <Toast toast={toast} onDone={clearToast} />
+      </Workspace>
+    );
+  }
+
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <header className="border-b border-border">
+    <Workspace active="editor" currentProject={project} studio>
+    <div className="irie-agent-shell flex min-h-screen flex-col">
+      <header className="studio-project-top border-b border-border">
         <div className="mx-auto flex h-14 w-full max-w-[1304px] items-center justify-between gap-3 px-6">
           <div className="flex min-w-0 items-center gap-3">
             <Link to="/projects" aria-label="Irie AI projects" className="-ml-1 flex shrink-0 items-center gap-2.5">
               <Logo withWord={false} />
             </Link>
             <span className="truncate text-sm font-medium">{project.name}</span>
-            <Badge tone={project.status === 'published' ? 'good' : 'neutral'}>
+            <span className="hidden sm:inline-flex"><Badge tone={project.status === 'published' ? 'good' : 'neutral'}>
               {project.status === 'published' ? 'Published' : 'Draft'}
-            </Badge>
+            </Badge></span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {site ? (
               <>
                 <a
-                  href={`/s/${project.slug}`}
+                  href={`/draft/${project.id}`}
                   target="_blank"
                   rel="noreferrer"
                   className="hidden h-9 items-center rounded-lg border border-border px-3 text-sm text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
@@ -454,7 +514,7 @@ export default function Builder({ id }) {
                 </a>
               </>
             ) : null}
-            <button
+            {!hasWebsite ? <button
               type="button"
               onClick={build}
               disabled={building}
@@ -462,7 +522,7 @@ export default function Builder({ id }) {
             >
               {building ? <Spinner className="size-3.5" /> : null}
               {site || agent ? 'Rebuild' : 'Build'}
-            </button>
+            </button> : null}
             {agent ? (
               <button
                 type="button"
@@ -477,7 +537,7 @@ export default function Builder({ id }) {
             <button
               type="button"
               onClick={publish}
-              disabled={publishing || (!site && !agent)}
+              disabled={publishing || project.websiteBuilding || (!site && !agent)}
               className="inline-flex h-9 items-center rounded-lg bg-foreground px-3.5 text-sm font-medium text-background transition-opacity disabled:opacity-40"
             >
               {publishing ? 'Publishing…' : 'Publish'}
@@ -486,7 +546,22 @@ export default function Builder({ id }) {
         </div>
       </header>
 
-      <div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      {hasWebsite ? (
+        <nav aria-label="Project views" className="studio-project-nav border-b border-border">
+          <div className="mx-auto flex max-w-[1304px] gap-5 px-6">
+            {[
+              { id: 'website', label: 'Website studio' },
+              { id: project.kind === 'both' ? 'agent' : 'details', label: project.kind === 'both' ? 'Receptionist settings' : 'Project details' },
+            ].map((item) => {
+              const active = item.id === 'website' ? tab === 'website' : tab !== 'website';
+              return <button key={item.id} type="button" aria-pressed={active} onClick={() => setTab(item.id)}
+                className={`border-b-2 py-3 text-sm font-medium ${active ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{item.label}</button>;
+            })}
+          </div>
+        </nav>
+      ) : null}
+
+      <div className="irie-agent-panels grid flex-1">
         {/* Chat */}
         <section className="flex min-h-0 flex-col border-b border-border lg:h-[calc(100vh-3.5rem)] lg:border-b-0 lg:border-r">
           <div className="flex items-center justify-between border-b border-border px-6 py-3">
@@ -495,6 +570,16 @@ export default function Builder({ id }) {
           </div>
           <div className="r-scroll flex-1 overflow-y-auto px-6 py-6">
             <div className="space-y-5">
+              {project.kind === 'agent' ? <div className="irie-agent-intake irie-stack">
+                <p>Paste the business website so the receptionist can use its real details.</p>
+                <form className="irie-stack" onSubmit={(event) => { event.preventDefault(); research(); }}>
+                  <label className="studio-field">Website to read
+                    <input value={researchUrl} onChange={(event) => setResearchUrl(event.target.value)} inputMode="url" placeholder="https://yourbusiness.com" />
+                  </label>
+                  <button type="submit" className="studio-secondary" disabled={researching || !researchUrl.trim()}>Read website</button>
+                </form>
+                <button type="button" className="irie-quiet" onClick={() => setTab('details')}>Type business details</button>
+              </div> : null}
               {(project.chat || []).map((m) => (
                 <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : ''}>
                   <div
@@ -584,7 +669,12 @@ export default function Builder({ id }) {
           </div>
 
           <div className="r-scroll flex-1 overflow-y-auto">
-            {tab === 'details' ? (
+            {tab === 'details' && project.kind === 'agent' ? (
+              <AgentBusiness key={project.updatedAt} project={project} onRead={research} onSave={saveBusiness}
+                busy={researching || savingAgent} onOpen={setTab} />
+            ) : null}
+
+            {tab === 'details' && project.kind !== 'agent' ? (
               <div className="space-y-6 p-6">
                 <div>
                   <h3 className="text-heading">Business</h3>
@@ -614,7 +704,7 @@ export default function Builder({ id }) {
                       </div>
                     </div>
                     <p className="mt-2 text-compact text-muted-foreground">
-                      {TEMPLATES.find((t) => t.id === site.templateId)?.label || site.templateId} · {site.sections?.length || 0} sections
+                      {site.templateLabel || TEMPLATES.find((t) => t.id === site.templateId)?.label || site.templateId} · {site.sections?.length || 0} sections
                     </p>
                   </div>
                 ) : null}
@@ -652,7 +742,7 @@ export default function Builder({ id }) {
                   />
                   <button
                     type="button"
-                    onClick={research}
+                    onClick={() => research()}
                     disabled={researching || !researchUrl.trim()}
                     className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50"
                   >
@@ -908,126 +998,10 @@ export default function Builder({ id }) {
                   ) : null}
                 </div>
 
-                <div className="rounded-xl border border-border bg-card p-4">
-                  <p className="text-sm font-medium">Calendar</p>
-                  <p className="mt-1 text-compact leading-relaxed text-muted-foreground">
-                    Where bookings land. The agent can only read and write a calendar you connect
-                    here, and only the actions you allowed above.
-                  </p>
-
-                  <div className="mt-3 space-y-2">
-                    {CALENDAR_PROVIDERS.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          setCalProvider(p.id);
-                          setCalendar((c) => ({ ...(c || {}), connected: c?.provider === p.id, provider: p.id }));
-                        }}
-                        aria-pressed={calProvider === p.id}
-                        className={`w-full rounded-xl border p-3 text-left transition-colors ${
-                          calProvider === p.id ? 'border-foreground bg-card' : 'border-border hover:border-border-strong'
-                        }`}
-                      >
-                        <span className="block text-sm font-medium">{p.label}</span>
-                        <span className="mt-1 block text-compact leading-relaxed text-muted-foreground">
-                          {p.blurb}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {calProvider === 'calcom' ? (
-                    <div className="mt-3 space-y-3">
-                      <label className="flex flex-col gap-1.5">
-                        <span className="text-compact font-medium">API key</span>
-                        <input
-                          type="password"
-                          value={calKey}
-                          onChange={(e) => setCalKey(e.target.value)}
-                          placeholder="cal_…"
-                          autoComplete="off"
-                          className="h-9 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:border-border-strong"
-                        />
-                      </label>
-                      <label className="flex flex-col gap-1.5">
-                        <span className="text-compact font-medium">Event type ID</span>
-                        <input
-                          value={calEventType}
-                          onChange={(e) => setCalEventType(e.target.value)}
-                          placeholder="123456"
-                          className="h-9 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:border-border-strong"
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          saveCalendar({ provider: 'calcom', apiKey: calKey, eventTypeId: calEventType })
-                        }
-                        disabled={calBusy || !calKey || !calEventType}
-                        className="inline-flex h-9 items-center rounded-lg border border-border px-3.5 text-sm font-medium transition-colors hover:bg-secondary disabled:opacity-50"
-                      >
-                        Connect Cal.com
-                      </button>
-                      {calendar?.live && !calendar?.approved ? (
-                        <div className="rounded-lg border border-border bg-background p-3">
-                          <p className="text-compact text-foreground">This live calendar is connected but not approved.</p>
-                          <p className="mt-1 text-micro leading-relaxed text-muted-foreground">
-                            Until it is approved, the agent can read it but cannot create, move or
-                            cancel anything.
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => saveCalendar({ approved: true })}
-                            className="mt-2 inline-flex h-8 items-center rounded-lg bg-primary px-3 text-compact font-medium text-primary-foreground"
-                          >
-                            Approve bookings
-                          </button>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => saveCalendar({ provider: 'sandbox' })}
-                        disabled={calBusy}
-                        className="inline-flex h-9 items-center rounded-lg border border-border px-3.5 text-sm font-medium transition-colors hover:bg-secondary disabled:opacity-50"
-                      >
-                        {calendar?.connected && calendar?.provider === 'sandbox' ? 'Reconnect' : 'Connect the test calendar'}
-                      </button>
-                      {calendar?.connected && calendar?.provider === 'sandbox' ? (
-                        <button
-                          type="button"
-                          onClick={testBooking}
-                          disabled={calBusy}
-                          className="inline-flex h-9 items-center rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
-                        >
-                          Make a test booking
-                        </button>
-                      ) : null}
-                    </div>
-                  )}
-
-                  {calMessage ? (
-                    <p className={`mt-3 text-compact ${calMessage.error ? 'text-destructive' : 'text-foreground'}`}>
-                      {calMessage.error || calMessage.text}
-                    </p>
-                  ) : null}
-
-                  {calendar?.bookings?.length ? (
-                    <div className="mt-3">
-                      <p className="text-compact font-medium">Test bookings</p>
-                      <ul className="mt-1.5 space-y-1">
-                        {calendar.bookings.slice(0, 5).map((b) => (
-                          <li key={b.id} className="text-micro text-muted-foreground">
-                            {b.start} · {b.name} {b.test ? '· test' : ''}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : null}
-                </div>
+                <section className="irie-agent-section">
+                  <h3>Calendar</h3>
+                  <CalendarConnection />
+                </section>
 
                 <div className="rounded-xl border border-border bg-card p-4">
                   <label className="flex items-start gap-3">
@@ -1186,5 +1160,6 @@ export default function Builder({ id }) {
 
       <Toast toast={toast} onDone={clearToast} />
     </div>
+    </Workspace>
   );
 }

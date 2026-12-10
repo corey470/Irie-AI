@@ -40,7 +40,7 @@ export default function ShowcaseTile({
         decoding="async"
         draggable="false"
       />
-      {armed ? (
+      {armed && item.loop ? (
         <video
           ref={videoRef}
           className="sc-loop"

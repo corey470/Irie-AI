@@ -27,6 +27,11 @@ const configCache = new Map();
 const CONFIG_CACHE_MS = 60_000;
 const modelCache = new Map();
 const MODEL_CACHE_MS = 60_000;
+const WEBSITE_MODELS = [
+  { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
+  { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
+];
+const WEBSITE_MODEL_SETUP = 'Connect OpenAI or OpenRouter with access to GPT-6.2 to build websites.';
 
 /* ------------------------------------------------------------------ */
 /* Stored settings                                                     */
@@ -136,15 +141,16 @@ async function resolveConfigUncached(userId) {
     candidates.push(env);
   }
 
-  // Auto-detect a local Ollama when nothing else is configured.
-  candidates.push({
-    provider: 'ollama',
-    baseUrl: cleanBase(process.env.OLLAMA_HOST, 'http://127.0.0.1:11434'),
-    apiKey: '',
-    model: process.env.OLLAMA_MODEL || '',
-    enabled: true,
-    source: 'detected',
-  });
+  if (process.env.IRIE_HOSTED_PREVIEW !== '1') {
+    candidates.push({
+      provider: 'ollama',
+      baseUrl: cleanBase(process.env.OLLAMA_HOST, 'http://127.0.0.1:11434'),
+      apiKey: '',
+      model: process.env.OLLAMA_MODEL || '',
+      enabled: true,
+      source: 'detected',
+    });
+  }
 
   const tried = [];
   for (const config of candidates) {
@@ -217,7 +223,7 @@ async function listModelsCached(provider, config) {
 /* HTTP helpers                                                        */
 /* ------------------------------------------------------------------ */
 
-async function fetchJson(url, { method = 'GET', body, headers = {}, timeout = DEFAULT_TIMEOUT_MS } = {}) {
+async function fetchJson(url, { method = 'GET', body, headers = {}, timeout = DEFAULT_TIMEOUT_MS, signal } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
@@ -225,7 +231,7 @@ async function fetchJson(url, { method = 'GET', body, headers = {}, timeout = DE
       method,
       headers: { 'content-type': 'application/json', ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: controller.signal,
+      signal: signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
     });
     const text = await res.text();
     let data = null;
@@ -244,6 +250,7 @@ async function fetchJson(url, { method = 'GET', body, headers = {}, timeout = DE
     }
     return data;
   } catch (err) {
+    if (signal?.aborted) throw err;
     if (err.name === 'AbortError') throw new Error(`Timed out after ${timeout}ms`);
     throw err;
   }
@@ -814,7 +821,7 @@ async function streamRequest(
  * One completion. Throws a typed Error when no model is connected so the
  * caller can report it honestly rather than substituting a canned reply.
  */
-export async function chat(userId, { system, messages, model, temperature, maxTokens } = {}) {
+export async function chat(userId, { system, messages, model, strictModel, temperature, maxTokens } = {}) {
   const config = await resolveConfig(userId);
   if (!config.ok) {
     const err = new Error(config.reason);
@@ -822,15 +829,94 @@ export async function chat(userId, { system, messages, model, temperature, maxTo
     err.detail = config.detail;
     throw err;
   }
+  if (strictModel && model && !config.models.includes(model)) {
+    throw Object.assign(new Error('The selected model is no longer available from the connected provider.'), { code: 'model_unavailable' });
+  }
+  const selectedModel = model && config.models.includes(model) ? model : config.model;
   const provider = PROVIDERS[config.provider];
   const result = await provider.chat(config, {
     system,
     messages: messages || [],
-    model: model && config.models.includes(model) ? model : config.model,
+    model: selectedModel,
     temperature,
     maxTokens,
   });
-  return { ...result, provider: config.provider, providerLabel: config.providerLabel, model: config.model };
+  return { ...result, provider: config.provider, providerLabel: config.providerLabel, model: selectedModel };
+}
+
+function websiteModels(config) {
+  if (!config.ok || !config.hasApiKey || !['openai', 'openrouter'].includes(config.provider)) return [];
+  const prefix = config.provider === 'openrouter' ? 'openai/' : '';
+  return WEBSITE_MODELS.map(({ id, label }) => ({ id: prefix + id, label }))
+    .filter(({ id }) => config.models.includes(id));
+}
+
+export async function websiteModelStatus(userId) {
+  const config = await resolveConfig(userId);
+  const models = websiteModels(config);
+  return {
+    connected: models.length > 0,
+    providerLabel: models.length ? config.providerLabel : null,
+    model: models[0]?.id || null,
+    models,
+    reason: models.length ? null : WEBSITE_MODEL_SETUP,
+  };
+}
+
+export async function requireWebsiteModel(userId, model) {
+  const config = await resolveConfig(userId);
+  const models = websiteModels(config);
+  if (!models.length) throw Object.assign(new Error(WEBSITE_MODEL_SETUP), { code: 'llm_not_configured' });
+  if (!models.some(({ id }) => id === model)) {
+    throw Object.assign(new Error('Choose an available GPT-6.2 model for this website.'), { code: 'model_unavailable' });
+  }
+  return config;
+}
+
+async function chatWebsite(userId, { system, prompt, model, effort, maxTokens, signal }) {
+  const config = await requireWebsiteModel(userId, model);
+  signal?.throwIfAborted();
+  const input = `Return a JSON object for this request.\n\n${prompt}`;
+  const router = config.provider === 'openrouter';
+  const headers = { authorization: `Bearer ${config.apiKey}` };
+  const data = router
+    ? await fetchJson(`${config.baseUrl}/chat/completions`, {
+        method: 'POST',
+        signal,
+        headers: { ...openrouter.headers(config), ...headers },
+        body: {
+          model,
+          messages: [{ role: 'system', content: system }, { role: 'user', content: input }],
+          max_tokens: maxTokens,
+          reasoning: { effort },
+          response_format: { type: 'json_object' },
+          provider: { require_parameters: true },
+        },
+      })
+    : await fetchJson(`${config.baseUrl}/responses`, {
+        method: 'POST',
+        signal,
+        headers,
+        body: {
+          model, instructions: system, input, store: false,
+          max_output_tokens: maxTokens,
+          reasoning: { effort },
+          text: { format: { type: 'json_object' } },
+        },
+      });
+
+  const reported = String(data?.model || '').replace(/^openai\//, '');
+  const expected = model.replace(/^openai\//, '');
+  const alias = reported.startsWith(`${expected}-`) && /^\d{4}-\d{2}-\d{2}$/.test(reported.slice(expected.length + 1));
+  if (reported !== expected && !alias) throw new Error('The provider did not confirm the selected GPT-6.2 model.');
+
+  const text = router
+    ? data.choices?.[0]?.message?.content
+    : data.output?.filter(({ type }) => type === 'message')
+        .flatMap(({ content }) => content || []).filter(({ type }) => type === 'output_text')
+        .map(({ text }) => text).join('');
+  if (typeof text !== 'string' || !text.trim()) throw new Error('GPT-6.2 returned an empty reply.');
+  return { text, model, provider: config.provider, providerLabel: config.providerLabel, usage: data.usage || {} };
 }
 
 /**
@@ -880,14 +966,10 @@ export async function chatStream(
  * A completion constrained to JSON. Used by the builder chat to read facts
  * out of a freeform sentence.
  */
-export async function chatJson(userId, { system, prompt, model, temperature = 0 } = {}) {
-  const raw = await chat(userId, {
-    system,
-    messages: [{ role: 'user', content: prompt }],
-    model,
-    temperature,
-    maxTokens: 900,
-  });
+export async function chatJson(userId, { system, prompt, model, strictModel, temperature = 0, maxTokens = 900, websiteEffort, signal } = {}) {
+  const raw = websiteEffort
+    ? await chatWebsite(userId, { system, prompt, model, maxTokens, effort: websiteEffort, signal })
+    : await chat(userId, { system, messages: [{ role: 'user', content: prompt }], model, strictModel, temperature, maxTokens });
   const text = raw.text.trim();
   const body = extractJson(text);
   if (!body) throw new Error('The model did not return JSON.');

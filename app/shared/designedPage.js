@@ -1,0 +1,163 @@
+import { createElement as h } from 'react';
+
+const palettes = {
+  ink: ['#f2efe7', '#21251f', '#293d33', '#fff9e9', '#d6d2c7'],
+  coast: ['#edf6f5', '#142d39', '#153f51', '#f3fbfb', '#c4d9dc'],
+  grove: ['#f3efe1', '#283726', '#34482f', '#fffaee', '#d7d4c3'],
+  clay: ['#fbefe3', '#38251d', '#713d2a', '#fef4e9', '#e5cdbb'],
+  wine: ['#f8eff2', '#36232d', '#64354c', '#fff6f9', '#dfcad4'],
+  slate: ['#f1f3f8', '#242936', '#303e62', '#f8faff', '#ccd1dd'],
+  midnight: ['#161e29', '#edf3f7', '#233a52', '#fffaf0', '#4d5e70'],
+};
+
+export const DESIGNED_PAGE_CSS = `
+.designed-site{--page-wrap:min(calc(100% - 3rem),75rem);--face:system-ui,sans-serif;min-height:100vh;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif;overflow:clip}
+.designed-site[data-type="serif"]{--face:Georgia,'Times New Roman',serif}
+.designed-site *{box-sizing:border-box}
+.designed-site a{color:inherit;text-decoration:none}
+.designed-site a:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+.designed-site :is(h1,h2,h3,p,figure,ul,dl,dd){margin:0}
+.designed-wrap{width:var(--page-wrap);margin-inline:auto}
+.designed-nav{min-height:5rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;border-bottom:1px solid var(--line);padding-block:.8rem}
+.designed-brand{font-family:var(--face);font-size:clamp(1.2rem,2.2vw,1.65rem);line-height:1.2;font-weight:600;overflow-wrap:anywhere}
+.designed-nav nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.55rem clamp(.6rem,3vw,2rem);font-size:.86rem}
+.designed-nav nav a:hover,.designed-contact a:hover{text-decoration:underline;text-underline-offset:.22em}
+.designed-hero{margin-block:clamp(1rem,4vw,3.75rem) 0;display:grid;grid-template-columns:1.05fr .95fr;background:var(--accent);color:var(--accent-ink);isolation:isolate;position:relative;overflow:hidden}
+.designed-hero[data-layout="type"]{grid-template-columns:1fr;min-height:min(35rem,75svh)}
+.designed-hero[data-layout="poster"]{grid-template-columns:1fr}
+.designed-hero[data-layout="poster"] .designed-hero-media{order:-1;min-height:0;aspect-ratio:2.15/1}
+.designed-hero-copy{padding:clamp(2rem,6vw,6.5rem) clamp(1.5rem,5vw,5rem);align-self:end;position:relative;z-index:1}
+.designed-hero h1{font:500 clamp(3rem,7.1vw,6.5rem)/.98 var(--face);max-width:16ch;letter-spacing:-.04em;text-wrap:balance;overflow-wrap:anywhere}
+.designed-hero[data-layout="split"] h1{font-size:clamp(2.65rem,5.35vw,5.3rem)}
+.designed-hero p{font-size:clamp(1rem,1.6vw,1.17rem);max-width:42ch;margin-top:1.4rem}
+.designed-hero-media{min-height:32rem;position:relative;overflow:hidden}
+.designed-hero-media img{position:absolute;inset:0;height:100%;width:100%;display:block;object-fit:cover;object-position:center}
+.designed-cta{display:inline-flex;align-items:center;min-height:2.85rem;font-size:.88rem;font-weight:600;padding:.65rem 1rem;background:var(--accent-ink);color:var(--accent)!important;margin-top:1.65rem;border-radius:.25rem}
+.designed-cta:hover{text-decoration:underline;text-underline-offset:.2em}
+.designed-section{padding-block:clamp(3.5rem,9vw,8rem);border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(1.5rem,7vw,7rem);scroll-margin-top:1rem}
+.designed-section h2{font:500 clamp(2.25rem,5vw,4.5rem)/1 var(--face);letter-spacing:-.035em;overflow-wrap:anywhere}
+.designed-section h2+p{margin-top:1rem;max-width:40ch}
+.designed-copy{max-width:60ch;overflow-wrap:anywhere}
+.designed-services{list-style:none;padding:0}
+.designed-services li{padding:1.1rem 0;border-top:1px solid var(--line);font:500 clamp(1.25rem,2.3vw,1.85rem)/1.25 var(--face);overflow-wrap:anywhere}
+.designed-contact{display:grid;grid-template-columns:auto 1fr;gap:.7rem 1.3rem;align-content:start;overflow-wrap:anywhere}
+.designed-contact dt{font-weight:650}
+.designed-foot{padding-block:2rem 3rem;display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;font-size:.88rem}
+.designed-site[data-level="2"] .designed-hero-copy,.designed-site[data-level="3"] .designed-hero-copy{animation:designed-enter .65s cubic-bezier(.16,1,.3,1) both}
+@keyframes designed-enter{from{transform:translateY(18px);opacity:.4}to{transform:translateY(0);opacity:1}}
+@keyframes designed-camera{from{transform:scale(1.15) translate3d(1%,3%,0)}to{transform:scale(1.03) translate3d(0,0,0)}}
+@keyframes designed-reveal{from{clip-path:inset(0 0 17% 0);transform:translateY(34px);opacity:.68}to{clip-path:inset(0);transform:translateY(0);opacity:1}}
+.designed-site[data-level="3"] .designed-hero-media img{animation:designed-camera 2.2s cubic-bezier(.16,1,.3,1) both}
+@supports(animation-timeline:view()){
+  .designed-site:is([data-level="2"],[data-level="3"]) .designed-section{animation:designed-enter linear both;animation-timeline:view();animation-range:entry 5% entry 60%}
+  .designed-site[data-level="3"] .designed-section{animation-name:designed-reveal;animation-range:entry 5% entry 83%}
+  .designed-site[data-level="3"] .designed-hero-media img{animation:designed-camera linear both;animation-timeline:view();animation-range:cover 0% exit 100%}
+}
+@media(max-width:45rem){
+  .designed-site{--page-wrap:calc(100% - 2rem)}
+  .designed-nav{min-height:4rem;align-items:flex-start}
+  .designed-nav nav{font-size:.79rem}
+  .designed-hero,.designed-section{grid-template-columns:1fr}
+  .designed-hero[data-layout="type"]{min-height:27rem}
+  .designed-hero h1,.designed-hero[data-layout="split"] h1{font-size:clamp(2.75rem,11vw,4.3rem)}
+  .designed-hero-media{min-height:0;aspect-ratio:1.18/1}
+  .designed-hero[data-layout="poster"] .designed-hero-media{aspect-ratio:1.38/1}
+  .designed-contact{gap:.55rem .9rem}
+}
+@media(prefers-reduced-motion:reduce){.designed-site *{animation:none!important;transition:none!important}}
+
+.designed-site[data-edition="studio"]{--page-wrap:min(calc(100% - 4rem),85rem)}
+.designed-site[data-edition="studio"] .designed-nav{min-height:5.6rem;border:0}
+.designed-site[data-edition="studio"] .designed-hero{margin-top:0}
+.designed-site[data-edition="studio"] .designed-hero-copy{padding:clamp(2rem,5vw,5.5rem)}
+.designed-site[data-edition="studio"] .designed-hero[data-layout="type"]{width:100%;min-height:clamp(26rem,62svh,44rem);align-items:center}
+.designed-site[data-edition="studio"] .designed-hero[data-layout="type"] .designed-hero-copy{width:var(--page-wrap);margin:auto;padding-inline:0}
+.designed-hero[data-layout="cover"]{width:100%;min-height:clamp(31rem,78svh,55rem);grid-template-columns:1fr;color:#fff}
+.designed-hero[data-layout="cover"] .designed-hero-media{position:absolute;inset:0}
+.designed-hero[data-layout="cover"] .designed-hero-media::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,17,23,.86),rgba(7,17,23,.4) 55%,rgba(7,17,23,0) 85%),linear-gradient(0deg,rgba(7,17,23,.56),transparent 50%)}
+.designed-site[data-edition="studio"] .designed-hero[data-layout="cover"] .designed-hero-copy{width:var(--page-wrap);margin-inline:auto;padding-inline:0}
+.designed-hero[data-layout="cover"] .designed-hero-media img{object-position:center 40%}
+.designed-hero[data-layout="cover"] h1{max-width:17ch}
+.designed-site[data-edition="studio"] .designed-cta{border-radius:0;padding-inline:1.25rem;min-height:3.15rem}
+.designed-book-nav{font-weight:700;text-decoration:underline!important;text-underline-offset:.25em}
+.designed-site[data-edition="studio"] .designed-section{padding-block:clamp(3.2rem,7vw,7.1rem)}
+.designed-site[data-edition="studio"] .designed-section[data-variant="tiles"],
+.designed-site[data-edition="studio"] .designed-section[data-variant="feature"]{grid-template-columns:1fr;gap:clamp(1.6rem,5vw,3.7rem)}
+.designed-section[data-variant="tiles"] .designed-services,.designed-section[data-variant="feature"] .designed-services{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.designed-section[data-variant="tiles"] .designed-services li,.designed-section[data-variant="feature"] .designed-services li{padding:clamp(1.2rem,3vw,2.25rem);border:0;background:var(--paper)}
+.designed-section[data-variant="feature"] .designed-services li:first-child{grid-column:span 2;background:var(--accent);color:var(--accent-ink)}
+.designed-services p{font:normal .91rem/1.5 system-ui,sans-serif;margin-top:.65rem;max-width:31ch}
+.designed-site[data-edition="studio"] .designed-section#about{display:block;max-width:61rem;margin-inline:auto}
+.designed-site[data-edition="studio"] .designed-section#about > .designed-copy{font:450 clamp(1.55rem,3vw,2.8rem)/1.3 var(--face);max-width:32ch;margin-top:1.2rem}
+.designed-site[data-edition="studio"] .designed-section#visit{background:var(--accent);color:var(--accent-ink);padding:clamp(2rem,5vw,5rem);margin-block:clamp(2rem,5vw,4rem);border:0}
+@supports(animation-timeline:view()){
+ .designed-site[data-edition="studio"]:is([data-level="2"],[data-level="3"]) .designed-section{animation:none}
+ .designed-site[data-edition="studio"]:is([data-level="2"],[data-level="3"]) .designed-services li{animation:designed-enter linear both;animation-timeline:view();animation-range:entry 2% entry 80%}
+ .designed-site[data-edition="studio"][data-level="3"] .designed-services li{animation-name:designed-reveal}
+}
+@media(max-width:45rem){
+ .designed-site[data-edition="studio"]{--page-wrap:calc(100% - 2rem)}
+ .designed-site[data-edition="studio"] .designed-nav{min-height:4.5rem;display:grid;gap:.55rem;justify-content:stretch}
+ .designed-site[data-edition="studio"] .designed-nav nav{justify-content:flex-start}
+ .designed-site[data-edition="studio"] .designed-hero-copy{padding:2rem 1.25rem}
+ .designed-site[data-edition="studio"] .designed-hero[data-layout="cover"]{min-height:35rem}
+ .designed-hero[data-layout="cover"] .designed-hero-media{aspect-ratio:auto;height:100%}
+ .designed-hero[data-layout="cover"] .designed-hero-media::after{background:linear-gradient(0deg,rgba(7,17,23,.94),rgba(7,17,23,.68) 45%,rgba(7,17,23,.05) 85%)}
+ .designed-section[data-variant="tiles"] .designed-services,.designed-section[data-variant="feature"] .designed-services{grid-template-columns:1fr}
+ .designed-section[data-variant="feature"] .designed-services li:first-child{grid-column:auto}
+}
+`;
+
+export function DesignedPage({ site, includeStyles = true }) {
+  const { design, sections, animation } = site;
+  const { business, headline, intro, layout, palette, type, edition, servicesLayout, serviceDetails, action } = design;
+  const [paper, ink, accent, accentInk, line] = palettes[palette] || palettes.ink;
+  const number = business.phone.replace(/[^+\d]/g, '');
+  const call = /^\+?\d{5,}$/.test(number) ? `tel:${number}` : null;
+  const visit = sections.some((section) => section.type === 'visit');
+  const services = sections.some((section) => section.type === 'services');
+  const booking = /^https:\/\//i.test(site.booking || '') ? site.booking : null;
+  const bookingAction = action || 'Book an appointment';
+  const offerings = serviceDetails || business.services.map((name) => ({ name }));
+  const actions = [
+    ...(services ? [['#services', 'Services']] : []),
+    ...(visit ? [['#visit', 'Contact']] : []),
+  ];
+  const contact = [
+    ['Phone', business.phone, call], ['Location', business.address || business.city], ['Hours', business.hours],
+  ].filter(([, value]) => value);
+  const heroLink = booking ? [booking, bookingAction] : call ? [call, action || 'Call us'] : visit ? ['#visit', action || 'Get in touch'] : services ? ['#services', action || 'Explore services'] : null;
+
+  return h('div', {
+    className: 'designed-site', 'data-level': animation, 'data-type': type, 'data-edition': edition,
+    style: { '--paper': paper, '--ink': ink, '--accent': accent, '--accent-ink': accentInk, '--line': line },
+  },
+  includeStyles && h('style', null, DESIGNED_PAGE_CSS),
+  h('header', { className: 'designed-nav designed-wrap' },
+    h('a', { className: 'designed-brand', href: '#top' }, business.name),
+    (actions.length > 0 || booking) && h('nav', { 'aria-label': 'Website' },
+      actions.map(([href, label]) => h('a', { key: href, href }, label)),
+      booking && h('a', { href: booking, className: 'designed-book-nav' }, bookingAction),
+    ),
+  ),
+  h('main', { id: 'top' },
+    h('section', { className: 'designed-hero designed-wrap', 'data-layout': layout },
+      h('div', { className: 'designed-hero-copy' },
+        h('h1', null, headline), h('p', null, intro),
+        heroLink && h('a', { className: 'designed-cta', href: heroLink[0] }, heroLink[1]),
+      ),
+      layout !== 'type' && business.photo && h('figure', { className: 'designed-hero-media' }, h('img', { src: business.photo, alt: '', fetchPriority: 'high' })),
+    ),
+    sections.map((section) => h('section', { key: section.type, id: section.type, className: 'designed-section designed-wrap', 'data-variant': section.type === 'services' ? servicesLayout : undefined },
+      h('div', null, h('h2', null, section.heading), section.type !== 'about' && section.body && h('p', { className: 'designed-copy' }, section.body),
+        section.type === 'visit' && booking && h('a', { className: 'designed-cta', href: booking }, bookingAction)),
+      section.type === 'about' && h('p', { className: 'designed-copy' }, section.body),
+      section.type === 'services' && h('ul', { className: 'designed-services' }, offerings.map(({ name, detail }) => h('li', { key: name }, name, detail && h('p', null, detail)))),
+      section.type === 'visit' && contact.length > 0 && h('dl', { className: 'designed-contact' }, contact.flatMap(([label, value, href]) => [
+        h('dt', { key: label }, label), h('dd', { key: `${label}-value` }, href ? h('a', { href }, value) : value),
+      ])),
+    )),
+  ),
+  h('footer', { className: 'designed-foot designed-wrap' }, h('span', null, business.name), h('span', null, business.city)),
+  );
+}

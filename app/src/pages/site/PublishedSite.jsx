@@ -2,67 +2,102 @@ import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api.js';
 import SiteRenderer from '../../components/SiteRenderer.jsx';
 import AgentInvitation from '../../components/AgentInvitation.jsx';
-import { playAudio, speak, speakViaServer, speechAvailable, stopSpeaking } from '../../lib/speech.js';
+import { speak, speechAvailable, stopSpeaking } from '../../lib/speech.js';
 import { Spinner } from '../../components/Ui.jsx';
 
 // The talking-site widget. It talks to the real model through the API —
 // the agent's own prompt is the system message, so the reply comes from that
 // business's agent, not a script.
 //
-// If no model is connected it says so plainly and links to settings. It
-// never invents an answer.
-function TalkWidget({ agent, brand, slug, open: openProp }) {
-  const [open, setOpen] = useState(false);
+// The public conversation endpoint uses the business's provider settings.
+export function TalkWidget({ agent, brand, slug, projectId, open, setOpen }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState(null);
-  const [talked, setTalked] = useState(false);
-  const [spoken, setSpoken] = useState(false);
   const [voiceOn, setVoiceOn] = useState(false);
-  const [serverVoice, setServerVoice] = useState(false);
-  const endRef = useRef(null);
+  const [listening, setListening] = useState(false);
+  const [speechError, setSpeechError] = useState('');
+  const recognitionRef = useRef(null);
+  const voiceOnRef = useRef(false);
+  const launcher = useRef(null);
+  const panelTitle = useRef(null);
+  const inputRef = useRef(null);
+  const transcript = useRef(null);
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   useEffect(() => {
-    if (!open) return;
-    api('/api/llm/status')
-      .then(setStatus)
-      .catch(() => setStatus({ connected: false, reason: 'Could not reach the server.' }));
-    api('/api/tts/status')
-      .then((t) => setServerVoice(Boolean(t.connected)))
-      .catch(() => setServerVoice(false));
+    if (open) panelTitle.current?.focus({ preventScroll: true });
   }, [open]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length, busy]);
+    const log = transcript.current;
+    if (log) log.scrollTop = log.scrollHeight;
+  }, [open, messages, busy]);
 
-  // Speak through the server's voice if one is connected, otherwise through
-  // the browser. Either way the text stays on screen.
-  const sayIt = async (text) => {
-    try {
-      const url = await speakViaServer(text);
-      if (url) {
-        await playAudio(url);
-        URL.revokeObjectURL(url);
-        setSpoken(true);
-        return;
-      }
-    } catch {
-      /* fall through to the browser */
+  const stopDictation = () => {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    recognition?.abort();
+  };
+
+  useEffect(() => () => {
+    stopDictation();
+    stopSpeaking();
+  }, []);
+
+  const closeTalk = () => {
+    stopDictation();
+    setListening(false);
+    setSpeechError('');
+    voiceOnRef.current = false;
+    setVoiceOn(false);
+    stopSpeaking();
+    setOpen(false);
+    launcher.current?.focus();
+  };
+
+  const dictate = () => {
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+      return;
     }
+
+    stopSpeaking();
+    setSpeechError('');
+    const recognition = new Recognition();
+    recognition.lang = document.documentElement.lang || 'en-US';
+    recognition.onresult = (event) => {
+      if (recognitionRef.current !== recognition) return;
+      const words = event.results[0][0].transcript.trim();
+      if (words) setText((draft) => [draft.trim(), words].filter(Boolean).join(' ').slice(0, 2000));
+      inputRef.current?.focus();
+    };
+    recognition.onerror = (event) => {
+      if (recognitionRef.current !== recognition) return;
+      setSpeechError(event.error === 'not-allowed' || event.error === 'service-not-allowed'
+        ? 'Microphone access is unavailable. You can type your question below.'
+        : 'Could not capture your speech. Try again or type your question.');
+    };
+    recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
+      setListening(false);
+    };
+
     try {
-      speak(text, { voiceId: agent?.voice });
-      setSpoken(true);
+      recognitionRef.current = recognition;
+      recognition.start();
+      setListening(true);
     } catch {
-      /* the text is already on screen */
+      recognitionRef.current = null;
+      setSpeechError('Could not start the microphone. You can type your question below.');
     }
   };
 
   const send = async (e) => {
     e.preventDefault();
     const value = text.trim();
-    if (!value || busy) return;
+    if (!value || busy || listening) return;
 
     const history = messages
       .filter((m) => m.role === 'user' || m.role === 'assistant')
@@ -78,11 +113,12 @@ function TalkWidget({ agent, brand, slug, open: openProp }) {
     try {
       // The endpoint streams Server-Sent Events; read them and grow the
       // message as the model writes it.
-      const res = await fetch(`/api/sites/${slug}/talk`, {
+      const endpoint = projectId ? `/api/projects/${encodeURIComponent(projectId)}/talk` : `/api/sites/${encodeURIComponent(slug)}/talk`;
+      const res = await fetch(endpoint, {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ message: value, history }),
+        body: JSON.stringify({ message: value, history, ...(projectId ? { websitePreview: true } : {}) }),
       });
 
       const contentType = res.headers.get('content-type') || '';
@@ -125,10 +161,13 @@ function TalkWidget({ agent, brand, slug, open: openProp }) {
               return [...m, { id: replyId, role: 'assistant', content: event.text }];
             });
           } else if (event.type === 'done') {
-            reply = event.reply || reply;
-            setTalked(true);
-            if (voiceOn && reply) {
-              await sayIt(reply);
+            const finalReply = event.reply || reply;
+            if (finalReply && finalReply !== reply) {
+              setMessages((m) => [...m.filter((entry) => entry.id !== replyId), { id: replyId, role: 'assistant', content: finalReply }]);
+            }
+            reply = finalReply;
+            if (voiceOnRef.current && reply) {
+              speak(reply, { onError: () => setSpeechError('Audio is unavailable. The reply is shown above.') });
             }
           } else if (event.type === 'error') {
             throw Object.assign(new Error(event.error), { code: event.code });
@@ -146,8 +185,10 @@ function TalkWidget({ agent, brand, slug, open: openProp }) {
           role: 'error',
           content:
             err.code === 'llm_not_configured'
-              ? 'No language model is connected, so I cannot answer right now.'
-              : `The model could not be reached: ${err.message}`,
+              ? 'The receptionist is unavailable right now.'
+              : err.code === 'rate_limited'
+                ? 'Too many messages. Please wait a moment and try again.'
+                : 'The receptionist could not reply. Please try again.',
         },
       ]);
     } finally {
@@ -155,19 +196,14 @@ function TalkWidget({ agent, brand, slug, open: openProp }) {
     }
   };
 
-  // The invitation can open the conversation for the visitor.
-  useEffect(() => {
-    if (openProp) setOpen(true);
-  }, [openProp]);
-
-  const label = status && !status.connected ? 'Talk (offline)' : 'Talk to us';
   const recordingNotice = Boolean(agent?.recordsCalls);
 
   return (
     <>
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        ref={launcher}
+        onClick={() => open ? closeTalk() : setOpen(true)}
         aria-expanded={open}
         className="fixed bottom-6 right-6 z-[100] inline-flex items-center gap-2 rounded-full py-2 pl-2 pr-5 shadow-floating"
         style={{ background: '#1E1E22' }}
@@ -176,34 +212,27 @@ function TalkWidget({ agent, brand, slug, open: openProp }) {
           aria-hidden="true"
           className="size-5 shrink-0 rounded-full"
           style={{
-            background:
-              status && !status.connected
-                ? 'linear-gradient(135deg, #6b6b6b, #4a4a4a)'
-                : 'linear-gradient(135deg, var(--brand), #7C5CFF)',
+            background: 'linear-gradient(135deg, var(--brand), #7C5CFF)',
           }}
         />
-        <span className="text-sm font-medium text-white">{label}</span>
+        <span className="text-sm font-medium text-white">{projectId ? `Try ${agent.persona || 'Mia'}` : 'Talk to us'}</span>
       </button>
 
       {open ? (
-        <div className="fixed bottom-24 right-6 z-[100] flex h-[min(70vh,32rem)] w-[min(92vw,22rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-floating">
+        <section aria-label="Talk to the receptionist" onKeyDown={(event) => {
+          if (event.key === 'Escape') closeTalk();
+        }} className="public-talk-panel z-[100] flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-floating">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium">{brand?.name || 'Assistant'}</p>
+              <h2 tabIndex={-1} ref={panelTitle} className="truncate text-sm font-medium">{brand?.name || 'Assistant'}</h2>
               <p className="truncate text-micro text-muted-foreground">
-                {status === null
-                  ? 'Checking…'
-                  : status.connected
-                    ? `${status.providerLabel} · ${status.model}`
-                    : status.reason || 'Not connected'}
+                {agent?.persona || 'Receptionist'}
               </p>
+              {recordingNotice && <p className="text-micro text-muted-foreground">Voice calls are recorded.</p>}
             </div>
             <button
               type="button"
-              onClick={() => {
-                setOpen(false);
-                stopSpeaking();
-              }}
+              onClick={closeTalk}
               aria-label="Close"
               className="size-8 shrink-0 rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
@@ -213,115 +242,90 @@ function TalkWidget({ agent, brand, slug, open: openProp }) {
             </button>
           </div>
 
-          {status && !status.connected ? (
-            <div className="flex-1 space-y-3 overflow-y-auto p-4">
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {status.reason || 'No language model is connected.'} The receptionist answers with a real
-                model — there is no scripted fallback.
+          <div className="r-scroll flex-1 space-y-3 overflow-y-auto p-4" ref={transcript}>
+            {messages.length === 0 ? (
+              <p className="py-4 text-sm leading-relaxed text-muted-foreground">
+                {agent?.greeting || 'Ask a question.'}
               </p>
-              <a
-                href="/settings"
-                className="inline-flex h-9 items-center rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground"
-              >
-                Connect a model
-              </a>
-              {status.detail ? (
-                <p className="text-micro leading-relaxed text-muted-foreground">{status.detail}</p>
-              ) : null}
-            </div>
-          ) : (
-            <>
-              <div className="r-scroll flex-1 space-y-3 overflow-y-auto p-4">
-                {talked && (
-                  <div className="rounded-xl border border-border bg-background p-3">
-                    <p className="text-sm font-medium">Thanks for talking with {brand?.name || 'us'}.</p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMessages([]);
-                        setTalked(false);
-                      }}
-                      className="mt-2 inline-flex h-8 items-center rounded-lg bg-[#18181A] px-3 text-sm font-medium text-white"
-                    >
-                      Talk again
-                    </button>
-                    {recordingNotice ? (
-                      <p className="mt-2 text-micro leading-relaxed text-muted-foreground">
-                        Voice calls are recorded to help {brand?.name || 'the business'} follow up.
-                      </p>
-                    ) : null}
-                  </div>
-                )}
-                {messages.length === 0 ? (
-                  <p className="py-4 text-sm leading-relaxed text-muted-foreground">
-                    {agent?.greeting || 'Ask a question.'}
-                  </p>
-                ) : null}
-                {messages.map((m) => (
-                  <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
-                    <p
-                      className={
-                        m.role === 'user'
-                          ? 'max-w-[85%] rounded-2xl bg-foreground px-3 py-2 text-sm text-background'
-                          : m.role === 'error'
-                            ? 'max-w-[90%] rounded-2xl border border-border px-3 py-2 text-sm leading-relaxed text-destructive'
-                            : 'max-w-[90%] rounded-2xl bg-secondary px-3 py-2 text-sm leading-relaxed text-foreground'
-                      }
-                    >
-                      {m.content}
-                    </p>
-                  </div>
-                ))}
-                {busy ? (
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Spinner className="size-3.5" />
-                    <span className="text-micro">Thinking…</span>
-                  </div>
-                ) : null}
-                <div ref={endRef} />
+            ) : null}
+            {messages.map((m) => (
+              <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
+                <p role={m.role === 'error' ? 'status' : undefined}
+                  className={
+                    m.role === 'user'
+                      ? 'max-w-[85%] rounded-2xl bg-foreground px-3 py-2 text-sm text-background'
+                      : m.role === 'error'
+                        ? 'max-w-[90%] rounded-2xl border border-border px-3 py-2 text-sm leading-relaxed text-destructive'
+                        : 'max-w-[90%] rounded-2xl bg-secondary px-3 py-2 text-sm leading-relaxed text-foreground'
+                  }
+                >
+                  {m.content}
+                </p>
               </div>
+            ))}
+            {busy ? (
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Spinner className="size-3.5" />
+                <span className="text-micro">Thinking…</span>
+              </div>
+            ) : null}
+          </div>
 
-              <form onSubmit={send} className="border-t border-border p-3">
-                {speechAvailable() || serverVoice ? (
-                  <label className="mb-2 flex items-center gap-2 text-micro text-muted-foreground">
-                    <input
-                      type="checkbox"
-                      checked={voiceOn}
-                      onChange={(e) => {
-                        setVoiceOn(e.target.checked);
-                        if (!e.target.checked) stopSpeaking();
-                      }}
-                      className="size-3.5 accent-[var(--brand)]"
-                    />
-                    Speak the replies
-                  </label>
-                ) : null}
-                <div className="flex gap-2">
-                  <input
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                    placeholder="Ask a question…"
-                    aria-label="Ask a question"
-                    disabled={busy || (status && !status.connected)}
-                    className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none placeholder:text-faint focus:border-border-strong disabled:opacity-50"
-                  />
-                  <button
-                    type="submit"
-                    disabled={busy || !text.trim() || (status && !status.connected)}
-                    className="inline-flex h-10 shrink-0 items-center rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground disabled:opacity-40"
-                  >
-                    Send
-                  </button>
-                </div>
-                {spoken ? (
-                  <p className="mt-2 text-micro text-muted-foreground">
-                    Speaking through your browser. Turn it off at any time.
-                  </p>
-                ) : null}
-              </form>
-            </>
-          )}
-        </div>
+          <form onSubmit={send} className="border-t border-border p-3">
+            {speechAvailable() ? (
+              <label className="mb-2 flex items-center gap-2 text-micro text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={voiceOn}
+                  onChange={(e) => {
+                    voiceOnRef.current = e.target.checked;
+                    setVoiceOn(e.target.checked);
+                    setSpeechError('');
+                    if (!e.target.checked) stopSpeaking();
+                  }}
+                  className="size-3.5 accent-[var(--brand)]"
+                />
+                Speak the replies
+              </label>
+            ) : null}
+            <div className="flex gap-2">
+              <input
+                ref={inputRef}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Ask a question…"
+                aria-label="Ask a question"
+                maxLength={2000}
+                disabled={busy}
+                className="h-10 min-w-0 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none placeholder:text-faint focus:border-border-strong disabled:opacity-50"
+              />
+              <button
+                type="submit"
+                disabled={busy || listening || !text.trim()}
+                className="inline-flex h-10 shrink-0 items-center rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground disabled:opacity-40"
+              >
+                Send
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {Recognition && (
+                <button type="button" aria-pressed={listening} disabled={busy} onClick={dictate} className="mt-2 inline-flex h-10 items-center rounded-lg border border-border px-3 text-sm hover:bg-secondary disabled:opacity-50">
+                  {listening ? 'Finish dictation' : 'Use microphone'}
+                </button>
+              )}
+              {messages.length > 0 && !busy && !listening && (
+                <button type="button" onClick={() => {
+                  stopSpeaking();
+                  setMessages([]);
+                  inputRef.current?.focus();
+                }} className="mt-2 inline-flex h-10 items-center rounded-lg px-3 text-sm hover:bg-secondary">New conversation</button>
+              )}
+            </div>
+            <p className="mt-2 text-micro text-muted-foreground" role="status">
+              {speechError || (listening ? 'Listening. Review your words before sending.' : '')}
+            </p>
+          </form>
+        </section>
       ) : null}
     </>
   );
@@ -419,10 +423,11 @@ export default function PublishedSite({ slug }) {
           brand={brand}
           slug={data.project?.slug}
           open={talkOpen}
+          setOpen={setTalkOpen}
         />
         <AgentInvitation
           projectId={data.project?.id}
-          businessName={brand?.name}
+          active={talkOpen}
           onOpen={() => setTalkOpen(true)}
         />
       </div>
@@ -439,10 +444,11 @@ export default function PublishedSite({ slug }) {
             brand={brand}
             slug={data.project?.slug}
             open={talkOpen}
+            setOpen={setTalkOpen}
           />
           <AgentInvitation
             projectId={data.project?.id}
-            businessName={brand?.name}
+            active={talkOpen}
             onOpen={() => setTalkOpen(true)}
           />
         </>

@@ -9,6 +9,8 @@ import Home from './pages/Home.jsx';
 import Templates from './pages/Templates.jsx';
 import DemoSite from './pages/site/DemoSite.jsx';
 import SharedPreview from './pages/site/SharedPreview.jsx';
+import OwnerSitePreview from './pages/site/OwnerSitePreview.jsx';
+import StudioStarter from './pages/site/StudioStarter.jsx';
 import About from './pages/marketing/About.jsx';
 import Integrations from './pages/marketing/Integrations.jsx';
 import Pricing from './pages/marketing/Pricing.jsx';
@@ -96,7 +98,8 @@ function Routes({ path }) {
       return <WorkspaceKeys />;
     default:
       if (path.startsWith('/projects/') && path.split('/')[2]) {
-        return <Builder id={path.split('/')[2]} />;
+        const id = path.split('/')[2];
+        return <Builder key={id} id={id} />;
       }
       return <Marketing><NotFound /></Marketing>;
   }
@@ -118,9 +121,16 @@ function Shell() {
     return <DemoSite id={clean.split('/')[2] || ''} />;
   }
 
+  if (clean.startsWith('/starter/')) return <StudioStarter id={clean.split('/')[2]} />;
+
   // A shared draft preview. The token is a capability, not a session.
   if (clean.startsWith('/preview/')) {
     return <SharedPreview token={clean.split('/')[2] || ''} />;
+  }
+
+  if (clean.startsWith('/draft/')) {
+    const id = clean.split('/')[2];
+    return <OwnerSitePreview key={id} id={id} />;
   }
 
   return <Routes path={clean} />;

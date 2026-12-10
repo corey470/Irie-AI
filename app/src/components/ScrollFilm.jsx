@@ -224,7 +224,7 @@ export default function ScrollFilm() {
                 </span>
               </div>
               <img
-                src="/showcase/tonys-dental.jpg"
+                src="/showcase/tonys-dental-preview.webp"
                 alt=""
                 width="960"
                 height="616"

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from '../../lib/router.jsx';
 import { buildLink, productById } from '../../../shared/products.js';
+import { SHOWCASE_BY_ID, demoHref } from '../../../shared/showcase.js';
 import {
   ProductHero,
   HowItWorks,
@@ -10,23 +11,25 @@ import {
 } from '../../components/Product.jsx';
 
 const ACCENT = '#7c5cff';
+const DENTAL_DEMO = SHOWCASE_BY_ID['tonys-dental'];
+const DEMO_LINK = demoHref(DENTAL_DEMO.id);
 
 const BEHAVIOURS = [
   {
     name: 'Asks and answers',
-    body: 'A visitor presses Talk and gets an answer about hours, prices or services — from the same facts the site was written from.',
+    body: 'The receptionist answers questions about hours and services using the business details you provide.',
   },
   {
     name: 'Books in the page',
-    body: 'When they want a time, the agent takes the booking and hands it to the connected calendar. No phone tag, no form to fill in.',
+    body: 'The agent can check availability and book a time when you connect a calendar and enable bookings.',
   },
   {
-    name: 'Hands off to a human',
-    body: 'If it is urgent, out of hours, or just beyond the script, it takes the details and passes them to the team.',
+    name: 'Offers another way to reach you',
+    body: 'If you’ve set the agent to share the business phone number, visitors can call the team directly.',
   },
   {
-    name: 'Sounds like the business',
-    body: 'The same voice, the same tone and the same knowledge as the receptionist on the phone — not a different bot.',
+    name: 'Lets visitors choose how to talk',
+    body: 'Visitors can type a question, dictate it in supported browsers, or have replies read aloud.',
   },
 ];
 
@@ -43,46 +46,25 @@ export default function TalkingWebsites() {
             <span className="text-muted-foreground">that answers back.</span>
           </>
         }
-        sub="Attach a receptionist to a site and visitors can press Talk, ask a question, and book — without leaving the page. Same voice, same knowledge, same agent as the phone line."
+        sub="Add a receptionist to your site so visitors can ask a question and book an appointment from the same page."
         primary={{ to: buildLink(productById('talking'), 'template=auralink'), label: 'Start your build' }}
-        secondary={{ to: '/ai-receptionist-builder', label: 'Build the receptionist' }}
+        secondary={{ to: DEMO_LINK, label: 'Try the dental demo' }}
       />
 
-      {/* A miniature of what a visitor sees. */}
       <section className="px-4 py-20">
         <div className="mx-auto max-w-5xl">
           <SectionHead
             title="What the visitor gets"
-            sub="A single button on the page, and a conversation that finishes the job."
+            sub="Ask about whitening, choose a sample time and see the confirmation from Mia."
           />
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center">
-            <div className="overflow-hidden rounded-2xl border border-border bg-card">
-              <div className="border-b border-border px-5 py-3 text-sm text-muted-foreground">
-                bloom-salon.com
-              </div>
-              <div className="space-y-3 p-5">
-                <div className="h-28 rounded-xl bg-mock-hero" />
-                <div className="space-y-1.5">
-                  <div className="h-3 w-2/3 rounded-full bg-foreground/15" />
-                  <div className="h-2 w-full rounded-full bg-foreground/10" />
-                  <div className="h-2 w-4/5 rounded-full bg-foreground/10" />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="h-16 rounded-xl border border-border" />
-                  <div className="h-16 rounded-xl border border-border" />
-                </div>
-              </div>
-              <div className="flex items-center justify-between border-t border-border bg-secondary px-5 py-3">
-                <span className="text-sm text-foreground">Questions? Talk to our assistant.</span>
-                <span
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-sm font-medium text-background"
-                  style={{ background: ACCENT }}
-                >
-                  <span className="size-1.5 rounded-full bg-background/80" />
-                  Talk
-                </span>
-              </div>
-            </div>
+            <Link to={DEMO_LINK} className="group block overflow-hidden rounded-2xl border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+              <img src={DENTAL_DEMO.poster} alt="" width="960" height="616" loading="lazy" className="block h-auto w-full" />
+              <span className="flex items-center justify-between gap-4 border-t border-border px-5 py-3.5 text-sm">
+                <span className="font-medium">Tony’s Dental</span>
+                <span className="text-muted-foreground group-hover:underline">Open the demo <span aria-hidden="true">↗</span></span>
+              </span>
+            </Link>
 
             <ul className="space-y-4">
               {BEHAVIOURS.map((b) => (

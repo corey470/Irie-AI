@@ -491,7 +491,7 @@ export default function Settings({ embedded = false }) {
           </>
         ) : null}
 
-        <h2 className={embedded ? 'mt-8 text-2xl font-semibold tracking-tight' : 'mt-14 text-2xl font-semibold tracking-tight'}>Language model</h2>
+        <h2 id="models" className={embedded ? 'mt-8 text-2xl font-semibold tracking-tight' : 'mt-14 text-2xl font-semibold tracking-tight'}>Language model</h2>
         <p className="mt-2 text-body leading-relaxed text-muted-foreground">
           Irie AI answers with a real model. Nothing is simulated — if no model is connected, the
           receptionist says so instead of replying.

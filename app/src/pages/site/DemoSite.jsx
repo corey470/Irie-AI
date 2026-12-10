@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { Link } from '../../lib/router.jsx';
 import SiteRenderer from '../../components/SiteRenderer.jsx';
+import DentalDemo from './DentalDemo.jsx';
 import { SHOWCASE_BY_ID, demoSiteFor } from '../../../shared/showcase.js';
 import { templateById } from '../../../shared/templates.js';
 
@@ -35,6 +36,8 @@ export default function DemoSite({ id }) {
 
   const template = templateById(entry.templateId);
   const kind = entry.kind === 'talking' ? 'both' : 'website';
+
+  if (entry.id === 'tonys-dental') return <DentalDemo entry={entry} />;
 
   return (
     <div className="demo-page">

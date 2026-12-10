@@ -93,12 +93,18 @@ function parseWhen(value) {
 /* Sandbox calendar                                                    */
 /* ------------------------------------------------------------------ */
 
-function sandboxStore() {
-  return readJson(SANDBOX_FILE, { bookings: [] });
+function sandboxFile(namespace) {
+  if (!namespace) return SANDBOX_FILE;
+  if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(namespace)) throw new Error('Invalid calendar namespace.');
+  return path.join(DATA_DIR, `calendar-sandbox-${namespace}.json`);
 }
 
-function sandboxSave(store) {
-  writeJson(SANDBOX_FILE, store);
+function sandboxStore(namespace) {
+  return readJson(sandboxFile(namespace), { bookings: [] });
+}
+
+function sandboxSave(store, namespace) {
+  writeJson(sandboxFile(namespace), store);
 }
 
 // A simple set of weekday slots, so the sandbox behaves like a real calendar.
@@ -193,8 +199,8 @@ export function calendarStatus(userId) {
  * The result is the calendar's own answer. If it cannot be reached, the
  * error is returned rather than an invented list.
  */
-export async function checkAvailability(userId, { date }) {
-  const settings = getCalendarSettings(userId);
+export async function checkAvailability(userId, { date, sandboxNamespace }) {
+  const settings = sandboxNamespace ? null : getCalendarSettings(userId);
   const provider = providerById(settings?.provider) || providerById('sandbox');
 
   if (provider.id === 'calcom') {
@@ -215,7 +221,7 @@ export async function checkAvailability(userId, { date }) {
   }
 
   // Sandbox.
-  const store = sandboxStore();
+  const store = sandboxStore(sandboxNamespace);
   const taken = new Set(
     store.bookings.filter((b) => b.date === date && b.status !== 'cancelled').map((b) => b.start)
   );
@@ -229,8 +235,8 @@ export async function checkAvailability(userId, { date }) {
  * Returns `{ confirmed: true, booking }` only when the calendar accepted it.
  * A failure throws, and the caller must not tell the visitor it worked.
  */
-export async function bookAppointment(userId, { name, email, phone, start, notes }) {
-  const settings = getCalendarSettings(userId);
+export async function bookAppointment(userId, { name, email, phone, start, notes, sandboxNamespace }) {
+  const settings = sandboxNamespace ? null : getCalendarSettings(userId);
   const provider = providerById(settings?.provider) || providerById('sandbox');
 
   if (provider.id === 'calcom') {
@@ -289,7 +295,7 @@ export async function bookAppointment(userId, { name, email, phone, start, notes
   }
 
   // Sandbox.
-  const store = sandboxStore();
+  const store = sandboxStore(sandboxNamespace);
   const startDate = parseWhen(start);
   if (!startDate) {
     const err = new Error('That appointment time is not a valid date.');
@@ -316,7 +322,7 @@ export async function bookAppointment(userId, { name, email, phone, start, notes
     createdAt: new Date().toISOString(),
   };
   store.bookings.push(booking);
-  sandboxSave(store);
+  sandboxSave(store, sandboxNamespace);
   return { confirmed: true, source: 'sandbox', booking };
 }
 
@@ -399,8 +405,8 @@ export async function rescheduleAppointment(userId, { id, start }) {
 }
 
 /** Cancel an appointment. */
-export async function cancelAppointment(userId, { id, reason }) {
-  const settings = getCalendarSettings(userId);
+export async function cancelAppointment(userId, { id, reason, sandboxNamespace }) {
+  const settings = sandboxNamespace ? null : getCalendarSettings(userId);
   const provider = providerById(settings?.provider) || providerById('sandbox');
 
   if (provider.id === 'calcom') {
@@ -417,7 +423,7 @@ export async function cancelAppointment(userId, { id, reason }) {
     return { confirmed: true, source: 'cal.com', booking: { id, status: 'cancelled', test: false } };
   }
 
-  const store = sandboxStore();
+  const store = sandboxStore(sandboxNamespace);
   const booking = store.bookings.find((b) => b.id === id);
   if (!booking) {
     const err = new Error('That booking was not found.');
@@ -426,7 +432,7 @@ export async function cancelAppointment(userId, { id, reason }) {
   }
   booking.status = 'cancelled';
   booking.reason = reason || null;
-  sandboxSave(store);
+  sandboxSave(store, sandboxNamespace);
   return { confirmed: true, source: 'sandbox', booking: { ...booking, test: true } };
 }
 

@@ -23,7 +23,7 @@ const initials = (name = '') =>
 // The workspace shell. Every sidebar option is a page of its own: Home,
 // Templates, Usage and Keys each render inside this frame, with the same
 // rail, project list and account controls.
-export default function Workspace({ active = 'home', projects: projectsProp, onCreate, children }) {
+export default function Workspace({ active = 'home', projects: projectsProp, currentProject, onCreate, studio = false, children }) {
   const { user } = useSession();
   const { navigate, path } = useRouter();
   const [own, setOwn] = useState([]);
@@ -33,7 +33,10 @@ export default function Workspace({ active = 'home', projects: projectsProp, onC
   const [error, setError] = useState('');
   const newRef = useRef(null);
 
-  const projects = projectsProp || own;
+  const loaded = projectsProp || own;
+  const projects = currentProject
+    ? [currentProject, ...loaded.filter((item) => item.id !== currentProject.id)]
+    : loaded;
 
   useEffect(() => {
     if (projectsProp) return undefined;
@@ -75,7 +78,7 @@ export default function Workspace({ active = 'home', projects: projectsProp, onC
       return;
     }
     try {
-      const data = await post('/api/projects', { kind, business: {} });
+      const data = await post('/api/projects', { kind, ...(kind === 'agent' ? {} : { studio: {} }) });
       navigate(`/projects/${data.project.id}`);
     } catch (e) {
       setError(e.message);
@@ -83,12 +86,12 @@ export default function Workspace({ active = 'home', projects: projectsProp, onC
   };
 
   const groups = [
-    { id: 'agent', label: 'Agents', items: projects.filter((p) => p.kind === 'agent' || p.kind === 'both') },
+    { id: 'agent', label: 'Agents', items: projects.filter((p) => p.kind === 'agent') },
     { id: 'website', label: 'Websites', items: projects.filter((p) => p.kind === 'website' || p.kind === 'both') },
   ];
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${studio ? ' app-shell--studio' : ''}`}>
       {drawerOpen ? (
         <button type="button" className="app-drawer-scrim" aria-label="Close menu" onClick={() => setDrawerOpen(false)} />
       ) : null}
@@ -157,7 +160,7 @@ export default function Workspace({ active = 'home', projects: projectsProp, onC
             <div key={g.id} className="rail-group">
               <p className="rail-group-name">{g.label}</p>
               {g.items.slice(0, 6).map((p) => (
-                <Link key={p.id} to={`/projects/${p.id}`} className="rail-project">
+                <Link key={p.id} to={`/projects/${p.id}`} className="rail-project" aria-current={p.id === currentProject?.id ? 'page' : undefined}>
                   <span className={`rail-dot ${p.status === 'published' ? 'is-live' : ''}`} />
                   <span className="truncate">{p.name}</span>
                 </Link>

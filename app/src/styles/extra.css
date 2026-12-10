@@ -220,7 +220,7 @@
 .r-scroll::-webkit-scrollbar-track { background: transparent; }
 
 /* Scroll reveal — content rises once, then stays. */
-.r-reveal {
+.ui-reveal {
   opacity: 0;
   transform: translateY(14px);
   transition:
@@ -228,12 +228,12 @@
     transform 520ms cubic-bezier(0.22, 0.61, 0.36, 1);
   will-change: opacity, transform;
 }
-.r-reveal-in {
+.ui-reveal-in {
   opacity: 1;
   transform: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .r-reveal {
+  .ui-reveal {
     opacity: 1;
     transform: none;
     transition: none;
@@ -859,6 +859,15 @@
 
 /* ---------- demo preview page ---------- */
 .demo-page { min-height: 100vh; background: var(--background); }
+.public-talk-panel {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 5rem;
+  width: min(calc(100vw - 3rem), 22rem);
+  height: min(calc(100dvh - 6rem), 32rem);
+  color: var(--foreground);
+}
+.public-talk-panel form { max-height: 65%; overflow: auto; }
 .demo-float {
   position: fixed;
   left: 50%;

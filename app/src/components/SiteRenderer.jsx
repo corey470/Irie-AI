@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { DesignedPage } from '../../shared/designedPage.js';
 import { MOTION_CSS, MOTION_RUNTIME } from '../../shared/siteMotion.js';
 import splitChars from './splitChars.jsx';
 
@@ -1356,7 +1357,12 @@ function Footer({ s, theme }) {
   );
 }
 
-export default function SiteRenderer({ site, brand, showTalk = true }) {
+export default function SiteRenderer(props) {
+  if (props.site?.design) return <DesignedPage site={props.site} />;
+  return <TemplateSite {...props} />;
+}
+
+function TemplateSite({ site, brand }) {
   const theme = useTheme(site);
   const rootRef = React.useRef(null);
 
