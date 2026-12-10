@@ -101,6 +101,7 @@ async function call(path, { method = 'GET', body, apiKey, timeout = 30_000 } = {
     if (!res.ok) {
       const message =
         data?.message ||
+        data?.error_message ||
         data?.error?.message ||
         data?.error ||
         (typeof data === 'string' ? data : '') ||
@@ -148,7 +149,7 @@ export async function retellStatus(userId) {
   }
   try {
     const [agents, voices, numbers] = await Promise.all([
-      listAll('/v2/list-agents', apiKey, { filter_criteria: { channel: { op: 'eq', value: 'voice' } } }),
+      listAll('/v2/list-agents', apiKey, { filter_criteria: { channel: { type: 'string', op: 'eq', value: 'voice' } } }),
       call('/list-voices', { apiKey }),
       listAll('/v2/list-phone-numbers', apiKey),
     ]);
