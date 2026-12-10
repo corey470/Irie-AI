@@ -10,6 +10,7 @@ import { industryById, INDUSTRIES } from '../shared/industries.js';
 import { businessWebsiteUrl, fetchPublicSite } from './publicSite.js';
 
 import { collectWebsiteSources, describeWebsitePage, sourceAttribution } from './websiteSources.js';
+import { reviewExcerpt } from '../shared/websiteCuration.js';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
 const photoAttribute = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*(['"])(.*?)\\1`, 'i'))?.[2];
@@ -159,7 +160,7 @@ export async function researchBusiness(userId, url, { refresh = false, model: ch
       return source ? [{ label, source }] : [];
     }),
     reviews: packet.reviews.flatMap((review) => {
-      const quote = review.quote?.split(/\s+/).slice(0, 22).join(' ');
+      const quote = reviewExcerpt(review.quote);
       const source = sourceAttribution(quote, collected.pages);
       if (!source) return [];
       const author = str(review.author);

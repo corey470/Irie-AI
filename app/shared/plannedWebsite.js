@@ -1,105 +1,164 @@
 import { Fragment, createElement as h, useEffect, useRef } from 'react';
 import { heroPhoto, heroScene, heroVideo, playHeroVideo } from './heroMedia.js';
 import { SCENE_CSS, WebsiteScene } from './cinematicPage.js';
+import { displayPhone, featuredReviews, personParts, serviceTitle } from './websiteCuration.js';
 
 const palettes = {
-  coast: ['#f0f6f8', '#142f41', '#145574', '#dceaf0'],
-  grove: ['#f5f5ea', '#213931', '#33584a', '#e1e9d8'],
-  clay: ['#faf1e9', '#402622', '#9c472e', '#f0ded1'],
-  wine: ['#fcf4ee', '#421d2f', '#732345', '#eedee5'],
-  slate: ['#f4f4fa', '#24263e', '#343f79', '#e2e5f2'],
-  midnight: ['#151c28', '#f0f2f8', '#ccdafa', '#263245'],
-  ink: ['#faf7f2', '#252524', '#343231', '#eae6df'],
+  coast: ['#f2f4ee', '#102b35', '#155266', '#e4ebe1'],
+  grove: ['#f4f2e8', '#20382d', '#395842', '#e8ecdd'],
+  clay: ['#fbf1e8', '#432920', '#963e27', '#f2dfce'],
+  wine: ['#fbf2ea', '#3d1c2b', '#702e46', '#f6e5e5'],
+  slate: ['#f4f3f9', '#24263e', '#3a4072', '#e8e8f2'],
+  midnight: ['#171c27', '#f7f1e5', '#e4dfd4', '#282f3e'],
+  ink: ['#fbf7ee', '#212322', '#43413a', '#ece5d7'],
+};
+const layoutPalettes = {
+  proof: ['#f7f5ef', '#14272e', '#224e5b', '#e7eae2'],
+  profile: ['#f8f2e5', '#1c2e29', '#315849', '#ece4d0'],
 };
 
 export const PLANNED_WEBSITE_CSS = `
-.plan-site{--pad:clamp(1.1rem,5vw,6.25rem);color:var(--ink);background:var(--paper);font:1rem/1.55 system-ui,sans-serif;min-height:100vh;overflow:hidden}
+.plan-site{--pad:clamp(1.25rem,5vw,5.5rem);--section:clamp(3.4rem,7vw,7.6rem);--line:color-mix(in srgb,currentColor 20%,transparent);color:var(--ink);background:var(--paper);font:1rem/1.55 system-ui,sans-serif;min-height:100vh;overflow:hidden}
 .plan-site *{box-sizing:border-box}
 .plan-site :is(h1,h2,h3,p,figure,blockquote,ol,ul){margin:0}
-.plan-site a{color:inherit}
-.plan-site :is(button,a):focus-visible{outline:3px solid currentColor;outline-offset:4px}
+.plan-site a{color:inherit;text-underline-offset:.22em}
+.plan-site :is(button,a,summary):focus-visible{outline:3px solid currentColor;outline-offset:4px}
 .plan-site :is(img,video){display:block;width:100%}
-.plan-site :is(h1,h2,h3){line-height:1.01;letter-spacing:-.045em;overflow-wrap:anywhere;text-wrap:balance}
-.plan-site[data-type=serif] :is(h1,h2){font-family:Georgia,serif;font-weight:500;letter-spacing:-.05em}
-.plan-site h1{font-size:clamp(2.8rem,5vw,6.2rem);max-width:14ch}
-.plan-site h2{font-size:clamp(2.15rem,4.3vw,5.1rem);max-width:17ch}
-.plan-site h3{font-size:clamp(1.25rem,2vw,2rem)}
-.plan-header,.plan-footer{display:flex;justify-content:space-between;gap:1rem 2rem;align-items:center;padding:1rem var(--pad);flex-wrap:wrap}
-.plan-header{border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent)}
-.plan-header nav,.plan-actions,.plan-links{display:flex;gap:.65rem 1.3rem;align-items:center;flex-wrap:wrap}
-.plan-header a,.plan-button,.plan-text-link{font-weight:650}
-.plan-header a,.plan-button{text-decoration:none}
-.plan-header nav a:hover,.plan-text-link:hover{opacity:.8}
+.plan-site :is(h1,h2,h3){line-height:1.02;letter-spacing:-.052em;overflow-wrap:break-word;text-wrap:pretty}
+.plan-site h1{font-size:clamp(2.95rem,5.6vw,6.7rem);font-weight:670;max-width:14ch}
+.plan-site h2{font-size:clamp(2.35rem,4.65vw,5.4rem);font-weight:630;max-width:18ch}
+.plan-site h3{font-size:clamp(1.31rem,2vw,2rem);font-weight:650;letter-spacing:-.035em}
+.plan-site[data-type=serif] :is(h1,h2),.plan-site[data-edition=profile] :is(h1,h2){font-family:Georgia,serif;font-weight:400;letter-spacing:-.058em}
+.plan-header,.plan-footer{display:flex;justify-content:space-between;gap:.9rem 2rem;align-items:center;padding:1rem var(--pad);flex-wrap:wrap}
+.plan-header{border-bottom:1px solid var(--line);min-height:4.8rem}
+.plan-header nav,.plan-actions,.plan-links{display:flex;gap:.7rem clamp(.85rem,2vw,1.65rem);align-items:center;flex-wrap:wrap}
+.plan-header :is(a,button),.plan-button,.plan-text-link{font-weight:650;text-decoration:none}
+.plan-header nav a:hover,.plan-text-link:hover{text-decoration:underline}
 .plan-brand{display:flex;align-items:center;gap:.75rem;max-width:min(100%,23rem)}
-.plan-brand img{width:auto;max-width:min(11rem,100%);height:2.55rem;object-fit:contain}
-.plan-brand span{font-size:1.06rem}
+.plan-brand img{width:auto;max-width:min(11rem,100%);height:2.75rem;object-fit:contain}
+.plan-brand span{font-size:1.12rem;font-weight:740;letter-spacing:-.035em}
+.plan-header-actions{display:flex;align-items:center;gap:clamp(1.25rem,3vw,3rem)}
+.plan-header-phone{font-size:.9rem;white-space:nowrap}
 .plan-hero{display:grid;position:relative;background:var(--surface)}
-.plan-copy{display:grid;gap:1.3rem;align-content:center;padding:clamp(2.75rem,5.6vw,5.5rem) var(--pad)}
-.plan-copy p{font-size:clamp(1.05rem,1.6vw,1.34rem);max-width:39ch}
-.plan-copy .plan-location{font-size:.82rem;font-weight:680;letter-spacing:.075em;text-transform:uppercase}
-.plan-hero[data-layout=split][data-visual]{grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr)}
+.plan-copy{display:grid;gap:1.15rem;align-content:center;padding:clamp(3rem,6.4vw,7rem) var(--pad)}
+.plan-copy>p{font-size:clamp(1.04rem,1.6vw,1.3rem);max-width:39ch}
+.plan-copy .plan-location{font-size:.79rem;font-weight:720;letter-spacing:.095em;text-transform:uppercase}
+.plan-copy .plan-actions{margin-top:.55rem}
+.plan-hero[data-layout=split][data-visual],.plan-hero[data-layout=profile][data-visual]{grid-template-columns:minmax(0,1.06fr) minmax(0,1fr)}
 .plan-hero[data-layout=split] .plan-hero-art{min-height:30rem}
 .plan-hero[data-layout=masthead] .plan-copy{text-align:center;justify-items:center}
 .plan-hero[data-layout=masthead] .plan-actions{justify-content:center}
 .plan-hero[data-layout=masthead] .plan-hero-art{aspect-ratio:2.32;margin:0 var(--pad) var(--pad)}
-.plan-hero[data-layout=proof]{color:var(--paper);background:var(--ink);grid-template-columns:minmax(0,1.38fr) minmax(0,.9fr);align-items:center}
-.plan-hero[data-layout=proof] h1{max-width:20ch}
-.plan-hero[data-layout=proof] .plan-copy{padding-right:1.8rem}
-.plan-hero[data-layout=proof] .plan-button{background:var(--paper);color:var(--ink)!important}
-.plan-proof{display:grid;gap:1.5rem;padding:1.6rem var(--pad) 1.6rem 0}
-.plan-proof figure{display:grid;gap:.7rem;max-width:40ch;border-left:2px solid currentColor;padding-left:1rem}
-.plan-proof blockquote{font-size:clamp(1.15rem,2.2vw,1.8rem);line-height:1.32}
-.plan-proof-film{display:grid;gap:.7rem;max-width:32rem;text-decoration:none;font-size:.94rem;font-weight:650}
-.plan-proof-film img{aspect-ratio:1.78;object-fit:cover;border-radius:.2rem}
-.plan-hero[data-layout=cover][data-visual]{align-items:end;min-height:82svh;isolation:isolate;color:#fff}
+.plan-hero[data-layout=profile]{background:var(--paper)}
+.plan-hero[data-layout=profile] .plan-copy{padding-right:clamp(1rem,4vw,4rem)}
+.plan-hero[data-layout=profile] .plan-hero-art{align-self:stretch;min-height:31rem;margin:clamp(.85rem,2.5vw,2.5rem) clamp(.85rem,2.5vw,2.5rem) clamp(.85rem,2.5vw,2.5rem) 0;border-radius:1.1rem 1.1rem 1.1rem .1rem}
+.plan-hero[data-layout=profile] .plan-hero-credit{position:absolute;z-index:1;bottom:.9rem;left:.9rem;background:var(--paper);color:var(--ink);padding:.55rem .82rem;border-radius:.3rem;font-size:.82rem;font-weight:650}
+.plan-hero[data-layout=proof]{color:var(--paper);background:var(--ink);grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);align-items:center}
+.plan-hero[data-layout=proof] h1{max-width:12ch}
+.plan-hero[data-layout=proof] .plan-copy{padding-right:1.75rem}
+.plan-hero[data-layout=proof] .plan-button{background:#ffc3aa;color:#372219}
+.plan-hero[data-layout=proof] .plan-location{color:#ffb397}
+.plan-proof-media{padding:clamp(1.3rem,3.4vw,3.4rem) var(--pad) clamp(1.3rem,3.4vw,3.4rem) 0}
+.plan-proof-film{position:relative;display:block;overflow:hidden;border-radius:.6rem;background:#1d3941;aspect-ratio:1.32}
+.plan-proof-film img{position:absolute;inset:0;height:100%;object-fit:cover}
+.plan-proof-film::after{content:'';position:absolute;inset:40% 0 0;background:linear-gradient(transparent,#102426e8);pointer-events:none}
+.plan-film-control{position:absolute;z-index:1;left:clamp(.7rem,3vw,1.35rem);bottom:clamp(.7rem,3vw,1.35rem);display:flex;align-items:center;gap:.6rem;color:#fff;font-size:.91rem;font-weight:650}
+.plan-play{display:grid;place-items:center;width:2.5rem;height:2.5rem;border:1px solid #fff9;border-radius:50%;background:#102426a8;font-size:.78rem}
+.plan-hero[data-layout=cover][data-visual]{align-items:end;min-height:78svh;isolation:isolate;color:#fff}
 .plan-hero[data-layout=cover] .plan-hero-art{position:absolute;inset:0;z-index:-1}
-.plan-hero[data-layout=cover] .plan-hero-art::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#111c29e8,#111c2960 68%,#111c2920)}
+.plan-hero[data-layout=cover] .plan-hero-art::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#111c29ec,#111c2960 68%,#111c2920)}
 .plan-hero[data-layout=cover] .plan-button{background:#fff;color:#192434}
 .plan-hero-art{position:relative;overflow:hidden;background:var(--surface)}
 .plan-hero-art :is(img,video){position:absolute;inset:0;height:100%;object-fit:cover}
-.plan-button{display:inline-flex;align-items:center;min-height:46px;border:0;border-radius:.2rem;background:var(--accent);color:var(--paper)!important;padding:.65rem 1.05rem;font:650 .95rem/1.15 system-ui,sans-serif;cursor:pointer;text-decoration:none}
-.plan-hero[data-layout=cover] .plan-button{color:#192434!important}
-.plan-text-link{text-underline-offset:.24em}
-.plan-band{padding:clamp(3.3rem,7vw,8rem) var(--pad)}
-.plan-band:nth-child(even){background:var(--surface)}
-.plan-band header{display:grid;gap:1rem;margin-bottom:clamp(1.4rem,3.3vw,3rem)}
-.plan-band header p,.plan-band>p{max-width:47ch;font-size:clamp(1.04rem,1.5vw,1.22rem)}
-.plan-services>ul{display:grid;padding:0;list-style:none;gap:1rem}
-.plan-services li{padding:1.4rem 0;display:grid;gap:.55rem;border-top:1px solid color-mix(in srgb,currentColor 24%,transparent)}
-.plan-services[data-layout=cards]>ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
-.plan-services[data-layout=cards] li{padding:1.5rem;background:var(--paper);border:1px solid color-mix(in srgb,currentColor 22%,transparent)}
+.plan-hero-art img{object-position:center 45%}
+.plan-button,.plan-voice,.plan-direct-link{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:.65rem 1.05rem;cursor:pointer;font:680 .95rem/1.15 system-ui,sans-serif}
+.plan-site a.plan-button{background:var(--ink);color:var(--paper);border:1px solid transparent;border-radius:.35rem}
+.plan-button:hover{filter:brightness(1.12)}
+.plan-voice,.plan-direct-link{gap:.58rem;border:1px solid var(--line);border-radius:.35rem;background:transparent;color:inherit}
+.plan-voice:hover,.plan-direct-link:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
+.plan-wave{display:inline-flex;align-items:center;gap:2px;min-width:1rem;height:1rem}
+.plan-wave i{width:2px;height:48%;background:currentColor;border-radius:2px}
+.plan-wave i:nth-child(2){height:95%}
+.plan-wave i:nth-child(3){height:68%}
+.plan-band{padding:var(--section) var(--pad)}
+.plan-band header{display:grid;gap:1rem;margin-bottom:clamp(1.7rem,4vw,3.7rem)}
+.plan-band header p,.plan-band>p{max-width:47ch;font-size:clamp(1.02rem,1.5vw,1.14rem)}
+.plan-services{background:var(--paper)}
+.plan-service-content>ul{display:grid;padding:0;list-style:none;gap:1rem}
+.plan-services li{padding:1.2rem 0;display:grid;align-content:start;gap:.55rem;border-top:1px solid var(--line)}
+.plan-services[data-layout=cards] .plan-service-content>ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.plan-services[data-layout=cards] li{background:var(--surface);padding:clamp(1.15rem,3vw,2.8rem);border:0;border-radius:.55rem;min-height:9.5rem}
+.plan-services[data-layout=cards] li:first-child{background:var(--accent);color:var(--paper)}
 .plan-services[data-layout=feature] li:first-child{background:var(--accent);color:var(--paper);padding:clamp(1rem,3vw,3rem);min-height:9rem}
-.plan-services[data-layout=list]{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(1.25rem,6vw,6rem)}
-.plan-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1.1rem}
-.plan-gallery img,.plan-film img{aspect-ratio:1.55;object-fit:cover}
+.plan-services[data-layout=list]{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);gap:clamp(1.45rem,6vw,6rem)}
+.plan-services[data-layout=list] header{margin-bottom:0;align-self:start}
+.plan-extra-services{margin-top:1.25rem}
+.plan-extra-services summary,.plan-team summary{width:fit-content;min-height:44px;cursor:pointer;padding:.55rem 0;font-weight:650}
+.plan-extra-services ul{list-style:none;padding:0}
+.plan-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1rem}
+.plan-gallery img,.plan-film img{aspect-ratio:1.6;object-fit:cover;border-radius:.55rem}
 .plan-gallery figure:first-child:last-child{max-width:58rem}
-.plan-gallery figcaption{font-size:.86rem;margin-top:.45rem}
+.plan-gallery figcaption{font-size:.9rem;margin-top:.6rem}
+.plan-media{background:var(--surface)}
 .plan-film{display:grid;gap:.6rem;max-width:42rem;font-weight:650}
-.plan-band .plan-film+.plan-gallery{margin-top:1.2rem}
-.plan-team{background:var(--accent)!important;color:var(--paper)}
-.plan-team ul{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:1.2rem}
-.plan-team li,.plan-reviews figure{display:grid;align-content:start;gap:.55rem;border-top:1px solid color-mix(in srgb,currentColor 36%,transparent);padding-top:.85rem}
-.plan-team li a,.plan-reviews a{font-size:.86rem;text-underline-offset:.2em}
-.plan-quotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:1.7rem}
-.plan-reviews blockquote{font-size:clamp(1.16rem,2.15vw,2.15rem);line-height:1.29}
-.plan-contact{display:grid;gap:1rem}
-.plan-contact p{max-width:46ch}.plan-contact .plan-actions{margin-top:.5rem}
+.plan-team{background:var(--surface)}
+.plan-team .plan-profiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.8rem,2.8vw,2.4rem);list-style:none;padding:0}
+.plan-profile-card{display:grid;gap:.35rem;align-content:start}
+.plan-profile-card img{aspect-ratio:1.24;object-fit:cover;object-position:center 37%;border-radius:.55rem;margin-bottom:.5rem;background:var(--paper)}
+.plan-profile-card p{font-size:.9rem}
+.plan-team .plan-roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.9rem;list-style:none;padding:0;margin-top:1.1rem}
+.plan-roster li{border-top:1px solid var(--line);padding:.55rem 0}
+.plan-roster strong,.plan-roster span{display:block}
+.plan-team details{margin-top:1.4rem}
+.plan-team-link{display:inline-flex;min-height:44px;align-items:center;font-weight:650;margin-top:1rem}
+.plan-owner{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(1.4rem,5vw,5rem);background:var(--ink);color:var(--paper)}
+.plan-owner img{aspect-ratio:1.5;object-fit:cover;border-radius:.5rem}
+.plan-owner p{margin-top:1rem;max-width:38ch}
+.plan-reviews{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:clamp(1.8rem,6vw,7rem)}
+.plan-reviews header{margin:0}
+.plan-reviews .plan-quote-feature{grid-column:1/-1;border:0;padding:0 0 1rem}
+.plan-reviews blockquote{font-size:clamp(1.05rem,1.6vw,1.5rem);line-height:1.4;letter-spacing:-.015em}
+.plan-reviews .plan-quote-feature blockquote{font:clamp(1.7rem,3.35vw,4rem)/1.13 Georgia,serif;letter-spacing:-.035em;max-width:32ch;text-wrap:pretty}
+.plan-quotes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem 1.75rem}
+.plan-quotes figure{display:grid;align-content:start;gap:.55rem;border-top:1px solid var(--line);padding-top:.85rem}
+.plan-quotes figcaption{font-size:.86rem}
+.plan-review-link{font-size:.86rem;font-weight:650;min-height:44px;display:inline-flex;align-items:center}
+.plan-contact{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:1.5rem clamp(1rem,6vw,6rem);align-items:center;background:var(--surface);padding-block:clamp(2.5rem,5vw,5rem)}
+.plan-contact h2{font-size:clamp(2.15rem,3.8vw,4.3rem)}
+.plan-contact p{max-width:39ch;margin-top:.65rem}
 .plan-contact address{font-style:normal}
-.plan-footer{border-top:1px solid color-mix(in srgb,currentColor 25%,transparent);font-size:.85rem}
+.plan-contact-info{display:grid;gap:.8rem;justify-items:start}
+.plan-contact-phone{font-size:clamp(1.25rem,2vw,1.8rem);font-weight:700}
+.plan-footer{border-top:1px solid var(--line);font-size:.87rem}
+.demo-page:has(.mia-share-label) .plan-footer{padding-right:max(var(--pad),10rem)}
 @supports (animation-timeline:view()){
- .plan-site[data-motion="2"] .plan-band,.plan-site[data-motion="3"] .plan-band{animation:plan-reveal linear both;animation-timeline:view();animation-range:entry 4% entry 60%}
+ .plan-site[data-motion="2"] .plan-band,.plan-site[data-motion="3"] .plan-band{animation:plan-reveal linear both;animation-timeline:view();animation-range:entry 4% entry 55%}
  .plan-site[data-motion="3"] .plan-hero-art img{animation:plan-pan linear both;animation-timeline:view();animation-range:contain 0% exit 100%}
 }
 @keyframes plan-pan{from{transform:scale(1)}to{transform:scale(1.13)}}
 @keyframes plan-reveal{from{opacity:.6;translate:0 14px}to{opacity:1;translate:0}}
-@media(max-width:46rem){
- .plan-hero[data-layout=split][data-visual],.plan-services[data-layout=list],.plan-hero[data-layout=proof]{grid-template-columns:1fr}
- .plan-proof{padding:1.6rem var(--pad);border-top:1px solid color-mix(in srgb,var(--paper) 26%,transparent)}
- .plan-proof-film{grid-template-columns:minmax(5rem,10rem) minmax(0,1fr);align-items:center}
- .plan-hero[data-layout=split] .plan-hero-art{min-height:0;aspect-ratio:1.21}
+@media(max-width:52rem){
+ .plan-hero:is([data-layout=split],[data-layout=profile])[data-visual],.plan-hero[data-layout=proof],.plan-services[data-layout=list],.plan-owner,.plan-reviews,.plan-contact{grid-template-columns:1fr}
+ .plan-header{min-height:4.1rem}
+ .plan-copy{padding-block:2.8rem}
+ .plan-hero[data-layout=split] .plan-hero-art{min-height:0;aspect-ratio:1.24}
+ .plan-hero[data-layout=profile] .plan-hero-art{min-height:0;aspect-ratio:1.23;margin:0 var(--pad) 1.3rem}
+ .plan-hero[data-layout=proof] .plan-proof-media{padding:0 var(--pad) 1.5rem}
+ .plan-proof-film{aspect-ratio:1.62}
  .plan-hero[data-layout=masthead] .plan-hero-art{aspect-ratio:1.55}
- .plan-header nav{font-size:.88rem}
+ .plan-header nav,.plan-header-phone{font-size:.82rem}
+ .plan-header-actions{width:100%;justify-content:space-between;gap:.8rem}
+ .plan-header-actions nav a{display:inline-flex;align-items:center;min-height:32px}
  .plan-hero[data-layout=cover] .plan-hero-art::after{background:linear-gradient(0deg,#111c29f0,#111c2940 80%)}
+ .plan-team .plan-profiles,.plan-team .plan-roster{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .demo-page:has(.mia-share-label) .plan-footer{padding-right:var(--pad);padding-bottom:5rem}
+}
+@media(max-width:30rem){
+ .plan-services[data-layout=cards] .plan-service-content>ul,.plan-quotes{grid-template-columns:1fr}
+ .plan-services[data-layout=cards] li{min-height:0}
+ .plan-team .plan-profiles .plan-profile-card:first-child:nth-last-child(odd){grid-column:1/-1}
+ .plan-profile-card:first-child:nth-last-child(odd) img{aspect-ratio:1.4}
+ .plan-header nav{gap:.85rem}
 }
 @media(prefers-reduced-motion:reduce){.plan-site .plan-band,.plan-site .plan-hero-art img{animation:none}.plan-hero-art video{display:none}}
 ${SCENE_CSS}`;
@@ -116,20 +175,18 @@ function videoThumbnail(video) {
   return `https://i.ytimg.com/vi/${new URL(video.url).searchParams.get('v')}/hqdefault.jpg`;
 }
 
-function quoteExcerpt(quote) {
-  return quote.split(/\s+/).length === 22 && !/[.!?…]$/.test(quote) ? `${quote}…` : quote;
+function Wave() {
+  return h('span', { className: 'plan-wave', 'aria-hidden': true }, h('i'), h('i'), h('i'));
 }
 
-function ProofStrip({ video, review }) {
-  return h('div', { className: 'plan-proof' },
-    h('a', { className: 'plan-proof-film', href: video.url, target: '_blank', rel: 'noreferrer' },
-      h('img', { src: videoThumbnail(video), alt: '' }), 'Watch the business’s video ↗'),
-    h('figure', null,
-      h('blockquote', { cite: review.source }, '“', quoteExcerpt(review.quote), '”'),
-      h('figcaption', null, h('a', { href: review.source }, review.author || 'Read the customer review'))));
+function VideoLink({ video, name, feature }) {
+  return h('a', { className: feature ? 'plan-proof-film' : 'plan-film', href: video.url, target: '_blank', rel: 'noreferrer' },
+    h('img', { src: videoThumbnail(video), alt: '', loading: feature ? 'eager' : 'lazy' }),
+    feature ? h('span', { className: 'plan-film-control' }, h('span', { className: 'plan-play', 'aria-hidden': true }, '▶'), `Watch ${name}’s video`)
+      : `Watch ${name}’s video ↗`);
 }
 
-function PlannedHero({ plan, site, onTalk, action }) {
+function PlannedHero({ plan, site, onTalk, action, callLabel, name }) {
   const { design, media } = site;
   const { business } = design;
   const video = site.animation === 3 && heroVideo(media?.video);
@@ -140,90 +197,143 @@ function PlannedHero({ plan, site, onTalk, action }) {
     if (video) playHeroVideo(video);
     return () => video?.pause();
   }, [video]);
+  const city = business.city.split(',')[0];
+  const headline = plan.hero === 'profile' && city && design.headline.toLowerCase().endsWith(` from ${city.toLowerCase()}`)
+    ? design.headline.slice(0, -city.length - 6) : design.headline;
   return h('section', { className: 'plan-hero', 'data-layout': plan.hero, 'data-visual': photo || video ? '' : undefined },
     h('div', { className: 'plan-copy' },
-      business.city && !design.headline.toLowerCase().includes(business.city.split(',')[0].toLowerCase())
-        ? h('p', { className: 'plan-location' }, business.city) : null,
-      h('h1', null, design.headline),
+      business.city && !headline.toLowerCase().includes(city.toLowerCase()) ? h('p', { className: 'plan-location' }, business.city) : null,
+      h('h1', null, headline),
       h('p', null, design.intro),
       h('div', { className: 'plan-actions' },
-        onTalk && h('button', { className: 'plan-button', type: 'button', onClick: onTalk }, 'Talk to Mia'),
-        action(onTalk ? 'plan-text-link' : 'plan-button'))),
-    plan.hero === 'proof' ? h(ProofStrip, { video: plan.video, review: plan.reviews[0] })
-      : (photo || video) && h('div', { className: 'plan-hero-art', 'aria-hidden': true },
-      photo && h('img', { src: photo, alt: '', fetchPriority: 'high' }),
-      video && h('video', { ref: player, 'data-plan-film': '', 'data-src': video, poster: photo || undefined, loop: true, muted: true, preload: 'none', playsInline: true })));
+        action('plan-button'),
+        onTalk && h('button', { className: 'plan-voice', type: 'button', onClick: onTalk }, h(Wave), callLabel))),
+    plan.hero === 'proof' ? h('div', { className: 'plan-proof-media' }, h(VideoLink, { video: plan.video, name, feature: true }))
+      : (photo || video) && h('div', { className: 'plan-hero-art' },
+        photo && h('img', { src: photo, alt: plan.heroImage?.title || '', fetchPriority: 'high' }),
+        video && h('video', { ref: player, 'data-plan-film': '', 'data-src': video, poster: photo || undefined, loop: true, muted: true, preload: 'none', playsInline: true }),
+        plan.hero === 'profile' && plan.owner?.portrait?.url === photo && h('span', { className: 'plan-hero-credit' }, personParts(plan.owner.label).name)));
 }
 
-function SourceMedia({ video, gallery }) {
-  return h('section', { className: 'plan-band', id: 'gallery' },
-    h('header', null, h('h2', null, video ? video.title : 'From the business')),
-    video && h('a', { className: 'plan-film', href: video.url, target: '_blank', rel: 'noreferrer' },
-      h('img', { src: videoThumbnail(video), loading: 'lazy', alt: '' }),
-      'Watch the original video ↗'),
+function SourceMedia({ video, gallery, name }) {
+  return h('section', { className: 'plan-band plan-media', id: 'gallery' },
+    h('header', null, h('h2', null, video ? 'See the business at work' : 'A closer look')),
+    video && h(VideoLink, { video, name }),
     gallery.length > 0 && h('div', { className: 'plan-gallery' }, gallery.map(item =>
-      h('figure', { key: item.id }, h('img', { src: heroPhoto(item.url), alt: item.title, loading: 'lazy' }),
+      h('figure', { key: item.id }, h('img', { src: heroPhoto(item.url), alt: '', loading: 'lazy' }),
         item.title && h('figcaption', null, item.title)))));
+}
+
+function Team({ people }) {
+  const portraits = people.filter(person => person.portrait).slice(0, 3);
+  const others = people.filter(person => !portraits.includes(person));
+  const commonSource = new Set(people.map(person => person.source)).size === 1 ? people[0].source : null;
+  return h('section', { className: 'plan-band plan-team', id: 'team' },
+    h('header', null, h('h2', null, 'Meet the team')),
+    portraits.length > 0 && h('ul', { className: 'plan-profiles' }, portraits.map(person => {
+      const { name, role } = personParts(person.label);
+      return h('li', { className: 'plan-profile-card', key: person.label },
+        h('img', { src: heroPhoto(person.portrait.url), alt: '', loading: 'lazy' }), h('h3', null, name), role && h('p', null, role));
+    })),
+    others.length > 0 && h('details', { open: portraits.length ? undefined : true },
+      h('summary', null, portraits.length ? 'See the full team' : 'Team directory'),
+      h('ul', { className: 'plan-roster' }, others.map(person => {
+        const { name, role } = personParts(person.label);
+        return h('li', { key: person.label }, h('strong', null, commonSource ? name : h('a', { href: person.source }, name)), role && h('span', null, role));
+      }))),
+    commonSource && h('a', { className: 'plan-team-link', href: commonSource }, 'Visit the original team page ↗'));
+}
+
+function Reviews({ reviews }) {
+  const commonSource = new Set(reviews.map(review => review.source)).size === 1 ? reviews[0].source : null;
+  return h('section', { className: 'plan-band plan-reviews', id: 'reviews' },
+    h('header', null, h('h2', null, 'From our customers'), commonSource && h('a', { className: 'plan-review-link', href: commonSource }, 'Read the original reviews ↗')),
+    h('div', { className: 'plan-quotes' }, reviews.map(({ quote, author, source }, index) =>
+      h('figure', { key: quote, className: index === 0 ? 'plan-quote-feature' : undefined },
+        h('blockquote', { cite: source }, '“', quote, '”'),
+        h('figcaption', null, commonSource ? author : h('a', { href: source }, author || 'Read the original review ↗'))))));
 }
 
 export function PlannedWebsite({ site, onTalk, includeStyles = true }) {
   const { design } = site;
   const { business, pagePlan, serviceDetails } = design;
-  // A real film and multiple independent testimonials can lead the page;
-  // a portrait works better when the source has only a name and photo.
-  const showProof = pagePlan.hero === 'split' && pagePlan.video && pagePlan.reviews.length > 1 &&
-    pagePlan.team.length > 1 && (site.animation !== 3 || !site.media?.video);
-  const plan = showProof ? { ...pagePlan, hero: 'proof', serviceLayout: 'cards' } : pagePlan;
-  const [paper, ink, accent, surface] = palettes[design.palette] || palettes.ink;
+  const reviews = featuredReviews(pagePlan.reviews);
+  const owner = pagePlan.team.length === 1 && pagePlan.team[0];
+  const showProof = pagePlan.hero === 'split' && pagePlan.video && reviews.length && (site.animation !== 3 || !site.media?.video);
+  const showProfile = !showProof && owner && Boolean(pagePlan.heroImage || business.photo) && !site.media?.video;
+  const plan = showProof ? { ...pagePlan, hero: 'proof', serviceLayout: 'cards' }
+    : showProfile ? { ...pagePlan, hero: 'profile', owner } : pagePlan;
+  const [paper, ink, accent, surface] = layoutPalettes[plan.hero] || palettes[design.palette] || palettes.ink;
   const booking = /^https?:\/\//i.test(site.booking || '') ? site.booking : null;
   const phone = String(business.phone || '').replace(/[^+\d]/g, '');
-  const primaryHref = booking || (phone ? 'tel:' + phone : '#contact');
-  const actionText = booking ? (design.action || 'Request an appointment') : phone ? 'Call us' : 'Contact';
-  const action = (className) => (booking || phone) && h('a', { className, href: primaryHref }, actionText);
+  const call = phone ? 'tel:' + phone : null;
+  const primaryHref = booking || call;
+  const name = business.name.replace(/\s+(?:Heating\b.*|Inc\.?|LLC)$/i, '').trim() || business.name;
+  const actionText = booking ? (design.action || 'Request an appointment') : phone ? 'Call ' + name : 'Contact';
+  const action = (className) => primaryHref && h('a', { className, href: primaryHref }, actionText);
+  const callLabel = /\bride\b/i.test(actionText) ? 'Ask Mia about a ride' : 'Ask Mia a question';
   const section = kind => site.sections.find(item => item.type === kind);
   const scene = heroScene(site.media?.scene);
-
+  const primaryServices = plan.serviceLayout === 'cards' ? serviceDetails.slice(0,4) : serviceDetails.slice(0,5);
+  const serviceRow = ({ name, detail }) => {
+    const title = serviceTitle(name);
+    const context = title === name ? detail : name.slice(title.length).trim();
+    return h('li', { key: name }, h('h3', null, title),
+      context && h('p', null, name === title ? context : context[0].toUpperCase() + context.slice(1)));
+  };
+  const ownerPhoto = showProfile ? plan.gallery[0] : null;
+  const mediaGallery = plan.gallery.filter(item => item !== ownerPhoto && !plan.team.some(person => person.portrait?.url === item.url));
+  const mediaVideo = showProof ? null : plan.video;
+  const hide = [
+    ...(showProfile ? ['about'] : []),
+    ...(!reviews.length ? ['reviews'] : []),
+    ...(!mediaGallery.length && !mediaVideo ? ['media'] : []),
+  ];
+  const order = plan.order.filter(key => !hide.includes(key));
   const blocks = {
     about: () => h('section', { className: 'plan-band', id: 'about' },
       h('header', null, h('h2', null, section('about')?.heading)), h('p', null, section('about')?.body)),
     services: () => h('section', { className: 'plan-band plan-services', id: 'services', 'data-layout': plan.serviceLayout },
       h('header', null, h('h2', null, section('services')?.heading || 'Services'),
         section('services')?.body && h('p', null, section('services').body)),
-      h('ul', null, serviceDetails.map(({ name, detail }) =>
-        h('li', { key: name }, h('h3', null, name), detail && h('p', null, detail))))),
-    media: () => h(SourceMedia, { video: plan.video, gallery: plan.gallery }),
-    team: () => h('section', { className: 'plan-band plan-team', id: 'team' },
-      h('header', null, h('h2', null, plan.team.length === 1 ? 'Who you’ll speak with' : 'Meet the team')),
-      h('ul', null, plan.team.map(({ label, source }) => h('li', { key: label }, h('h3', null, label),
-        h('a', { href: source }, 'View original profile ↗'))))),
-    reviews: () => h('section', { className: 'plan-band plan-reviews', id: 'reviews' },
-      h('header', null, h('h2', null, 'What customers say')),
-      h('div', { className: 'plan-quotes' }, plan.reviews.map(({ quote, author, source }) =>
-        h('figure', { key: quote }, h('blockquote', { cite: source }, '“', quoteExcerpt(quote), '”'),
-          h('figcaption', null, author && h('p', null, author), h('a', { href: source }, 'Read the original review ↗')))))),
+      h('div', { className: 'plan-service-content' },
+        h('ul', null, primaryServices.map(serviceRow)),
+        serviceDetails.length > primaryServices.length && h('details', { className: 'plan-extra-services' },
+          h('summary', null, 'See all services'), h('ul', null, serviceDetails.slice(primaryServices.length).map(serviceRow))))),
+    media: () => h(SourceMedia, { video: mediaVideo, gallery: mediaGallery, name }),
+    team: () => showProfile ? h('section', { className: 'plan-band plan-owner', id: 'team' },
+      h('div', null, h('h2', null, section('about')?.heading || `Meet ${personParts(owner.label).name}`),
+        h('p', null, section('about')?.body || personParts(owner.label).role)),
+      ownerPhoto && h('img', { src: heroPhoto(ownerPhoto.url), alt: ownerPhoto.title || '', loading: 'lazy' }))
+      : h(Team, { people: plan.team }),
+    reviews: () => h(Reviews, { reviews }),
     contact: () => h('section', { className: 'plan-band plan-contact', id: 'contact' },
-      h('h2', null, section('visit')?.heading || 'Get in touch'),
-      section('visit')?.body && h('p', null, section('visit').body),
-      business.address && h('address', null, business.address),
-      business.hours && h('p', null, business.hours),
-      phone && h('a', { href: 'tel:' + phone }, business.phone),
-      h('div', { className: 'plan-actions' }, action('plan-button'))),
+      h('div', null, h('h2', null, section('visit')?.heading || 'Get in touch'),
+        section('visit')?.body && h('p', null, section('visit').body),
+        h('div', { className: 'plan-actions', style: { marginTop: '1rem' } }, action('plan-button'))),
+      h('div', { className: 'plan-contact-info' },
+        call && h('a', { href: call, className: 'plan-contact-phone' }, displayPhone(business.phone)),
+        business.address && h('address', null, business.address),
+        business.hours && h('p', null, business.hours))),
   };
 
-  return h('div', { className: 'plan-site', 'data-type': design.type, 'data-motion': site.animation, style: {
+  return h('div', { className: 'plan-site', 'data-type': design.type, 'data-motion': site.animation, 'data-edition': plan.hero, style: {
     '--paper': paper, '--ink': ink, '--accent': accent, '--surface': surface,
   } },
   includeStyles && h('style', null, PLANNED_WEBSITE_CSS),
   h('header', { className: 'plan-header' },
     h('a', { href: '#top', className: 'plan-brand' },
       plan.logo ? h('img', { src: heroPhoto(plan.logo.url), alt: business.name }) : h('span', null, business.name)),
-    h('nav', { 'aria-label': 'Website' },
-      plan.order.includes('services') && h('a', { href: '#services' }, 'Services'),
-      plan.order.includes('team') && h('a', { href: '#team' }, 'Team'),
-      h('a', { href: '#contact' }, 'Contact'))),
+    h('div', { className: 'plan-header-actions' },
+      h('nav', { 'aria-label': 'Website' },
+        order.includes('services') && h('a', { href: '#services' }, 'Services'),
+        order.includes('team') && h('a', { href: '#team' }, showProfile ? 'Meet ' + personParts(owner.label).name.split(' ')[0] : 'Team'),
+        order.includes('reviews') && h('a', { href: '#reviews' }, 'Reviews'),
+        h('a', { href: '#contact' }, 'Contact')),
+      call && h('a', { className: 'plan-header-phone', href: call }, displayPhone(business.phone)))),
   h('main', { id: 'top' },
-    h(PlannedHero, { plan, site, onTalk, action }),
-    ...plan.order.map(key => h(Fragment, { key }, blocks[key]?.())),
+    h(PlannedHero, { plan, site, onTalk, action, callLabel, name }),
+    ...order.map(key => h(Fragment, { key }, blocks[key]?.())),
     scene && h(WebsiteScene, { scene })),
   h('footer', { className: 'plan-footer' },
     h('span', null, business.name),

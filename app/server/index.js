@@ -13,6 +13,7 @@ import { advance, greeting } from './chat.js';
 import { agentContext } from './agent-context.js';
 import { buildAgent, buildSite, detectIndustry, slugify } from '../shared/generate.js';
 import { exportSiteHtml } from '../shared/exportSite.js';
+import { withReviewedPortraits } from '../shared/websiteCuration.js';
 import { normalizeStory } from '../shared/cinematicStory.js';
 import { authoredTemplateFor, AUTHORED_ASSET_DIRS } from '../shared/authored/index.js';
 import { designWebsite } from './websiteDesign.js';
@@ -276,7 +277,7 @@ app.get('/api/projects/:id/draft', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id || !p.site) return res.status(404).json({ error: 'Website draft not found.' });
   res.setHeader('Cache-Control', 'private, no-store');
-  ok(res, { site: p.site, miaPreview: Boolean(p.miaPreview?.agentId), agent: p.kind === 'both' && p.agent ? {
+  ok(res, { site: withReviewedPortraits(p.site, p), miaPreview: Boolean(p.miaPreview?.agentId), agent: p.kind === 'both' && p.agent ? {
     name: p.agent.name, persona: p.agent.persona,
   } : null });
 });
@@ -721,7 +722,7 @@ app.get('/api/projects/:id/export', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
   if (!p.site) return res.status(400).json({ error: 'This project has no website yet.' });
-  let site = p.site;
+  let site = withReviewedPortraits(p.site, p);
   if (site.example) {
     const business = { ...site.design.business };
     for (const [field, asset] of Object.entries(LAUNCH_ART)) {
@@ -795,7 +796,7 @@ app.get('/api/preview/:token', (req, res) => {
   if (!p) return res.status(404).json({ error: 'This preview link is no longer active.' });
   if (!p.site && !p.agent) return res.status(404).json({ error: 'This project has not been built yet.' });
   ok(res, {
-    site: p.site || null,
+    site: withReviewedPortraits(p.site, p) || null,
     agent: p.agent
       ? {
           name: p.agent.name,
@@ -1775,7 +1776,7 @@ app.post('/api/projects/:id/talk', auth, async (req, res) => {
 function projectPublic(p) {
   return {
     id: p.id, kind: p.kind, name: p.name, templateId: p.templateId, industry: p.industry,
-    business: p.business, tone: p.tone, status: p.status, slug: p.slug, site: p.site, agent: p.agent,
+    business: p.business, tone: p.tone, status: p.status, slug: p.slug, site: withReviewedPortraits(p.site, p), agent: p.agent,
     chat: p.chat, step: p.step, createdAt: p.createdAt, updatedAt: p.updatedAt, publishedAt: p.publishedAt || null,
     retell: p.retell || null,
     facts: p.facts || null,

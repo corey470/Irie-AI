@@ -51,7 +51,7 @@ export default function OwnerSitePreview({ id }) {
   );
 
   if (site && user) return <>
-    <SiteRenderer site={site} brand={site.brand} showTalk={false} />
+    <SiteRenderer site={site} brand={site.brand} showTalk={false} onTalk={miaSettings ? () => setTalkOpen(true) : undefined} />
     {miaSettings ? (
       <MiaCallPanel key={id} endpoint={miaPath} businessName={site.brand?.name || 'Your business'}
         settings={miaSettings} open={talkOpen} setOpen={setTalkOpen} />

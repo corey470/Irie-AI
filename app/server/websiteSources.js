@@ -68,7 +68,14 @@ export function describeWebsitePage(html, pageUrl) {
     const logo = /logo/i.test(signal);
     if (/avatar|placeholder|dummy|sprite|tracking|icon|payment|loading|[-_]small|\d{2}x\d{2}\./i.test(signal) ||
         (!logo && img.attr('width') && Number(img.attr('width')) < 180)) return [];
-    return [{ kind: logo ? 'logo' : 'image', url: href.href, title: alt }];
+    const group = img.closest('.item-grid, .exp-lightbox-info, figure, article, li');
+    const subject = trim(group.find('h2,h3,h4,h5,h6').first().text(), 85);
+    const width = Number(img.attr('width'));
+    const height = Number(img.attr('height'));
+    return [{ kind: logo ? 'logo' : 'image', url: href.href, title: alt,
+      ...(subject && !logo ? { subject } : {}),
+      ...(width > 0 && height > 0 ? { width, height } : {}),
+    }];
   });
   const videos = $('iframe[src], iframe[data-src], a[href*="youtube.com/watch"], a[href*="youtu.be/"], [data-settings*="youtube"]').toArray()
     .flatMap(element => {
@@ -102,7 +109,13 @@ export async function collectWebsiteSources(home, fetchPage) {
   const usefulLinks = [];
   for (const page of pages) {
     for (const item of page.assets) {
-      if (!assets.some(candidate => candidate.url === item.url)) assets.push({ ...item, source: page.url });
+      const existing = assets.find(candidate => candidate.url === item.url);
+      if (!existing) assets.push({ ...item, source: page.url });
+      else if (!existing.title && item.title) existing.title = item.title;
+      if (existing && item.subject && !existing.subject) {
+        existing.subject = item.subject;
+        existing.source = page.url;
+      }
     }
     for (const link of page.links) {
       if (link.action && !usefulLinks.some(item => item.action === link.action)) usefulLinks.push({ ...link, source: page.url });
@@ -111,7 +124,7 @@ export async function collectWebsiteSources(home, fetchPage) {
   const picked = [
     ...assets.filter(item => item.kind === 'logo').slice(0, 1),
     ...assets.filter(item => item.kind === 'video').slice(0, 2),
-    ...assets.filter(item => item.kind === 'image').slice(0, 14),
+    ...assets.filter(item => item.kind === 'image').slice(0, 24),
   ].map((item, index) => ({ ...item, id: `media-${index + 1}` }));
   return {
     pages: pages.map(({ url, title, text }) => ({ url, title, text })),
