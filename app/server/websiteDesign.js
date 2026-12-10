@@ -1,4 +1,5 @@
 import { chatJson } from './llm.js';
+import { normalizeStory } from '../shared/cinematicStory.js';
 import { siteStarter } from '../shared/websiteStudio.js';
 
 const PALETTES = ['ink', 'coast', 'grove', 'clay', 'wine', 'slate', 'midnight'];
@@ -13,6 +14,7 @@ const instructions = `Design an original, persuasive one-page website for a real
 Return JSON with these fields:
 {"cinematic":{"palette":"tidal|nocturne|terracotta","shot":"expansive|framed","imagePrompt":"visual direction for a still","videoPrompt":"camera direction for a short clip","scenePrompt":"an isolated, relevant subject for 3D"},"layout":"cover|split|poster|type","palette":"ink|coast|grove|clay|wine|slate|midnight","type":"serif|sans","headline":"3 to 11 words","intro":"a specific sentence","action":"2 to 5 words","servicesLayout":"rows|tiles|feature","serviceDetails":[{"service":"exact service from the facts","detail":"one practical sentence if supported"}],"sections":[{"kind":"services|about|visit","heading":"short useful heading","body":"one or two useful sentences"}]}
 Art-direct Level 3 from-scratch builds as a visual story. Choose an expansive composition for an exceptional wide photograph or a framed shot when the subject is tightly cropped. Lead with a specific scene and put the primary action above the fold. Treat the next section as a chapter with a distinct rhythm. Supply separate, practical visual prompts: specify lighting and framing for the still, describe a single restrained camera move for a short clip that could be scrubbed by scroll, and describe a meaningful isolated 3D subject. Invent no business assets that would look like real facilities, staff, inventory, or proof. If an existing photo is available, prefer it for authenticity. Do not put interface text or letters in generated art.
+For a Level 3 original design, include a story object only when the facts support a real sequence. Shape: {"opening":{"heading":"","body":"","details":[{"heading":"","body":""}]},"directory":{"heading":"","body":"","destinations":[{"code":"","name":""}]},"continues":[{"heading":"","body":""}],"closing":{"heading":"","body":""}}. Start with what a customer experiences and how the business handles it. Use the directory for a real set of destinations or named options. Only use short codes already in the facts. Use continues for specific situations a customer might recognize. In the closing, explain what happens after the customer acts. Omit story if these chapters would repeat the headline or require guessing.
 Write the headline as if it could belong only to this business. Use a real service and, when helpful, its service area. Avoid generic openers, filler promises, and phrases like "seamless", "a personal touch", "tailored solutions", and "awaits". If the facts are thin, use fewer sections and fewer words. Give every section a job distinct from the others. Use service details to clarify destinations or differences only when they are explicit in the facts. Group the services into a composition rather than rewriting their names. Use an about section only if there is a concrete detail about how the business operates. Include services only when supplied. Include visit when contact information or a booking action is available. Match action to the supplied booking, phone, or service list. If the selected starting point is original, choose the best layout. If an approved photo is available, choose cover, split or poster. If there is no approved photo, use type. Use one exact value per enum. No HTML, Markdown, URLs, testimonials, donation or checkout copy.`;
 
 const clean = (value, length) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, length) : '';
@@ -83,6 +85,8 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
     shot: SHOTS.includes(visual.shot) ? visual.shot : 'expansive',
   } : null;
 
+  const story = cinematic && normalizeStory({ ...data.story, fleet: null }, () => '', copy);
+
   return {
     templateId: null,
     templateLabel: starter?.label || 'Designed from scratch',
@@ -103,6 +107,7 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
       serviceDetails,
       artDirection,
       ...(cinematic ? { cinematic } : {}),
+      ...(story ? { story } : {}),
       business: facts,
     },
     sections,

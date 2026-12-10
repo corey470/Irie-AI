@@ -13,6 +13,7 @@ import { advance, greeting } from './chat.js';
 import { agentContext } from './agent-context.js';
 import { buildAgent, buildSite, detectIndustry, slugify } from '../shared/generate.js';
 import { exportSiteHtml } from '../shared/exportSite.js';
+import { normalizeStory } from '../shared/cinematicStory.js';
 import { authoredTemplateFor, AUTHORED_ASSET_DIRS } from '../shared/authored/index.js';
 import { designWebsite } from './websiteDesign.js';
 import { addFalRoutes } from './falRoutes.js';
@@ -344,6 +345,19 @@ app.patch('/api/projects/:id', auth, (req, res) => {
     if (ANIMATION_LEVELS.some((l) => l.level === level)) p.animation = level;
   }
   if (status === 'draft') p.status = 'draft';
+  p.updatedAt = new Date().toISOString();
+  persist();
+  ok(res, { project: projectPublic(p) });
+});
+
+app.put('/api/projects/:id/story', auth, (req, res) => {
+  const p = projectById(req.params.id);
+  if (!p || p.userId !== req.user.id || !p.site?.design?.cinematic) return res.status(404).json({ error: 'Cinematic website draft not found.' });
+  if (websiteBuilds.has(p.id)) return res.status(409).json({ error: 'Wait for the website build to finish.' });
+  const story = normalizeStory(req.body);
+  if (!story) return res.status(400).json({ error: 'Add an opening, a service chapter, and a closing.' });
+  if (p.status === 'published' && p.publishedSite === undefined) p.publishedSite = p.site;
+  p.site = { ...p.site, design: { ...p.site.design, story } };
   p.updatedAt = new Date().toISOString();
   persist();
   ok(res, { project: projectPublic(p) });

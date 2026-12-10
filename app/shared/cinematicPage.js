@@ -1,4 +1,5 @@
-import { createElement as h, useEffect, useRef } from 'react';
+import { Fragment, createElement as h, useEffect, useRef } from 'react';
+import { CinematicStory, CINEMATIC_STORY_CSS } from './cinematicStory.js';
 import { heroPhoto, heroScene, heroVideo } from './heroMedia.js';
 
 const palettes = {
@@ -93,7 +94,8 @@ export const CINEMATIC_CSS = `
  .cine-shot-media video,.cine-section-progress{display:none}
  .cine-services li{min-height:0;padding-block:1.35rem}
 }
-${SCENE_CSS}`;
+${SCENE_CSS}
+${CINEMATIC_STORY_CSS}`;
 
 export function startCinematicMotion(root) {
   if (!root || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -102,6 +104,7 @@ export function startCinematicMotion(root) {
   const chapter = root.querySelector('.cine-chapter-grid');
   const plate = chapter?.querySelector('.cine-chapter-image');
   const caption = plate?.querySelector('figcaption span');
+  const storyShots = root.querySelectorAll('[data-story-motion]');
   const services = plate ? [...chapter.querySelectorAll('.cine-services li')] : [];
   let queued = 0;
   const clamp = (value) => Math.min(1, Math.max(0, value));
@@ -117,6 +120,11 @@ export function startCinematicMotion(root) {
         const time = progress * Math.max(0, video.duration - .06);
         if (Math.abs(video.currentTime - time) > .045 && !video.seeking) video.currentTime = time;
       }
+    }
+    for (const shot of storyShots) {
+      const bounds = shot.getBoundingClientRect();
+      const progress = clamp((height - bounds.top) / Math.max(height, bounds.height));
+      shot.style.setProperty('--story-progress', Math.max(.08, progress).toFixed(3));
     }
     if (plate) {
       const bounds = chapter.getBoundingClientRect();
@@ -167,6 +175,7 @@ export function CinematicPage({ site, includeStyles = true }) {
   const video = heroVideo(site.media?.video);
   const scene = heroScene(site.media?.scene);
   const services = design.serviceDetails || (business.services || []).map(name => ({ name }));
+  const story = design.story;
   const serviceSection = site.sections.find(section => section.type === 'services');
   const otherSections = site.sections.filter(section => section.type !== 'services');
   const [night, paper, accent, line] = palettes[design.cinematic.palette] || palettes.tidal;
@@ -174,9 +183,9 @@ export function CinematicPage({ site, includeStyles = true }) {
   const booking = /^https:\/\//i.test(site.booking || '') ? site.booking : null;
   const showCity = business.city && !design.headline.toLowerCase().includes(business.city.toLowerCase());
   const action = booking ? (design.action || 'Book a visit') : phone ? 'Call us' : 'Explore services';
-  const actionHref = booking || (phone ? `tel:${phone}` : serviceSection ? '#services' : '#contact');
+  const actionHref = booking || (phone ? `tel:${phone}` : (story || serviceSection) ? '#services' : '#contact');
   const cta = () => h('a', { className: 'cine-button', href: actionHref }, action, h('span', { 'aria-hidden': true }, '↗'));
-  useEffect(() => startCinematicMotion(root.current), [photo, chapterPhoto, video]);
+  useEffect(() => startCinematicMotion(root.current), [photo, chapterPhoto, video, story]);
   return h('div', { className: 'cine-site', ref: root, style: {
     '--cine-night': night, '--cine-paper': paper, '--cine-accent': accent, '--cine-line': line,
   } },
@@ -184,7 +193,7 @@ export function CinematicPage({ site, includeStyles = true }) {
   h('header', { className: 'cine-header' },
     h('a', { className: 'cine-brand', href: '#top' }, business.name),
     h('nav', { className: 'cine-nav', 'aria-label': 'Website' },
-      serviceSection && h('a', { href: '#services' }, 'Services'),
+      (story || serviceSection) && h('a', { href: '#services' }, 'Services'),
       (booking || phone) && cta())),
   h('main', { id: 'top' },
     h('section', { className: 'cine-hero', 'data-film': video ? '' : undefined, 'data-shot': design.cinematic.shot },
@@ -196,8 +205,10 @@ export function CinematicPage({ site, includeStyles = true }) {
           showCity && h('p', { className: 'cine-location' }, business.city),
           h('h1', null, design.headline),
           h('p', { className: 'cine-intro' }, design.intro),
-          h('div', { className: 'cine-actions' }, cta(), serviceSection && (booking || phone) &&
+          h('div', { className: 'cine-actions' }, cta(), (story || serviceSection) && (booking || phone) &&
             h('a', { className: 'cine-visit-link', href: '#services' }, 'Explore services ↓'))))),
+    story ? h(CinematicStory, { story, renderScene: () => scene && h(WebsiteScene, { scene }), renderAction: cta })
+      : h(Fragment, null,
     serviceSection && h('section', { className: 'cine-chapter', id: 'services' },
       h('h2', null, serviceSection.heading),
       serviceSection.body && h('p', null, serviceSection.body),
@@ -211,6 +222,6 @@ export function CinematicPage({ site, includeStyles = true }) {
     ...otherSections.map(section => h('section', { key: section.type, id: section.type === 'visit' ? 'contact' : section.type,
       className: section.type === 'visit' ? 'cine-close' : 'cine-body' },
     h('h2', null, section.heading), section.body && h('p', null, section.body),
-    section.type === 'visit' && (booking || phone) && cta()))),
+    section.type === 'visit' && (booking || phone) && cta())))),
   h('footer', { className: 'cine-footer' }, business.name));
 }
