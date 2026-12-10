@@ -1,4 +1,5 @@
 import { createElement as h } from 'react';
+import { TripWalkthrough, TRIP_WALKTHROUGH_CSS } from './tripWalkthrough.js';
 import { heroPhoto } from './heroMedia.js';
 
 const plain = (value, max) => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '';
@@ -14,6 +15,20 @@ export function normalizeStory(value, photoFor = heroPhoto, copy = plain) {
     const alt = plain(input?.alt, 150);
     return src && alt ? { src, alt, caption: plain(input.caption, 110) } : null;
   };
+  const proofUrl = typeof value?.review?.url === 'string' ? URL.parse(value.review.url) : null;
+  const quote = plain(value?.review?.quote, 240);
+  const attribution = plain(value?.review?.attribution, 100);
+  const review = quote && attribution && proofUrl?.protocol === 'https:' && !proofUrl.username && !proofUrl.password
+    ? { quote, attribution, url: proofUrl.href } : null;
+  const walkthrough = article(value?.walkthrough);
+  const examples = Array.isArray(value?.walkthrough?.examples) ? value.walkthrough.examples.slice(0, 3).map(input => {
+    const label = copy(input?.label, 24);
+    const from = copy(input?.from, 12);
+    const to = copy(input?.to, 12);
+    const route = copy(input?.route, 120);
+    const steps = Array.isArray(input?.steps) ? input.steps.slice(0, 3).map(article).filter(Boolean) : [];
+    return label && from && to && route && steps.length ? { label, from, to, route, steps } : null;
+  }).filter(Boolean) : [];
   const opening = article(value?.opening);
   const directory = article(value?.directory);
   const closing = article(value?.closing);
@@ -27,6 +42,8 @@ export function normalizeStory(value, photoFor = heroPhoto, copy = plain) {
     opening: { ...opening, photo: photo(value.opening.photo), details },
     directory: { ...directory, destinations },
     continues,
+    walkthrough: walkthrough && examples.length > 1 ? { ...walkthrough, examples } : null,
+    review,
     fleet: fleet ? { ...fleet, photo: photo(value.fleet.photo) } : null,
     closing,
   };
@@ -73,10 +90,13 @@ export const CINEMATIC_STORY_CSS = `
 .story-fleet .irie-scene summary{padding-inline:.8rem;border:1px solid currentColor}
 .story-fleet .irie-scene model-viewer{margin-top:1rem}
 .story-fleet .irie-scene p{color:var(--cine-line)}
+.story-proof{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:1.35rem 4vw;align-items:end;background:var(--cine-accent);color:var(--cine-night)}
+.story-proof blockquote{margin:0;font-size:clamp(1.6rem,3.6vw,3.9rem);font-weight:560;line-height:1.09;letter-spacing:-.044em;max-width:21ch}
+.story-proof a{text-decoration:underline;text-underline-offset:.25em;min-height:44px;align-content:center;justify-self:start}
 .story-closing{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:center;gap:1.6rem 4vw;background:var(--cine-line);color:var(--cine-paper)}
 .story-closing .cine-button{justify-self:start;margin-top:.15rem}
 @media(max-width:48rem){
- .story-opening,.story-fleet,.story-closing,.story-continues{grid-template-columns:1fr}
+ .story-opening,.story-fleet,.story-closing,.story-continues,.story-proof{grid-template-columns:1fr}
  .story-opening{grid-template-areas:'intro' 'portrait' 'details'}
  .story-portrait{justify-self:start;max-width:none}
  .story-stops li{padding-inline:clamp(.65rem,3vw,1.9rem)}
@@ -85,7 +105,7 @@ export const CINEMATIC_STORY_CSS = `
 @media(prefers-reduced-motion:reduce){
  .story-portrait img,.story-routes .story-rule{transform:none}
 }
-`;
+${TRIP_WALKTHROUGH_CSS}`;
 
 function storyPhoto(photo, className) {
   if (!photo) return null;
@@ -95,7 +115,7 @@ function storyPhoto(photo, className) {
 }
 
 export function CinematicStory({ story, renderScene, renderAction }) {
-  const { opening, directory, continues, fleet, closing } = story;
+  const { opening, directory, continues, fleet, closing, walkthrough, review } = story;
   return h('div', { className: 'cine-story' },
     h('section', { className: 'story-section story-opening' },
       h('div', { className: 'story-copy' },
@@ -104,6 +124,7 @@ export function CinematicStory({ story, renderScene, renderAction }) {
       storyPhoto(opening.photo, 'story-portrait'),
       opening.details.length > 0 && h('ul', { className: 'story-details' }, opening.details.map(({ heading, body }) =>
         h('li', { key: heading }, h('h3', null, heading), h('p', null, body))))),
+    walkthrough && h(TripWalkthrough, { walkthrough }),
     h('section', { className: 'story-section story-routes', id: 'services', 'data-story-motion': '' },
       h('div', { className: 'story-route-top' }, h('h2', null, directory.heading), h('p', null, directory.body)),
       directory.destinations.length > 0 && h('ul', { className: 'story-stops' }, directory.destinations.map(({ code, name }) =>
@@ -114,6 +135,11 @@ export function CinematicStory({ story, renderScene, renderAction }) {
     fleet?.heading ? h('section', { className: 'story-section story-fleet' },
       storyPhoto(fleet.photo),
       h('div', { className: 'story-copy' }, h('h2', null, fleet.heading), h('p', null, fleet.body), renderScene())) : renderScene(),
+    review && h('figure', { className: 'story-section story-proof' },
+      h('blockquote', { cite: review.url }, '“', review.quote, '”'),
+      h('figcaption', { className: 'story-copy' },
+        h('p', null, review.attribution),
+        h('a', { href: review.url }, 'Read rider reviews ↗'))),
     h('section', { className: 'story-section story-closing', id: 'contact' },
       h('h2', null, closing.heading),
       h('div', { className: 'story-copy' }, h('p', null, closing.body), renderAction())));

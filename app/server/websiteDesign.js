@@ -85,7 +85,7 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
     shot: SHOTS.includes(visual.shot) ? visual.shot : 'expansive',
   } : null;
 
-  const story = cinematic && normalizeStory({ ...data.story, fleet: null }, () => '', copy);
+  const story = cinematic && normalizeStory({ ...data.story, fleet: null, review: null }, () => '', copy);
 
   return {
     templateId: null,
