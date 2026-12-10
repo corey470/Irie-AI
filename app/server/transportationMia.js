@@ -171,7 +171,7 @@ function tokenMatches(authorization, token) {
 function previewEngine(project, baseUrl) {
   const { name, description, city, services, phone, hours, address } = project.site.design.business;
   const booking = project.site.booking;
-  const team = project.site.pagePlan?.team?.map(member => member.label);
+  const team = project.site.design.pagePlan?.team?.map(member => member.label);
   return {
     ...miaResponseEngine,
     general_prompt: [
