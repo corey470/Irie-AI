@@ -343,7 +343,8 @@ app.patch('/api/projects/:id', auth, (req, res) => {
 app.delete('/api/projects/:id', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
-  db_.projects = db_.projects.filter((x) => x.id !== p.id);
+  const db = db_();
+  db.projects = db.projects.filter((project) => project.id !== p.id);
   persist();
   ok(res, { ok: true });
 });
