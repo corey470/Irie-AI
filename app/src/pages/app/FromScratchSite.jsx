@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from '../../lib/router.jsx';
 import { api, post } from '../../lib/api.js';
 import WebsiteModelConnection from '../../components/WebsiteModelConnection.jsx';
-import { SITE_MOTION, SITE_STARTS, normaliseStudio } from '../../../shared/websiteStudio.js';
+import { SITE_MOTION, SITE_STARTS, SITE_STARTERS, normaliseStudio, siteStarter } from '../../../shared/websiteStudio.js';
 import '../../styles/website-builder.css';
 
 function isWebsiteAddress(value) {
@@ -42,7 +42,10 @@ function draftStage(project, facts, job, manual) {
   if (job?.state === 'running') return 'source';
   if (project.websiteBuilding) return 'build';
   if (project.site?.design) return 'done';
-  if (facts?.reviewedForWebsite) return 'start';
+  if (facts?.reviewedForWebsite) {
+    const starter = siteStarter(project.studio?.start);
+    return starter && (!starter.needsPhoto || (facts.photo && facts.photoApproved)) ? 'motion' : 'start';
+  }
   return facts || manual ? 'facts' : 'source';
 }
 
@@ -93,7 +96,7 @@ function Canvas({ project, mobile, setMobile, version, setVersion, starter, read
       <footer className="irie-canvas-foot" aria-live="polite">
         {building ? 'Building a new draft' : reading ? 'Reading the source website' : isDraft
           ? site.generation ? `Built with ${site.generation.model} · Level ${site.animation}` : 'Saved draft'
-          : 'Tony’s Dental example'}
+          : `${siteStarter(starter)?.label || 'Layout'} · Tony’s Dental example`}
       </footer>
     </section>
   );
@@ -174,6 +177,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const [elapsed, setElapsed] = useState(0);
   const [canStop, setCanStop] = useState(false);
   const [version, setVersion] = useState(project.site ? 'draft' : 'starter');
+  const [sampleStart, setSampleStart] = useState(null);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
   const [pane, setPane] = useState('builder');
   const [chatWidth, setChatWidth] = useState(400);
@@ -188,6 +192,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const reviewed = facts?.approved && facts?.reviewedForWebsite && facts.reviewedJobId === (job?.id || null);
   const motion = SITE_MOTION.find(({ value }) => value === setup.animation);
   const layout = SITE_STARTS.find(({ id }) => id === setup.start);
+  const hasApprovedPhoto = Boolean(facts?.photo && facts?.photoApproved);
 
   useEffect(() => {
     let active = true;
@@ -311,8 +316,12 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
       });
       onProject(current);
       setDraft(businessFields(current[factsKey]));
-      record(questions.facts, `Use the details for ${current[factsKey].name}.`);
-      move('start');
+      const approved = current[factsKey];
+      record(questions.facts, `Use the details for ${approved.name}.`);
+      const starter = siteStarter(setup.start);
+      const needsPhoto = starter?.needsPhoto && !(approved.photo && approved.photoApproved);
+      move(starter && !needsPhoto ? 'motion' : 'start');
+      if (needsPhoto) setStatus(`${starter.label} needs an approved photo. Choose Type-led or review the photo.`);
     });
   }
 
@@ -330,6 +339,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
     setVersion('starter');
     work('save', async () => {
       await persistSetup({ start: id });
+      setSampleStart(null);
       record(id === 'original' ? questions.start : questions.starters, item.label);
       move('motion');
     });
@@ -378,7 +388,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   }
 
   function resize(width) { setChatWidth(Math.max(315, Math.min(width, 530))); }
-  const starter = setup.start === 'original' ? 'cover' : setup.start;
+  const starter = sampleStart || (setup.start === 'original' ? 'cover' : setup.start);
   const quickActions = (id) => {
     move(id);
     setPane('builder');
@@ -479,6 +489,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                       <strong>{item.label}</strong><span>{item.detail}</span>
                     </button>
                   ))}
+                  <button type="button" className="irie-quiet" onClick={() => move('start')}>Change starting layout</button>
                 </div>
               ) : null}
               {!reading && !building && phase === 'build' ? (

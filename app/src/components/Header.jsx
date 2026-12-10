@@ -3,8 +3,6 @@ import { Link, useRouter } from '../lib/router.jsx';
 import { useSession, logout } from '../lib/session.jsx';
 import { Button, Logo } from './Ui.jsx';
 import { PRODUCTS } from './Product.jsx';
-import { TEMPLATES, AGENT_TEMPLATES } from '../../shared/templates.js';
-import { SHOWCASE, demoHref } from '../../shared/showcase.js';
 
 function Menu({ label, children, align = 'center' }) {
   const [open, setOpen] = useState(false);
@@ -82,40 +80,11 @@ export default function Header() {
                 ))}
               </div>
             </Menu>
-            <Menu label="Templates">
-              <Link to="/templates" className="mb-1 flex items-center justify-between rounded-xl bg-secondary px-3 py-2 hover:bg-muted">
-                <span className="text-sm font-medium">All templates</span>
-                <span className="text-micro text-muted-foreground">{TEMPLATES.length} live demos</span>
+            <li>
+              <Link to="/templates" className="block rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
+                Templates
               </Link>
-              <div className="grid grid-cols-2 gap-1">
-                {TEMPLATES.map((t) => (
-                  <Link
-                    key={t.id}
-                    to={(() => {
-                      const demo = SHOWCASE.find((x) => x.templateId === t.id);
-                      return demo ? demoHref(demo.id) : '/templates';
-                    })()}
-                    className="rounded-xl px-3 py-2 hover:bg-secondary"
-                  >
-                    <span className="flex items-center gap-1.5">
-                      <span className="block text-sm font-medium">{t.label}</span>
-                      {t.premium ? (
-                        <span className="rounded-full bg-secondary px-1.5 py-0.5 text-micro text-muted-foreground">Pro</span>
-                      ) : null}
-                    </span>
-                    <span className="block truncate text-micro text-muted-foreground">{t.tagline}</span>
-                  </Link>
-                ))}
-              </div>
-              <div className="mt-1 border-t border-border pt-1">
-                {AGENT_TEMPLATES.slice(0, 1).map((a) => (
-                  <Link key={a.id} to={`/signup?agent=${a.id}`} className="flex items-center justify-between rounded-xl px-3 py-2 hover:bg-secondary">
-                    <span className="text-sm">Agent templates</span>
-                    <span className="text-micro text-muted-foreground">{AGENT_TEMPLATES.length} to start from</span>
-                  </Link>
-                ))}
-              </div>
-            </Menu>
+            </li>
             <li>
               <Link to="/pricing" className="block rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
                 Pricing

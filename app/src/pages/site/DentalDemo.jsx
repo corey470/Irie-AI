@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link } from '../../lib/router.jsx';
+import { useSession } from '../../lib/session.jsx';
+import { projectEntry } from '../../lib/projectEntry.js';
 import MiaAppointmentDemo, { Waveform } from '../../components/MiaAppointmentDemo.jsx';
 import DentalHeroFilm from './DentalHeroFilm.jsx';
 import '../../styles/dental-demo.css';
@@ -12,7 +14,8 @@ const SERVICES = [
 
 export default function DentalDemo({ entry }) {
   const { name, city, hoursText } = entry.business;
-  const buildUrl = `/signup?kind=both&template=${entry.templateId}`;
+  const { user } = useSession();
+  const buildUrl = projectEntry(user, { kind: 'both' });
   const panelId = useId();
   const launcher = useRef(null);
   const services = useRef(null);

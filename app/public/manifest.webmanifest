@@ -4,8 +4,8 @@
   "description": "Build AI receptionists and one-page websites for local businesses.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fbfbfb",
-  "theme_color": "#fbfbfb",
+  "background_color": "#f7f2eb",
+  "theme_color": "#f7f2eb",
   "icons": [
     { "src": "/irie-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "/irie-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useQuery, useRouter } from '../../lib/router.jsx';
 import { post } from '../../lib/api.js';
+import { projectQuery } from '../../lib/projectEntry.js';
 import { useSession } from '../../lib/session.jsx';
 import Workspace from '../../components/Workspace.jsx';
-import { AGENT_TEMPLATES, TALKING_TEMPLATES } from '../../../shared/templates.js';
+import { AGENT_TEMPLATES } from '../../../shared/templates.js';
+import { siteStarter } from '../../../shared/websiteStudio.js';
 import '../../styles/website-builder.css';
 
 const products = [
@@ -17,31 +19,33 @@ export default function NewProject() {
   const query = useQuery();
   const { user, ready } = useSession();
   const presetAgent = AGENT_TEMPLATES.find((item) => item.id === query.get('agent'));
-  const presetTemplate = query.get('template');
+  const starter = siteStarter(query.get('start'));
+  const source = query.get('source') || '';
   const requested = query.get('kind');
+  const entry = projectQuery(query);
   const [kind, setKind] = useState(presetAgent ? 'agent' : products.some(({ id }) => id === requested) ? requested : 'website');
   const [agentId, setAgentId] = useState(presetAgent?.id || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (ready && !user) navigate('/login');
-  }, [ready, user, navigate]);
+    if (ready && !user) navigate(`/login${entry}`);
+  }, [ready, user, navigate, entry]);
 
   async function create(event) {
     event.preventDefault();
     setBusy(true);
     setError('');
     const agent = AGENT_TEMPLATES.find(({ id }) => id === agentId);
-    const talking = TALKING_TEMPLATES.find(({ id }) => id === query.get('talking'));
     const params = new URLSearchParams();
     if (query.get('prompt')) params.set('prompt', query.get('prompt'));
+    if (kind === 'agent' && source) params.set('source', source);
     try {
       const { project } = await post('/api/projects', {
         kind,
-        templateId: kind === 'agent' ? agent?.template : presetTemplate,
-        business: { industry: kind === 'agent' ? agent?.industry : talking?.industry },
-        ...(kind === 'agent' ? {} : { studio: { start: presetTemplate ? 'feature' : 'original' } }),
+        ...(kind === 'agent'
+          ? { templateId: agent?.template, business: { industry: agent?.industry } }
+          : { studio: { start: starter?.id, source } }),
       });
       navigate(`/projects/${project.id}${params.size ? '?' + params : ''}`);
     } catch (error) {
@@ -56,6 +60,7 @@ export default function NewProject() {
       <section className="irie-entry">
         <div className="irie-entry-body">
           <h1>What are you building?</h1>
+          {starter && kind !== 'agent' ? <p className="irie-entry-layout">Starting layout: <strong>{starter.label}</strong></p> : null}
           <form onSubmit={create}>
             <fieldset className="irie-entry-options">
               <legend className="sr-only">Project type</legend>
@@ -80,7 +85,11 @@ export default function NewProject() {
           </form>
         </div>
         {kind !== 'agent' ? <div className="irie-entry-sample">
-          <a href="/demo/tonys-dental"><img src="/showcase/tonys-dental-preview.webp" alt="Tony’s Dental example website" /><span>Tony’s Dental example ↗</span></a>
+          {starter ? (
+            <Link to={`/starter/${starter.id}?gallery=1`}><img src={`/showcase/irie-layout-${starter.id}.webp`} alt="" /><span>Preview {starter.label} ↗</span></Link>
+          ) : (
+            <Link to="/demo/tonys-dental"><img src="/showcase/tonys-dental-preview.webp" alt="" /><span>Tony’s Dental example ↗</span></Link>
+          )}
         </div> : null}
       </section>
     </Workspace>

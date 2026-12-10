@@ -1,0 +1,33 @@
+:root[data-irie-app] {
+  --background: #f7f2eb;
+  --foreground: #2b1934;
+  --card: #fdf8f2;
+  --card-foreground: var(--foreground);
+  --sidebar: #efe6e5;
+  --popover: #fbf4f2;
+  --popover-foreground: var(--foreground);
+  --muted: #efe6e6;
+  --muted-foreground: #63565f;
+  --faint: #766672;
+  --secondary: #eee0e7;
+  --secondary-foreground: var(--foreground);
+  --raised: #eedde5;
+  --border: #d9cfd4;
+  --border-strong: #9e8494;
+  --input: var(--border);
+  --primary: var(--foreground);
+  --primary-foreground: #fff9f5;
+  --accent: var(--secondary);
+  --accent-foreground: var(--foreground);
+  --brand: #74414f;
+  --ring: #884e6b;
+  --destructive: #973735;
+  --destructive-foreground: #fff9f5;
+  --irie-accent: var(--primary);
+  --irie-ink: var(--primary-foreground);
+  --irie-surface: var(--card);
+  --irie-focus: var(--ring);
+  --irie-lilac: #f0dceb;
+  --irie-canvas: #e9dee3;
+  color-scheme: light;
+}

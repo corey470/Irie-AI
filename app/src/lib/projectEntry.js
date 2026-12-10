@@ -1,0 +1,15 @@
+export function projectEntry(user, { kind = 'website', source, start, agent } = {}) {
+  const params = new URLSearchParams({ kind });
+  if (source) params.set('source', source);
+  if (start) params.set('start', start);
+  if (agent) params.set('agent', agent);
+  return `${user ? '/projects/new' : '/signup'}?${params}`;
+}
+
+export function projectQuery(query) {
+  const params = new URLSearchParams();
+  for (const name of ['kind', 'source', 'start', 'agent', 'prompt']) {
+    if (query.get(name)) params.set(name, query.get(name));
+  }
+  return params.size ? `?${params}` : '';
+}

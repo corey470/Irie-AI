@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useRouter, useQuery } from '../../lib/router.jsx';
 import { post } from '../../lib/api.js';
+import { projectQuery } from '../../lib/projectEntry.js';
 import { useSession } from '../../lib/session.jsx';
 import { Logo } from '../../components/Ui.jsx';
 
@@ -14,10 +15,7 @@ export default function Signup() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const template = query.get('template');
-  const agent = query.get('agent');
-  const prompt = query.get('prompt');
-  const kind = query.get('kind');
+  const entry = projectQuery(query);
   const plan = query.get('plan');
 
   const submit = async (e) => {
@@ -33,13 +31,7 @@ export default function Signup() {
         navigate('/settings#billing');
         return;
       }
-      const params = new URLSearchParams();
-      if (template) params.set('template', template);
-      if (agent) params.set('agent', agent);
-      if (prompt) params.set('prompt', prompt);
-      if (kind) params.set('kind', kind);
-      const q = params.toString();
-      navigate(q ? `/projects/new?${q}` : '/projects/new');
+      navigate(`/projects/new${entry}`);
     } catch (err) {
       setError(err.message || 'Could not create your account.');
     } finally {
@@ -53,7 +45,7 @@ export default function Signup() {
         <Link to="/" aria-label="Irie AI home" className="-ml-1 flex w-fit items-center gap-2.5">
           <Logo />
         </Link>
-        <Link to="/login" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+        <Link to={`/login${entry}`} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
           Log in
         </Link>
       </header>
@@ -116,7 +108,7 @@ export default function Signup() {
           </form>
           <p className="mt-6 text-sm text-muted-foreground">
             Already have an account?{' '}
-            <Link to="/login" className="font-medium text-foreground underline underline-offset-4">
+            <Link to={`/login${entry}`} className="font-medium text-foreground underline underline-offset-4">
               Log in
             </Link>
           </p>

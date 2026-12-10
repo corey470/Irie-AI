@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from '../../lib/router.jsx';
 import { buildLink, productById } from '../../../shared/products.js';
-import { SHOWCASE_BY_ID, demoHref } from '../../../shared/showcase.js';
+import { DENTAL_DEMO } from '../../../shared/showcase.js';
 import {
   ProductHero,
   HowItWorks,
@@ -11,8 +11,7 @@ import {
 } from '../../components/Product.jsx';
 
 const ACCENT = '#7c5cff';
-const DENTAL_DEMO = SHOWCASE_BY_ID['tonys-dental'];
-const DEMO_LINK = demoHref(DENTAL_DEMO.id);
+const DEMO_LINK = DENTAL_DEMO.href;
 
 const BEHAVIOURS = [
   {
@@ -47,7 +46,7 @@ export default function TalkingWebsites() {
           </>
         }
         sub="Add a receptionist to your site so visitors can ask a question and book an appointment from the same page."
-        primary={{ to: buildLink(productById('talking'), 'template=auralink'), label: 'Start your build' }}
+        primary={{ to: buildLink(productById('talking')), label: 'Start your build' }}
         secondary={{ to: DEMO_LINK, label: 'Try the dental demo' }}
       />
 
@@ -126,7 +125,7 @@ export default function TalkingWebsites() {
         accent={ACCENT}
         title="Give the site a voice"
         body="Build the website, attach the agent, and hand your client something that answers while you sleep."
-        primary={{ to: buildLink(productById('talking'), 'template=auralink'), label: 'Start your build' }}
+        primary={{ to: buildLink(productById('talking')), label: 'Start your build' }}
         secondary={{ to: '/integrations', label: 'See the integrations' }}
       />
 
@@ -134,7 +133,7 @@ export default function TalkingWebsites() {
         <div className="mx-auto max-w-3xl text-center">
           <p className="text-sm text-muted-foreground">
             Not sure which product fits?{' '}
-            <Link to="/#features" className="font-medium text-foreground underline underline-offset-4">
+            <Link to="/#how-it-works" className="font-medium text-foreground underline underline-offset-4">
               Compare them on the homepage
             </Link>
             .

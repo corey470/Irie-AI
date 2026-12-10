@@ -15,12 +15,12 @@
 }
 
 .irie-home {
-  --home-paper: #f7f2eb;
-  --home-ink: #2b1934;
-  --home-muted: #63565f;
-  --home-line: #d9cfd4;
-  --home-accent: #74414f;
-  --home-lilac: #f0dceb;
+  --home-paper: var(--background);
+  --home-ink: var(--foreground);
+  --home-muted: var(--muted-foreground);
+  --home-line: var(--border);
+  --home-accent: var(--brand);
+  --home-lilac: var(--irie-lilac);
   --home-display: 'Irie Instrument', Georgia, serif;
   background: var(--home-paper);
   color: var(--home-ink);
@@ -95,13 +95,13 @@
 .home-feature-caption { display: flex; justify-content: space-between; align-items: center; gap: .8rem; min-height: 3.15rem; padding: .7rem 1rem; font-size: .89rem; line-height: 1.25; font-weight: 600; }
 .home-feature-caption:hover { background: #efe5e8; }
 
-.home-demo-band { background: #2e1938; color: var(--home-paper); }
+.home-demo-band { background: var(--sidebar); color: var(--home-ink); border-block: 1px solid var(--home-line); }
 .home-demo { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); align-items: center; gap: clamp(2rem, 6vw, 7rem); padding-block: clamp(3.6rem, 7vw, 6.8rem); }
 .home-demo h2, .home-how h2, .home-close h2 { font: 400 clamp(3.35rem, 6.25vw, 6.15rem)/.91 var(--home-display); letter-spacing: -.025em; }
 .home-demo h2 { margin-top: .6rem; }
-.home-demo .home-label { color: #edbdbf; }
-.home-demo .home-description { color: #e3d2e3; margin-block: 1.15rem .45rem; }
-.home-demo .home-text-link { color: #f7d9ea; }
+.home-demo .home-label { color: var(--home-accent); }
+.home-demo .home-description { color: var(--home-muted); margin-block: 1.15rem .45rem; }
+.home-demo .home-text-link { color: var(--home-accent); }
 .home-appointment {
   --dental-green: #563054;
   --dental-ink: #2e1938;
@@ -110,7 +110,7 @@
   width: min(100%, 34rem);
   justify-self: end;
 }
-.home-appointment .dental-panel { color: var(--home-ink); background: #fdf8f1; box-shadow: none; border-radius: .6rem; max-height: none; overflow: visible; }
+.home-appointment .dental-panel { color: var(--home-ink); background: #fdf8f1; box-shadow: none; border: 1px solid var(--home-line); border-radius: .6rem; max-height: none; overflow: visible; }
 .home-appointment .dental-panel header { gap: .8rem; padding: 1rem 1.2rem; }
 .home-appointment .dental-panel header h2 { margin: 0; font: 680 1rem/1.3 var(--font-geist-sans), system-ui, sans-serif; letter-spacing: -.015em; }
 .home-appointment .dental-panel header p { margin-top: .25rem; color: #665463; }
@@ -176,4 +176,27 @@
 
 @media (prefers-reduced-motion: reduce) {
   .irie-home *, .irie-home *::before, .irie-home *::after { transition: none; scroll-behavior: auto; }
+}
+
+.home-start { border-top: 1px solid var(--home-line); }
+.home-start-inner { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-items: center; gap: clamp(1.5rem, 6vw, 6rem); padding-block: clamp(2rem, 4vw, 4rem); }
+.home-start h2 { font: 400 clamp(2.5rem, 5vw, 4.6rem)/.96 var(--home-display); letter-spacing: -.025em; }
+.home-start .home-description { margin-top: .55rem; }
+.home-start form { display: grid; gap: .65rem; min-width: 0; }
+.home-kind { display: flex; flex-wrap: wrap; gap: .4rem; }
+.home-kind label { position: relative; }
+.home-kind input { position: absolute; opacity: 0; }
+.home-kind span { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .45rem .75rem; border: 1px solid var(--home-line); border-radius: .25rem; background: var(--card); cursor: pointer; font-size: .85rem; }
+.home-kind input:checked + span { border-color: var(--border-strong); background: var(--secondary); font-weight: 650; }
+.home-kind input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 2px; }
+.home-start form > label { font-size: .86rem; font-weight: 650; }
+.home-start form > label span { margin-left: .35rem; color: var(--home-muted); font-size: .75rem; font-weight: 400; }
+.home-source { display: flex; gap: .55rem; }
+.home-source input { flex: 1; width: 100%; min-width: 0; padding: .57rem .8rem; border: 1px solid var(--border-strong); border-radius: .3rem; background: var(--card); font-size: 1rem; outline-offset: 2px; }
+.home-start [role='alert'] { color: var(--destructive); font-size: .85rem; }
+
+@media (max-width: 49rem) {
+  .home-start-inner { grid-template-columns: 1fr; gap: 1.1rem; }
+  .home-kind span { padding-inline: .55rem; font-size: .78rem; }
+  .home-source .home-cta { gap: .4rem; padding-inline: .65rem; }
 }

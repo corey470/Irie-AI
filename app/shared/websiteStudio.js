@@ -1,9 +1,21 @@
 export const SITE_STARTS = [
   { id: 'original', label: 'Design from scratch', detail: 'Astra chooses the composition for this business.' },
-  { id: 'cover', label: 'Image-led', detail: 'A full-width opening image and a compact introduction.' },
-  { id: 'feature', label: 'Split feature', detail: 'An editorial split with copy beside the hero image.' },
-  { id: 'type', label: 'Type-led', detail: 'A large headline and a direct route to the main action.' },
+  {
+    id: 'cover', label: 'Image-led', detail: 'A full-width photograph, serif headings, and service cards.',
+    needsPhoto: true, design: { layout: 'cover', palette: 'midnight', type: 'serif', servicesLayout: 'tiles' },
+  },
+  {
+    id: 'feature', label: 'Split feature', detail: 'A photograph beside the headline, warm tones, and a service list.',
+    needsPhoto: true, design: { layout: 'split', palette: 'clay', type: 'serif', servicesLayout: 'rows' },
+  },
+  {
+    id: 'type', label: 'Type-led', detail: 'A big headline, cool tones, and a featured service.',
+    design: { layout: 'type', palette: 'coast', type: 'sans', servicesLayout: 'feature' },
+  },
 ];
+
+export const SITE_STARTERS = SITE_STARTS.filter(({ design }) => design);
+export const siteStarter = (id) => SITE_STARTERS.find((item) => item.id === id);
 
 export const SITE_MOTION = [
   { value: 1, label: 'Still', detail: 'A static page with quick, direct navigation.' },

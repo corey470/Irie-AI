@@ -23,7 +23,7 @@ export default function WebsiteBuilder() {
           </>
         }
         sub="Irie AI researches the business, writes a polished one-page site on a professional template, and hosts it. Attach a receptionist and the site talks to its visitors."
-        primary={{ to: buildLink(productById('website'), 'template=auralink'), label: 'Start your build' }}
+        primary={{ to: buildLink(productById('website')), label: 'Start your build' }}
         secondary={{ to: '/#templates', label: 'Browse templates' }}
       />
 
@@ -67,7 +67,7 @@ export default function WebsiteBuilder() {
         accent={ACCENT}
         title="A site your client can open tonight"
         body="Start from a template or describe the business in a sentence. You can change every word before it goes live."
-        primary={{ to: buildLink(productById('website'), 'template=auralink'), label: 'Start your build' }}
+        primary={{ to: buildLink(productById('website')), label: 'Start your build' }}
         secondary={{ to: '/ai-receptionist-builder', label: 'Build a receptionist too' }}
       />
     </>

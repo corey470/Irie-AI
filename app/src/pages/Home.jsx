@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import MiaAppointmentDemo from '../components/MiaAppointmentDemo.jsx';
-import { Link } from '../lib/router.jsx';
+import { Link, useRouter } from '../lib/router.jsx';
+import { projectEntry } from '../lib/projectEntry.js';
 import { useSession } from '../lib/session.jsx';
 import DentalHeroFilm from './site/DentalHeroFilm.jsx';
 import '../styles/home.css';
@@ -29,9 +30,66 @@ function BuildLink({ to, children = 'Build your website' }) {
   return <Link className="home-cta" to={to}>{children}<Arrow /></Link>;
 }
 
+function HomeProjectStart({ user }) {
+  const { navigate } = useRouter();
+  const [kind, setKind] = useState('both');
+  const [source, setSource] = useState('');
+  const [error, setError] = useState('');
+
+  function openProject(event) {
+    event.preventDefault();
+    const value = source.trim();
+    let url;
+    if (value) {
+      try {
+        const address = new URL(value.includes('://') ? value : `https://${value}`);
+        if (!['http:', 'https:'].includes(address.protocol) || !address.hostname.includes('.') || address.username || address.password) throw new Error();
+        url = address.href;
+      } catch {
+        setError('Enter a public business website, such as example.com.');
+        return;
+      }
+    }
+    navigate(projectEntry(user, { kind, source: url }));
+  }
+
+  return (
+    <section id="start" className="home-start" aria-labelledby="home-start-title">
+      <div className="home-wrap home-start-inner">
+        <div>
+          <h2 id="home-start-title">Bring your business website.</h2>
+          <p className="home-description">Start with its address, or add the business details in the builder.</p>
+        </div>
+        <form onSubmit={openProject}>
+          <fieldset>
+            <legend className="sr-only">What to build</legend>
+            <div className="home-kind">
+              {[
+                ['both', 'Talking website'],
+                ['website', 'Website'],
+                ['agent', 'AI receptionist'],
+              ].map(([id, label]) => (
+                <label key={id}><input name="kind" type="radio" value={id} checked={kind === id} onChange={() => setKind(id)} /><span>{label}</span></label>
+              ))}
+            </div>
+          </fieldset>
+          <label htmlFor="home-source">Business website <span>Optional</span></label>
+          <div className="home-source">
+            <input id="home-source" value={source} onChange={(event) => { setSource(event.target.value); setError(''); }}
+              inputMode="url" autoCapitalize="off" spellCheck={false} maxLength={600} placeholder="example.com"
+              aria-invalid={Boolean(error)} aria-describedby={error ? 'home-source-error' : undefined} />
+            <button className="home-cta" type="submit">Continue <Arrow /></button>
+          </div>
+          {error ? <p id="home-source-error" role="alert">{error}</p> : null}
+        </form>
+      </div>
+    </section>
+  );
+}
+
 export default function Home() {
   const { user } = useSession();
-  const start = user ? '/projects/new?kind=both' : '/signup?kind=both';
+  const start = projectEntry(user, { kind: 'both' });
   return (
     <div className="irie-home">
       <a className="home-skip" href="#main">Skip to content</a>
@@ -40,7 +98,7 @@ export default function Home() {
           <Brand />
           <nav className="home-nav" aria-label="Main navigation">
             <a href="#demo">Try the demo</a>
-            <a href="#how-it-works">How it works</a>
+            <Link to="/templates">Templates</Link>
             <Link to="/pricing">Pricing</Link>
           </nav>
           <div className="home-account">
@@ -57,7 +115,7 @@ export default function Home() {
             <h1 id="home-title">Your website<br />answers.<br /><em>Customers book.</em></h1>
             <p className="home-description">Turn a business website into a place customers can ask questions and book an appointment, even when you’re with someone else.</p>
             <div className="home-actions">
-              <BuildLink to={start} />
+              <a className="home-cta" href="#start">Build your website<Arrow /></a>
               <a className="home-text-link" href="#demo">Try Mia <Arrow /></a>
             </div>
           </div>
@@ -72,6 +130,8 @@ export default function Home() {
             </Link>
           </div>
         </section>
+
+        <HomeProjectStart user={user} />
 
         <section id="demo" className="home-demo-band" aria-labelledby="home-demo-title">
           <div className="home-wrap home-demo">
@@ -119,6 +179,7 @@ export default function Home() {
         <Brand />
         <nav aria-label="Footer">
           <Link to="/pricing">Pricing</Link>
+          <Link to="/templates">Templates</Link>
           <Link to="/integrations">Integrations</Link>
           <Link to="/ai-receptionist-builder">Phone agents</Link>
           <Link to="/privacy">Privacy</Link>

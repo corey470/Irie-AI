@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { Link, useRouter } from '../../lib/router.jsx';
+import { Link, useQuery, useRouter } from '../../lib/router.jsx';
 import { post } from '../../lib/api.js';
+import { projectQuery } from '../../lib/projectEntry.js';
 import { useSession } from '../../lib/session.jsx';
 import { Logo } from '../../components/Ui.jsx';
 
 export default function Login() {
   const { navigate } = useRouter();
   const { refresh } = useSession();
+  const entry = projectQuery(useQuery());
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -19,7 +21,7 @@ export default function Login() {
     try {
       await post('/api/auth/login', { email, password });
       await refresh();
-      navigate('/projects');
+      navigate(entry ? `/projects/new${entry}` : '/projects');
     } catch (err) {
       setError(err.message || 'Could not sign in.');
     } finally {
@@ -33,7 +35,7 @@ export default function Login() {
         <Link to="/" aria-label="Irie AI home" className="-ml-1 flex w-fit items-center gap-2.5">
           <Logo />
         </Link>
-        <Link to="/signup" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+        <Link to={`/signup${entry}`} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
           Create an account
         </Link>
       </header>
@@ -84,7 +86,7 @@ export default function Login() {
           </form>
           <p className="mt-6 text-sm text-muted-foreground">
             New here?{' '}
-            <Link to="/signup" className="font-medium text-foreground underline underline-offset-4">
+            <Link to={`/signup${entry}`} className="font-medium text-foreground underline underline-offset-4">
               Create an account
             </Link>
           </p>

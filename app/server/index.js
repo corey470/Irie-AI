@@ -546,7 +546,7 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
     ok(res, { project: { ...projectPublic(p), websiteBuilding: false }, credits: req.user.credits });
   } catch (error) {
     if (controller.signal.aborted) return res.status(409).json({ error: 'Build stopped.', code: 'build_stopped' });
-    const configuration = ['llm_not_configured', 'model_unavailable'].includes(error.code);
+    const configuration = ['llm_not_configured', 'model_unavailable', 'starter_photo_required'].includes(error.code);
     res.status(configuration ? 409 : 502).json({ error: configuration ? error.message : `The model could not finish the site. ${error.message}`, code: error.code || 'site_design_failed' });
   } finally {
     websiteBuilds.delete(p.id);

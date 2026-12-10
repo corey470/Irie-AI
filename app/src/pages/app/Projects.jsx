@@ -3,17 +3,7 @@ import { Link, useRouter } from '../../lib/router.jsx';
 import { api, del, patch, post } from '../../lib/api.js';
 import { useSession } from '../../lib/session.jsx';
 import { Badge, Spinner } from '../../components/Ui.jsx';
-import ShowcaseTile from '../../components/ShowcaseTile.jsx';
-import AudioDemo from '../../components/AudioDemo.jsx';
 import Workspace from '../../components/Workspace.jsx';
-import {
-  SHOWCASE,
-  WEBSITE_SHOWCASE,
-  TALKING_SHOWCASE,
-  AGENT_SHOWCASE,
-  demoHref,
-} from '../../../shared/showcase.js';
-import { AGENT_TEMPLATES, TALKING_TEMPLATES, TEMPLATES, templateById } from '../../../shared/templates.js';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -26,11 +16,6 @@ const KIND_LABEL = {
   website: 'Website',
   both: 'Talking website',
 };
-
-// The poster that belongs to a project's template, when the template is in
-// the public showcase. A built project uses the same design, so the tile is
-// a fair preview rather than a picture of some other site.
-const posterFor = (templateId) => SHOWCASE.find((s) => s.templateId === templateId)?.poster || null;
 
 const when = (iso) => {
   if (!iso) return '';
@@ -56,9 +41,6 @@ const initials = (name = '') =>
     .toUpperCase() || 'IA';
 
 function ProjectPreview({ project }) {
-  const tpl = templateById(project.templateId);
-  const poster = posterFor(project.templateId);
-  const accent = tpl?.theme?.accent || '#31c8df';
   const name = project.business?.name || project.name || 'Untitled';
   const headline = project.site?.design?.headline || project.site?.sections?.find((s) => s.type === 'hero')?.title;
   const photo = project.site?.design?.business?.photo;
@@ -67,29 +49,19 @@ function ProjectPreview({ project }) {
     return <div className="proj-shot"><img src={photo} alt="" loading="lazy" /><span className="proj-shot-tag">{name}</span></div>;
   }
 
-  if (poster && project.kind !== 'agent') {
-    return (
-      <div className="proj-shot">
-        <img src={poster} alt="" loading="lazy" />
-        <span className="proj-shot-tag">{tpl?.label || 'Template'}</span>
-      </div>
-    );
-  }
-
   if (project.kind === 'agent') {
     return (
-      <div className="proj-shot proj-shot-agent" style={{ background: `linear-gradient(135deg, ${accent} 0%, #101615 100%)` }}>
+      <div className="proj-shot proj-shot-agent">
         <span className="proj-agent-mark">{initials(name)}</span>
         <span className="proj-agent-line">
-          <i />
-          Answers on the first ring
+          {project.agent?.name || 'AI receptionist'}
         </span>
       </div>
     );
   }
 
   return (
-    <div className="proj-shot proj-shot-blank" style={{ background: `linear-gradient(135deg, ${accent}1f 0%, #ffffff 70%)` }}>
+    <div className="proj-shot proj-shot-blank">
       <span className="proj-blank-eyebrow">{KIND_LABEL[project.kind] || 'Project'}</span>
       <span className="proj-blank-title">{headline || name}</span>
     </div>
@@ -102,7 +74,7 @@ export default function Projects() {
   const [projects, setProjects] = useState([]);
   const [filter, setFilter] = useState('all');
   const [loading, setLoading] = useState(true);
-  const [starting, setStarting] = useState(null);
+  const [starting, setStarting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [menuFor, setMenuFor] = useState(null);
@@ -150,49 +122,20 @@ export default function Projects() {
     return () => document.removeEventListener('mousedown', close);
   }, [menuFor]);
 
-  const create = async (payload, key) => {
-    setStarting(key);
+  const create = async (payload) => {
+    if (starting) return;
+    setStarting(true);
     setError('');
     try {
       const data = await post('/api/projects', payload.kind === 'agent' ? payload : {
-        ...payload, studio: { start: payload.templateId ? 'feature' : 'original' },
+        ...payload, studio: {},
       });
       navigate(`/projects/${data.project.id}`);
     } catch (e) {
       setError(e.message);
-      setStarting(null);
+      setStarting(false);
     }
   };
-
-  const startDemo = (item) =>
-    create(
-      {
-        kind: item.kind === 'talking' ? 'both' : 'website',
-        templateId: item.templateId,
-        business: item.business,
-      },
-      item.id
-    );
-
-  const startAgent = (item) =>
-    create(
-      {
-        kind: 'agent',
-        templateId: item.templateId,
-        business: { name: item.business, industry: item.templateId === 'business' ? 'consultant' : item.templateId },
-      },
-      item.id
-    );
-
-  const startFromTemplate = (template) =>
-    create(
-      {
-        kind: 'website',
-        templateId: template.id,
-        business: { services: [] },
-      },
-      template.id
-    );
 
   const openShare = async (project) => {
     setMenuFor(null);
@@ -308,12 +251,7 @@ export default function Projects() {
     return true;
   });
 
-  const groups = [
-    { id: 'agent', label: 'Agents', items: projects.filter((p) => p.kind === 'agent' || p.kind === 'both') },
-    { id: 'website', label: 'Websites', items: projects.filter((p) => p.kind === 'website' || p.kind === 'both') },
-  ];
-
-  const createFromRail = (kind) => create({ kind }, `rail-${kind}`);
+  const createFromRail = (kind) => create({ kind });
 
   if (!ready) return null;
 
@@ -365,7 +303,7 @@ export default function Projects() {
                       type="button"
                       onClick={() => {
                         setHeadOpen(false);
-                        create({ kind: k.kind, business: {} }, `head-${k.kind}`);
+                        create({ kind: k.kind });
                       }}
                     >
                       <span className="rail-new-dot" />
@@ -399,13 +337,13 @@ export default function Projects() {
                   : 'Pick a finished site below, or describe a business in the chat and Irie writes the site and the receptionist.'}
               </p>
               <div className="app-empty-actions">
-                <button type="button" onClick={() => create({ kind: 'both', business: {} }, 'empty-both')}>
+                <button type="button" onClick={() => create({ kind: 'both' })}>
                   New talking website
                 </button>
                 <button
                   type="button"
                   className="is-quiet"
-                  onClick={() => create({ kind: 'agent', business: {} }, 'empty-agent')}
+                  onClick={() => create({ kind: 'agent' })}
                 >
                   New agent
                 </button>
@@ -512,85 +450,9 @@ export default function Projects() {
           </div>
         )}
 
-        <section className="app-demos" aria-labelledby="demos-heading">
-          <div className="app-demos-head">
-            <div>
-              <h2 id="demos-heading">Start from a demo</h2>
-              <p>Real templates and real recorded calls. Open one, then make it yours.</p>
-            </div>
-            <Link to="/templates" className="app-demos-link">
-              All templates
-              <svg width="12" height="12" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-                <path d="M204,64V168a12,12,0,0,1-24,0V93L72.49,200.49a12,12,0,0,1-17-17L163,76H88a12,12,0,0,1,0-24H192A12,12,0,0,1,204,64Z" />
-              </svg>
-            </Link>
-          </div>
-
-          <div className="app-demos-row">
-            <p className="app-demos-label">Agent demos</p>
-            <div className="au-grid">
-              {AGENT_SHOWCASE.map((a) => (
-                <AudioDemo key={a.id} item={a} onUse={startAgent} />
-              ))}
-            </div>
-          </div>
-
-          <div className="app-demos-row">
-            <p className="app-demos-label">Website templates</p>
-            <div className="sc-grid-5">
-              {WEBSITE_SHOWCASE.map((s) => (
-                <ShowcaseTile
-                  key={s.id}
-                  item={{ ...s, templateLabel: templateById(s.templateId)?.label || s.templateId }}
-                  to={demoHref(s.id)}
-                  onUse={startDemo}
-                  useLabel="Use"
-                />
-              ))}
-            </div>
-          </div>
-
-          <div className="app-demos-row">
-            <p className="app-demos-label">Talking website templates</p>
-            <div className="sc-grid-5">
-              {TALKING_SHOWCASE.map((s) => (
-                <ShowcaseTile
-                  key={s.id}
-                  item={{ ...s, templateLabel: templateById(s.templateId)?.label || s.templateId }}
-                  to={demoHref(s.id)}
-                  onUse={startDemo}
-                  useLabel="Use"
-                />
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="app-shelf">
-          <div className="app-demos-head">
-            <div>
-              <h2>Or start from a blank template</h2>
-              <p>The full set, including the premium designs.</p>
-            </div>
-          </div>
-          <div className="app-shelf-grid">
-            {TEMPLATES.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className="app-shelf-item"
-                onClick={() => startFromTemplate(t)}
-                disabled={starting === t.id}
-              >
-                <span className="app-shelf-dot" style={{ background: t.theme.accent }} />
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">{t.label}</span>
-                  <span className="block truncate text-micro text-muted-foreground">{t.tagline}</span>
-                </span>
-                {t.premium ? <span className="app-shelf-pro">Pro</span> : null}
-              </button>
-            ))}
-          </div>
+        <section className="irie-project-layout-link">
+          <div><h2>Start with a layout</h2><p>Preview the same design the builder will use.</p></div>
+          <Link to="/projects/templates" className="studio-secondary">Browse templates ↗</Link>
         </section>
       </Workspace>
 

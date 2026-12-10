@@ -196,7 +196,7 @@ export default function Builder({ id }) {
   const [publishing, setPublishing] = useState(false);
   const [deploying, setDeploying] = useState(false);
   const [retell, setRetell] = useState(null);
-  const [researchUrl, setResearchUrl] = useState('');
+  const [researchUrl, setResearchUrl] = useState(query.get('source') || '');
   const [researching, setResearching] = useState(false);
   const [savingAgent, setSavingAgent] = useState(false);
   const [animation, setAnimation] = useState(2);

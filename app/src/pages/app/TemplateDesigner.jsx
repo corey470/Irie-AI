@@ -211,10 +211,10 @@ export default function TemplateDesigner() {
     try {
       const data = await post('/api/templates', { label, tagline, look, theme, plan });
       setMine((m) => [data.template, ...m]);
-      setMessage({ ok: true, text: 'Saved. Starting a project with it…' });
-      setTimeout(() => navigate(`/projects/new?template=${data.template.id}`), 700);
+      setMessage({ ok: true, text: 'Template saved.' });
     } catch (e) {
       setMessage({ error: e.message });
+    } finally {
       setSaving(false);
     }
   };

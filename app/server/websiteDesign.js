@@ -1,4 +1,5 @@
 import { chatJson } from './llm.js';
+import { siteStarter } from '../shared/websiteStudio.js';
 
 const PALETTES = ['ink', 'coast', 'grove', 'clay', 'wine', 'slate', 'midnight'];
 const PHOTO_LAYOUTS = ['cover', 'split', 'poster'];
@@ -65,12 +66,12 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
     if (facts.services.includes(item?.service)) serviceCopy.set(item.service, copy(item.detail, 190));
   }
   const serviceDetails = facts.services.map((name) => ({ name, detail: serviceCopy.get(name) || '' }));
-  const chosenLayout = { cover: 'cover', feature: 'split', type: 'type' }[start];
-  const layout = facts.photo ? chosenLayout || (PHOTO_LAYOUTS.includes(data.layout) ? data.layout : 'cover') : 'type';
+  const starter = siteStarter(start);
+  const layout = facts.photo ? (PHOTO_LAYOUTS.includes(data.layout) ? data.layout : 'cover') : 'type';
 
   return {
     templateId: null,
-    templateLabel: chosenLayout ? 'Studio design' : 'Designed from scratch',
+    templateLabel: starter?.label || 'Designed from scratch',
     animation,
     brand: { name: facts.name, city: facts.city, phone: facts.phone },
     meta: { title: facts.name, description: intro },
@@ -84,6 +85,7 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
       palette: PALETTES.includes(data.palette) ? data.palette : 'ink',
       type: STYLES.includes(data.type) ? data.type : 'sans',
       servicesLayout: SERVICE_LAYOUTS.includes(data.servicesLayout) ? data.servicesLayout : 'rows',
+      ...starter?.design,
       serviceDetails,
       business: facts,
     },
@@ -95,10 +97,14 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
 export async function designWebsite(userId, approved, { model, animation, direction, start = 'original', booking = '', signal }) {
   const facts = reviewedBusiness(approved);
   const { photo, ...textFacts } = facts;
+  const starter = siteStarter(start);
+  if (starter?.needsPhoto && !photo) throw Object.assign(
+    new Error('Approve a business photo or choose the Type-led layout.'), { code: 'starter_photo_required' },
+  );
   const designDirection = clean(direction, 450);
   const prompt = JSON.stringify({
     business: textFacts, approvedPhoto: Boolean(photo), hasBooking: Boolean(booking),
-    startingPoint: start, animation, direction: designDirection,
+    startingPoint: starter?.design || start, animation, direction: designDirection,
   });
   const options = { system: instructions, prompt, model, websiteEffort: 'high', maxTokens: 8000, signal };
   for (let attempt = 0; attempt < 2; attempt++) {
