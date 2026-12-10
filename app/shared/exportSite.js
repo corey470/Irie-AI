@@ -8,6 +8,7 @@ import { authoredTemplateFor } from './authored/index.js';
 import { MOTION_CSS, MOTION_RUNTIME, splitCharsHtml } from './siteMotion.js';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { heroVideoScript } from './heroMedia.js';
 import { DesignedPage, DESIGNED_PAGE_CSS } from './designedPage.js';
 
 const esc = (s = '') =>
@@ -226,7 +227,7 @@ export function exportSiteHtml(site, { assetUrl } = {}) {
   if (authored) return authored.render(site, { assetUrl });
   if (site.design) {
     const markup = renderToStaticMarkup(createElement(DesignedPage, { site, includeStyles: false }));
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title || '')}</title><meta name="description" content="${esc(site.meta?.description || '')}"><style>body{margin:0}${DESIGNED_PAGE_CSS}</style></head><body>${markup}</body></html>`;
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title || '')}</title><meta name="description" content="${esc(site.meta?.description || '')}"><style>body{margin:0}${DESIGNED_PAGE_CSS}</style></head><body>${markup}${site.media?.video ? `<script>${heroVideoScript}</script>` : ''}</body></html>`;
   }
   const meta = site.meta || {};
   const title = meta.title || site.brand?.name || 'Website';

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Workspace from '../../components/Workspace.jsx';
 import WebsiteModelConnection from '../../components/WebsiteModelConnection.jsx';
+import FalConnection from '../../components/FalConnection.jsx';
 import CalendarConnection from '../../components/CalendarConnection.jsx';
 import { api } from '../../lib/api.js';
 import { Link } from '../../lib/router.jsx';
@@ -31,7 +32,7 @@ export default function WorkspaceKeys() {
   return (
     <Workspace active="keys" studio>
       <section className="irie-workspace-page">
-        <header><h1>Connections</h1><p>Link the accounts that write sites, answer calls and schedule appointments.</p></header>
+        <header><h1>Connections</h1><p>Connect your website models, media tools, phone agents, and calendar.</p></header>
         <div className="irie-connection-grid">
           <section id="models">
             <h2>Website models</h2>
@@ -52,6 +53,10 @@ export default function WorkspaceKeys() {
               ) : null}
             </div>
             {model?.connected && !replaceKey ? <button type="button" className="studio-secondary" onClick={() => setReplaceKey(true)}>Replace API key</button> : null}
+          </section>
+          <section id="fal">
+            <h2>fal media models</h2>
+            <FalConnection />
           </section>
           <section>
             <h2>Retell AI</h2>

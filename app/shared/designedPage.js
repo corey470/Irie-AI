@@ -1,3 +1,4 @@
+import { heroPhoto, heroVideo, playHeroVideo } from './heroMedia.js';
 import { createElement as h } from 'react';
 
 const palettes = {
@@ -32,7 +33,7 @@ export const DESIGNED_PAGE_CSS = `
 .designed-hero[data-layout="split"] h1{font-size:clamp(2.65rem,5.35vw,5.3rem)}
 .designed-hero p{font-size:clamp(1rem,1.6vw,1.17rem);max-width:42ch;margin-top:1.4rem}
 .designed-hero-media{min-height:32rem;position:relative;overflow:hidden}
-.designed-hero-media img{position:absolute;inset:0;height:100%;width:100%;display:block;object-fit:cover;object-position:center}
+.designed-hero-media :is(img,video){position:absolute;inset:0;height:100%;width:100%;display:block;object-fit:cover;object-position:center}
 .designed-cta{display:inline-flex;align-items:center;min-height:2.85rem;font-size:.88rem;font-weight:600;padding:.65rem 1rem;background:var(--accent-ink);color:var(--accent)!important;margin-top:1.65rem;border-radius:.25rem}
 .designed-cta:hover{text-decoration:underline;text-underline-offset:.2em}
 .designed-section{padding-block:clamp(3.5rem,9vw,8rem);border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(1.5rem,7vw,7rem);scroll-margin-top:1rem}
@@ -77,7 +78,7 @@ export const DESIGNED_PAGE_CSS = `
 .designed-hero[data-layout="cover"] .designed-hero-media{position:absolute;inset:0}
 .designed-hero[data-layout="cover"] .designed-hero-media::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,17,23,.86),rgba(7,17,23,.4) 55%,rgba(7,17,23,0) 85%),linear-gradient(0deg,rgba(7,17,23,.56),transparent 50%)}
 .designed-site[data-edition="studio"] .designed-hero[data-layout="cover"] .designed-hero-copy{width:var(--page-wrap);margin-inline:auto;padding-inline:0}
-.designed-hero[data-layout="cover"] .designed-hero-media img{object-position:center 40%}
+.designed-hero[data-layout="cover"] .designed-hero-media :is(img,video){object-position:center 40%}
 .designed-hero[data-layout="cover"] h1{max-width:17ch}
 .designed-site[data-edition="studio"] .designed-cta{border-radius:0;padding-inline:1.25rem;min-height:3.15rem}
 .designed-book-nav{font-weight:700;text-decoration:underline!important;text-underline-offset:.25em}
@@ -116,7 +117,7 @@ export const DESIGNED_PAGE_CSS = `
 .designed-site[data-template="launch"] .designed-nav nav a{color:#dce4ed;font-size:.82rem}
 .designed-hero[data-layout="launch"]{display:grid;grid-template-columns:1fr;width:100%;min-height:clamp(35rem,75vh,57rem);margin:0;background:#151f30;color:var(--ink);isolation:isolate}
 .designed-hero[data-layout="launch"] .designed-hero-media{position:absolute;inset:0;min-height:0;height:100%;aspect-ratio:auto;z-index:-1}
-.designed-hero[data-layout="launch"] .designed-hero-media img{object-position:70% 50%}
+.designed-hero[data-layout="launch"] .designed-hero-media :is(img,video){object-position:70% 50%}
 .designed-hero[data-layout="launch"] .designed-hero-media::after{position:absolute;inset:0;content:"";background:linear-gradient(90deg,rgba(12,17,29,.94),rgba(12,17,29,.77) 30%,rgba(12,17,29,.2) 59%,transparent 82%),linear-gradient(0deg,rgba(12,17,29,.65),transparent 50%)}
 .designed-hero[data-layout="launch"] .designed-hero-copy{width:var(--page-wrap);margin:auto auto clamp(2.75rem,7vw,6rem);padding:clamp(3rem,8vw,8rem) 0 0;align-self:end}
 .designed-hero[data-layout="launch"] h1{max-width:11ch;font-size:clamp(4rem,8.1vw,8rem);font-weight:720;line-height:.91;letter-spacing:-.039em;text-wrap:balance}
@@ -142,7 +143,7 @@ export const DESIGNED_PAGE_CSS = `
   .designed-site[data-template="launch"] .designed-nav nav{gap:.55rem;justify-content:flex-end}
   .designed-site[data-template="launch"] .designed-nav nav a{font-size:.74rem}
   .designed-hero[data-layout="launch"]{min-height:clamp(33rem,78svh,43rem)}
-  .designed-hero[data-layout="launch"] .designed-hero-media img{object-position:72% 50%}
+  .designed-hero[data-layout="launch"] .designed-hero-media :is(img,video){object-position:72% 50%}
   .designed-hero[data-layout="launch"] .designed-hero-media::after{background:linear-gradient(0deg,rgba(12,17,29,.98),rgba(12,17,29,.78) 40%,rgba(12,17,29,.22) 67%,transparent 88%)}
   .designed-hero[data-layout="launch"] .designed-hero-copy{margin-bottom:2rem;padding-top:12rem}
   .designed-hero[data-layout="launch"] h1{font-size:clamp(2.75rem,12.5vw,5.2rem)}
@@ -156,6 +157,9 @@ export function DesignedPage({ site, includeStyles = true }) {
   const { design, sections, animation } = site;
   const { business, headline, intro, layout, palette, type, edition, servicesLayout, serviceDetails, action } = design;
   const [paper, ink, accent, accentInk, line] = palettes[palette] || palettes.ink;
+  const photo = site.media?.image ? heroPhoto(site.media.image) : business.photo;
+  const video = heroVideo(site.media?.video);
+  const backdrop = ['cover', 'launch'].includes(layout);
   const number = business.phone.replace(/[^+\d]/g, '');
   const call = /^\+?\d{5,}$/.test(number) ? `tel:${number}` : null;
   const launch = layout === 'launch';
@@ -192,7 +196,10 @@ export function DesignedPage({ site, includeStyles = true }) {
         h('h1', null, headline), h('p', null, intro),
         heroLink && h('a', { className: 'designed-cta', href: heroLink[0] }, heroLink[1]),
       ),
-      layout !== 'type' && business.photo && h('figure', { className: 'designed-hero-media' }, h('img', { src: business.photo, alt: '', fetchPriority: 'high' })),
+      (layout !== 'type' || site.media) && (video || photo) && h('figure', { className: 'designed-hero-media' },
+        video ? h('video', { src: video, poster: photo || undefined, controls: !backdrop, muted: true, playsInline: true, preload: 'metadata',
+          'aria-label': 'Hero video', ...(backdrop ? { 'data-hero-background': '', loop: true, ref: playHeroVideo } : {}) })
+          : h('img', { src: photo, alt: '', fetchPriority: 'high' })),
     ),
     sections.map((section) => launch && section.type === 'about' && business.chapter
       ? h('section', { key: section.type, id: section.type, className: 'designed-section designed-wrap designed-chapter' },

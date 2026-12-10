@@ -1,3 +1,4 @@
+import { heroPhoto, heroVideo } from '../heroMedia.js';
 import { fonts } from './open-road/fonts.js';
 
 export const OPEN_ROAD_VERSION = 'open-road@1';
@@ -63,7 +64,7 @@ html,body{overflow-x:clip}
 #wrapper>section.intro>header .hero-action span{font-size:1.4rem;line-height:1}
 #wrapper>section.intro>.content{background:#1e3329;overflow:hidden}
 #wrapper>section.intro>.content .road-photo{position:absolute;inset:0;margin:0;overflow:hidden}
-.road-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.road-photo :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .road-photo img:not([data-active]){opacity:0}
 .road-scenes[hidden]{display:none}
 .road-scenes{position:absolute;z-index:1;inset:auto 0 0;padding:clamp(.65rem,2.2vw,1.6rem);display:flex;flex-wrap:wrap;gap:.45rem;background:linear-gradient(transparent,rgba(11,20,17,.8))}
@@ -147,9 +148,10 @@ export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + 
   const services = site.sections.find(({ type }) => type === 'services');
   const visit = site.sections.find(({ type }) => type === 'visit');
   const serviceDetails = design.serviceDetails || (business.services || []).map(name => ({ name }));
-  const photo = publicHttps(business.photo);
+  const photo = heroPhoto(site.media?.image || business.photo);
+  const video = heroVideo(site.media?.video);
   const book = booking ? design.action || 'Book now' : 'Contact us';
-  const photoSources = sample
+  const photoSources = sample && !site.media
     ? scenes.map(({ file, ...scene }) => ({ ...scene, src: assetUrl(file) }))
     : [{ alt: '', position: 'center', src: photo }].filter(({ src }) => src);
   const hasServices = Boolean(serviceDetails.length);
@@ -161,7 +163,10 @@ export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + 
     : '';
   const images = photoSources.map(({ src, alt, position }, i) =>
     `<img ${i ? 'aria-hidden="true"' : 'data-active fetchpriority="high"'} src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" style="object-position:${position}">`).join('');
-  const controls = sample
+  const stage = video
+    ? `<video aria-label="Hero video" src="${escapeHtml(video)}"${photo ? ` poster="${escapeHtml(photo)}"` : ''} controls muted playsinline preload="metadata"></video>`
+    : images;
+  const controls = sample && !site.media
     ? `<div class="road-scenes" role="group" aria-label="Switch the landscape" hidden>${scenes.map(({ title }, i) =>
       `<button type="button" aria-pressed="${i === 0}">${title}</button>`).join('')}</div>`
     : '';
@@ -185,7 +190,7 @@ export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + 
 <h1>${escapeHtml(design.headline)}</h1>
 <p>${escapeHtml(design.intro)}</p>
 ${topAction}</header>
-<div class="content"><figure class="road-photo">${images}</figure>${controls}</div></section>
+<div class="content"><figure class="road-photo">${stage}</figure>${controls}</div></section>
 ${about ? chapter('about', about.heading, `<p>${escapeHtml(about.body)}</p>${photoSpread}`) : ''}
 ${hasServices ? chapter('trips', services?.heading || 'Services', `${services?.body ? `<p>${escapeHtml(services.body)}</p>` : ''}
 <ul class="road-services">${serviceDetails.map(({ name, detail }) =>

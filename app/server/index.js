@@ -15,6 +15,8 @@ import { buildAgent, buildSite, detectIndustry, slugify } from '../shared/genera
 import { exportSiteHtml } from '../shared/exportSite.js';
 import { authoredTemplateFor, AUTHORED_ASSET_DIRS } from '../shared/authored/index.js';
 import { designWebsite } from './websiteDesign.js';
+import { addFalRoutes } from './falRoutes.js';
+import { FAL_ASSETS, FAL_ASSET_FILE } from './fal.js';
 import { businessWebsiteUrl } from './publicSite.js';
 import { ANIMATION_LEVELS, TEMPLATES } from '../shared/templates.js';
 import { LAUNCH_ART, normaliseStudio, siteStarter, starterExample } from '../shared/websiteStudio.js';
@@ -130,6 +132,8 @@ function auth(req, res, next) {
 }
 
 const ok = (res, data) => res.json(data);
+
+addFalRoutes(app, auth, projectPublic);
 
 app.post('/api/auth/signup', (req, res) => {
   const { email, password, name } = req.body || {};
@@ -532,6 +536,7 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
     if (!spendCredits(req.user, cost, `build:${p.id}`)) return res.status(402).json({ error: 'You don’t have enough build credits.', code: 'credits' });
     if (p.status === 'published' && p.publishedSite === undefined) p.publishedSite = p.site;
     p.site = site;
+    if (p.siteMedia) p.site.media = p.siteMedia;
     if (p.studio) p.studio = { ...p.studio, model, animation, direction: site.generation.direction };
     if (p.kind === 'both' && !p.agent) {
       const agentFacts = structuredClone(input);
@@ -715,6 +720,18 @@ app.get('/api/projects/:id/export', auth, (req, res) => {
       return `data:${mime};base64,${bytes.toString('base64')}`;
     }
     : undefined;
+  if (site.media) {
+    const mime = { '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif',
+      '.mp4': 'video/mp4', '.webm': 'video/webm' };
+    const media = {};
+    for (const [kind, url] of Object.entries(site.media)) {
+      const name = url.replace(/^\/api\/fal\/assets\//, '');
+      if (!FAL_ASSET_FILE.test(name)) continue;
+      const file = path.join(FAL_ASSETS, name);
+      if (fs.existsSync(file)) media[kind] = `data:${mime[path.extname(name)]};base64,${fs.readFileSync(file).toString('base64')}`;
+    }
+    site = { ...site, media };
+  }
   const html = exportSiteHtml(site, { assetUrl });
   const filename = `${slugify(p.business.name || p.name || 'site')}.html`;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');

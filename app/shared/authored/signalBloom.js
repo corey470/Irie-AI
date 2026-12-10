@@ -1,3 +1,4 @@
+import { heroPhoto, heroVideo, heroVideoScript } from '../heroMedia.js';
 import { signalBloom } from './signal-bloom/signal-bloom.js';
 import { fonts } from './signal-bloom/fonts.js';
 
@@ -60,8 +61,8 @@ export function renderSignalBloom(site, { assetUrl = defaultAssetUrl, frame = fa
   const { design, animation } = site;
   const { business } = design;
   const sample = site.example ? design.sample : null;
-  const reviewedPhoto = httpsUrl(business.photo);
-  const photo = sample ? assetUrl(samplePhoto) : reviewedPhoto;
+  const photo = site.media?.image ? heroPhoto(site.media.image) : sample ? assetUrl(samplePhoto) : heroPhoto(business.photo);
+  const video = heroVideo(site.media?.video);
   const booking = httpsUrl(site.booking);
   const number = (business.phone || '').replace(/[^+\d]/g, '');
   const phone = /^\+?\d{5,}$/.test(number) ? business.phone : '';
@@ -99,7 +100,10 @@ export function renderSignalBloom(site, { assetUrl = defaultAssetUrl, frame = fa
   };
   const context = { plan: { palette, sections }, brief, capabilities: [], esc: escapeHtml, todo: () => '' };
   const markup = signalBloom.sections(context).map(({ html }) => html).join('\n');
-  const heroStage = photo
+  const heroStage = video
+    ? markup.replace('<div class="stage" aria-hidden="true"></div>', () =>
+      `<div class="stage" aria-hidden="true"><video class="stage-photo" src="${escapeHtml(video)}"${photo ? ` poster="${escapeHtml(photo)}"` : ''} data-hero-background muted loop playsinline preload="metadata"></video></div>`)
+    : photo
     ? markup.replace('<div class="stage" aria-hidden="true"></div>', () =>
       `<div class="stage" aria-hidden="true"><img class="stage-photo" src="${escapeHtml(photo)}" alt="" fetchpriority="high"></div>`)
     : markup;
@@ -110,6 +114,7 @@ export function renderSignalBloom(site, { assetUrl = defaultAssetUrl, frame = fa
   const inFrameLinks = frame
     ? `<script>document.addEventListener('click',function(event){var link=event.target.closest('a[href^="#"]');if(!link)return;var destination=document.getElementById(link.getAttribute('href').slice(1));if(!destination)return;event.preventDefault();destination.scrollIntoView();});</script>`
     : '';
+  const playback = video ? `<script>${heroVideoScript}</script>` : '';
   const motion = animation > 1
     ? `<script>${signalBloom.motionJs}</script>`
     : '';
@@ -119,5 +124,5 @@ export function renderSignalBloom(site, { assetUrl = defaultAssetUrl, frame = fa
 <title>${escapeHtml(site.meta?.title || business.name)}</title>
 <meta name="description" content="${escapeHtml(site.meta?.description || design.intro)}">
 <style>${localFonts}\n${signalBloom.css(context)}\n${stageStyles}\n${animation > 1 ? signalBloom.motionCss : ''}\n${animation === 2 ? editorialStyles : ''}</style>
-</head><body data-template="signal-bloom">${signalBloom.nav(context)}<main>${frameMarkup}</main>${signalBloom.footer(context)}${label}${motion}${inFrameLinks}</body></html>`;
+</head><body data-template="signal-bloom">${signalBloom.nav(context)}<main>${frameMarkup}</main>${signalBloom.footer(context)}${label}${motion}${playback}${inFrameLinks}</body></html>`;
 }

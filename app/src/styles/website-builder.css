@@ -250,3 +250,13 @@
   .irie-starter-toolbar { align-items: center; }
   .irie-starter-title { flex-basis: 100%; }
 }
+
+.irie-media { min-width: 0; }
+.irie-media select { width: 100%; }
+.irie-media-check { display: flex; align-items: center; gap: .5rem; }
+.irie-media small { color: var(--muted-foreground); font-weight: normal; }
+.irie-media summary { cursor: pointer; margin-block: .35rem; }
+.irie-media pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow: auto; font-size: .75rem; }
+.irie-media-result { display: grid; gap: .4rem; }
+.irie-media-result img, .irie-media-result video { display: block; width: 100%; max-height: 24rem; object-fit: contain; border-radius: .5rem; }
+.irie-media-result audio { width: 100%; }

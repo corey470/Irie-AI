@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from '../../lib/router.jsx';
 import { api, post } from '../../lib/api.js';
 import WebsiteModelConnection from '../../components/WebsiteModelConnection.jsx';
+import WebsiteMedia from '../../components/WebsiteMedia.jsx';
 import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
 import { SITE_MOTION, SITE_STARTS, SITE_STARTERS, normaliseStudio, siteStarter } from '../../../shared/websiteStudio.js';
 import '../../styles/website-builder.css';
@@ -28,6 +29,7 @@ const questions = {
   motion: 'How much motion should the site have?',
   build: 'Ready to generate your website.',
   booking: 'Where should visitors book?',
+  media: 'Create website media',
   done: 'Your website draft is ready.',
 };
 
@@ -54,7 +56,7 @@ function Canvas({ project, mobile, setMobile, version, setVersion, starter, read
   const [reload, setReload] = useState(0);
   const site = project.site;
   const isDraft = Boolean(site && version === 'draft');
-  const revision = encodeURIComponent(site?.generation?.createdAt || project.updatedAt);
+  const revision = encodeURIComponent(project.updatedAt || site?.generation?.createdAt);
   const preview = isDraft ? `/draft/${project.id}?v=${revision}` : `/starter/${starter}?v=1`;
   return (
     <section className="irie-canvas" aria-label="Website preview">
@@ -401,7 +403,10 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
         <section className="irie-conversation" aria-label="Build conversation">
           <div className="irie-conversation-head">
             <h2>Builder</h2>
-            <button type="button" className="irie-quiet" onClick={() => quickActions('booking')}>Appointments</button>
+            <div className="irie-actions">
+              <button type="button" className="irie-quiet" aria-pressed={phase === 'media'} onClick={() => quickActions('media')}>Media</button>
+              <button type="button" className="irie-quiet" aria-pressed={phase === 'booking'} onClick={() => quickActions('booking')}>Appointments</button>
+            </div>
           </div>
           <div className="irie-transcript" ref={transcript}>
             {turns.map(({ prompt, answer }, index) => (
@@ -500,6 +505,12 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                     {talking && project.agent ? <button type="button" className="studio-secondary" onClick={onAgentSettings}>Configure Mia</button> : null}
                   </div>
                 </>
+              ) : null}
+              {!reading && !building && phase === 'media' ? (
+                <WebsiteMedia path={projectPath} onApplied={(next) => {
+                  onProject(next);
+                  if (next.site) { setVersion('draft'); setPane('preview'); }
+                }} />
               ) : null}
               {!reading && !building && phase === 'booking' ? (
                 <>
