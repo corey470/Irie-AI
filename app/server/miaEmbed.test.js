@@ -337,7 +337,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   const listed = await http(wizardHistory, 'GET', undefined, a);
   assert.deepEqual(listed.data, {
     calls: [
-      { id: recorded, startedAt: now, status: 'ended', durationMs: 39_000, hasTranscript: true,
+      { id: recorded, startedAt: savedTranscripts[0].startedAt, status: 'ended', durationMs: 39_000, hasTranscript: true,
         summary: { request: 'Can I ask about prices?', bookingStatus: 'not_booked', appointmentTime: null } },
       { id: wizardCall, startedAt: now - 40_000, status: 'ended', durationMs: 39_000, hasTranscript: false },
     ],
@@ -364,7 +364,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.equal(csv.headers.get('X-Content-Type-Options'), 'nosniff');
   assert.deepEqual(csv.data.trim().split('\r\n'), [
     csvHeader,
-    `"${new Date(now).toISOString()}","Can I ask about prices?","No appointment confirmed"`,
+    `"${new Date(savedTranscripts[0].startedAt).toISOString()}","Can I ask about prices?","No appointment confirmed"`,
     `"${new Date(now - 40_000).toISOString()}","","Booking wasn’t tracked for this call"`,
     `"${new Date(now - 60_000).toISOString()}","","Booking wasn’t tracked for this call"`,
   ]);
@@ -432,6 +432,67 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.match(bookedCsv.data, /"'=42, ""quoted""\?","Test appointment booked"/);
   assert.match(bookedCsv.data, /I’d like to book a move-out clean/);
   assert.doesNotMatch(bookedCsv.data, /No appointment confirmed|Booking wasn’t tracked|Expired/);
+
+  const dayMs = 86_400_000;
+  const phoenixDay = new Date(now - 2 * dayMs).toISOString().slice(0, 10);
+  const phoenixMidnight = Date.parse(phoenixDay + 'T07:00:00Z');
+  projectById(wizard.id).miaTranscripts.push(
+    { callId: 'start-booked', startedAt: phoenixMidnight, text: 'Caller: Can I book the first visit?', appointment: 'Monday morning' },
+    { callId: 'end-unbooked', startedAt: phoenixMidnight + dayMs - 1, text: 'Caller: What does the visit cost?', appointment: null },
+    { callId: 'next-day', startedAt: phoenixMidnight + dayMs, text: 'Caller: Is there a Tuesday opening?', appointment: 'Tuesday morning' },
+  );
+  const dateQuery = 'from=' + phoenixDay + '&to=' + phoenixDay;
+  callHistoryFixture = (body) => {
+    assert.deepEqual(body.filter_criteria.start_timestamp, {
+      type: 'range', op: 'bt', value: [phoenixMidnight - 7 * 3600_000 - dayMs, phoenixMidnight - 7 * 3600_000 + 2 * dayMs],
+    });
+    return Response.json({ items: [
+      { ...item, call_id: 'end-unbooked', start_timestamp: phoenixMidnight + dayMs + 2000 },
+      { ...item, call_id: 'prior-day', start_timestamp: phoenixMidnight - 1 },
+      { ...item, call_id: 'no-time' },
+    ], has_more: false });
+  };
+  const dateList = (await http(wizardHistory + '?' + dateQuery, 'GET', undefined, a)).data.calls;
+  assert.deepEqual(dateList.map(({ id }) => id), ['end-unbooked', 'start-booked']);
+  const getCsv = (outcome) => http(csvHistory + '?' + dateQuery + '&appointment=' + outcome, 'GET', undefined, a);
+  assert.deepEqual((await getCsv('all')).data.trim().split('\r\n'), [
+    csvHeader,
+    `"${new Date(dateList[0].startedAt).toISOString()}","What does the visit cost?","No appointment confirmed"`,
+    `"${new Date(dateList[1].startedAt).toISOString()}","Can I book the first visit?","Test appointment booked"`,
+  ]);
+  const datedBooking = await getCsv('booked');
+  assert.match(datedBooking.headers.get('Content-Disposition'), /-booked-from-\d{4}-\d{2}-\d{2}-through-\d{4}-\d{2}-\d{2}\.csv/);
+  assert.match(datedBooking.data, /Can I book the first visit/);
+  assert.doesNotMatch(datedBooking.data, /visit cost|Tuesday opening/);
+  const datedUnbooked = await getCsv('not_booked');
+  assert.match(datedUnbooked.data, /What does the visit cost/);
+  assert.doesNotMatch(datedUnbooked.data, /first visit|Tuesday opening/);
+  assert.equal((await http(wizardHistory + '?to=2026-02-30', 'GET', undefined, a)).status, 400);
+  assert.equal((await http(csvHistory + '?from=2026-04-02&to=2026-04-01', 'GET', undefined, a)).status, 400);
+  assert.equal((await http(csvHistory + '?' + dateQuery, 'GET', undefined, b)).status, 404);
+
+  const londonHistory = callHistory + '/' + second.id;
+  const londonAgent = projectById(second.id).miaEmbed.agentId;
+  const londonItem = { ...item, agent_id: londonAgent };
+  const change = '2026-03-29';
+  const londonAfter = { ...londonItem, call_id: 'after-change', start_timestamp: Date.parse('2026-03-29T23:00:00Z') };
+  const londonBefore = { ...londonItem, call_id: 'before-change', start_timestamp: Date.parse('2026-03-28T23:59:59.999Z') };
+  const londonStart = { ...londonItem, call_id: 'start-change', start_timestamp: Date.parse('2026-03-29T00:00:00Z') };
+  const londonEnd = { ...londonItem, call_id: 'end-change', start_timestamp: Date.parse('2026-03-29T22:59:59.999Z') };
+  callHistoryFixture = (body) => {
+    if (body.pagination_key === 'london-next') return Response.json({ items: [londonEnd, londonStart, londonBefore], has_more: false });
+    return Response.json({ items: [londonAfter], has_more: true, pagination_key: 'london-next' });
+  };
+  const dstRange = '?from=' + change + '&to=' + change;
+  const londonDate = await http(londonHistory + dstRange, 'GET', undefined, b);
+  assert.deepEqual(londonDate.data.calls.map(({ id }) => id), ['end-change', 'start-change']);
+  assert.equal(londonDate.data.nextCursor, null);
+  const londonCsv = await http(londonHistory + '/export' + dstRange, 'GET', undefined, b);
+  assert.equal(londonCsv.data.trim().split('\r\n').length, 3);
+  const untilChange = await http(londonHistory + '?to=' + change, 'GET', undefined, b);
+  assert.deepEqual(untilChange.data.calls.map(({ id }) => id), ['end-change', 'start-change', 'before-change']);
+  const fromChange = await http(londonHistory + '?from=' + change, 'GET', undefined, b);
+  assert.equal(fromChange.data.calls[0].id, 'after-change');
   const ambiguousHours = (await tool(anotherProject, anotherCall, 'times')).data;
   assert.deepEqual(ambiguousHours.slots, []);
   assert.match(ambiguousHours.error, /hours are confirmed/);

@@ -8,6 +8,12 @@
 .mia-history-controls .studio-field { width: min(100%, 360px); }
 .mia-history-controls .mia-history-outcome { width: min(100%, 220px); }
 .mia-history-controls select { min-height: 44px; }
+.mia-history-date-range { flex: 1 0 100%; min-width: 0; }
+.mia-history-date-range legend { margin-bottom: 6px; font-weight: 650; font-size: .875rem; }
+.mia-history-date-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+.mia-history-date-fields .studio-field { flex: 0 1 158px; min-width: 124px; }
+.mia-history-date-fields input { min-height: 44px; }
+.mia-history-date-range p { margin-top: 8px; }
 .mia-history-export-error { flex-basis: 100%; }
 .mia-history-retention { margin: 12px 0 18px; }
 .mia-history-page .studio-secondary { min-height: 40px; text-align: center; }

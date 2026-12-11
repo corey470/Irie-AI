@@ -50,7 +50,7 @@ function Transcript({ endpoint, id }) {
   </div>;
 }
 
-function HistoryExport({ businessId, appointmentFilter }) {
+function HistoryExport({ businessId, appointmentFilter, dateQuery, disabled }) {
   const controller = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -62,7 +62,9 @@ function HistoryExport({ businessId, appointmentFilter }) {
     controller.current = request;
     setError('');
     setBusy(true);
-    const url = historyApi + '/' + encodeURIComponent(businessId) + '/export?appointment=' + encodeURIComponent(appointmentFilter);
+    const query = new URLSearchParams(dateQuery);
+    query.set('appointment', appointmentFilter);
+    const url = historyApi + '/' + encodeURIComponent(businessId) + '/export?' + query;
     try {
       const response = await fetch(url, { credentials: 'same-origin', signal: request.signal });
       if (!response.ok) {
@@ -88,14 +90,14 @@ function HistoryExport({ businessId, appointmentFilter }) {
   }
 
   return <>
-    <button type="button" className="studio-secondary" disabled={busy} onClick={download}>
+    <button type="button" className="studio-secondary" disabled={busy || disabled} onClick={download}>
       {busy ? 'Preparing CSV…' : 'Download CSV'}
     </button>
     {error ? <p className="mia-history-export-error" role="alert">{error}</p> : null}
   </>;
 }
 
-function BusinessCalls({ business, retention, appointmentFilter }) {
+function BusinessCalls({ business, retention, appointmentFilter, dateQuery }) {
   const [calls, setCalls] = useState([]);
   const [request, setRequest] = useState({ cursor: null });
   const [nextCursor, setNextCursor] = useState(null);
@@ -113,7 +115,9 @@ function BusinessCalls({ business, retention, appointmentFilter }) {
 
   useEffect(() => {
     let active = true;
-    const suffix = request.cursor ? '?cursor=' + encodeURIComponent(request.cursor) : '';
+    const query = new URLSearchParams(dateQuery);
+    if (request.cursor) query.set('cursor', request.cursor);
+    const suffix = query.size ? '?' + query : '';
     api(endpoint + suffix).then((result) => {
       if (!active) return;
       setCalls((previous) => {
@@ -127,7 +131,7 @@ function BusinessCalls({ business, retention, appointmentFilter }) {
       if (active) setNotice('Couldn’t load call history.');
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [endpoint, request]);
+  }, [endpoint, request, dateQuery]);
 
   function load(cursor) {
     setNotice('');
@@ -179,8 +183,8 @@ function BusinessCalls({ business, retention, appointmentFilter }) {
           {open ? <Transcript id={transcriptId} endpoint={endpoint + '/transcripts/' + encodeURIComponent(call.id)} /> : null}
         </li>;
       })}
-    </ul> : !loading && !notice ? <div className="mia-history-empty" role={showAll ? undefined : 'status'}>
-      {showAll ? <><h2>No calls yet</h2><p>Start a test call to add it to this history.</p></>
+    </ul> : !loading && !notice ? <div className="mia-history-empty" role={showAll && !dateQuery ? undefined : 'status'}>
+      {showAll && !dateQuery ? <><h2>No calls yet</h2><p>Start a test call to add it to this history.</p></>
         : <h2>No calls match this filter</h2>}
     </div> : null}
     {loading ? <p role="status" className="mia-history-more">Loading calls…</p> : null}
@@ -196,6 +200,8 @@ export default function MiaCallHistory() {
   const selected = useQuery().get('business');
   const [history, setHistory] = useState(null);
   const [appointmentFilter, setAppointmentFilter] = useState('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
 
@@ -218,6 +224,14 @@ export default function MiaCallHistory() {
   if (!user) return null;
   const owned = history?.owner === user.id ? history : null;
   const business = owned?.businesses.find(({ id }) => id === selected) || owned?.businesses[0];
+  const dateError = Boolean(fromDate && toDate && fromDate > toDate);
+  const dateParams = new URLSearchParams();
+  if (fromDate) dateParams.set('from', fromDate);
+  if (toDate) dateParams.set('to', toDate);
+  const dateQuery = dateParams.toString();
+  const businessTimeZone = business && new Intl.DateTimeFormat(undefined, {
+    timeZone: business.timeZone, timeZoneName: 'longGeneric',
+  }).formatToParts(new Date()).find(({ type }) => type === 'timeZoneName')?.value;
   return <Workspace active="call-history" studio>
     <section className="irie-workspace-page mia-history-page">
       <header><h1>Call history</h1></header>
@@ -242,10 +256,31 @@ export default function MiaCallHistory() {
               {miaAppointmentFilters.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
-          <HistoryExport key={business.id + ':' + appointmentFilter} businessId={business.id} appointmentFilter={appointmentFilter} />
+          <fieldset className="mia-history-date-range" aria-describedby={dateError ? 'mia-history-date-error' : 'mia-history-date-note'}>
+            <legend>Call dates</legend>
+            <div className="mia-history-date-fields">
+              <label className="studio-field">Start date
+                <input type="date" min="0001-01-01" max="9999-12-31" value={fromDate} aria-invalid={dateError || undefined}
+                  onChange={(event) => setFromDate(event.target.value)} />
+              </label>
+              <label className="studio-field">End date
+                <input type="date" min="0001-01-01" max="9999-12-31" value={toDate} aria-invalid={dateError || undefined}
+                  onChange={(event) => setToDate(event.target.value)} />
+              </label>
+              {dateQuery ? <button type="button" className="studio-secondary" onClick={() => {
+                setFromDate('');
+                setToDate('');
+              }}>Clear dates</button> : null}
+            </div>
+            <p id="mia-history-date-note">Dates include both days and use {businessTimeZone || 'the business’s time zone'}.</p>
+            {dateError ? <p id="mia-history-date-error" role="alert">The end date must be on or after the start date.</p> : null}
+          </fieldset>
+          <HistoryExport key={business.id + ':' + appointmentFilter + ':' + dateQuery} businessId={business.id}
+            appointmentFilter={appointmentFilter} dateQuery={dateQuery} disabled={dateError} />
           <a className="studio-secondary" href={'/mia/private/' + encodeURIComponent(business.id)}>Open Mia</a>
         </div>
-        <BusinessCalls key={business.id} business={business} retention={owned.retention} appointmentFilter={appointmentFilter} />
+        {!dateError ? <BusinessCalls key={business.id + ':' + dateQuery} business={business}
+          retention={owned.retention} appointmentFilter={appointmentFilter} dateQuery={dateQuery} /> : null}
       </> : null}
     </section>
   </Workspace>;

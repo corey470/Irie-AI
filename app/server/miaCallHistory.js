@@ -8,6 +8,7 @@ const callIdPattern = /^[\w-]{1,100}$/;
 const pageSize = 25;
 const exportPageSize = 250;
 const cursorLimit = 2048;
+const dayMs = 86_400_000;
 const knownStatuses = new Set(['registered', 'ongoing', 'ended', 'error', 'not_connected']);
 
 function hasHistory(project) {
@@ -36,11 +37,48 @@ function stillOwnsHistory(project, userId, agentId) {
     && hasHistory(project) && project.miaEmbed.agentId === agentId;
 }
 
-async function retellHistoryPage(agentId, apiKey, cursor, limit = pageSize) {
+function validCalendarDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return false;
+  const time = Date.parse(value + 'T00:00:00Z');
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
+
+function historyDateRange(req, res, next) {
+  const { from, to } = req.query;
+  if ((from !== undefined && !validCalendarDate(from)) || (to !== undefined && !validCalendarDate(to))) {
+    return res.status(400).json({ error: 'Use valid start and end dates.' });
+  }
+  if (from && to && from > to) return res.status(400).json({ error: 'The end date must be on or after the start date.' });
+  if (from || to) {
+    const format = new Intl.DateTimeFormat('en-CA', {
+      timeZone: req.miaHistoryProject.miaEmbed.timeZone || 'UTC',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+    });
+    // Fetch a wider UTC window, then compare business-local calendar dates.
+    const lower = from ? Date.parse(from + 'T00:00:00Z') - dayMs : null;
+    const upper = to ? Date.parse(to + 'T00:00:00Z') + 2 * dayMs : null;
+    const providerFilter = from && to ? { type: 'range', op: 'bt', value: [lower, upper] }
+      : from ? { type: 'number', op: 'ge', value: lower } : { type: 'number', op: 'lt', value: upper };
+    req.miaHistoryDates = {
+      from, to, providerFilter,
+      includes(startedAt) {
+        if (startedAt === null) return false;
+        const day = format.format(startedAt);
+        return (!from || day >= from) && (!to || day <= to);
+      },
+    };
+  }
+  next();
+}
+
+async function retellHistoryPage(agentId, apiKey, cursor, { limit = pageSize, dates } = {}) {
   const result = await retellCall('/v3/list-calls', {
     method: 'POST', timeout: 8000, apiKey,
     body: {
-      filter_criteria: { agent: [{ agent_id: agentId }] },
+      filter_criteria: {
+        agent: [{ agent_id: agentId }],
+        ...(dates ? { start_timestamp: dates.providerFilter } : {}),
+      },
       sort_order: 'descending', limit,
       ...(cursor ? { pagination_key: cursor } : {}),
     },
@@ -62,7 +100,7 @@ async function retellHistoryPage(agentId, apiKey, cursor, limit = pageSize) {
   return { calls, nextCursor, hasMore: Boolean(result.has_more) };
 }
 
-function historyWithSummaries(project, providerCalls, includeSaved) {
+function historyWithSummaries(project, providerCalls, includeSaved, dates) {
   const saved = new Map(savedMiaTranscripts(project).map((record) => [record.callId, record]));
   const calls = new Map([...providerCalls].map((call) => [call.id, call]));
   if (includeSaved) {
@@ -73,10 +111,10 @@ function historyWithSummaries(project, providerCalls, includeSaved) {
   return [...calls.values()].map((call) => {
     const record = saved.get(call.id);
     return record ? {
-      ...call, startedAt: call.startedAt ?? timestamp(record.startedAt),
+      ...call, startedAt: timestamp(record.startedAt) ?? call.startedAt,
       hasTranscript: true, summary: summarizeMiaTranscript(record),
     } : { ...call, hasTranscript: false };
-  }).sort((a, b) => b.startedAt - a.startedAt);
+  }).filter((call) => !dates || dates.includes(call.startedAt)).sort((a, b) => b.startedAt - a.startedAt);
 }
 
 function csvField(text) {
@@ -100,31 +138,44 @@ export function addMiaCallHistoryRoutes(app, auth) {
     return res.json({ businesses, retention: miaTranscriptRetention });
   });
 
-  app.get(base + '/:projectId', noStore, auth, owned, async (req, res) => {
+  app.get(base + '/:projectId', noStore, auth, owned, historyDateRange, async (req, res) => {
     const project = req.miaHistoryProject;
     const agentId = project.miaEmbed.agentId;
     const cursor = req.query.cursor;
     if (cursor !== undefined && (typeof cursor !== 'string' || !cursor.length || cursor.length > cursorLimit)) {
       return res.status(400).json({ error: 'Invalid call history page.' });
     }
-    let calls = [], nextCursor = null, providerUnavailable = false;
+    const dates = req.miaHistoryDates;
+    const apiKey = getRetellSettings(req.user.id)?.apiKey;
+    let history, nextCursor = cursor;
+    const seen = new Set();
     try {
-      ({ calls, nextCursor } = await retellHistoryPage(agentId, getRetellSettings(req.user.id)?.apiKey, cursor));
+      do {
+        if (nextCursor) seen.add(nextCursor);
+        const page = await retellHistoryPage(agentId, apiKey, nextCursor, { dates });
+        if (res.destroyed) return;
+        if (!stillOwnsHistory(project, req.user.id, agentId)) return res.sendStatus(404);
+        history = historyWithSummaries(project, page.calls, !cursor, dates);
+        nextCursor = page.nextCursor;
+        if (dates && page.hasMore && (!nextCursor || seen.has(nextCursor))) throw new Error('Call history pagination stalled.');
+      } while (dates && !history.length && nextCursor);
     } catch {
-      providerUnavailable = true;
+      if (res.destroyed) return;
+      if (!stillOwnsHistory(project, req.user.id, agentId)) return res.sendStatus(404);
+      return res.json({
+        calls: historyWithSummaries(project, [], !cursor, dates), nextCursor: null, providerUnavailable: true,
+      });
     }
-
-    // The owner or agent can change while the provider request is in flight.
-    if (!stillOwnsHistory(project, req.user.id, agentId)) return res.sendStatus(404);
-    return res.json({ calls: historyWithSummaries(project, calls, !cursor), nextCursor, providerUnavailable });
+    return res.json({ calls: history, nextCursor, providerUnavailable: false });
   });
 
-  app.get(base + '/:projectId/export', noStore, auth, owned, async (req, res) => {
+  app.get(base + '/:projectId/export', noStore, auth, owned, historyDateRange, async (req, res) => {
     const filter = req.query.appointment ?? 'all';
     if (!miaAppointmentFilters.some(({ value }) => value === filter)) {
       return res.status(400).json({ error: 'Invalid appointment outcome.' });
     }
     const project = req.miaHistoryProject;
+    const dates = req.miaHistoryDates;
     const agentId = project.miaEmbed.agentId;
     const apiKey = getRetellSettings(req.user.id)?.apiKey;
     const calls = new Map();
@@ -132,7 +183,7 @@ export function addMiaCallHistoryRoutes(app, auth) {
     let cursor;
     try {
       do {
-        const page = await retellHistoryPage(agentId, apiKey, cursor, filter === 'all' ? exportPageSize : pageSize);
+        const page = await retellHistoryPage(agentId, apiKey, cursor, { dates, limit: filter === 'all' ? exportPageSize : pageSize });
         if (res.destroyed) return;
         if (!stillOwnsHistory(project, req.user.id, agentId)) return res.sendStatus(404);
         for (const call of page.calls) {
@@ -149,15 +200,16 @@ export function addMiaCallHistoryRoutes(app, auth) {
       if (!stillOwnsHistory(project, req.user.id, agentId)) return res.sendStatus(404);
       if (filter === 'all') return res.status(502).json({ error: 'Couldn’t export all calls from Retell. Try again.' });
     }
-    const rows = historyWithSummaries(project, calls.values(), true)
+    const rows = historyWithSummaries(project, calls.values(), true, dates)
       .filter((call) => matchesMiaAppointmentFilter(call, filter))
       .map((call) => [
         call.startedAt ? new Date(call.startedAt).toISOString() : '',
         call.summary?.request || '',
         miaBookingOutcomes[call.summary?.bookingStatus] || miaBookingOutcomes.unknown,
       ].map(csvField).join(','));
-    const suffix = filter === 'all' ? '' : '-' + filter.replaceAll('_', '-');
-    res.attachment(filenameBusiness(project) + '-call-history' + suffix + '.csv');
+    const bookingSuffix = filter === 'all' ? '' : '-' + filter.replaceAll('_', '-');
+    const dateSuffix = (dates?.from ? '-from-' + dates.from : '') + (dates?.to ? '-through-' + dates.to : '');
+    res.attachment(filenameBusiness(project) + '-call-history' + bookingSuffix + dateSuffix + '.csv');
     res.set('X-Content-Type-Options', 'nosniff');
     return res.type('text/csv').send('\uFEFF' + ['Call date (UTC),Summary,Booking outcome', ...rows].join('\r\n') + '\r\n');
   });
