@@ -1,5 +1,5 @@
 import { getRetellSettings, retellCall } from './retell.js';
-import { canSaveMiaTranscript, miaTranscriptRetention, savedMiaTranscripts } from './miaTranscripts.js';
+import { canSaveMiaTranscript, miaTranscriptRetention, savedMiaTranscripts, summarizeMiaTranscript } from './miaTranscripts.js';
 import { projectById, projectsFor } from './store.js';
 
 const base = '/api/mia/call-history';
@@ -87,7 +87,9 @@ export function addMiaCallHistoryRoutes(app, auth) {
         });
       }
     }
-    return res.json({ calls: [...calls.values()].sort((a, b) => b.startedAt - a.startedAt), nextCursor, providerUnavailable });
+    const history = [...calls.values()].sort((a, b) => b.startedAt - a.startedAt).map((call) =>
+      call.hasTranscript ? { ...call, summary: summarizeMiaTranscript(saved.get(call.id)) } : call);
+    return res.json({ calls: history, nextCursor, providerUnavailable });
   });
 
   app.get(base + '/:projectId/transcripts/:callId', noStore, auth, owned, (req, res) => {

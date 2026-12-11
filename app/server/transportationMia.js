@@ -7,7 +7,7 @@ import { bookLiveMia, calEventLink, liveMiaSlots, miaAttendee, miaTimeZone, miaT
 import { getRetellSettings, retellCall } from './retell.js';
 import { db_, persist, projectById } from './store.js';
 import { addMiaEmbedSetup, miaEmbedConfig, miaEmbedEngineApi, miaEmbedPrivateApi, miaEmbedVisitor, miaEmbedVisitorApi } from './miaEmbed.js';
-import { canSaveMiaTranscript, captureMiaTranscript, miaTranscriptOverride } from './miaTranscripts.js';
+import { canSaveMiaTranscript, captureMiaTranscript, miaTranscriptOverride, recordMiaTranscriptBooking } from './miaTranscripts.js';
 
 export const miaConfigPath = path.resolve('data', 'transportation-mia.json');
 export const MIA_API = '/api/transportation-mia';
@@ -401,9 +401,11 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
           } },
       });
       if (!result?.access_token || !result.call_id || result.transport !== 'gateway') throw new Error('Invalid web call response.');
-      if (transcriptProject) captureMiaTranscript(transcriptProject, result.call_id, req.mia.agentId, apiKey, callDuration);
-      sessions.set(result.call_id, { scope, token, calendarUrl, shareToken: req.demoShareToken, voiceBooking: Boolean(calendarUrl && req.mia.voiceBooking),
-        timeZone, embedRevision: req.mia.revision, expires: Date.now() + 15 * 60_000, offered: new Set(), toolCount: 0 });
+      const session = { scope, token, calendarUrl, shareToken: req.demoShareToken, voiceBooking: Boolean(calendarUrl && req.mia.voiceBooking),
+        timeZone, embedRevision: req.mia.revision, expires: Date.now() + 15 * 60_000, offered: new Set(), toolCount: 0,
+        saveTranscript: Boolean(transcriptProject) };
+      sessions.set(result.call_id, session);
+      if (transcriptProject) captureMiaTranscript(transcriptProject, result.call_id, req.mia.agentId, apiKey, callDuration, () => session.booking);
       res.json({ accessToken: result.access_token, callId: result.call_id, transport: result.transport, iceServers: result.ice_servers });
     } catch (error) {
       res.status(502).json({ error: error.status === 401 || error.status === 403
@@ -560,8 +562,12 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
       session.bookingPending = true;
       try {
         const result = await bookAppointment(ownerId, { ...sandbox, start: args.start, name: 'Mia preview visitor' });
+        if (!result.confirmed || result.booking?.status !== 'confirmed' || !result.booking.test) {
+          return res.json({ confirmed: false, error: 'The test calendar did not confirm the appointment.' });
+        }
         const { id, start } = result.booking;
         session.booking = { id, start, status: 'confirmed', test: true, display: displayTime(start, timeZone) };
+        if (session.saveTranscript) recordMiaTranscriptBooking(projectById(req.params.projectId), call.call_id, session.booking);
         return res.json({ test: true, confirmed: true, booking: session.booking });
       } finally { session.bookingPending = false; }
     } catch (error) {

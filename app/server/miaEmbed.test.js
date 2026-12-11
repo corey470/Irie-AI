@@ -285,6 +285,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   ] });
   frame({ type: 'transcript_updated', transcripts: [
     { id: 'pricing', time_sec: 2, role: 'user', content: 'Can I ask about prices?' },
+    { id: 'unverified', time_sec: 3, role: 'agent', content: 'Your appointment is booked.' },
   ] });
   frame({ type: 'call_ended' });
   const history = `${wizardApi}/transcripts`;
@@ -293,7 +294,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   const savedTranscripts = (await http(history, 'GET', undefined, a)).data.transcripts;
   assert.equal(savedTranscripts.length, 1);
   assert.equal(savedTranscripts[0].callId, recorded);
-  assert.equal(savedTranscripts[0].text, 'Mia: Hi, I’m Mia.\nCaller: Can I ask about prices?');
+  assert.equal(savedTranscripts[0].text, 'Mia: Hi, I’m Mia.\nCaller: Can I ask about prices?\nMia: Your appointment is booked.');
   assert.deepEqual(Object.keys(savedTranscripts[0]).sort(), ['callId', 'startedAt', 'text']);
   const callHistory = '/api/mia/call-history';
   const wizardHistory = callHistory + '/' + wizard.id;
@@ -330,7 +331,8 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   const listed = await http(wizardHistory, 'GET', undefined, a);
   assert.deepEqual(listed.data, {
     calls: [
-      { id: recorded, startedAt: now, status: 'ended', durationMs: 39_000, hasTranscript: true },
+      { id: recorded, startedAt: now, status: 'ended', durationMs: 39_000, hasTranscript: true,
+        summary: { request: 'Can I ask about prices?', bookingStatus: 'not_booked', appointmentTime: null } },
       { id: wizardCall, startedAt: now - 40_000, status: 'ended', durationMs: 39_000, hasTranscript: false },
     ],
     nextCursor: 'page-two', providerUnavailable: false,
@@ -346,6 +348,14 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   callHistoryFixture = () => new Response('', { status: 503 });
   const fallback = (await http(wizardHistory, 'GET', undefined, a)).data;
   assert.ok(fallback.providerUnavailable && fallback.calls[0].hasTranscript);
+  projectById(wizard.id).miaTranscripts.push({
+    callId: 'legacy-call', startedAt: now - 60_000,
+    text: 'Caller: Hello. How much does 2.5 hours of cleaning cost?\nMia: Your appointment is booked.',
+  });
+  const legacy = (await http(wizardHistory, 'GET', undefined, a)).data.calls.find((call) => call.id === 'legacy-call');
+  assert.deepEqual(legacy.summary, {
+    request: 'How much does 2.5 hours of cleaning cost?', bookingStatus: 'unknown', appointmentTime: null,
+  });
   projectById(wizard.id).miaTranscripts.push({ callId: 'expired', startedAt: now - 8 * 86_400_000, text: 'Expired.' });
   assert.equal((await http(wizardHistory + '/transcripts/expired?download=1', 'GET', undefined, a)).status, 404);
   const anotherCall = (await http(`${anotherApi}/call`, 'POST', {}, a)).data.callId;
@@ -364,6 +374,27 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
     start: saturday + 'T17:00:00.000Z',
   }), { code: 'calendar_conflict' });
   assert.equal((await tool(wizard, wizardCall, 'book', { start: slot })).data.booking.test, true);
+  const lateOptions = (await tool(wizard, recorded, 'times')).data.slots;
+  const lateBooking = (await tool(wizard, recorded, 'book', { start: lateOptions[0].start })).data;
+  assert.ok(lateBooking.confirmed && lateBooking.booking.test);
+  const late = (await http(wizardHistory, 'GET', undefined, a)).data.calls.find((call) => call.id === recorded);
+  assert.deepEqual(late.summary, {
+    request: 'Can I ask about prices?', bookingStatus: 'booked', appointmentTime: lateBooking.booking.display,
+  });
+  const earlyCall = (await http(`${wizardApi}/call`, 'POST', { saveTranscript: true }, a)).data.callId;
+  const earlyOptions = (await tool(wizard, earlyCall, 'times')).data.slots;
+  const earlyBooking = (await tool(wizard, earlyCall, 'book', { start: earlyOptions[0].start })).data;
+  assert.ok(earlyBooking.confirmed && earlyBooking.booking.test);
+  const earlyFrame = (value) => monitors[1].dispatchEvent(new MessageEvent('message', { data: JSON.stringify(value) }));
+  earlyFrame({ type: 'transcript_snapshot', transcripts: [
+    { id: 'request', time_sec: 1, role: 'user', content: 'Hi, I’d like to book a move-out clean.' },
+    { id: 'accepted', time_sec: 2, role: 'user', content: 'Yes.' },
+  ] });
+  earlyFrame({ type: 'call_ended' });
+  const early = (await http(wizardHistory, 'GET', undefined, a)).data.calls.find((call) => call.id === earlyCall);
+  assert.deepEqual(early.summary, {
+    request: 'I’d like to book a move-out clean.', bookingStatus: 'booked', appointmentTime: earlyBooking.booking.display,
+  });
   const ambiguousHours = (await tool(anotherProject, anotherCall, 'times')).data;
   assert.deepEqual(ambiguousHours.slots, []);
   assert.match(ambiguousHours.error, /hours are confirmed/);

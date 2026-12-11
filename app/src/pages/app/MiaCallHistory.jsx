@@ -15,6 +15,11 @@ const statuses = {
   error: 'Call error',
   not_connected: 'Didn’t connect',
 };
+const bookingStatuses = {
+  booked: 'Test appointment booked',
+  not_booked: 'No appointment confirmed',
+  unknown: 'Booking wasn’t tracked for this call',
+};
 
 function duration(milliseconds) {
   if (milliseconds === null) return '—';
@@ -88,7 +93,7 @@ function BusinessCalls({ business, retention }) {
   }
 
   return <>
-    <p className="mia-history-retention">Irie AI keeps up to {retention.limit} opt-in transcripts per business for {retention.days} days.</p>
+    <p className="mia-history-retention">Irie AI keeps up to {retention.limit} opt-in transcripts and their summaries per business for {retention.days} days.</p>
     {notice ? <div className="mia-history-notice irie-actions">
       <p role="alert">{notice}</p>
       <button type="button" className="studio-secondary" onClick={() => load(request.cursor)}>Try again</button>
@@ -113,6 +118,18 @@ function BusinessCalls({ business, retention }) {
               {open ? 'Hide transcript' : 'View transcript'}
             </button> : <span className="mia-history-no-transcript">No saved transcript</span>}
           </div>
+          {call.summary ? <dl className="mia-history-summary">
+            <div>
+              <dt>Caller’s request</dt>
+              <dd>{call.summary.request || 'No request captured'}</dd>
+            </div>
+            <div>
+              <dt>Appointment</dt>
+              <dd>{bookingStatuses[call.summary.bookingStatus]}
+                {call.summary.appointmentTime ? <span>{call.summary.appointmentTime}</span> : null}
+              </dd>
+            </div>
+          </dl> : null}
           {open ? <Transcript id={transcriptId} endpoint={endpoint + '/transcripts/' + encodeURIComponent(call.id)} /> : null}
         </li>;
       })}
