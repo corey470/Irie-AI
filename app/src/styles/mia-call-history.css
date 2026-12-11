@@ -8,6 +8,7 @@
 .mia-history-controls .studio-field { width: min(100%, 360px); }
 .mia-history-controls .mia-history-outcome { width: min(100%, 220px); }
 .mia-history-controls select { min-height: 44px; }
+.mia-history-export-error { flex-basis: 100%; }
 .mia-history-retention { margin: 12px 0 18px; }
 .mia-history-page .studio-secondary { min-height: 40px; text-align: center; }
 .mia-history-list {

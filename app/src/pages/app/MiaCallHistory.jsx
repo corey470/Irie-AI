@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { matchesMiaAppointmentFilter, miaAppointmentFilters, miaBookingOutcomes } from '../../../shared/miaCallHistory.js';
 import Workspace from '../../components/Workspace.jsx';
 import { api } from '../../lib/api.js';
 import { GETDESIGN_SETUP_PATH, miaCallHistoryPath } from '../../lib/projectEntry.js';
@@ -15,12 +16,6 @@ const statuses = {
   error: 'Call error',
   not_connected: 'Didn’t connect',
 };
-const bookingStatuses = {
-  booked: 'Test appointment booked',
-  not_booked: 'No appointment confirmed',
-  unknown: 'Booking wasn’t tracked for this call',
-};
-
 function duration(milliseconds) {
   if (milliseconds === null) return '—';
   const seconds = Math.floor(milliseconds / 1000);
@@ -55,6 +50,51 @@ function Transcript({ endpoint, id }) {
   </div>;
 }
 
+function HistoryExport({ businessId, appointmentFilter }) {
+  const controller = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => () => controller.current?.abort(), []);
+
+  async function download() {
+    if (controller.current) return;
+    const request = new AbortController();
+    controller.current = request;
+    setError('');
+    setBusy(true);
+    const url = historyApi + '/' + encodeURIComponent(businessId) + '/export?appointment=' + encodeURIComponent(appointmentFilter);
+    try {
+      const response = await fetch(url, { credentials: 'same-origin', signal: request.signal });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.error || 'Couldn’t download the CSV.');
+      }
+      const blob = await response.blob();
+      if (request.signal.aborted) return;
+      const downloadUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || 'mia-call-history.csv';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+    } catch (failure) {
+      if (!request.signal.aborted) setError(failure.message);
+    } finally {
+      controller.current = null;
+      if (!request.signal.aborted) setBusy(false);
+    }
+  }
+
+  return <>
+    <button type="button" className="studio-secondary" disabled={busy} onClick={download}>
+      {busy ? 'Preparing CSV…' : 'Download CSV'}
+    </button>
+    {error ? <p className="mia-history-export-error" role="alert">{error}</p> : null}
+  </>;
+}
+
 function BusinessCalls({ business, retention, appointmentFilter }) {
   const [calls, setCalls] = useState([]);
   const [request, setRequest] = useState({ cursor: null });
@@ -64,7 +104,7 @@ function BusinessCalls({ business, retention, appointmentFilter }) {
   const [expanded, setExpanded] = useState(null);
   // The first history page includes every retained call summary for this business.
   const showAll = appointmentFilter === 'all';
-  const visibleCalls = showAll ? calls : calls.filter((call) => call.summary?.bookingStatus === appointmentFilter);
+  const visibleCalls = showAll ? calls : calls.filter((call) => matchesMiaAppointmentFilter(call, appointmentFilter));
   const endpoint = historyApi + '/' + encodeURIComponent(business.id);
   const formatter = new Intl.DateTimeFormat(undefined, {
     year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
@@ -131,7 +171,7 @@ function BusinessCalls({ business, retention, appointmentFilter }) {
             </div>
             <div>
               <dt>Appointment</dt>
-              <dd>{bookingStatuses[call.summary.bookingStatus]}
+              <dd>{miaBookingOutcomes[call.summary.bookingStatus]}
                 {call.summary.appointmentTime ? <span>{call.summary.appointmentTime}</span> : null}
               </dd>
             </div>
@@ -199,11 +239,10 @@ export default function MiaCallHistory() {
           </label>
           <label className="studio-field mia-history-outcome">Appointment outcome
             <select value={appointmentFilter} onChange={(event) => setAppointmentFilter(event.target.value)}>
-              <option value="all">All calls</option>
-              <option value="booked">Booked</option>
-              <option value="not_booked">No appointment confirmed</option>
+              {miaAppointmentFilters.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
+          <HistoryExport key={business.id + ':' + appointmentFilter} businessId={business.id} appointmentFilter={appointmentFilter} />
           <a className="studio-secondary" href={'/mia/private/' + encodeURIComponent(business.id)}>Open Mia</a>
         </div>
         <BusinessCalls key={business.id} business={business} retention={owned.retention} appointmentFilter={appointmentFilter} />

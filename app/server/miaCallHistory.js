@@ -1,10 +1,12 @@
 import { getRetellSettings, retellCall } from './retell.js';
 import { canSaveMiaTranscript, miaTranscriptRetention, savedMiaTranscripts, summarizeMiaTranscript } from './miaTranscripts.js';
 import { projectById, projectsFor } from './store.js';
+import { matchesMiaAppointmentFilter, miaAppointmentFilters, miaBookingOutcomes } from '../shared/miaCallHistory.js';
 
 const base = '/api/mia/call-history';
 const callIdPattern = /^[\w-]{1,100}$/;
 const pageSize = 25;
+const exportPageSize = 250;
 const cursorLimit = 2048;
 const knownStatuses = new Set(['registered', 'ongoing', 'ended', 'error', 'not_connected']);
 
@@ -16,6 +18,10 @@ function businessName(project) {
   return project.websiteFacts?.name || project.name;
 }
 
+function filenameBusiness(project) {
+  return businessName(project).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'mia';
+}
+
 function noStore(_req, res, next) {
   res.set('Cache-Control', 'private, no-store');
   next();
@@ -23,6 +29,60 @@ function noStore(_req, res, next) {
 
 function timestamp(value) {
   return Number.isSafeInteger(value) && value > 0 && value <= 8.64e15 ? value : null;
+}
+
+function stillOwnsHistory(project, userId, agentId) {
+  return projectById(project.id) === project && project.userId === userId
+    && hasHistory(project) && project.miaEmbed.agentId === agentId;
+}
+
+async function retellHistoryPage(agentId, apiKey, cursor, limit = pageSize) {
+  const result = await retellCall('/v3/list-calls', {
+    method: 'POST', timeout: 8000, apiKey,
+    body: {
+      filter_criteria: { agent: [{ agent_id: agentId }] },
+      sort_order: 'descending', limit,
+      ...(cursor ? { pagination_key: cursor } : {}),
+    },
+  });
+  if (!Array.isArray(result?.items)) throw new Error('Invalid call history response.');
+  const calls = [];
+  for (const call of result.items) {
+    if (call?.agent_id !== agentId || call.call_type !== 'web_call'
+      || typeof call.call_id !== 'string' || !callIdPattern.test(call.call_id)) continue;
+    calls.push({
+      id: call.call_id, startedAt: timestamp(call.start_timestamp),
+      durationMs: Number.isFinite(call.duration_ms) && call.duration_ms >= 0 ? call.duration_ms : null,
+      status: knownStatuses.has(call.call_status) ? call.call_status : null,
+    });
+  }
+  const next = result.pagination_key;
+  const nextCursor = result.has_more && typeof next === 'string' && next.length && next.length <= cursorLimit && next !== cursor
+    ? next : null;
+  return { calls, nextCursor, hasMore: Boolean(result.has_more) };
+}
+
+function historyWithSummaries(project, providerCalls, includeSaved) {
+  const saved = new Map(savedMiaTranscripts(project).map((record) => [record.callId, record]));
+  const calls = new Map([...providerCalls].map((call) => [call.id, call]));
+  if (includeSaved) {
+    for (const { callId } of saved.values()) {
+      if (!calls.has(callId)) calls.set(callId, { id: callId, startedAt: null, durationMs: null, status: null });
+    }
+  }
+  return [...calls.values()].map((call) => {
+    const record = saved.get(call.id);
+    return record ? {
+      ...call, startedAt: call.startedAt ?? timestamp(record.startedAt),
+      hasTranscript: true, summary: summarizeMiaTranscript(record),
+    } : { ...call, hasTranscript: false };
+  }).sort((a, b) => b.startedAt - a.startedAt);
+}
+
+function csvField(text) {
+  // Caller text is untrusted, including when a spreadsheet opens the file.
+  const safe = /^[\t\r\n]|^[\s\p{Cc}\p{Cf}]*[=+\-@＝＋－＠]/u.test(text) ? "'" + text : text;
+  return '"' + safe.replaceAll('"', '""') + '"';
 }
 
 export function addMiaCallHistoryRoutes(app, auth) {
@@ -47,49 +107,59 @@ export function addMiaCallHistoryRoutes(app, auth) {
     if (cursor !== undefined && (typeof cursor !== 'string' || !cursor.length || cursor.length > cursorLimit)) {
       return res.status(400).json({ error: 'Invalid call history page.' });
     }
-    let items = [], nextCursor = null, providerUnavailable = false;
+    let calls = [], nextCursor = null, providerUnavailable = false;
     try {
-      const result = await retellCall('/v3/list-calls', {
-        method: 'POST', timeout: 8000, apiKey: getRetellSettings(req.user.id)?.apiKey,
-        body: {
-          filter_criteria: { agent: [{ agent_id: agentId }] },
-          sort_order: 'descending', limit: pageSize,
-          ...(cursor ? { pagination_key: cursor } : {}),
-        },
-      });
-      if (!Array.isArray(result?.items)) throw new Error('Invalid call history response.');
-      items = result.items;
-      const next = result.pagination_key;
-      if (result.has_more && typeof next === 'string' && next.length && next.length <= cursorLimit && next !== cursor) nextCursor = next;
+      ({ calls, nextCursor } = await retellHistoryPage(agentId, getRetellSettings(req.user.id)?.apiKey, cursor));
     } catch {
       providerUnavailable = true;
     }
 
     // The owner or agent can change while the provider request is in flight.
-    if (projectById(project.id) !== project || project.userId !== req.user.id
-      || !hasHistory(project) || project.miaEmbed.agentId !== agentId) return res.sendStatus(404);
-    const saved = new Map(savedMiaTranscripts(project).map((record) => [record.callId, record]));
+    if (!stillOwnsHistory(project, req.user.id, agentId)) return res.sendStatus(404);
+    return res.json({ calls: historyWithSummaries(project, calls, !cursor), nextCursor, providerUnavailable });
+  });
+
+  app.get(base + '/:projectId/export', noStore, auth, owned, async (req, res) => {
+    const filter = req.query.appointment ?? 'all';
+    if (!miaAppointmentFilters.some(({ value }) => value === filter)) {
+      return res.status(400).json({ error: 'Invalid appointment outcome.' });
+    }
+    const project = req.miaHistoryProject;
+    const agentId = project.miaEmbed.agentId;
+    const apiKey = getRetellSettings(req.user.id)?.apiKey;
     const calls = new Map();
-    for (const call of items) {
-      if (call?.agent_id !== agentId || call.call_type !== 'web_call'
-        || typeof call.call_id !== 'string' || !callIdPattern.test(call.call_id)) continue;
-      calls.set(call.call_id, {
-        id: call.call_id, startedAt: timestamp(call.start_timestamp) ?? timestamp(saved.get(call.call_id)?.startedAt),
-        durationMs: Number.isFinite(call.duration_ms) && call.duration_ms >= 0 ? call.duration_ms : null,
-        status: knownStatuses.has(call.call_status) ? call.call_status : null,
-        hasTranscript: saved.has(call.call_id),
-      });
+    const seenCursors = new Set();
+    let cursor;
+    try {
+      do {
+        const page = await retellHistoryPage(agentId, apiKey, cursor, filter === 'all' ? exportPageSize : pageSize);
+        if (res.destroyed) return;
+        if (!stillOwnsHistory(project, req.user.id, agentId)) return res.sendStatus(404);
+        for (const call of page.calls) {
+          if (!calls.has(call.id)) calls.set(call.id, call);
+        }
+        // Every call with a tracked booking outcome comes from a retained summary.
+        if (filter !== 'all') break;
+        cursor = page.nextCursor;
+        if (page.hasMore && (!cursor || seenCursors.has(cursor))) throw new Error('Call history pagination stalled.');
+        if (cursor) seenCursors.add(cursor);
+      } while (cursor);
+    } catch {
+      if (res.destroyed) return;
+      if (!stillOwnsHistory(project, req.user.id, agentId)) return res.sendStatus(404);
+      if (filter === 'all') return res.status(502).json({ error: 'Couldn’t export all calls from Retell. Try again.' });
     }
-    if (!cursor) {
-      for (const { callId, startedAt } of saved.values()) {
-        if (!calls.has(callId)) calls.set(callId, {
-          id: callId, startedAt: timestamp(startedAt), durationMs: null, status: null, hasTranscript: true,
-        });
-      }
-    }
-    const history = [...calls.values()].sort((a, b) => b.startedAt - a.startedAt).map((call) =>
-      call.hasTranscript ? { ...call, summary: summarizeMiaTranscript(saved.get(call.id)) } : call);
-    return res.json({ calls: history, nextCursor, providerUnavailable });
+    const rows = historyWithSummaries(project, calls.values(), true)
+      .filter((call) => matchesMiaAppointmentFilter(call, filter))
+      .map((call) => [
+        call.startedAt ? new Date(call.startedAt).toISOString() : '',
+        call.summary?.request || '',
+        miaBookingOutcomes[call.summary?.bookingStatus] || miaBookingOutcomes.unknown,
+      ].map(csvField).join(','));
+    const suffix = filter === 'all' ? '' : '-' + filter.replaceAll('_', '-');
+    res.attachment(filenameBusiness(project) + '-call-history' + suffix + '.csv');
+    res.set('X-Content-Type-Options', 'nosniff');
+    return res.type('text/csv').send('\uFEFF' + ['Call date (UTC),Summary,Booking outcome', ...rows].join('\r\n') + '\r\n');
   });
 
   app.get(base + '/:projectId/transcripts/:callId', noStore, auth, owned, (req, res) => {
@@ -100,9 +170,8 @@ export function addMiaCallHistoryRoutes(app, auth) {
     if (!record || !timestamp(record.startedAt)) return res.sendStatus(404);
     const { startedAt, text } = record;
     if (req.query.download === '1') {
-      const name = businessName(project).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'mia';
       const date = new Date(startedAt).toISOString().slice(0, 10);
-      res.attachment(name + '-' + date + '-' + callId.slice(-8) + '.txt');
+      res.attachment(filenameBusiness(project) + '-' + date + '-' + callId.slice(-8) + '.txt');
       res.set('X-Content-Type-Options', 'nosniff');
       return res.type('text/plain').send(text);
     }

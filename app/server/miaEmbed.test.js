@@ -298,17 +298,23 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.deepEqual(Object.keys(savedTranscripts[0]).sort(), ['callId', 'startedAt', 'text']);
   const callHistory = '/api/mia/call-history';
   const wizardHistory = callHistory + '/' + wizard.id;
+  const csvHistory = wizardHistory + '/export';
   const wizardTranscript = wizardHistory + '/transcripts/' + recorded;
   const anotherHistory = callHistory + '/' + anotherProject.id;
   const wizardAgentId = calls.get(recorded).agent_id;
+  const siblingAgentId = projectById(anotherProject.id).miaEmbed.agentId;
   const item = { agent_id: wizardAgentId, call_type: 'web_call', call_status: 'ended', duration_ms: 39_000 };
   const now = Date.now();
   callHistoryFixture = (body) => {
+    if (body.filter_criteria.agent[0]?.agent_id === siblingAgentId) return Response.json({ items: [], has_more: false });
     assert.deepEqual(body.filter_criteria, { agent: [{ agent_id: wizardAgentId }] });
     assert.equal(body.sort_order, 'descending');
-    assert.equal(body.limit, 25);
+    assert.ok([25, 250].includes(body.limit));
     if (body.pagination_key === 'page-two') return Response.json({
-      items: [{ ...item, start_timestamp: now - 60_000, call_id: 'older-call' }], has_more: false,
+      items: [
+        { ...item, start_timestamp: now - 40_000, call_id: wizardCall },
+        { ...item, start_timestamp: now - 60_000, call_id: 'older-call' },
+      ], has_more: false,
     });
     return Response.json({
       items: [
@@ -337,7 +343,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
     ],
     nextCursor: 'page-two', providerUnavailable: false,
   });
-  assert.equal((await http(wizardHistory + '?cursor=page-two', 'GET', undefined, a)).data.calls[0].id, 'older-call');
+  assert.equal((await http(wizardHistory + '?cursor=page-two', 'GET', undefined, a)).data.calls[1].id, 'older-call');
   assert.equal((await http(wizardHistory + '?cursor=a&cursor=b', 'GET', undefined, a)).status, 400);
   const download = await http(wizardTranscript + '?download=1', 'GET', undefined, a);
   assert.equal(download.status, 200);
@@ -345,9 +351,31 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.match(download.headers.get('Content-Type'), /^text\/plain/);
   assert.equal(download.data, savedTranscripts[0].text);
   assert.equal((await http(wizardTranscript, 'GET', undefined, a)).data.text, savedTranscripts[0].text);
+  assert.equal((await http(csvHistory)).status, 401);
+  assert.equal((await http(csvHistory, 'GET', undefined, b)).status, 404);
+  assert.equal((await http(csvHistory + '?appointment=unknown', 'GET', undefined, a)).status, 400);
+  assert.equal((await http(csvHistory + '?appointment=booked&appointment=all', 'GET', undefined, a)).status, 400);
+  const csvHeader = 'Call date (UTC),Summary,Booking outcome';
+  const csv = await http(csvHistory, 'GET', undefined, a);
+  assert.equal(csv.status, 200);
+  assert.match(csv.headers.get('Content-Disposition'), /^attachment; filename="juniper-cleaning-call-history\.csv"$/);
+  assert.match(csv.headers.get('Content-Type'), /^text\/csv/);
+  assert.match(csv.headers.get('Cache-Control'), /^private, no-store$/);
+  assert.equal(csv.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.deepEqual(csv.data.trim().split('\r\n'), [
+    csvHeader,
+    `"${new Date(now).toISOString()}","Can I ask about prices?","No appointment confirmed"`,
+    `"${new Date(now - 40_000).toISOString()}","","Booking wasn’t tracked for this call"`,
+    `"${new Date(now - 60_000).toISOString()}","","Booking wasn’t tracked for this call"`,
+  ]);
+  const noBookingCsv = await http(csvHistory + '?appointment=not_booked', 'GET', undefined, a);
+  assert.deepEqual(noBookingCsv.data.trim().split('\r\n'), csv.data.trim().split('\r\n').slice(0, 2));
+  assert.equal((await http(anotherHistory + '/export', 'GET', undefined, a)).data.trim(), csvHeader);
   callHistoryFixture = () => new Response('', { status: 503 });
   const fallback = (await http(wizardHistory, 'GET', undefined, a)).data;
   assert.ok(fallback.providerUnavailable && fallback.calls[0].hasTranscript);
+  assert.equal((await http(csvHistory, 'GET', undefined, a)).status, 502);
+  assert.match((await http(csvHistory + '?appointment=not_booked', 'GET', undefined, a)).data, /Can I ask about prices/);
   projectById(wizard.id).miaTranscripts.push({
     callId: 'legacy-call', startedAt: now - 60_000,
     text: 'Caller: Hello. How much does 2.5 hours of cleaning cost?\nMia: Your appointment is booked.',
@@ -395,6 +423,15 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.deepEqual(early.summary, {
     request: 'I’d like to book a move-out clean.', bookingStatus: 'booked', appointmentTime: earlyBooking.booking.display,
   });
+  projectById(wizard.id).miaTranscripts.push({
+    callId: 'unsafe-summary', startedAt: now - 20_000, text: 'Caller: =42, "quoted"?',
+    appointment: earlyBooking.booking.display,
+  });
+  const bookedCsv = await http(csvHistory + '?appointment=booked', 'GET', undefined, a);
+  assert.equal(bookedCsv.status, 200);
+  assert.match(bookedCsv.data, /"'=42, ""quoted""\?","Test appointment booked"/);
+  assert.match(bookedCsv.data, /I’d like to book a move-out clean/);
+  assert.doesNotMatch(bookedCsv.data, /No appointment confirmed|Booking wasn’t tracked|Expired/);
   const ambiguousHours = (await tool(anotherProject, anotherCall, 'times')).data;
   assert.deepEqual(ambiguousHours.slots, []);
   assert.match(ambiguousHours.error, /hours are confirmed/);
