@@ -9,6 +9,7 @@ const pageSize = 25;
 const fullHistoryPageSize = 250;
 const cursorLimit = 2048;
 const dayMs = 86_400_000;
+const maxTrendPeriods = 14;
 const knownStatuses = new Set(['registered', 'ongoing', 'ended', 'error', 'not_connected']);
 
 function hasHistory(project) {
@@ -43,6 +44,13 @@ function validCalendarDate(value) {
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
 
+function businessDayFormat(project) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: project.miaEmbed.timeZone || 'UTC',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+  });
+}
+
 function historyDateRange(req, res, next) {
   const { from, to } = req.query;
   if ((from !== undefined && !validCalendarDate(from)) || (to !== undefined && !validCalendarDate(to))) {
@@ -50,10 +58,7 @@ function historyDateRange(req, res, next) {
   }
   if (from && to && from > to) return res.status(400).json({ error: 'The end date must be on or after the start date.' });
   if (from || to) {
-    const format = new Intl.DateTimeFormat('en-CA', {
-      timeZone: req.miaHistoryProject.miaEmbed.timeZone || 'UTC',
-      year: 'numeric', month: '2-digit', day: '2-digit',
-    });
+    const format = businessDayFormat(req.miaHistoryProject);
     // Fetch a wider UTC window, then compare business-local calendar dates.
     const lower = from ? Date.parse(from + 'T00:00:00Z') - dayMs : null;
     const upper = to ? Date.parse(to + 'T00:00:00Z') + 2 * dayMs : null;
@@ -147,6 +152,48 @@ async function completeHistory(req, res, firstPageOnly = false) {
   return { calls: historyWithSummaries(project, calls.values(), true, dates), providerUnavailable };
 }
 
+function callTrend(project, calls, dates) {
+  const format = businessDayFormat(project);
+  const datedCalls = [];
+  let first = Infinity, last = -Infinity;
+  for (const call of calls) {
+    if (call.startedAt === null) continue;
+    // UTC arithmetic here operates on local date labels and keeps DST from stretching a period.
+    const day = Date.parse(format.format(call.startedAt) + 'T00:00:00Z');
+    if (!Number.isFinite(day)) continue;
+    datedCalls.push({ day, outcome: call.summary?.bookingStatus });
+    first = Math.min(first, day);
+    last = Math.max(last, day);
+  }
+  const undatedCalls = calls.length - datedCalls.length;
+  if (!datedCalls.length) return { daysPerPeriod: 1, periods: [], undatedCalls };
+
+  if (dates?.from) first = Date.parse(dates.from + 'T00:00:00Z');
+  if (dates?.to) last = Date.parse(dates.to + 'T00:00:00Z');
+  const days = (last - first) / dayMs + 1;
+  const daysPerPeriod = days <= maxTrendPeriods ? 1 : 7 * Math.ceil(days / (maxTrendPeriods * 7));
+  const periodMs = daysPerPeriod * dayMs;
+  const periods = Array.from({ length: Math.ceil(days / daysPerPeriod) }, (_, index) => {
+    const start = first + index * periodMs;
+    const end = Math.min(last, start + periodMs - dayMs);
+    return {
+      start: new Date(start).toISOString().slice(0, 10),
+      end: new Date(end).toISOString().slice(0, 10),
+      calls: 0, booked: 0, tracked: 0,
+    };
+  });
+  for (const { day, outcome } of datedCalls) {
+    const period = periods[Math.floor((day - first) / periodMs)];
+    period.calls++;
+    if (outcome === 'booked' || outcome === 'not_booked') period.tracked++;
+    if (outcome === 'booked') period.booked++;
+  }
+  return {
+    daysPerPeriod, undatedCalls,
+    periods: periods.map(({ tracked, ...period }) => ({ ...period, booked: period.calls && !tracked ? null : period.booked })),
+  };
+}
+
 function csvField(text) {
   // Caller text is untrusted, including when a spreadsheet opens the file.
   const safe = /^[\t\r\n]|^[\s\p{Cc}\p{Cf}]*[=+\-@＝＋－＠]/u.test(text) ? "'" + text : text;
@@ -213,6 +260,7 @@ export function addMiaCallHistoryRoutes(app, auth) {
     return res.json({
       totalCalls: history.providerUnavailable ? null : history.calls.length,
       bookedAppointments, trackedCalls,
+      trend: history.providerUnavailable ? null : callTrend(req.miaHistoryProject, history.calls, req.miaHistoryDates),
     });
   });
 

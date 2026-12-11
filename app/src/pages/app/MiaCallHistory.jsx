@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { matchesMiaAppointmentFilter, miaAppointmentFilters, miaBookingOutcomes } from '../../../shared/miaCallHistory.js';
 import Workspace from '../../components/Workspace.jsx';
+import MiaCallTrend from './MiaCallTrend.jsx';
 import { api } from '../../lib/api.js';
 import { GETDESIGN_SETUP_PATH, miaCallHistoryPath } from '../../lib/projectEntry.js';
 import { Link, useQuery, useRouter } from '../../lib/router.jsx';
@@ -138,6 +139,7 @@ function HistoryOverview({ businessId, dateQuery }) {
     {loading ? <p className="sr-only" role="status">Loading call overview…</p> : null}
     {failed ? <p role="alert">Couldn’t load the call overview.</p> : null}
     {overview?.totalCalls === null ? <p role="status">Call total unavailable. Booking figures use saved outcomes.</p> : null}
+    {overview?.trend ? <MiaCallTrend trend={overview.trend} /> : null}
   </section>;
 }
 
