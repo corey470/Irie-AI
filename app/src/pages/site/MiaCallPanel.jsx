@@ -5,7 +5,7 @@ import '../../styles/transportation-mia.css';
 const statusCopy = {
   starting: 'Connecting to Mia…',
   live: 'You’re on the call with Mia.',
-  ended: 'Call ended. You can start another test.',
+  ended: 'Call ended. You can start another call.',
 };
 
 export default function MiaCallPanel({ endpoint, businessName, settings, open, setOpen, onCalendarChange, setup = false, launcher = true }) {
@@ -139,7 +139,7 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
 
   if (!open && !launcher) return null;
   return (
-  <section className="mia-dock" aria-label="Mia voice test">
+    <section className="mia-dock" aria-label={settings.embedded ? 'Mia voice receptionist' : 'Mia voice test'}>
     {open ? (
       <div className="mia-panel">
         <header>
@@ -153,7 +153,7 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
         {rideBookingUrl ? (
           <a className="mia-text" href={rideBookingUrl} target="_blank" rel="noreferrer">Request a ride ↗</a>
         ) : null}
-        {!settings.demoOnly && !rideBookingUrl && !busy && !proposed ? (
+        {!settings.embedded && !settings.demoOnly && !rideBookingUrl && !busy && !proposed ? (
           <div className="mia-calendar-controls">
             <button type="button" className="mia-text" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
               {calendarUrl ? 'Cal.com settings' : 'Connect Cal.com'}
@@ -164,7 +164,7 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
             }} /> Use test calendar</label> : null}
           </div>
         ) : null}
-        {!settings.demoOnly && !rideBookingUrl && calendarOpen && !busy && !proposed ? (
+        {!settings.embedded && !settings.demoOnly && !rideBookingUrl && calendarOpen && !busy && !proposed ? (
           <form className="mia-form" onSubmit={(event) => { event.preventDefault(); connectCalendar(); }}>
             <label>Public Cal.com event link
               <input type="url" required placeholder="https://cal.com/your-business/appointment"

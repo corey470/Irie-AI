@@ -5,17 +5,16 @@ import { bookAppointment, checkAvailability } from './calendar.js';
 import { bookLiveMia, calEventLink, liveMiaSlots, miaAttendee, miaTimeZone, miaToday } from './miaCal.js';
 import { getRetellSettings, retellCall } from './retell.js';
 import { db_, persist, projectById } from './store.js';
+import { addMiaEmbedSetup, miaEmbedConfig, miaEmbedEngineApi, miaEmbedPrivateApi, miaEmbedVisitor, miaEmbedVisitorApi } from './miaEmbed.js';
 
 export const miaConfigPath = path.resolve('data', 'transportation-mia.json');
 export const MIA_API = '/api/transportation-mia';
 export const MIA_ORIGIN = 'https://stage-irie-ai.coreysteward.com';
 const rideBookingUrl = 'https://irietransportation.com/book.html';
-const timeZone = miaTimeZone;
 const namespacePattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
-const dateFormat = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
-const slotFormat = new Intl.DateTimeFormat('en-US', {
+const displayTime = (start, timeZone) => new Intl.DateTimeFormat('en-US', {
   timeZone, weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
-});
+}).format(new Date(start));
 const callDuration = 180_000;
 const projectApi = '/api/projects/:projectId/mia';
 const sharedApi = '/api/preview/:shareToken/mia';
@@ -91,8 +90,8 @@ function saveConfig(value) {
   fs.renameSync(temp, miaConfigPath);
 }
 
-function liveRange(days) {
-  const today = miaToday();
+function liveRange(days, timeZone) {
+  const today = miaToday(timeZone);
   const until = new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
   return [today, until];
 }
@@ -119,14 +118,14 @@ async function submitLiveAppointment(session, input, source) {
   }
 
   let attendee;
-  try { attendee = miaAttendee(input, session.voiceBooking); }
+  try { attendee = miaAttendee(input, session.voiceBooking, session.timeZone); }
   catch (error) { return { confirmed: false, status: 'invalid_contact', error: error.message }; }
 
   session.bookingPending = true;
   session.bookingError = null;
   try {
     const result = await bookLiveMia(calEventLink(session.calendarUrl), start, attendee, source);
-    session.booking = { ...result, display: slotFormat.format(new Date(result.start)) };
+    session.booking = { ...result, display: displayTime(result.start, session.timeZone) };
     session.proposed = null;
   } catch (error) {
     if (!error.status || error.status >= 500) {
@@ -149,8 +148,8 @@ async function submitLiveAppointment(session, input, source) {
   return bookingOutcome(session);
 }
 
-function testDates() {
-  const today = dateFormat.format(new Date());
+function testDates(timeZone) {
+  const today = miaToday(timeZone);
   const base = Date.parse(`${today}T00:00:00Z`);
   return Array.from({ length: 7 }, (_, index) => new Date(base + (index + 1) * 86_400_000).toISOString().slice(0, 10));
 }
@@ -239,6 +238,10 @@ function enableSharedMia(app, auth) {
 
 export function addTransportationMiaRoutes(app, auth) {
   enableSharedMia(app, auth);
+  addMiaEmbedSetup(app, auth, miaResponseEngine, miaAgent, (userId) => {
+    const config = transportationMiaConfig();
+    return config?.ownerId === userId ? config.voiceId : null;
+  });
   addMiaRoutes(app, auth, {
     base: MIA_API,
     config: transportationMiaConfig,
@@ -259,6 +262,10 @@ export function addTransportationMiaRoutes(app, auth) {
     },
     unavailable: 'Mia is unavailable for this talking website.',
   });
+  addMiaRoutes(app, auth, {
+    base: miaEmbedEngineApi, embed: true,
+    config: (req) => miaEmbedConfig(req.params.projectId),
+  });
 }
 
 function projectMia(projectId) {
@@ -267,13 +274,15 @@ function projectMia(projectId) {
   return { ...project.miaPreview, ownerId: project.userId };
 }
 
-function addMiaRoutes(app, auth, { base, config, save, unavailable, website = false, share = false }) {
+function addMiaRoutes(app, auth, { base, config, save, unavailable, website = false, share = false, embed = false }) {
   const sessions = new Map();
   const limits = new Map();
   const scopeFor = (req) => req.demoProjectId || req.params.projectId || MIA_API;
   function sessionFor(req, id) {
     const session = sessions.get(id);
-    return session?.scope === scopeFor(req) && session.expires > Date.now() ? session : null;
+    if (!session || session.scope !== scopeFor(req) || session.expires <= Date.now()) return null;
+    if (embed && config(req)?.revision !== session.embedRevision) return null;
+    return session;
   }
 
   function saveCalendar(req, res, calendarUrl) {
@@ -294,13 +303,13 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     next();
   };
 
-  app.get(base, auth, owned, (req, res) => {
+  if (!embed) app.get(base, auth, owned, (req, res) => {
     const bookRides = req.mia.bookingProvider === 'book-rides';
     res.json({ ready: true, calendarUrl: bookRides ? null : req.mia.calendarUrl || null,
       rideBookingUrl: bookRides ? rideBookingUrl : null, demoOnly: req.mia.shareDemo === true, voiceBooking: !bookRides && req.mia.voiceBooking === true });
   });
 
-  app.put(`${base}/calendar`, auth, owned, async (req, res) => {
+  if (!embed) app.put(`${base}/calendar`, auth, owned, async (req, res) => {
     if (req.mia.shareDemo) return res.status(409).json({ error: 'This agent uses a practice calendar.' });
     if (req.mia.bookingProvider === 'book-rides') return res.status(409).json({ error: 'Irie Transportation uses Book Rides for real reservations.' });
     try {
@@ -315,7 +324,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     }
   });
 
-  app.delete(`${base}/calendar`, auth, owned, (req, res) => {
+  if (!embed) app.delete(`${base}/calendar`, auth, owned, (req, res) => {
     if (req.mia.bookingProvider === 'book-rides') return res.status(409).json({ error: 'Irie Transportation uses Book Rides for real reservations.' });
     saveCalendar(req, res, null);
   });
@@ -352,6 +361,9 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
 
   const startCall = async (req, res) => {
     if (!req.is('application/json')) return res.status(415).json({ error: 'Send a JSON request.' });
+    if (embed && req.body?.live === true && !req.mia.liveEnabled) {
+      return res.status(409).json({ error: 'This voice link uses the test calendar.' });
+    }
     const apiKey = getRetellSettings(req.mia.ownerId)?.apiKey;
     if (!apiKey) return res.status(409).json({ error: 'Reconnect Retell in Irie AI settings.' });
     const now = Date.now();
@@ -371,6 +383,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     limits.set(scope, limit);
     const requestedLive = !req.demoProjectId && !req.mia.shareDemo && req.body?.live === true;
     const calendarUrl = requestedLive && req.mia.bookingProvider !== 'book-rides' ? req.mia.calendarUrl : null;
+    const timeZone = req.mia.timeZone || miaTimeZone;
     const token = randomBytes(32).toString('base64url');
     try {
       if (requestedLive && !calendarUrl) return res.status(409).json({ error: 'Connect a Cal.com appointment link before starting a live booking call.' });
@@ -378,12 +391,12 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
         method: 'POST', apiKey, timeout: 10_000,
         body: { agent_id: req.mia.agentId, agent_version: 'latest',
           retell_llm_dynamic_variables: {
-            irie_today: miaToday(), irie_calendar_mode: calendarUrl ? 'live' : 'test', irie_test_tool_token: token,
+            irie_today: miaToday(timeZone), irie_calendar_mode: calendarUrl ? 'live' : 'test', irie_test_tool_token: token,
           } },
       });
       if (!result?.access_token || !result.call_id || result.transport !== 'gateway') throw new Error('Invalid web call response.');
       sessions.set(result.call_id, { scope, token, calendarUrl, shareToken: req.demoShareToken, voiceBooking: Boolean(calendarUrl && req.mia.voiceBooking),
-        expires: Date.now() + 15 * 60_000, offered: new Set(), toolCount: 0 });
+        timeZone, embedRevision: req.mia.revision, expires: Date.now() + 15 * 60_000, offered: new Set(), toolCount: 0 });
       res.json({ accessToken: result.access_token, callId: result.call_id, transport: result.transport, iceServers: result.ice_servers });
     } catch (error) {
       res.status(502).json({ error: error.status === 401 || error.status === 403
@@ -399,14 +412,16 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
       bookingPending: Boolean(session?.bookingPending) });
   };
 
-  app.post(`${base}/call`, auth, owned, startCall);
-  app.get(`${base}/booking/:callId`, auth, owned, currentBooking);
+  if (!embed) {
+    app.post(`${base}/call`, auth, owned, startCall);
+    app.get(`${base}/booking/:callId`, auth, owned, currentBooking);
+  }
   if (share) {
     app.post(`${sharedApi}/call`, sharedDemo, startCall);
     app.get(`${sharedApi}/booking/:callId`, sharedDemo, currentBooking);
   }
 
-  app.post(`${base}/booking/:callId`, auth, owned, async (req, res) => {
+  const confirmBooking = async (req, res) => {
     if (!req.is('application/json')) return res.sendStatus(415);
     const session = sessionFor(req, req.params.callId);
     if (!session?.calendarUrl || (req.mia.bookingProvider === 'book-rides' || session.calendarUrl !== req.mia.calendarUrl)) {
@@ -418,7 +433,37 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     res.status(outcome.status === 'invalid_contact' ? 400 : 409).json({
       error: outcome.error || 'The appointment is being submitted.',
     });
-  });
+  };
+  if (!embed) app.post(`${base}/booking/:callId`, auth, owned, confirmBooking);
+
+  if (embed) {
+    const visitor = (req, res, next) => {
+      res.set('Cache-Control', 'private, no-store');
+      req.mia = miaEmbedVisitor(req);
+      if (!req.mia) return res.status(404).json({ error: 'This Mia voice link is unavailable.' });
+      next();
+    };
+    const privateVisitor = (req, res, next) => {
+      res.set('Cache-Control', 'private, no-store');
+      req.mia = config(req);
+      if (!req.mia?.ownerOnly || req.mia.ownerId !== req.user.id) {
+        return res.status(404).json({ error: 'This Mia voice preview is unavailable.' });
+      }
+      next();
+    };
+    const metadata = (req, res) => res.json({
+      businessName: req.mia.businessName, calendarUrl: req.mia.liveEnabled ? req.mia.calendarUrl : '',
+      demoOnly: !req.mia.liveEnabled, embedded: true,
+    });
+    app.get(miaEmbedVisitorApi, visitor, metadata);
+    app.post(`${miaEmbedVisitorApi}/call`, visitor, startCall);
+    app.get(`${miaEmbedVisitorApi}/booking/:callId`, visitor, currentBooking);
+    app.post(`${miaEmbedVisitorApi}/booking/:callId`, visitor, confirmBooking);
+    app.get(miaEmbedPrivateApi, auth, privateVisitor, metadata);
+    app.post(`${miaEmbedPrivateApi}/call`, auth, privateVisitor, startCall);
+    app.get(`${miaEmbedPrivateApi}/booking/:callId`, auth, privateVisitor, currentBooking);
+    app.post(`${miaEmbedPrivateApi}/booking/:callId`, auth, privateVisitor, confirmBooking);
+  }
 
   app.post(`${base}/tools/:action`, async (req, res) => {
     const settings = config(req);
@@ -432,6 +477,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     res.set('Cache-Control', 'no-store');
     if (++session.toolCount > 20) return res.status(429).json({ error: 'This call reached its test calendar limit.' });
     const { ownerId, sandboxNamespace } = settings;
+    const { timeZone } = session;
     const args = req.body.args || {};
     try {
       const live = Boolean(session.calendarUrl);
@@ -440,19 +486,19 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
       if (req.params.action === 'times') {
         let starts;
         if (live) {
-          const [first, last] = liveRange(30);
+          const [first, last] = liveRange(30, timeZone);
           const date = typeof args.date === 'string' ? args.date : '';
           if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < first || date > last || !Number.isFinite(Date.parse(date)))) {
             return res.json({ slots: [], firstDate: first, lastDate: last, timeZone });
           }
-          starts = await liveMiaSlots(calEventLink(session.calendarUrl), date || first, date || liveRange(14)[1]);
+          starts = await liveMiaSlots(calEventLink(session.calendarUrl), date || first, date || liveRange(14, timeZone)[1], timeZone);
         } else {
-          const days = testDates();
+          const days = testDates(timeZone);
           const dates = args.date ? days.filter((date) => date === args.date) : days;
-          const availability = await Promise.all(dates.map((date) => checkAvailability(ownerId, { date, sandboxNamespace, sandboxTimeZone: settings.shareDemo ? timeZone : undefined })));
+          const availability = await Promise.all(dates.map((date) => checkAvailability(ownerId, { date, sandboxNamespace, sandboxTimeZone: settings.shareDemo || embed ? timeZone : undefined })));
           starts = availability.flatMap(({ slots }) => slots);
         }
-        const slots = starts.slice(0, 8).map((start) => ({ start, display: slotFormat.format(new Date(start)) }));
+        const slots = starts.slice(0, 8).map((start) => ({ start, display: displayTime(start, timeZone) }));
         slots.forEach(({ start }) => session.offered.add(start));
         return res.json({ test: !live, slots, timeZone });
       }
@@ -465,7 +511,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
             return res.json({ confirmed: false, status: 'time_unavailable', error: 'Choose a valid time before preparing a booking.' });
           }
           let attendee;
-          try { attendee = miaAttendee(args, true); }
+          try { attendee = miaAttendee(args, true, timeZone); }
           catch (error) { return res.json({ confirmed: false, status: 'invalid_contact', error: error.message }); }
           const callerTurns = callerTurnCount(call);
           if (!callerTurns) {
@@ -495,7 +541,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
         if (session.bookingPending || session.uncertain) return res.json(bookingOutcome(session));
         session.bookingError = null;
         session.confirmation = null;
-        session.proposed = { start: args.start, display: slotFormat.format(new Date(args.start)) };
+        session.proposed = { start: args.start, display: displayTime(args.start, timeZone) };
         return res.json({ ...bookingOutcome(session), selected: session.proposed });
       }
       if (session.bookingPending) return res.json({ confirmed: false, error: 'The test calendar is still confirming this time.' });
@@ -503,7 +549,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
       try {
         const result = await bookAppointment(ownerId, { sandboxNamespace, start: args.start, name: 'Mia preview visitor' });
         const { id, start } = result.booking;
-        session.booking = { id, start, status: 'confirmed', test: true, display: slotFormat.format(new Date(start)) };
+        session.booking = { id, start, status: 'confirmed', test: true, display: displayTime(start, timeZone) };
         return res.json({ test: true, confirmed: true, booking: session.booking });
       } finally { session.bookingPending = false; }
     } catch (error) {

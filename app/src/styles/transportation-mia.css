@@ -30,6 +30,8 @@
   min-height: 100svh; padding: 1.5rem; color: #253a31; background: #f7f4ef;
 }
 .mia-access h1 { font-size: clamp(1.6rem, 6vw, 3rem); font-weight: 700; }
+.mia-embed { display: grid; min-height: 100svh; place-items: center; padding: 1rem; background: #f7f4ef; color: #253a31; }
+.mia-embed .mia-dock { position: static; max-width: 100%; }
 
 .mia-panel { max-height: calc(100dvh - 2rem - env(safe-area-inset-bottom)); overflow-y: auto; }
 .mia-calendar-controls { display: flex; gap: .4rem .8rem; flex-wrap: wrap; align-items: center; font-size: .85rem; }

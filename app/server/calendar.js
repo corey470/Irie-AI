@@ -227,7 +227,7 @@ export async function checkAvailability(userId, { date, sandboxNamespace, sandbo
   // Sandbox.
   const store = sandboxStore(sandboxNamespace);
   const taken = new Set(
-    store.bookings.filter((b) => b.date === date && b.status !== 'cancelled').map((b) => b.start)
+    store.bookings.filter((b) => (sandboxTimeZone || b.date === date) && b.status !== 'cancelled').map((b) => b.start)
   );
   const slots = slotsForDay(date, sandboxTimeZone).filter((s) => !taken.has(s));
   return { slots, source: 'sandbox' };

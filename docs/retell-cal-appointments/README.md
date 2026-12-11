@@ -2,6 +2,16 @@
 
 Mia can check openings, collect the caller’s name and phone number, and book through Cal.com after the caller says yes. Irie AI’s Juniper Studio draft is the reference implementation. Irie Transportation uses Book Rides for ride requests.
 
+## Attach Mia to a GetDesign website
+
+1. Set `IRIE_PUBLIC_ORIGIN` to the HTTPS origin serving Irie AI. Connect a Retell account and choose a voice in Irie AI settings.
+2. Start a Talking Website project and approve its business details. Open **Voice embed** in the builder. You can do this before generating an Irie AI website.
+3. Set the business time zone. Add a public Cal.com event URL if this business uses appointments. Create a voice link and try it with sample appointments first.
+4. Set the GetDesign “Talk to Mia” button to the voice link. For private drafts, keep **Require Irie AI owner sign-in** checked and open the link in a new tab. For a site that supports microphone access in frames, turn off that setting, enter the site's exact HTTPS origin, and copy the iframe code.
+5. Enable **Allow real appointments through this link** after reviewing the event. Mia reads the selected time back. The visitor confirms in a browser form, and the site displays the calendar's accepted or pending result.
+
+The project supplies the reviewed facts, calendar and time zone to its own Retell agent. Public voice links let anyone who has the link start a call. Revoke the link in the builder when the preview ends. Save voice setup again after changing the business details. The current session store requires one Irie AI server process for the web call and its callbacks.
+
 ## Provider links
 
 | Provider | Setup | API reference |

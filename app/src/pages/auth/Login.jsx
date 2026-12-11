@@ -12,6 +12,7 @@ export default function Login() {
   const entry = projectQuery(query);
   const miaPreview = query.get('preview');
   const draft = query.get('draft');
+  const mia = query.get('mia');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -24,6 +25,10 @@ export default function Login() {
     try {
       await post('/api/auth/login', { email, password });
       await refresh();
+      if (mia && /^prj_[A-Za-z0-9_-]{12}$/.test(mia)) {
+        navigate(`/mia/private/${mia}`);
+        return;
+      }
       if (draft && /^prj_[A-Za-z0-9_-]{12}$/.test(draft)) {
         navigate(`/draft/${draft}`);
         return;

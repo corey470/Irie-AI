@@ -4,6 +4,7 @@ import { api, post } from '../../lib/api.js';
 import WebsiteModelConnection from '../../components/WebsiteModelConnection.jsx';
 import WebsiteMedia from '../../components/WebsiteMedia.jsx';
 import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
+import MiaEmbedSettings from '../../components/MiaEmbedSettings.jsx';
 import { SITE_MOTION, SITE_STARTS, SITE_STARTERS, normaliseStudio, siteStarter } from '../../../shared/websiteStudio.js';
 import '../../styles/website-builder.css';
 
@@ -160,6 +161,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const [turns, setTurns] = useState([]);
   const [provider, setProvider] = useState(null);
   const [talkingPreview, setTalkingPreview] = useState('');
+  const [showMiaEmbed, setShowMiaEmbed] = useState(false);
   const [connectModel, setConnectModel] = useState(false);
   const [pending, setPending] = useState('');
   const [error, setError] = useState('');
@@ -419,6 +421,8 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
             <div className="irie-actions">
               <button type="button" className="irie-quiet" aria-pressed={phase === 'media'} onClick={() => quickActions('media')}>fal visuals</button>
               <button type="button" className="irie-quiet" aria-pressed={phase === 'booking'} onClick={() => quickActions('booking')}>Appointments</button>
+              {talking && reviewed ? <button type="button" className="irie-quiet" aria-expanded={showMiaEmbed}
+                onClick={() => setShowMiaEmbed((visible) => !visible)}>Voice embed</button> : null}
             </div>
           </div>
           <div className="irie-transcript" ref={transcript}>
@@ -595,6 +599,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                   <Link className="irie-quiet irie-connection-link" to="/projects/keys#calendar">Calendar connections ↗</Link>
                 </>
               ) : null}
+              {talking && reviewed && showMiaEmbed ? <MiaEmbedSettings key={`${project.id}:${facts.approvedAt}`} projectId={project.id} /> : null}
               {connectModel ? (
                 <div className="irie-connect-inline">
                   <h3>Connect a build model</h3>

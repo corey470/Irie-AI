@@ -2,7 +2,6 @@ const slotVersion = '2024-09-04';
 const bookingVersion = '2026-02-25';
 
 export const miaTimeZone = 'America/New_York';
-const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: miaTimeZone, dateStyle: 'short' });
 const slug = /^[a-z0-9][a-z0-9_.-]{0,99}$/i;
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -62,15 +61,20 @@ async function calRequest(endpoint, version, { query, body } = {}) {
   return result.data;
 }
 
-export function miaToday() {
-  return localDate.format(new Date());
+function dateFormat(timeZone) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
 }
 
-export async function liveMiaSlots(event, start, end) {
-  const data = await calRequest('slots', slotVersion, { query: { ...event.selector, start, end, timeZone: miaTimeZone } });
+export function miaToday(timeZone = miaTimeZone) {
+  return dateFormat(timeZone).format(new Date());
+}
+
+export async function liveMiaSlots(event, start, end, timeZone = miaTimeZone) {
+  const data = await calRequest('slots', slotVersion, { query: { ...event.selector, start, end, timeZone } });
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw fail(502, 'Cal.com returned an unrecognized availability response.');
   const slots = Object.values(data).flat().map((item) => Date.parse(typeof item === 'string' ? item : item?.start || item?.time));
   const now = Date.now();
+  const localDate = dateFormat(timeZone);
   return [...new Set(slots
     .filter((date) => Number.isFinite(date) && date > now)
     .filter((date) => { const day = localDate.format(date); return day >= start && day <= end; })
@@ -78,7 +82,7 @@ export async function liveMiaSlots(event, start, end) {
     .map((date) => new Date(date).toISOString()))];
 }
 
-export function miaAttendee(input = {}, phoneOnly = false) {
+export function miaAttendee(input = {}, phoneOnly = false, timeZone = miaTimeZone) {
   const name = typeof input.name === 'string' ? input.name.trim() : '';
   const email = typeof input.email === 'string' ? input.email.trim() : '';
   const phone = typeof input.phone === 'string' ? input.phone.trim().replace(/[\s().-]/g, '') : '';
@@ -88,13 +92,13 @@ export function miaAttendee(input = {}, phoneOnly = false) {
     if (!name || name.length > 120 || !/^\+[1-9]\d{6,14}$/.test(phoneNumber)) {
       throw fail(400, 'Give Mia your name and a valid phone number. Include the country code for numbers outside the US and Canada.');
     }
-    return { name, phoneNumber, timeZone: miaTimeZone };
+    return { name, phoneNumber, timeZone };
   }
   if (!name || name.length > 120 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     || (phoneNumber && !/^\+[1-9]\d{6,14}$/.test(phoneNumber))) {
     throw fail(400, 'Enter your name, a valid email address, and an international phone number if needed.');
   }
-  return { name, email, ...(phoneNumber ? { phoneNumber } : {}), timeZone: miaTimeZone };
+  return { name, email, ...(phoneNumber ? { phoneNumber } : {}), timeZone };
 }
 
 export async function bookLiveMia(event, start, attendee, source = 'irie-transportation-mia') {

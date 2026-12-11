@@ -10,6 +10,7 @@ import Templates from './pages/Templates.jsx';
 import DemoSite from './pages/site/DemoSite.jsx';
 import SharedPreview from './pages/site/SharedPreview.jsx';
 import OwnerSitePreview from './pages/site/OwnerSitePreview.jsx';
+import MiaEmbed from './pages/site/MiaEmbed.jsx';
 import TransportationMia from './pages/site/TransportationMia.jsx';
 import StudioStarter from './pages/site/StudioStarter.jsx';
 import About from './pages/marketing/About.jsx';
@@ -110,6 +111,10 @@ function Shell() {
   const { path } = useRouter();
   // Strip the query and hash — routing is by pathname only.
   const clean = path.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+  const privateMia = clean.match(/^\/mia\/private\/(prj_[\w-]{12})$/);
+  if (privateMia) return <MiaEmbed key={clean} projectId={privateMia[1]} />;
+  const miaEmbed = clean.match(/^\/mia\/([\w-]+)\/([\w-]{43})$/);
+  if (miaEmbed) return <MiaEmbed key={clean} projectId={miaEmbed[1]} token={miaEmbed[2]} />;
 
   // Published sites render as their own document, without the app chrome.
   if (clean.startsWith('/s/') || clean.startsWith('/share/')) {
