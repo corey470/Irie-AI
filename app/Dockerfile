@@ -15,6 +15,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --chown=node:node package.json ./
 COPY --chown=node:node server ./server
+COPY --chown=node:node design-directions ./design-directions
 COPY --chown=node:node shared ./shared
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node

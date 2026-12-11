@@ -9,6 +9,8 @@ const categories = {
 };
 const actions = {
   booking: /\b(book( an?)? (appointment|visit|ride|service|time)|request (an? )?(service|appointment|ride)|service request|schedule (an? )?(service|visit|appointment)|appointments?|reservations?|booking|book now)\b/i,
+  portfolio: /^(?:work|our work|selected work|projects|our projects|portfolio|case studies)$/i,
+  inquiry: /^(?:contact(?: us)?|get in touch|work with us|start a project|make an inquiry)$/i,
   events: /\b(?:events?|event calendar|what[’']s on|upcoming readings)\b/i,
   browse: /^(?:bookstore|shop|shop online|catalog(?:ue)?|browse(?: our)? (?:books|shelves|collection|products)|books)$/i,
   menu: /^(?:our |food |dinner |lunch )?menus?$/i,
@@ -20,7 +22,7 @@ const actions = {
   calculator: /\bcalculator\b/i,
 };
 const pageLimit = 8;
-const visitorActions = ['booking', 'visit', 'browse', 'menu', 'order', 'events', 'tour'];
+const visitorActions = ['booking', 'portfolio', 'visit', 'browse', 'menu', 'order', 'inquiry', 'events', 'tour'];
 const contextPhoto = /\b(storefront|facade|façade|exterior|interior|showroom|inside the|bookshelves|poetry room|main floor|on the job|in the workshop)\b/i;
 const historicalPhoto = /\b(original (?:cover|storefront)|historic(?:al)?|archive|circa|obscenity trial|[12]\d{3}s|in [12]\d{3}|first edition|early[ _-]?[89]0s|late[ _-]?[89]0s)\b/i;
 const priority = {
@@ -65,7 +67,7 @@ export function describeWebsitePage(html, pageUrl) {
     const role = /\b(service areas?|areas served)\b/i.test(label) ? 'contact'
       : Object.keys(categories).find(kind => categories[kind].test(label));
     const action = Object.keys(actions).find(kind => {
-      if (['browse', 'order', 'menu'].includes(kind)) return actions[kind].test(title);
+      if (['browse', 'order', 'menu', 'portfolio', 'inquiry'].includes(kind)) return actions[kind].test(title);
       if (kind === 'events') return /^(?:upcoming |readings (?:and|&) )?(?:events|event calendar|what[’']s on)$/i.test(title)
         || (/^\/events\/?$/i.test(href.pathname) && /^view all$/i.test(title));
       return actions[kind].test(label);
@@ -89,7 +91,8 @@ export function describeWebsitePage(html, pageUrl) {
     const catalog = img.closest('.product, [class*="product-card"], [itemtype$="/Product"]').length ||
       /imageloader|bookstore.new.releases|book.cover|cover of the|t.shirt|merchandise/i.test(signal) ||
       (width && height && height / width > 1.2 && width < 640);
-    const content = catalog ? 'catalog' : historicalPhoto.test(signal) ? 'archive'
+    const graphic = /(?:text overlaid|\btext:|with (?:the )?text|design philosophy|firm of the year)/i.test(alt);
+    const content = catalog ? 'catalog' : graphic ? 'graphic' : historicalPhoto.test(signal) ? 'archive'
       : contextPhoto.test(signal.replace(/[_-]/g, ' ')) ? 'place' : 'photo';
     return [{ kind: logo ? 'logo' : 'image', url: href.href, title: alt,
       ...(!logo ? { content } : {}),

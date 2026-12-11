@@ -537,6 +537,15 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
               {!reading && !building && phase === 'done' ? (
                 <>
                   <p>Scroll through the draft. Tell the builder what to change, or open a setting below.</p>
+                  {project.site?.design?.pagePlan?.visualDirection ? (
+                    <details>
+                      <summary>DESIGN.md · {project.site.design.pagePlan.visualDirection.name}</summary>
+                      {project.site.design.visualReason ? <p>{project.site.design.visualReason}</p> : null}
+                      <a download="DESIGN.md" href={`data:text/markdown;charset=utf-8,${encodeURIComponent(project.site.design.pagePlan.visualDirection.markdown)}`}>
+                        Download DESIGN.md
+                      </a>
+                    </details>
+                  ) : null}
                   <div className="irie-actions">
                     <button type="button" className="studio-secondary" onClick={() => move('facts')}>Business details</button>
                     <button type="button" className="studio-secondary" onClick={() => move('start')}>Design and motion</button>

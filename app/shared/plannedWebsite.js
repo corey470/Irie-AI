@@ -13,11 +13,11 @@ const palettes = {
   ink: ['#fbf7ee', '#212322', '#43413a', '#ece5d7'],
 };
 const visitorLabels = {
-  events: 'See upcoming events', visit: 'Get directions',
+  events: 'See upcoming events', visit: 'Get directions', portfolio: 'Explore the work', inquiry: 'Get in touch',
   menu: 'See the menu', order: 'Order online', tour: 'Take a tour',
 };
 const visitorTitles = {
-  browse: 'Browse the collection', events: 'What’s on', visit: 'Plan a visit',
+  browse: 'Browse the collection', events: 'What’s on', visit: 'Plan a visit', portfolio: 'Selected work', inquiry: 'Tell us about your project',
   menu: 'Explore the menu', order: 'Place an order', tour: 'Look around',
 };
 const visitorLabel = ({ action, title }) => action === 'browse'
@@ -30,7 +30,7 @@ const layoutPalettes = {
 };
 
 export const PLANNED_WEBSITE_CSS = `
-.plan-site{--pad:clamp(1.25rem,5vw,5.5rem);--section:clamp(3.4rem,7vw,7.6rem);--line:color-mix(in srgb,currentColor 20%,transparent);color:var(--ink);background:var(--paper);font:1rem/1.55 system-ui,sans-serif;min-height:100vh;overflow:hidden}
+.plan-site{--pad:clamp(1.25rem,5vw,5.5rem);--section:clamp(3.4rem,var(--design-spacing,7vw),7.6rem);--line:color-mix(in srgb,currentColor 20%,transparent);color:var(--ink);background:var(--paper);font:1rem/1.55 system-ui,sans-serif;min-height:100vh;overflow:hidden}
 .plan-site *{box-sizing:border-box}
 .plan-site :is(h1,h2,h3,p,figure,blockquote,ol,ul){margin:0}
 .plan-site a{color:inherit;text-underline-offset:.22em}
@@ -38,9 +38,10 @@ export const PLANNED_WEBSITE_CSS = `
 .plan-site :is(img,video){display:block;width:100%}
 .plan-site :is(h1,h2,h3){line-height:1.02;letter-spacing:-.052em;overflow-wrap:break-word;text-wrap:pretty}
 .plan-site h1{font-size:clamp(2.95rem,5.6vw,6.7rem);font-weight:670;max-width:14ch}
+.plan-site[data-visual-direction] :is(h1,h2){font-family:var(--design-font);letter-spacing:var(--design-tracking);font-weight:var(--design-weight)}
 .plan-site h2{font-size:clamp(2.35rem,4.65vw,5.4rem);font-weight:630;max-width:18ch}
 .plan-site h3{font-size:clamp(1.31rem,2vw,2rem);font-weight:650;letter-spacing:-.035em}
-.plan-site[data-type=serif] :is(h1,h2),.plan-site[data-edition=profile] :is(h1,h2){font-family:Georgia,serif;font-weight:400;letter-spacing:-.058em}
+.plan-site:not([data-visual-direction])[data-type=serif] :is(h1,h2),.plan-site:not([data-visual-direction])[data-edition=profile] :is(h1,h2){font-family:Georgia,serif;font-weight:400;letter-spacing:-.058em}
 .plan-header,.plan-footer{display:flex;justify-content:space-between;gap:.9rem 2rem;align-items:center;padding:1rem var(--pad);flex-wrap:wrap}
 .plan-header{border-bottom:1px solid var(--line);min-height:4.8rem}
 .plan-header nav,.plan-actions,.plan-links{display:flex;gap:.7rem clamp(.85rem,2vw,1.65rem);align-items:center;flex-wrap:wrap}
@@ -95,15 +96,20 @@ export const PLANNED_WEBSITE_CSS = `
 .plan-proof-film::after{content:'';position:absolute;inset:40% 0 0;background:linear-gradient(transparent,#102426e8);pointer-events:none}
 .plan-film-control{position:absolute;z-index:1;left:clamp(.7rem,3vw,1.35rem);bottom:clamp(.7rem,3vw,1.35rem);display:flex;align-items:center;gap:.6rem;color:#fff;font-size:.91rem;font-weight:650}
 .plan-play{display:grid;place-items:center;width:2.5rem;height:2.5rem;border:1px solid #fff9;border-radius:50%;background:#102426a8;font-size:.78rem}
-.plan-hero[data-layout=cover][data-visual]{align-items:end;min-height:78svh;isolation:isolate;color:#fff}
-.plan-hero[data-layout=cover] .plan-hero-art{position:absolute;inset:0;z-index:-1}
-.plan-hero[data-layout=cover] .plan-hero-art::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#111c29ec,#111c2960 68%,#111c2920)}
-.plan-hero[data-layout=cover] .plan-button{background:#fff;color:#192434}
+.plan-hero:is([data-layout=cover],[data-layout=portfolio])[data-visual]{align-items:end;min-height:78svh;isolation:isolate;color:#fff}
+.plan-hero:is([data-layout=cover],[data-layout=portfolio]) .plan-hero-art{position:absolute;inset:0;z-index:-1}
+.plan-hero:is([data-layout=cover],[data-layout=portfolio]) .plan-hero-art::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#111c29ec,#111c2960 68%,#111c2920)}
+.plan-hero:is([data-layout=cover],[data-layout=portfolio]) .plan-button{background:#fff;color:#192434}
+.plan-hero[data-layout=portfolio] .plan-copy{gap:1rem;padding-block:clamp(3rem,5.8vw,6rem)}
+.plan-hero[data-layout=portfolio] .plan-copy h1{max-width:13ch}
+.plan-hero[data-layout=portfolio] .plan-copy p{max-width:36ch}
+.plan-hero[data-layout=portfolio] .plan-hero-art::after{background:linear-gradient(78deg,#1c201bf5 1%,#1c201baf 42%,#1c201b19 76%)}
 .plan-hero-art{position:relative;overflow:hidden;background:var(--surface)}
 .plan-hero-art :is(img,video){position:absolute;inset:0;height:100%;object-fit:cover}
 .plan-hero-art img{object-position:center 45%}
 .plan-button,.plan-voice,.plan-direct-link{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:.65rem 1.05rem;cursor:pointer;font:680 .95rem/1.15 system-ui,sans-serif}
-.plan-site a.plan-button{background:var(--ink);color:var(--paper);border:1px solid transparent;border-radius:.35rem}
+.plan-site a.plan-button{background:var(--ink);color:var(--paper);border:1px solid transparent;border-radius:var(--design-radius,.35rem)}
+.plan-site .plan-hero:is([data-layout=cover],[data-layout=portfolio]) a.plan-button{background:var(--paper);color:var(--ink)}
 .plan-button:hover{filter:brightness(1.12)}
 .plan-voice,.plan-direct-link{gap:.58rem;border:1px solid var(--line);border-radius:.35rem;background:transparent;color:inherit}
 .plan-voice:hover,.plan-direct-link:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
@@ -132,6 +138,13 @@ export const PLANNED_WEBSITE_CSS = `
 .plan-gallery figure:first-child:last-child{max-width:58rem}
 .plan-gallery figcaption{font-size:.9rem;margin-top:.6rem}
 .plan-media{background:var(--surface)}
+.plan-media[data-work]{background:var(--paper)}
+.plan-media[data-work] .plan-gallery{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:1.25rem 1.6rem;align-items:start}
+.plan-media[data-work] figure:first-child:not(:last-child){grid-row:span 2}
+.plan-media[data-work] figure:first-child:not(:last-child) img{aspect-ratio:1.15}
+.plan-media[data-work] img{border-radius:var(--design-radius,.125rem);aspect-ratio:1.9}
+.plan-work-inquiry{display:inline-flex;min-height:48px;align-items:center;font-weight:700;text-underline-offset:.24em}
+.plan-media[data-work] .plan-work-inquiry{margin-top:1.5rem}
 .plan-film{display:grid;gap:.6rem;max-width:42rem;font-weight:650}
 .plan-team{background:var(--surface)}
 .plan-team .plan-profiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.8rem,2.8vw,2.4rem);list-style:none;padding:0}
@@ -173,6 +186,11 @@ export const PLANNED_WEBSITE_CSS = `
  .plan-hero:is([data-layout=split],[data-layout=profile])[data-visual],.plan-hero[data-layout=proof],.plan-services[data-layout=list],.plan-owner,.plan-reviews,.plan-contact{grid-template-columns:1fr}
  .plan-header{min-height:4.1rem}
  .plan-hero[data-layout=venue] .plan-copy{grid-template-columns:1fr}
+ .plan-hero[data-layout=portfolio][data-visual]{min-height:0;color:var(--paper);background:var(--ink);isolation:auto}
+ .plan-hero[data-layout=portfolio] .plan-hero-art{position:relative;inset:auto;z-index:auto;aspect-ratio:1.4}
+ .plan-hero[data-layout=portfolio] .plan-hero-art::after{display:none}
+ .plan-media[data-work] .plan-gallery{grid-template-columns:1fr}
+ .plan-media[data-work] figure:first-child:not(:last-child) img{aspect-ratio:1.4}
  .plan-hero[data-layout=venue] .plan-hero-art{aspect-ratio:1.54}
  .plan-copy{padding-block:2.8rem}
  .plan-hero[data-layout=split] .plan-hero-art{min-height:0;aspect-ratio:1.24}
@@ -183,7 +201,7 @@ export const PLANNED_WEBSITE_CSS = `
  .plan-header nav,.plan-header-phone{font-size:.82rem}
  .plan-header-actions{width:100%;justify-content:space-between;gap:.35rem .8rem;flex-wrap:wrap}
  .plan-header-actions nav a{display:inline-flex;align-items:center;min-height:32px}
- .plan-hero[data-layout=cover] .plan-hero-art::after{background:linear-gradient(0deg,#111c29f0,#111c2940 80%)}
+ .plan-hero:is([data-layout=cover],[data-layout=portfolio]) .plan-hero-art::after{background:linear-gradient(0deg,#111c29f0,#111c2940 80%)}
  .plan-team .plan-profiles,.plan-team .plan-roster{grid-template-columns:repeat(2,minmax(0,1fr))}
  .demo-page:has(.mia-share-label) .plan-footer{padding-right:var(--pad);padding-bottom:5rem}
 }
@@ -241,7 +259,7 @@ function VideoLink({ video, name, feature, interactive = false }) {
     frame || label + ' ↗');
 }
 
-function PlannedHero({ plan, site, onTalk, action, callLabel, name, interactive }) {
+function PlannedHero({ plan, site, onTalk, action, callLabel, name, interactive, inquiry }) {
   const { design, media } = site;
   const { business } = design;
   const video = site.animation === 3 && heroVideo(media?.video);
@@ -257,6 +275,7 @@ function PlannedHero({ plan, site, onTalk, action, callLabel, name, interactive 
     ? design.headline.slice(0, -city.length - 6) : design.headline;
   const actions = h('div', { className: 'plan-actions' },
     action('plan-button'),
+    plan.hero === 'portfolio' && inquiry && h('a', { className: 'plan-work-inquiry', href: inquiry.url }, 'Discuss a project'),
     onTalk && h('button', { className: 'plan-voice', type: 'button', onClick: onTalk }, h(Wave), callLabel));
   const intro = h('p', null, design.intro);
   return h('section', { className: 'plan-hero', 'data-layout': plan.hero, 'data-visual': photo || video ? '' : undefined },
@@ -271,13 +290,14 @@ function PlannedHero({ plan, site, onTalk, action, callLabel, name, interactive 
         plan.hero === 'profile' && plan.owner?.portrait?.url === photo && h('span', { className: 'plan-hero-credit' }, personParts(plan.owner.label).name)));
 }
 
-function SourceMedia({ video, gallery, name }) {
-  return h('section', { className: 'plan-band plan-media', id: 'gallery' },
-    h('header', null, h('h2', null, video ? 'See the business at work' : 'A closer look')),
+function SourceMedia({ video, gallery, name, work }) {
+  return h('section', { className: 'plan-band plan-media', id: 'gallery', 'data-work': work ? '' : undefined },
+    h('header', null, h('h2', null, work ? 'Selected work' : video ? 'See the business at work' : 'A closer look')),
     video && h(VideoLink, { video, name }),
     gallery.length > 0 && h('div', { className: 'plan-gallery' }, gallery.map(item =>
       h('figure', { key: item.id }, h('img', { src: heroPhoto(item.url), alt: '', loading: 'lazy' }),
-        item.title && h('figcaption', null, item.title)))));
+        item.title && h('figcaption', null, item.title)))),
+    work && h('a', { className: 'plan-work-inquiry', href: work.url }, 'Explore all projects ↗'));
 }
 
 function Team({ people }) {
@@ -324,20 +344,26 @@ export function PlannedWebsite({ site, onTalk, includeStyles = true }) {
   const { business, pagePlan, serviceDetails } = design;
   const reviews = featuredReviews(pagePlan.reviews);
   const owner = pagePlan.team.length === 1 && pagePlan.team[0];
+  const visual = pagePlan.visualDirection;
+  const showPortfolio = visual?.id === 'portfolio';
   const showProof = pagePlan.hero === 'split' && pagePlan.video && reviews.length && (site.animation !== 3 || !site.media?.video);
   const showVenue = !showProof && pagePlan.venue === true;
-  const showProfile = !showProof && !showVenue && owner && owner.portrait?.url &&
+  const showProfile = !showProof && !showVenue && !showPortfolio && owner && owner.portrait?.url &&
     owner.portrait.url === pagePlan.heroImage?.url && /\bowner\b/i.test(personParts(owner.label).role) && !site.media?.video;
   const plan = showProof ? { ...pagePlan, hero: 'proof', serviceLayout: 'cards' }
-    : showVenue ? { ...pagePlan, hero: 'venue' } : showProfile ? { ...pagePlan, hero: 'profile', owner } : pagePlan;
-  const [paper, ink, accent, surface] = layoutPalettes[plan.hero] || palettes[design.palette] || palettes.ink;
+    : showPortfolio ? { ...pagePlan, hero: 'portfolio' } : showVenue ? { ...pagePlan, hero: 'venue' } : showProfile ? { ...pagePlan, hero: 'profile', owner } : pagePlan;
+  const tokens = visual?.tokens;
+  const [paper, ink, accent, surface] = tokens ? [tokens.paper, tokens.ink, tokens.accent, tokens.surface]
+    : layoutPalettes[plan.hero] || palettes[design.palette] || palettes.ink;
   const booking = /^https?:\/\//i.test(site.booking || '') ? site.booking : null;
   const phone = String(business.phone || '').replace(/[^+\d]/g, '');
   const call = phone ? 'tel:' + phone : null;
   const visitors = plan.visitorActions || [];
   const mainAction = visitors.find(link => link.action === plan.leadAction)
-    || ['order', 'browse', 'menu', 'events', 'visit'].map(kind => visitors.find(link => link.action === kind)).find(Boolean);
+    || ['portfolio', 'order', 'browse', 'menu', 'visit', 'inquiry', 'events'].map(kind => visitors.find(link => link.action === kind)).find(Boolean);
   const primaryHref = booking || mainAction?.url || call;
+  const work = showPortfolio ? visitors.find(link => link.action === 'portfolio') : null;
+  const inquiry = visitors.find(link => link.action === 'inquiry');
   const name = business.name.replace(/\s+(?:Heating\b.*|Inc\.?|LLC)$/i, '').trim() || business.name;
   const actionText = booking ? (design.action || 'Request an appointment') : mainAction ? visitorLabel(mainAction) : phone ? 'Call ' + name : 'Contact';
   const action = (className) => primaryHref && h('a', { className, href: primaryHref }, actionText);
@@ -364,7 +390,7 @@ export function PlannedWebsite({ site, onTalk, includeStyles = true }) {
   const available = plan.order.filter(key => !hide.includes(key));
   const sequence = showProof ? ['services', 'about', 'reviews', 'team', 'media', 'contact'] : available;
   const order = sequence.filter(key => available.includes(key));
-  if (visitors.length) order.unshift('visit');
+  if (visitors.length && !showPortfolio) order.unshift('visit');
   const visitLink = visitors.find(link => link.action === 'visit');
   const blocks = {
     visit: () => h(VisitorGuide, { links: visitors, address: business.address }),
@@ -377,7 +403,7 @@ export function PlannedWebsite({ site, onTalk, includeStyles = true }) {
         h('ul', null, primaryServices.map(serviceRow)),
         serviceDetails.length > primaryServices.length && h('details', { className: 'plan-extra-services' },
           h('summary', null, 'See all services'), h('ul', null, serviceDetails.slice(primaryServices.length).map(serviceRow))))),
-    media: () => h(SourceMedia, { video: mediaVideo, gallery: mediaGallery, name }),
+    media: () => h(SourceMedia, { video: mediaVideo, gallery: mediaGallery, name, work }),
     team: () => showProfile ? h('section', { className: 'plan-band plan-owner', id: 'team' },
       h('div', null, h('h2', null, section('about')?.heading || `Meet ${personParts(owner.label).name}`),
         h('p', null, section('about')?.body || personParts(owner.label).role)),
@@ -388,23 +414,28 @@ export function PlannedWebsite({ site, onTalk, includeStyles = true }) {
       h('div', null, h('h2', null, section('visit')?.heading || 'Get in touch'),
         section('visit')?.body && h('p', null, section('visit').body),
         h('div', { className: 'plan-actions', style: { marginTop: '1rem' } }, visitLink
-          ? h('a', { className: 'plan-button', href: visitLink.url }, visitorLabel(visitLink)) : action('plan-button'))),
+          ? h('a', { className: 'plan-button', href: visitLink.url }, visitorLabel(visitLink)) : showPortfolio && inquiry
+          ? h('a', { className: 'plan-button', href: inquiry.url }, 'Discuss a project') : action('plan-button'))),
       h('div', { className: 'plan-contact-info' },
         call && h('a', { href: call, className: 'plan-contact-phone' }, displayPhone(business.phone)),
         business.address && h('address', null, business.address),
         business.hours && h('p', null, business.hours))),
   };
 
-  return h('div', { className: 'plan-site', 'data-type': design.type, 'data-motion': site.animation, 'data-edition': plan.hero, style: {
-    '--paper': paper, '--ink': ink, '--accent': accent, '--surface': surface,
-  } },
+  return h('div', { className: 'plan-site', 'data-type': design.type, 'data-motion': site.animation, 'data-edition': plan.hero,
+    'data-visual-direction': visual?.id, style: {
+      '--paper': paper, '--ink': ink, '--accent': accent, '--surface': surface,
+      ...(tokens ? { '--design-font': tokens.fontFamily === 'Georgia' ? 'Georgia,serif' : 'system-ui,sans-serif',
+        '--design-weight': tokens.fontWeight, '--design-tracking': tokens.letterSpacing,
+        '--design-radius': tokens.radius, '--design-spacing': tokens.sectionSpacing } : {}),
+    } },
   includeStyles && h('style', null, PLANNED_WEBSITE_CSS),
   h('header', { className: 'plan-header' },
     h('a', { href: '#top', className: 'plan-brand' },
       plan.logo ? h('img', { src: heroPhoto(plan.logo.url), alt: business.name }) : h('span', null, business.name)),
     h('div', { className: 'plan-header-actions' },
       h('nav', { 'aria-label': 'Website' },
-        (showVenue ? visitors.filter(link => ['browse', 'events', 'menu'].includes(link.action)).slice(0, 2).map(link =>
+        (work ? h('a', { href: '#gallery' }, 'Work') : showVenue ? visitors.filter(link => ['browse', 'events', 'menu'].includes(link.action)).slice(0, 2).map(link =>
           h('a', { key: link.action, href: link.url }, ({ browse: 'Browse', events: 'Events', menu: 'Menu' })[link.action]))
           : order.includes('services') && h('a', { href: '#services' }, 'Services')),
         order.includes('team') && h('a', { href: '#team' }, showProfile ? 'Meet ' + personParts(owner.label).name.split(' ')[0] : 'Team'),
@@ -412,7 +443,7 @@ export function PlannedWebsite({ site, onTalk, includeStyles = true }) {
         h('a', { href: '#contact' }, visitLink ? 'Visit' : 'Contact')),
       call && h('a', { className: 'plan-header-phone', href: call }, displayPhone(business.phone)))),
   h('main', { id: 'top' },
-    h(PlannedHero, { plan, site, onTalk, action, callLabel, name, interactive: includeStyles }),
+    h(PlannedHero, { plan, site, onTalk, action, callLabel, name, interactive: includeStyles, inquiry }),
     ...order.map(key => h(Fragment, { key }, blocks[key]?.())),
     scene && h(WebsiteScene, { scene })),
   h('footer', { className: 'plan-footer' },
