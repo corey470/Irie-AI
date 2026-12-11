@@ -7,7 +7,7 @@ import { bookLiveMia, calEventLink, liveMiaSlots, miaAttendee, miaTimeZone, miaT
 import { getRetellSettings, retellCall } from './retell.js';
 import { db_, persist, projectById } from './store.js';
 import { addMiaEmbedSetup, miaEmbedConfig, miaEmbedEngineApi, miaEmbedPrivateApi, miaEmbedVisitor, miaEmbedVisitorApi } from './miaEmbed.js';
-import { canSaveMiaTranscript, expectMiaTranscript, miaTranscriptOverride } from './miaTranscripts.js';
+import { canSaveMiaTranscript, captureMiaTranscript, miaTranscriptOverride } from './miaTranscripts.js';
 
 export const miaConfigPath = path.resolve('data', 'transportation-mia.json');
 export const MIA_API = '/api/transportation-mia';
@@ -395,13 +395,13 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
       const result = await retellCall('/v3/create-web-call', {
         method: 'POST', apiKey, timeout: 10_000,
         body: { agent_id: req.mia.agentId, agent_version: 'latest',
-          ...(transcriptProject ? { agent_override: miaTranscriptOverride(transcriptProject.id, req.mia) } : {}),
+          ...(transcriptProject ? { agent_override: miaTranscriptOverride(req.mia) } : {}),
           retell_llm_dynamic_variables: {
             irie_today: miaToday(timeZone), irie_calendar_mode: calendarUrl ? 'live' : 'test', irie_test_tool_token: token,
           } },
       });
       if (!result?.access_token || !result.call_id || result.transport !== 'gateway') throw new Error('Invalid web call response.');
-      if (transcriptProject) expectMiaTranscript(transcriptProject, result.call_id, req.mia.agentId);
+      if (transcriptProject) captureMiaTranscript(transcriptProject, result.call_id, req.mia.agentId, apiKey, callDuration);
       sessions.set(result.call_id, { scope, token, calendarUrl, shareToken: req.demoShareToken, voiceBooking: Boolean(calendarUrl && req.mia.voiceBooking),
         timeZone, embedRevision: req.mia.revision, expires: Date.now() + 15 * 60_000, offered: new Set(), toolCount: 0 });
       res.json({ accessToken: result.access_token, callId: result.call_id, transport: result.transport, iceServers: result.ice_servers });

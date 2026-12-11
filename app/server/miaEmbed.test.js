@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHmac, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -37,8 +37,22 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   const publicOrigin = process.env.IRIE_PUBLIC_ORIGIN;
   process.env.IRIE_PUBLIC_ORIGIN = 'https://voice.example.test';
   const request = globalThis.fetch;
+  const originalWebSocket = globalThis.WebSocket;
+  const monitors = [];
+  globalThis.WebSocket = class extends EventTarget {
+    static CLOSING = 2;
+    readyState = 1;
+    constructor(url, protocols) {
+      super();
+      this.url = url;
+      this.protocols = protocols;
+      monitors.push(this);
+    }
+    close() { this.readyState = 3; }
+  };
   t.after(async () => {
     globalThis.fetch = request;
+    globalThis.WebSocket = originalWebSocket;
     if (publicOrigin === undefined) delete process.env.IRIE_PUBLIC_ORIGIN;
     else process.env.IRIE_PUBLIC_ORIGIN = publicOrigin;
     process.chdir(originalDirectory);
@@ -255,28 +269,27 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   const recorded = (await http(`${wizardApi}/call`, 'POST', { saveTranscript: true }, a)).data.callId;
   const callOverride = calls.get(recorded).agent_override;
   assert.equal(callOverride.agent.data_storage_setting, 'basic_attributes_only');
-  assert.deepEqual(callOverride.agent.webhook_events, ['call_ended']);
-  const webhook = new URL(callOverride.agent.webhook_url).pathname;
-  const signed = (data) => {
-    const timestamp = Date.now();
-    const digest = createHmac('sha256', 'fake-provider-key').update(JSON.stringify(data) + timestamp).digest('hex');
-    return { 'x-retell-signature': `v=${timestamp},d=${digest}` };
-  };
-  const payload = { event: 'call_ended', call: {
-    call_type: 'web_call', call_id: recorded, agent_id: calls.get(recorded).agent_id,
-    transcript: 'Agent: Hi, I’m Mia.\nUser: Can I ask about prices?', recording_url: 'https://voice.example.test/audio',
-  } };
-  assert.equal((await http(webhook, 'POST', payload)).status, 401);
-  assert.equal((await http(webhook, 'POST', payload, signed(payload))).status, 204);
-  const ignored = { ...payload, call: { ...payload.call, call_id: wizardCall, transcript: 'Should not be saved.' } };
-  assert.equal((await http(webhook, 'POST', ignored, signed(ignored))).status, 204);
+  assert.match(callOverride.retell_llm.begin_message, /save a text transcript/);
+  assert.equal(monitors.length, 1);
+  assert.equal(monitors[0].url, 'wss://api.retellai.com/v2/monitor-call/' + recorded);
+  assert.deepEqual(monitors[0].protocols, ['bearer', 'fake-provider-key']);
+  const frame = (value) => monitors[0].dispatchEvent(new MessageEvent('message', { data: JSON.stringify(value) }));
+  frame({ type: 'transcript_snapshot', transcripts: [
+    { id: 'greeting', time_sec: 0, role: 'agent', content: 'Hi, I’m Mia.' },
+    { id: 'pricing', time_sec: 2, role: 'user', content: 'Can I ask' },
+    { id: 'tool', time_sec: 1, role: 'tool_call', content: 'Do not include tool data.' },
+  ] });
+  frame({ type: 'transcript_updated', transcripts: [
+    { id: 'pricing', time_sec: 2, role: 'user', content: 'Can I ask about prices?' },
+  ] });
+  frame({ type: 'call_ended' });
   const history = `${wizardApi}/transcripts`;
   assert.equal((await http(history)).status, 401);
   assert.equal((await http(history, 'GET', undefined, b)).status, 404);
   const savedTranscripts = (await http(history, 'GET', undefined, a)).data.transcripts;
   assert.equal(savedTranscripts.length, 1);
   assert.equal(savedTranscripts[0].callId, recorded);
-  assert.equal(savedTranscripts[0].text, payload.call.transcript);
+  assert.equal(savedTranscripts[0].text, 'Mia: Hi, I’m Mia.\nCaller: Can I ask about prices?');
   assert.deepEqual(Object.keys(savedTranscripts[0]).sort(), ['callId', 'startedAt', 'text']);
   const anotherCall = (await http(`${anotherApi}/call`, 'POST', {}, a)).data.callId;
   const offered = (await tool(wizard, wizardCall, 'times')).data.slots;

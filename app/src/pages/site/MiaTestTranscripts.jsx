@@ -36,7 +36,7 @@ export default function MiaTestTranscripts({ endpoint, finishedCallId }) {
     <summary>Recent test call transcripts</summary>
     {error ? <p role="alert">{error}</p> : null}
     {waiting && loading ? <p role="status">Waiting for the test call transcript…</p> : null}
-    {waiting && !loading ? <p>Retell hasn’t delivered this transcript yet.</p> : null}
+    {waiting && !loading ? <p>A transcript is unavailable for this call.</p> : null}
     {!loading && (waiting || error) ? <button className="mia-text" type="button" onClick={() => setRefresh((value) => value + 1)}>Check again</button> : null}
     {!loading && !waiting && !error && !transcripts.length ? <p>No saved transcripts yet.</p> : null}
     {transcripts.map(({ callId, startedAt, text }) => <details key={callId} open={callId === finishedCallId ? true : undefined}>

@@ -1,12 +1,8 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
-import express from 'express';
-import { getRetellSettings } from './retell.js';
 import { db_, persist, projectById } from './store.js';
 
-const webhook = '/api/mia/transcripts/:projectId/retell';
 const retentionMs = 7 * 24 * 60 * 60 * 1000;
-const webhookWindowMs = 5 * 60 * 1000;
 const maxTranscripts = 20;
+const maxTextLength = 48_000;
 
 export const canSaveMiaTranscript = (settings) => Boolean(settings?.ownerOnly && !settings.liveEnabled);
 
@@ -14,18 +10,9 @@ function recent(project) {
   return (project.miaTranscripts || []).filter((call) => call.startedAt > Date.now() - retentionMs);
 }
 
-export function expectMiaTranscript(project, callId, agentId) {
-  project.miaTranscripts = [{ callId, agentId, startedAt: Date.now(), text: '' }, ...recent(project)].slice(0, maxTranscripts);
-  persist();
-}
-
-export function miaTranscriptOverride(projectId, settings) {
+export function miaTranscriptOverride(settings) {
   return {
-    agent: {
-      webhook_url: settings.serviceOrigin + webhook.replace(':projectId', encodeURIComponent(projectId)),
-      webhook_events: ['call_ended'],
-      data_storage_setting: 'basic_attributes_only',
-    },
+    agent: { data_storage_setting: 'basic_attributes_only' },
     retell_llm: {
       begin_message: 'Hi, I’m Mia, the AI receptionist for ' + settings.businessName
         + '. You chose to save a text transcript of this practice call. How can I help?',
@@ -33,33 +20,63 @@ export function miaTranscriptOverride(projectId, settings) {
   };
 }
 
-function verifies(body, signature, key) {
-  const [, timestamp, digest] = signature?.match(/^v=(\d{13}),d=([a-f\d]{64})$/i) || [];
-  if (!key || !Buffer.isBuffer(body) || !timestamp || Math.abs(Date.now() - Number(timestamp)) > webhookWindowMs) return false;
-  const expected = createHmac('sha256', key).update(body).update(timestamp).digest();
-  return timingSafeEqual(expected, Buffer.from(digest, 'hex'));
+export function captureMiaTranscript(project, callId, agentId, apiKey, callDuration) {
+  const startedAt = Date.now();
+  const turns = new Map();
+  const url = 'wss://api.retellai.com/v2/monitor-call/' + encodeURIComponent(callId);
+  let socket, retry;
+  let finished = false;
+  let attempts = 0;
+  const deadline = setTimeout(finish, callDuration + 30_000);
+  deadline.unref();
+
+  function finish() {
+    if (finished) return;
+    finished = true;
+    clearTimeout(retry);
+    clearTimeout(deadline);
+    if (socket && socket.readyState < WebSocket.CLOSING) socket.close();
+    if (!turns.size || projectById(project.id) !== project || !canSaveMiaTranscript(project.miaEmbed)
+      || project.miaEmbed.agentId !== agentId) return;
+    const text = [...turns.values()].sort((a, b) => a.time_sec - b.time_sec)
+      .map(({ role, content }) => `${role === 'agent' ? 'Mia' : 'Caller'}: ${content}`)
+      .join('\n').slice(0, maxTextLength);
+    project.miaTranscripts = [{ callId, startedAt, text }, ...recent(project).filter((call) => call.text)]
+      .sort((a, b) => b.startedAt - a.startedAt).slice(0, maxTranscripts);
+    persist();
+  }
+
+  function connect() {
+    // The provider accepts the server key as a WebSocket subprotocol. The browser receives only its call token.
+    try { socket = new WebSocket(url, ['bearer', apiKey]); }
+    catch { finish(); return; }
+    socket.addEventListener('message', ({ data }) => {
+      if (finished || typeof data !== 'string') return;
+      let frame;
+      try { frame = JSON.parse(data); } catch { return; }
+      if (frame?.type === 'call_ended') { finish(); return; }
+      if (!['transcript_snapshot', 'transcript_updated'].includes(frame?.type) || !Array.isArray(frame.transcripts)) return;
+      attempts = 0;
+      for (const turn of frame.transcripts) {
+        if (typeof turn?.id === 'string' && (turn.role === 'agent' || turn.role === 'user')
+          && typeof turn.content === 'string' && turn.content.trim()) {
+          turns.set(turn.id, { role: turn.role, time_sec: Number(turn.time_sec) || 0, content: turn.content.trim().slice(0, maxTextLength) });
+        }
+      }
+    });
+    socket.addEventListener('close', ({ code }) => {
+      if (finished) return;
+      if (code !== 1000 && (code < 4000 || code === 4004) && attempts < 8) {
+        retry = setTimeout(connect, Math.min(10_000, 500 * 2 ** attempts++));
+        retry.unref();
+      } else finish();
+    });
+  }
+
+  connect();
 }
 
 export function addMiaTranscriptRoutes(app, auth) {
-  app.post(webhook, express.raw({ type: 'application/json', limit: '2mb' }), (req, res) => {
-    const project = projectById(req.params.projectId);
-    if (!canSaveMiaTranscript(project?.miaEmbed)) return res.sendStatus(404);
-    const key = getRetellSettings(project.userId)?.apiKey;
-    if (!verifies(req.body, req.get('x-retell-signature'), key)) return res.sendStatus(401);
-    let event;
-    try { event = JSON.parse(req.body.toString('utf8')); }
-    catch { return res.sendStatus(400); }
-    const call = event?.call;
-    if (event?.event === 'call_ended' && call?.call_type === 'web_call' && typeof call.transcript === 'string') {
-      const record = recent(project).find(({ callId, agentId }) => callId === call.call_id && agentId === call.agent_id);
-      if (record && !record.text) {
-        record.text = call.transcript.trim().slice(0, 48_000);
-        persist();
-      }
-    }
-    return res.sendStatus(204);
-  });
-
   app.get('/api/mia/private/:projectId/transcripts', auth, (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     const project = projectById(req.params.projectId);
