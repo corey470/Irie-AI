@@ -55,13 +55,16 @@ function Transcript({ endpoint, id }) {
   </div>;
 }
 
-function BusinessCalls({ business, retention }) {
+function BusinessCalls({ business, retention, appointmentFilter }) {
   const [calls, setCalls] = useState([]);
   const [request, setRequest] = useState({ cursor: null });
   const [nextCursor, setNextCursor] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState('');
   const [expanded, setExpanded] = useState(null);
+  // The first history page includes every retained call summary for this business.
+  const showAll = appointmentFilter === 'all';
+  const visibleCalls = showAll ? calls : calls.filter((call) => call.summary?.bookingStatus === appointmentFilter);
   const endpoint = historyApi + '/' + encodeURIComponent(business.id);
   const formatter = new Intl.DateTimeFormat(undefined, {
     year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
@@ -98,8 +101,11 @@ function BusinessCalls({ business, retention }) {
       <p role="alert">{notice}</p>
       <button type="button" className="studio-secondary" onClick={() => load(request.cursor)}>Try again</button>
     </div> : null}
-    {calls.length ? <ul aria-label="Mia’s calls" className="mia-history-list">
-      {calls.map((call) => {
+    {!showAll && !loading && visibleCalls.length > 0 ? <p className="sr-only" role="status">
+      {visibleCalls.length === 1 ? '1 matching call' : `${visibleCalls.length} matching calls`}
+    </p> : null}
+    {visibleCalls.length ? <ul aria-label="Mia’s calls" className="mia-history-list">
+      {visibleCalls.map((call) => {
         const open = call.id === expanded && call.hasTranscript;
         const transcriptId = 'mia-transcript-' + call.id;
         const date = call.startedAt ? new Date(call.startedAt) : null;
@@ -133,11 +139,12 @@ function BusinessCalls({ business, retention }) {
           {open ? <Transcript id={transcriptId} endpoint={endpoint + '/transcripts/' + encodeURIComponent(call.id)} /> : null}
         </li>;
       })}
-    </ul> : !loading && !notice ? <div className="mia-history-empty">
-      <h2>No calls yet</h2><p>Start a test call to add it to this history.</p>
+    </ul> : !loading && !notice ? <div className="mia-history-empty" role={showAll ? undefined : 'status'}>
+      {showAll ? <><h2>No calls yet</h2><p>Start a test call to add it to this history.</p></>
+        : <h2>No calls match this filter</h2>}
     </div> : null}
     {loading ? <p role="status" className="mia-history-more">Loading calls…</p> : null}
-    {nextCursor && !notice ? <div className="mia-history-more">
+    {showAll && nextCursor && !notice ? <div className="mia-history-more">
       <button type="button" className="studio-secondary" disabled={loading} onClick={() => load(nextCursor)}>Load more calls</button>
     </div> : null}
   </>;
@@ -148,6 +155,7 @@ export default function MiaCallHistory() {
   const { navigate } = useRouter();
   const selected = useQuery().get('business');
   const [history, setHistory] = useState(null);
+  const [appointmentFilter, setAppointmentFilter] = useState('all');
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
 
@@ -189,9 +197,16 @@ export default function MiaCallHistory() {
               {owned.businesses.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select>
           </label>
+          <label className="studio-field mia-history-outcome">Appointment outcome
+            <select value={appointmentFilter} onChange={(event) => setAppointmentFilter(event.target.value)}>
+              <option value="all">All calls</option>
+              <option value="booked">Booked</option>
+              <option value="not_booked">No appointment confirmed</option>
+            </select>
+          </label>
           <a className="studio-secondary" href={'/mia/private/' + encodeURIComponent(business.id)}>Open Mia</a>
         </div>
-        <BusinessCalls key={business.id} business={business} retention={owned.retention} />
+        <BusinessCalls key={business.id} business={business} retention={owned.retention} appointmentFilter={appointmentFilter} />
       </> : null}
     </section>
   </Workspace>;
