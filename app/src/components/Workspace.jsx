@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useRouter } from '../lib/router.jsx';
 import { api, post } from '../lib/api.js';
+import { GETDESIGN_SETUP_PATH, projectPath } from '../lib/projectEntry.js';
 import { useSession, logout } from '../lib/session.jsx';
 import { Logo } from './Ui.jsx';
 
@@ -73,6 +74,10 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
 
   const start = async (kind) => {
     setNewOpen(false);
+    if (kind === 'getdesign') {
+      navigate(GETDESIGN_SETUP_PATH);
+      return;
+    }
     if (onCreate) {
       onCreate(kind);
       return;
@@ -127,6 +132,7 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
                   { kind: 'agent', label: 'New agent', blurb: 'Books calls and messages' },
                   { kind: 'website', label: 'New website', blurb: 'A one-page site' },
                   { kind: 'both', label: 'New talking website', blurb: 'Site with a receptionist' },
+                  { kind: 'getdesign', label: 'GetDesign template', blurb: 'Private Mia link and test calendar' },
                 ].map((k) => (
                   <button key={k.kind} type="button" onClick={() => start(k.kind)}>
                     <span className="rail-new-dot" />
@@ -160,7 +166,7 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
             <div key={g.id} className="rail-group">
               <p className="rail-group-name">{g.label}</p>
               {g.items.slice(0, 6).map((p) => (
-                <Link key={p.id} to={`/projects/${p.id}`} className="rail-project" aria-current={p.id === currentProject?.id ? 'page' : undefined}>
+                <Link key={p.id} to={projectPath(p)} className="rail-project" aria-current={p.id === currentProject?.id ? 'page' : undefined}>
                   <span className={`rail-dot ${p.status === 'published' ? 'is-live' : ''}`} />
                   <span className="truncate">{p.name}</span>
                 </Link>

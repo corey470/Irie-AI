@@ -19,7 +19,9 @@ import { authoredTemplateFor, AUTHORED_ASSET_DIRS } from '../shared/authored/ind
 import { designWebsite } from './websiteDesign.js';
 import { addFalRoutes } from './falRoutes.js';
 import { addMiaCalendarDemoRoute } from './miaCalendarDemo.js';
+import { addGetDesignProjectRoutes } from './getDesignProjects.js';
 import { addTransportationMiaRoutes, canShareMia } from './transportationMia.js';
+import { reviewWebsiteFacts } from './websiteFacts.js';
 import { FAL_ASSETS, FAL_ASSET_FILE } from './fal.js';
 import { businessWebsiteUrl } from './publicSite.js';
 import { ANIMATION_LEVELS, TEMPLATES } from '../shared/templates.js';
@@ -140,6 +142,7 @@ const ok = (res, data) => res.json(data);
 addFalRoutes(app, auth, projectPublic);
 addTransportationMiaRoutes(app, auth);
 addMiaCalendarDemoRoute(app, auth);
+addGetDesignProjectRoutes(app, auth, projectPublic);
 
 app.post('/api/auth/signup', (req, res) => {
   const { email, password, name } = req.body || {};
@@ -603,6 +606,7 @@ function integrationName(idOrName) {
 app.post('/api/projects/:id/publish', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
+  if (p.getDesign) return res.status(409).json({ error: 'GetDesign setups are private.' });
   if (p.site?.example) return res.status(409).json({ error: 'Build the template with your business details before publishing.' });
   if (!p.site && !p.agent) return res.status(400).json({ error: 'Build it first.' });
   if (req.user.plan === 'free') {
@@ -636,6 +640,7 @@ app.post('/api/projects/:id/unpublish', auth, (req, res) => {
 app.post('/api/projects/:id/share', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
+  if (p.getDesign) return res.status(409).json({ error: 'GetDesign setups are private.' });
   if (!p.site && !p.agent) return res.status(400).json({ error: 'Build it first.' });
   if (!p.shareToken) p.shareToken = crypto.randomBytes(18).toString('base64url');
   p.sharedAt = new Date().toISOString();
@@ -675,6 +680,7 @@ app.post('/api/projects/:id/duplicate', auth, (req, res) => {
   copy.agent = src.agent ? structuredClone(src.agent) : null;
   copy.facts = src.facts ? structuredClone(src.facts) : null;
   copy.websiteFacts = src.websiteFacts ? structuredClone(src.websiteFacts) : null;
+  if (src.getDesign) copy.getDesign = { templateUrl: src.getDesign.templateUrl, timeZone: src.getDesign.timeZone };
   if (src.studio) copy.studio = { ...src.studio };
   for (const key of ['facts', 'websiteFacts']) {
     if (copy[key]?.reviewedForWebsite) copy[key].reviewedJobId = null;
@@ -896,20 +902,8 @@ app.patch('/api/projects/:id/facts', auth, (req, res) => {
     const factsKey = p.kind === 'both' ? 'websiteFacts' : 'facts';
     const job = p.kind === 'both' ? p.websiteResearchJob : p.researchJob;
     if (job?.state === 'running' || websiteBuilds.has(p.id)) return res.status(409).json({ error: 'Wait for the current work to finish.' });
-    const fields = ['name', 'city', 'address', 'phone', 'hoursText', 'description'];
-    const facts = { ...p[factsKey] };
-    for (const field of fields) {
-      facts[field] = typeof req.body[field] === 'string' ? req.body[field].trim().slice(0, field === 'description' ? 450 : 240) : '';
-    }
+    const facts = reviewWebsiteFacts(req.body, p[factsKey], job);
     if (!facts.name) return res.status(400).json({ error: 'Enter the business name before approving the details.' });
-    facts.services = Array.isArray(req.body.services) ? req.body.services.filter((value) => typeof value === 'string').map((value) => value.trim().slice(0, 100)).filter(Boolean).slice(0, 12) : [];
-    facts.photoApproved = Boolean(facts.photo && req.body.photoApproved === true && job?.state !== 'failed');
-    facts.sourceMaterialApproved = Boolean(facts.sourceMaterial && req.body.sourceMaterialApproved === true && job?.state !== 'failed');
-    facts.approved = true;
-    facts.approvedAt = new Date().toISOString();
-    facts.reviewedForWebsite = true;
-    facts.reviewedJobId = job?.id || null;
-    facts.conflicts = [];
     p[factsKey] = facts;
     persist();
     return ok(res, { facts, project: projectPublic(p) });
@@ -1784,6 +1778,7 @@ function projectPublic(p) {
     websiteFacts: p.websiteFacts || null,
     websiteResearchJob: p.websiteResearchJob || null,
     studio: p.studio || null,
+    getDesign: p.getDesign ? { templateUrl: p.getDesign.templateUrl, timeZone: p.getDesign.timeZone } : null,
     miaPreview: Boolean(p.miaPreview?.agentId),
     voiceDemo: canShareMia(p),
     websiteBuilding: websiteBuilds.has(p.id),

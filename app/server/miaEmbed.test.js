@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -25,6 +26,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   const [{ addTransportationMiaRoutes }, { createProject }, { setRetellSettings }] = await Promise.all([
     import('./transportationMia.js'), import('./store.js'), import('./retell.js'),
   ]);
+  const { addGetDesignProjectRoutes } = await import('./getDesignProjects.js');
   const first = createProject('owner-a', { kind: 'both', name: 'Oak Dental' });
   const second = createProject('owner-b', { kind: 'both', name: 'Harbor Studio' });
   for (const project of [first, second]) {
@@ -74,12 +76,16 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
 
   const app = express();
   app.use(express.json());
-  addTransportationMiaRoutes(app, (req, res, next) => {
+  const auth = (req, res, next) => {
     const id = req.get('x-test-owner');
     if (!id) return res.sendStatus(401);
     req.user = { id };
     next();
-  });
+  };
+  addTransportationMiaRoutes(app, auth);
+  addGetDesignProjectRoutes(app, auth, ({ id, status, getDesign, websiteFacts }) => ({
+    id, status, templateUrl: getDesign.templateUrl, websiteFacts,
+  }));
   app.get('/mia/:projectId/:embedToken', (_req, res) => res.send('Mia page'));
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -170,4 +176,57 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.equal(privateDocument.headers.get('Content-Security-Policy'), "frame-ancestors 'none'");
   assert.equal((await http(`${privateApi}/call`, 'POST', { live: true }, b)).status, 409);
   assert.ok((await http(`${privateApi}/call`, 'POST', {}, b)).data.callId);
+
+  const draftPath = '/api/projects/getdesign';
+  const form = {
+    requestId: randomUUID(),
+    templateUrl: 'https://getdesign.md/website-templates/cleaning-service-website-template?ref=catalog',
+    timeZone: 'America/Phoenix',
+    business: { name: 'Juniper Cleaning', services: ['Move-out cleaning'], hoursText: 'Weekdays 8–4' },
+  };
+  assert.equal((await http(draftPath, 'POST', form)).status, 401);
+  assert.equal((await http(draftPath, 'POST', { ...form, templateUrl: 'https://getdesign.md.example.test/website-templates/cleaning' }, a)).status, 400);
+  assert.equal((await http(draftPath, 'POST', { ...form, timeZone: 'Wrong/Zone' }, a)).status, 400);
+  const created = await http(draftPath, 'POST', form, a);
+  assert.equal(created.status, 201);
+  const wizard = created.data.project;
+  assert.equal(wizard.status, 'draft');
+  assert.equal(wizard.templateUrl, form.templateUrl.split('?')[0]);
+  assert.equal(wizard.websiteFacts.approved, true);
+  const retry = await http(draftPath, 'POST', form, a);
+  assert.equal(retry.status, 200);
+  assert.equal(retry.data.project.id, wizard.id);
+  const another = await http(draftPath, 'POST', {
+    ...form, requestId: randomUUID(), business: { name: 'Acacia Cleaning', services: ['Office cleaning'] },
+  }, a);
+  assert.equal(another.status, 201);
+  const anotherProject = another.data.project;
+  const edit = `/api/projects/${wizard.id}/getdesign`;
+  assert.equal((await http(edit, 'PUT', form, b)).status, 404);
+  const wizardSetup = await http(ownerPath(wizard), 'PUT', {
+    ...configure, liveEnabled: true, ownerOnly: false,
+  }, a);
+  const anotherSetup = await http(ownerPath(anotherProject), 'PUT', {}, a);
+  assert.equal(wizardSetup.status, 200);
+  assert.equal(anotherSetup.status, 200);
+  assert.equal(wizardSetup.data.ownerOnly, true);
+  assert.equal(wizardSetup.data.liveEnabled, false);
+  assert.equal(wizardSetup.data.calendarUrl, '');
+  assert.match(prompts.at(-2).general_prompt, /Juniper Cleaning[\s\S]*America\/Phoenix/);
+  assert.match(prompts.at(-1).general_prompt, /Acacia Cleaning/);
+  const wizardApi = `/api${new URL(wizardSetup.data.link).pathname}`;
+  const anotherApi = `/api${new URL(anotherSetup.data.link).pathname}`;
+  assert.equal((await http(wizardApi)).status, 401);
+  assert.equal((await http(wizardApi, 'GET', undefined, b)).status, 404);
+  assert.equal((await http(`${wizardApi}/call`, 'POST', { live: true }, a)).status, 409);
+  const wizardCall = (await http(`${wizardApi}/call`, 'POST', {}, a)).data.callId;
+  const anotherCall = (await http(`${anotherApi}/call`, 'POST', {}, a)).data.callId;
+  const slot = (await tool(wizard, wizardCall, 'times')).data.slots[0].start;
+  assert.equal((await tool(wizard, wizardCall, 'book', { start: slot })).data.booking.test, true);
+  assert.equal((await tool(anotherProject, anotherCall, 'times')).data.slots[0].start, slot);
+  assert.equal((await http(`${anotherApi}/booking/${wizardCall}`, 'GET', undefined, a)).data.booking, null);
+  assert.equal((await http(edit, 'PUT', { ...form, timeZone: 'America/Denver' }, a)).status, 200);
+  assert.equal((await http(wizardApi, 'GET', undefined, a)).status, 404);
+  assert.equal((await http(ownerPath(wizard), 'PUT', {}, a)).data.link, wizardSetup.data.link);
+  assert.match(prompts.at(-1).general_prompt, /America\/Denver/);
 });

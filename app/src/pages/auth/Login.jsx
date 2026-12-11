@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useQuery, useRouter } from '../../lib/router.jsx';
 import { post } from '../../lib/api.js';
-import { projectQuery } from '../../lib/projectEntry.js';
+import { GETDESIGN_SETUP_PATH, projectPath, projectQuery } from '../../lib/projectEntry.js';
 import { useSession } from '../../lib/session.jsx';
 import { Logo } from '../../components/Ui.jsx';
 
@@ -13,6 +13,7 @@ export default function Login() {
   const miaPreview = query.get('preview');
   const draft = query.get('draft');
   const mia = query.get('mia');
+  const getDesign = query.get('getdesign');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -27,6 +28,10 @@ export default function Login() {
       await refresh();
       if (mia && /^prj_[A-Za-z0-9_-]{12}$/.test(mia)) {
         navigate(`/mia/private/${mia}`);
+        return;
+      }
+      if (getDesign === 'new' || (getDesign && /^prj_[A-Za-z0-9_-]{12}$/.test(getDesign))) {
+        navigate(getDesign === 'new' ? GETDESIGN_SETUP_PATH : projectPath({ id: getDesign, getDesign: true }));
         return;
       }
       if (draft && /^prj_[A-Za-z0-9_-]{12}$/.test(draft)) {

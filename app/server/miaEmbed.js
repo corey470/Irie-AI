@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { calEventLink, liveMiaSlots, miaTimeZone, miaToday } from './miaCal.js';
+import { calEventLink, liveMiaSlots, miaTimeZone, miaToday, normaliseMiaTimeZone } from './miaCal.js';
 import { getRetellSettings, retellCall } from './retell.js';
 import { persist, projectById } from './store.js';
 
@@ -32,6 +32,7 @@ function activeSettings(project) {
   const settings = project?.miaEmbed;
   const business = reviewedBusiness(project);
   if (!settings?.embedToken || !business || settings.signature !== signature(business, settings.timeZone, settings.serviceOrigin)) return null;
+  if (project.getDesign && (!settings.ownerOnly || settings.liveEnabled || settings.calendarUrl || settings.timeZone !== project.getDesign.timeZone)) return null;
   return { ...settings, businessName: business.name, ownerId: project.userId };
 }
 
@@ -103,18 +104,18 @@ export function addMiaEmbedSetup(app, auth, template, createAgent, fallbackVoice
     if (saving.has(project.id)) return res.status(409).json({ error: 'Voice setup is already running.' });
     const serviceOrigin = httpsOrigin(process.env.IRIE_PUBLIC_ORIGIN);
     if (!serviceOrigin) return res.status(409).json({ error: 'Set IRIE_PUBLIC_ORIGIN to the HTTPS address of this Irie AI instance.' });
-    const siteOrigin = req.body?.siteOrigin ? httpsOrigin(req.body.siteOrigin) : '';
-    if (req.body?.siteOrigin && !siteOrigin) return res.status(400).json({ error: 'Enter the site’s HTTPS origin, without a page path.' });
+    const input = project.getDesign ? { timeZone: project.getDesign.timeZone, ownerOnly: true } : req.body;
+    const siteOrigin = input?.siteOrigin ? httpsOrigin(input.siteOrigin) : '';
+    if (input?.siteOrigin && !siteOrigin) return res.status(400).json({ error: 'Enter the site’s HTTPS origin, without a page path.' });
     let timeZone, event;
     try {
-      const rawZone = typeof req.body?.timeZone === 'string' ? req.body.timeZone.trim() : '';
-      timeZone = new Intl.DateTimeFormat('en', { timeZone: rawZone || miaTimeZone }).resolvedOptions().timeZone;
-      event = req.body?.calendarUrl ? calEventLink(req.body.calendarUrl) : null;
+      timeZone = normaliseMiaTimeZone(input?.timeZone);
+      event = input?.calendarUrl ? calEventLink(input.calendarUrl) : null;
     } catch (error) {
-      return res.status(400).json({ error: error instanceof RangeError ? 'Enter a valid time zone, such as America/Chicago.' : error.message });
+      return res.status(400).json({ error: error.message });
     }
-    const liveEnabled = req.body?.liveEnabled === true;
-    const ownerOnly = req.body?.ownerOnly === true;
+    const liveEnabled = input?.liveEnabled === true;
+    const ownerOnly = input?.ownerOnly === true;
     if (liveEnabled && !event) return res.status(400).json({ error: 'Enter the Cal.com event link to allow real bookings.' });
     const previous = project.miaEmbed;
     const retell = getRetellSettings(project.userId);

@@ -6,6 +6,12 @@ export function projectEntry(user, { kind = 'website', source, start, agent } = 
   return `${user ? '/projects/new' : '/signup'}?${params}`;
 }
 
+export const GETDESIGN_SETUP_PATH = '/projects/getdesign';
+
+export function projectPath(project) {
+  return `/projects/${project.id}${project.getDesign ? '/getdesign' : ''}`;
+}
+
 export function projectQuery(query) {
   const params = new URLSearchParams();
   for (const name of ['kind', 'source', 'start', 'agent', 'prompt']) {

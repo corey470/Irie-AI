@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useQuery, useRouter } from '../../lib/router.jsx';
 import { post } from '../../lib/api.js';
-import { projectQuery } from '../../lib/projectEntry.js';
+import { GETDESIGN_SETUP_PATH, projectQuery } from '../../lib/projectEntry.js';
 import { useSession } from '../../lib/session.jsx';
 import Workspace from '../../components/Workspace.jsx';
 import { AGENT_TEMPLATES } from '../../../shared/templates.js';
@@ -83,6 +83,7 @@ export default function NewProject() {
             </div>
             {error ? <p role="alert" className="studio-error">{error}</p> : null}
           </form>
+          <Link to={GETDESIGN_SETUP_PATH} className="irie-quiet">Use a GetDesign template ↗</Link>
         </div>
         {kind !== 'agent' ? <div className="irie-entry-sample">
           {starter ? (

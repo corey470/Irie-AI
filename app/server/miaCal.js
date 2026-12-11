@@ -5,6 +5,15 @@ export const miaTimeZone = 'America/New_York';
 const slug = /^[a-z0-9][a-z0-9_.-]{0,99}$/i;
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
+export function normaliseMiaTimeZone(value) {
+  const timeZone = typeof value === 'string' && value.trim() ? value.trim() : miaTimeZone;
+  try {
+    return new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone;
+  } catch {
+    throw new Error('Enter a valid time zone, such as America/Chicago.');
+  }
+}
+
 export function calEventLink(value) {
   if (typeof value !== 'string' || value.length > 350) throw fail(400, 'Enter a public Cal.com appointment link.');
   let url;

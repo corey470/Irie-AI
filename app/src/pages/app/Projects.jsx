@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useRouter } from '../../lib/router.jsx';
 import { api, del, patch, post } from '../../lib/api.js';
+import { GETDESIGN_SETUP_PATH, projectPath } from '../../lib/projectEntry.js';
 import { useSession } from '../../lib/session.jsx';
 import { Badge, Spinner } from '../../components/Ui.jsx';
 import Workspace from '../../components/Workspace.jsx';
@@ -123,6 +124,10 @@ export default function Projects() {
   }, [menuFor]);
 
   const create = async (payload) => {
+    if (payload.kind === 'getdesign') {
+      navigate(GETDESIGN_SETUP_PATH);
+      return;
+    }
     if (starting) return;
     setStarting(true);
     setError('');
@@ -297,6 +302,7 @@ export default function Projects() {
                     { kind: 'agent', label: 'New agent', blurb: 'Books calls and messages' },
                     { kind: 'website', label: 'New website', blurb: 'A one-page site' },
                     { kind: 'both', label: 'New talking website', blurb: 'Site with a receptionist' },
+                    { kind: 'getdesign', label: 'GetDesign template', blurb: 'Private Mia link and test calendar' },
                   ].map((k) => (
                     <button
                       key={k.kind}
@@ -354,7 +360,7 @@ export default function Projects() {
           <div className="proj-grid">
             {shown.map((p) => (
               <article key={p.id} className="proj-card">
-                <Link to={`/projects/${p.id}`} className="proj-open">
+                <Link to={projectPath(p)} className="proj-open">
                   <ProjectPreview project={p} />
                 </Link>
                 <div className="proj-body">
@@ -373,7 +379,7 @@ export default function Projects() {
                         aria-label="Project name"
                       />
                     ) : (
-                      <Link to={`/projects/${p.id}`} className="proj-title">
+                      <Link to={projectPath(p)} className="proj-title">
                         {p.name}
                       </Link>
                     )}
@@ -397,7 +403,7 @@ export default function Projects() {
                       </button>
                       {menuFor === p.id ? (
                         <div className="proj-menu" onMouseDown={(e) => e.stopPropagation()}>
-                          <button type="button" onClick={() => navigate(`/projects/${p.id}`)}>
+                          <button type="button" onClick={() => navigate(projectPath(p))}>
                             Open project
                           </button>
                           {p.status === 'published' && p.slug ? (
@@ -405,15 +411,15 @@ export default function Projects() {
                               View live site
                             </a>
                           ) : null}
-                          <button type="button" onClick={() => openShare(p)}>
+                          {!p.getDesign ? <button type="button" onClick={() => openShare(p)}>
                             Share preview…
-                          </button>
+                          </button> : null}
                           <button type="button" onClick={() => duplicate(p)}>
                             Duplicate
                           </button>
-                          <button type="button" onClick={() => togglePublish(p)}>
+                          {!p.getDesign ? <button type="button" onClick={() => togglePublish(p)}>
                             {p.status === 'published' ? 'Unpublish' : 'Publish'}
-                          </button>
+                          </button> : null}
                           <button type="button" onClick={() => beginRename(p)}>
                             Rename
                           </button>
@@ -432,7 +438,7 @@ export default function Projects() {
                     </div>
                   </div>
                   <p className="proj-meta">
-                    {KIND_LABEL[p.kind] || 'Project'}
+                    {p.getDesign ? 'GetDesign · Private Mia' : KIND_LABEL[p.kind] || 'Project'}
                     {p.business?.city ? ` · ${p.business.city}` : ''}
                     {p.updatedAt ? ` · ${when(p.updatedAt)}` : ''}
                   </p>
@@ -440,7 +446,7 @@ export default function Projects() {
                     <Badge tone={p.status === 'published' ? 'good' : 'neutral'}>
                       {p.status === 'published' ? 'Published' : 'Draft'}
                     </Badge>
-                    <Link to={`/projects/${p.id}`} className="proj-open-link">
+                    <Link to={projectPath(p)} className="proj-open-link">
                       Open
                     </Link>
                   </div>

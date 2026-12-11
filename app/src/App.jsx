@@ -31,6 +31,7 @@ import ResetPassword from './pages/auth/ResetPassword.jsx';
 
 import Projects from './pages/app/Projects.jsx';
 import NewProject from './pages/app/NewProject.jsx';
+import GetDesignSetup from './pages/app/GetDesignSetup.jsx';
 import Builder from './pages/app/Builder.jsx';
 import Settings from './pages/app/Settings.jsx';
 import TemplateDesigner from './pages/app/TemplateDesigner.jsx';
@@ -88,6 +89,8 @@ function Routes({ path }) {
       return <Projects />;
     case '/projects/new':
       return <NewProject />;
+    case '/projects/getdesign':
+      return <GetDesignSetup />;
     case '/settings':
       return <Settings />;
     case '/templates/new':
@@ -99,6 +102,9 @@ function Routes({ path }) {
     case '/projects/keys':
       return <WorkspaceKeys />;
     default:
+      if (/^\/projects\/prj_[\w-]{12}\/getdesign$/.test(path)) {
+        return <GetDesignSetup id={path.split('/')[2]} />;
+      }
       if (path.startsWith('/projects/') && path.split('/')[2]) {
         const id = path.split('/')[2];
         return <Builder key={id} id={id} />;
