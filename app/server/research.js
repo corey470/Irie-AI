@@ -10,7 +10,7 @@ import { industryById, INDUSTRIES } from '../shared/industries.js';
 import { businessWebsiteUrl, fetchPublicSite } from './publicSite.js';
 
 import { collectWebsiteSources, describeWebsitePage, sourceAttribution } from './websiteSources.js';
-import { reviewExcerpt } from '../shared/websiteCuration.js';
+import { personParts, reviewExcerpt } from '../shared/websiteCuration.js';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
 const photoAttribute = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*(['"])(.*?)\\1`, 'i'))?.[2];
@@ -102,13 +102,13 @@ const SYSTEM = [
   'Fields:',
   '  name        the business name as the page states it',
   '  city        the city or town',
-  '  address     the street address',
+  '  address     the full visitor-facing street address, city, region and postal code when shown together. Use the official visit/contact/directions details. Do not use an event venue, a shipping address or a partial address when a complete one is listed.',
   '  phone       the contact phone number',
-  '  hoursText   explicitly published opening hours exactly as written, never pickup, appointment or example times',
+  '  hoursText   explicitly published regular opening hours exactly as written. Prioritize a dedicated visit/contact page and the homepage if footers on other pages conflict. Exclude holiday schedules, event times, pickup times and examples',
   '  description one sentence in the business own words',
   '  industry    one of: ' + Object.keys(INDUSTRIES).join(', '),
   '  services    array of services actually offered',
-  '  staff       array of people named on the page with their role',
+  '  staff       current employees or owners explicitly identified as working at the business now, with their current roles. Founders mentioned in the business history, deceased people, alumni, authors and event guests are excluded.',
   '  reviews     array of { quote, author, rating } only for reviews visible on the page',
   '  factsPacket a short list of strings: the facts you could not confirm',
 ].join(' ');
@@ -130,15 +130,23 @@ export async function researchBusiness(userId, url, { refresh = false, model: ch
   }
   const page = await fetchPageText(source, { includePhoto, includeSource: websiteBuild });
   const collected = page.material && await collectWebsiteSources(page.material, async url => {
-    const linked = await fetchPageText(url, { includeSource: true, timeout: 5500, origin: new URL(page.url).origin });
+    const linked = await fetchPageText(url, { includeSource: true, timeout: 8000, origin: new URL(page.url).origin });
     page.phoneLinks = [...new Set([...page.phoneLinks, ...linked.phoneLinks])];
     return linked.material;
   });
   if (!page.text) throw new Error('The website returned no readable business details.');
+  const visitSource = collected?.links.find(link => link.action === 'visit' && link.verified);
+  const visitPage = visitSource && collected.pages.find(item => item.url === visitSource.url);
+  const sourceDetails = collected?.pages.map(item => [
+    `${item.title} (${item.url})`,
+    item.contact && `Published visit and contact details from this page: ${item.contact}`,
+    item.text.slice(0, item.url === page.url ? 7000 : 4500),
+  ].filter(Boolean).join('\n')).join('\n\n');
   const prompt = [
     `Page title: ${page.title}`,
     `Page text:`,
-    collected ? collected.pages.map(item => `${item.title} (${item.url})\n${item.text.slice(0, item.url === page.url ? 9500 : 5400)}`).join('\n\n') : page.text,
+    visitPage && `Use the official directions page as the authority for the visitor address, regular hours and venue phone. ${visitPage.text.slice(0, 2200)}`,
+    sourceDetails || page.text,
   ].join('\n');
 
   const { data, model, provider } = await chatJson(userId, {
@@ -150,7 +158,17 @@ export async function researchBusiness(userId, url, { refresh = false, model: ch
     ...(websiteBuild ? { websiteEffort: 'low', maxTokens: 4000 } : {}),
   });
 
-  const packet = normaliseFacts(data, page);
+  const packet = normaliseFacts(data, page, collected?.pages, visitPage);
+  if (collected) packet.staff = packet.staff.filter(label => {
+    const { name, role } = personParts(label);
+    if (!role || /\b(?:founder|co-founder|historian|guest|author|former|retired|late)\b/i.test(role)) return false;
+    const named = sourceAttribution(name, collected.pages);
+    if (!named) return false;
+    const page = collected.pages.find(item => item.url === named);
+    const text = (page.text + ' ' + page.contact).toLowerCase();
+    const offset = text.indexOf(name.toLowerCase());
+    return offset < 0 || !/\b(?:passed away|deceased|died|in memoriam|obituary)\b/.test(text.slice(Math.max(0, offset - 30), offset + name.length + 60));
+  });
   const material = collected && {
     pages: collected.pages.map(({ url, title }) => ({ url, title })),
     assets: collected.assets,
@@ -176,7 +194,7 @@ export async function researchBusiness(userId, url, { refresh = false, model: ch
   return value;
 }
 
-function normaliseFacts(data, page) {
+function normaliseFacts(data, page, pages, visitPage) {
   const asArray = (v) =>
     Array.isArray(v)
       ? v
@@ -187,18 +205,26 @@ function normaliseFacts(data, page) {
 
   const industry = data?.industry && INDUSTRIES[data.industry] ? data.industry : null;
   const proposedPhone = normalisePhone(data?.phone);
-  const phone = page.phoneLinks.length === 1
-    ? page.phoneLinks[0]
-    : proposedPhone && (page.phoneLinks.includes(proposedPhone) || page.text.replace(/\D/g, '').includes(proposedPhone.replace(/\D/g, '')))
-      ? proposedPhone
-      : null;
+  const texts = pages ? pages.flatMap(item => [item.text, item.contact]) : [page.text];
+  const publishedVenuePhone = visitPage?.text.match(/\b(?:Tel|Phone)(?:ephone)?[ :]*(\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4})\b/i)?.[1];
+  const verifiedPhone = proposedPhone && (page.phoneLinks.includes(proposedPhone) || texts.some(text =>
+    text?.replace(/\D/g, '').includes(proposedPhone.replace(/\D/g, '')))) ? proposedPhone : null;
+  const onePhone = page.phoneLinks.length === 1 ? page.phoneLinks[0] : null;
+  const phone = pages ? normalisePhone(publishedVenuePhone) || verifiedPhone || onePhone : onePhone || verifiedPhone;
+  const normalizedWords = value => String(value || '').toLowerCase().match(/[\p{Letter}\p{Number}]+/gu)?.join(' ') || '';
+  const verified = value => {
+    const words = normalizedWords(value);
+    return words && texts.some(text => normalizedWords(text).includes(words)) ? value : null;
+  };
+  const contact = field => pages ? verified(str(data?.[field])) : str(data?.[field]);
+  const regularVenueHours = visitPage?.text.match(/\b((?:Open\s+)?Daily:\s*\d{1,2}(?::\d{2})?\s*[ap]m\s*[–—-]\s*\d{1,2}(?::\d{2})?\s*[ap]m)\b/i)?.[1];
 
   return {
     name: str(data?.name) || page.title || null,
-    city: str(data?.city),
-    address: str(data?.address),
+    city: contact('city'),
+    address: contact('address'),
     phone,
-    hoursText: str(data?.hoursText),
+    hoursText: regularVenueHours || contact('hoursText'),
     description: str(data?.description),
     industry,
     industryLabel: industry ? industryById(industry).label : null,

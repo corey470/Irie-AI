@@ -12,9 +12,21 @@ const palettes = {
   midnight: ['#171c27', '#f7f1e5', '#e4dfd4', '#282f3e'],
   ink: ['#fbf7ee', '#212322', '#43413a', '#ece5d7'],
 };
+const visitorLabels = {
+  events: 'See upcoming events', visit: 'Get directions',
+  menu: 'See the menu', order: 'Order online', tour: 'Take a tour',
+};
+const visitorTitles = {
+  browse: 'Browse the collection', events: 'What’s on', visit: 'Plan a visit',
+  menu: 'Explore the menu', order: 'Place an order', tour: 'Look around',
+};
+const visitorLabel = ({ action, title }) => action === 'browse'
+  ? /book|shelves/i.test(title) ? 'Browse books' : 'Browse the collection'
+  : visitorLabels[action] || title;
 const layoutPalettes = {
   proof: ['#f7f5ef', '#14272e', '#224e5b', '#e7eae2'],
   profile: ['#f8f2e5', '#1c2e29', '#315849', '#ece4d0'],
+  venue: ['#fbf4e6', '#272a23', '#354b39', '#ede5d3'],
 };
 
 export const PLANNED_WEBSITE_CSS = `
@@ -49,6 +61,21 @@ export const PLANNED_WEBSITE_CSS = `
 .plan-hero[data-layout=masthead] .plan-copy{text-align:center;justify-items:center}
 .plan-hero[data-layout=masthead] .plan-actions{justify-content:center}
 .plan-hero[data-layout=masthead] .plan-hero-art{aspect-ratio:2.32;margin:0 var(--pad) var(--pad)}
+.plan-hero[data-layout=venue]{color:var(--paper);background:var(--ink)}
+.plan-hero[data-layout=venue] .plan-copy{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:1.2rem 3rem;align-items:end;padding-block:clamp(2.7rem,5vw,5rem)}
+.plan-hero[data-layout=venue] h1{font-family:Georgia,serif;font-size:clamp(2.6rem,5.6vw,6rem);font-weight:400;max-width:16ch}
+.plan-hero[data-layout=venue] .plan-location{grid-column:1/-1;align-self:start;color:#e3d3a8}
+.plan-venue-detail{display:grid;gap:1.15rem;align-self:end}
+.plan-venue-detail>p{max-width:34ch;font-size:clamp(1rem,1.65vw,1.22rem)}
+.plan-hero[data-layout=venue] a.plan-button{background:var(--paper);color:var(--ink)}
+.plan-hero[data-layout=venue] .plan-hero-art{aspect-ratio:2.4;margin:0 var(--pad) var(--pad);border-radius:.25rem}
+.plan-hero[data-layout=venue] .plan-hero-art img{object-position:center 53%}
+.plan-visitor-guide{background:var(--surface);padding-block:clamp(2.1rem,4.6vw,4.6rem)}
+.plan-visitor-guide h2{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.plan-visitor-grid{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1.35rem}
+.plan-visitor-grid li{display:grid;gap:.6rem;border-top:1px solid var(--line);padding-top:1rem;align-content:start}
+.plan-visitor-grid a{display:inline-flex;align-items:center;min-height:44px;font-weight:650;width:fit-content}
+.plan-visitor-grid p{font-size:.92rem}
 .plan-hero[data-layout=profile]{background:var(--paper)}
 .plan-hero[data-layout=profile] .plan-copy{padding-right:clamp(1rem,4vw,4rem)}
 .plan-hero[data-layout=profile] .plan-hero-art{align-self:stretch;min-height:31rem;margin:clamp(.85rem,2.5vw,2.5rem) clamp(.85rem,2.5vw,2.5rem) clamp(.85rem,2.5vw,2.5rem) 0;border-radius:1.1rem 1.1rem 1.1rem .1rem}
@@ -145,6 +172,8 @@ export const PLANNED_WEBSITE_CSS = `
 @media(max-width:52rem){
  .plan-hero:is([data-layout=split],[data-layout=profile])[data-visual],.plan-hero[data-layout=proof],.plan-services[data-layout=list],.plan-owner,.plan-reviews,.plan-contact{grid-template-columns:1fr}
  .plan-header{min-height:4.1rem}
+ .plan-hero[data-layout=venue] .plan-copy{grid-template-columns:1fr}
+ .plan-hero[data-layout=venue] .plan-hero-art{aspect-ratio:1.54}
  .plan-copy{padding-block:2.8rem}
  .plan-hero[data-layout=split] .plan-hero-art{min-height:0;aspect-ratio:1.24}
  .plan-hero[data-layout=profile] .plan-hero-art{min-height:0;aspect-ratio:1.23;margin:0 var(--pad) 1.3rem}
@@ -226,14 +255,15 @@ function PlannedHero({ plan, site, onTalk, action, callLabel, name, interactive 
   const city = business.city.split(',')[0];
   const headline = plan.hero === 'profile' && city && design.headline.toLowerCase().endsWith(` from ${city.toLowerCase()}`)
     ? design.headline.slice(0, -city.length - 6) : design.headline;
+  const actions = h('div', { className: 'plan-actions' },
+    action('plan-button'),
+    onTalk && h('button', { className: 'plan-voice', type: 'button', onClick: onTalk }, h(Wave), callLabel));
+  const intro = h('p', null, design.intro);
   return h('section', { className: 'plan-hero', 'data-layout': plan.hero, 'data-visual': photo || video ? '' : undefined },
     h('div', { className: 'plan-copy' },
       business.city && !headline.toLowerCase().includes(city.toLowerCase()) ? h('p', { className: 'plan-location' }, business.city) : null,
       h('h1', null, headline),
-      h('p', null, design.intro),
-      h('div', { className: 'plan-actions' },
-        action('plan-button'),
-        onTalk && h('button', { className: 'plan-voice', type: 'button', onClick: onTalk }, h(Wave), callLabel))),
+      plan.hero === 'venue' ? h('div', { className: 'plan-venue-detail' }, intro, actions) : [h('p', { key: 'intro' }, design.intro), h(Fragment, { key: 'actions' }, actions)]),
     plan.hero === 'proof' ? h('div', { className: 'plan-proof-media' }, h(VideoLink, { video: plan.video, name, feature: true, interactive }))
       : (photo || video) && h('div', { className: 'plan-hero-art' },
         photo && h('img', { src: photo, alt: plan.heroImage?.title || '', fetchPriority: 'high' }),
@@ -270,6 +300,15 @@ function Team({ people }) {
     commonSource && h('a', { className: 'plan-team-link', href: commonSource }, 'Visit the original team page ↗'));
 }
 
+function VisitorGuide({ links, address }) {
+  return h('section', { className: 'plan-band plan-visitor-guide', id: 'visit' },
+    h('h2', null, 'Ways to explore'),
+    h('ul', { className: 'plan-visitor-grid' }, links.map(link => h('li', { key: link.action },
+      h('h3', null, visitorTitles[link.action]),
+      link.action === 'visit' && address && h('p', null, address),
+      h('a', { href: link.url }, visitorLabel(link), ' ↗')))));
+}
+
 function Reviews({ reviews }) {
   const commonSource = new Set(reviews.map(review => review.source)).size === 1 ? reviews[0].source : null;
   return h('section', { className: 'plan-band plan-reviews', id: 'reviews' },
@@ -286,16 +325,21 @@ export function PlannedWebsite({ site, onTalk, includeStyles = true }) {
   const reviews = featuredReviews(pagePlan.reviews);
   const owner = pagePlan.team.length === 1 && pagePlan.team[0];
   const showProof = pagePlan.hero === 'split' && pagePlan.video && reviews.length && (site.animation !== 3 || !site.media?.video);
-  const showProfile = !showProof && owner && Boolean(pagePlan.heroImage || business.photo) && !site.media?.video;
+  const showVenue = !showProof && pagePlan.venue === true;
+  const showProfile = !showProof && !showVenue && owner && owner.portrait?.url &&
+    owner.portrait.url === pagePlan.heroImage?.url && /\bowner\b/i.test(personParts(owner.label).role) && !site.media?.video;
   const plan = showProof ? { ...pagePlan, hero: 'proof', serviceLayout: 'cards' }
-    : showProfile ? { ...pagePlan, hero: 'profile', owner } : pagePlan;
+    : showVenue ? { ...pagePlan, hero: 'venue' } : showProfile ? { ...pagePlan, hero: 'profile', owner } : pagePlan;
   const [paper, ink, accent, surface] = layoutPalettes[plan.hero] || palettes[design.palette] || palettes.ink;
   const booking = /^https?:\/\//i.test(site.booking || '') ? site.booking : null;
   const phone = String(business.phone || '').replace(/[^+\d]/g, '');
   const call = phone ? 'tel:' + phone : null;
-  const primaryHref = booking || call;
+  const visitors = plan.visitorActions || [];
+  const mainAction = visitors.find(link => link.action === plan.leadAction)
+    || ['order', 'browse', 'menu', 'events', 'visit'].map(kind => visitors.find(link => link.action === kind)).find(Boolean);
+  const primaryHref = booking || mainAction?.url || call;
   const name = business.name.replace(/\s+(?:Heating\b.*|Inc\.?|LLC)$/i, '').trim() || business.name;
-  const actionText = booking ? (design.action || 'Request an appointment') : phone ? 'Call ' + name : 'Contact';
+  const actionText = booking ? (design.action || 'Request an appointment') : mainAction ? visitorLabel(mainAction) : phone ? 'Call ' + name : 'Contact';
   const action = (className) => primaryHref && h('a', { className, href: primaryHref }, actionText);
   const callLabel = /\bride\b/i.test(actionText) ? 'Ask Mia about a ride' : 'Ask Mia a question';
   const section = kind => site.sections.find(item => item.type === kind);
@@ -320,7 +364,10 @@ export function PlannedWebsite({ site, onTalk, includeStyles = true }) {
   const available = plan.order.filter(key => !hide.includes(key));
   const sequence = showProof ? ['services', 'about', 'reviews', 'team', 'media', 'contact'] : available;
   const order = sequence.filter(key => available.includes(key));
+  if (visitors.length) order.unshift('visit');
+  const visitLink = visitors.find(link => link.action === 'visit');
   const blocks = {
+    visit: () => h(VisitorGuide, { links: visitors, address: business.address }),
     about: () => h('section', { className: 'plan-band', id: 'about' },
       h('header', null, h('h2', null, section('about')?.heading)), h('p', null, section('about')?.body)),
     services: () => h('section', { className: 'plan-band plan-services', id: 'services', 'data-layout': plan.serviceLayout },
@@ -340,7 +387,8 @@ export function PlannedWebsite({ site, onTalk, includeStyles = true }) {
     contact: () => h('section', { className: 'plan-band plan-contact', id: 'contact' },
       h('div', null, h('h2', null, section('visit')?.heading || 'Get in touch'),
         section('visit')?.body && h('p', null, section('visit').body),
-        h('div', { className: 'plan-actions', style: { marginTop: '1rem' } }, action('plan-button'))),
+        h('div', { className: 'plan-actions', style: { marginTop: '1rem' } }, visitLink
+          ? h('a', { className: 'plan-button', href: visitLink.url }, visitorLabel(visitLink)) : action('plan-button'))),
       h('div', { className: 'plan-contact-info' },
         call && h('a', { href: call, className: 'plan-contact-phone' }, displayPhone(business.phone)),
         business.address && h('address', null, business.address),
@@ -356,10 +404,12 @@ export function PlannedWebsite({ site, onTalk, includeStyles = true }) {
       plan.logo ? h('img', { src: heroPhoto(plan.logo.url), alt: business.name }) : h('span', null, business.name)),
     h('div', { className: 'plan-header-actions' },
       h('nav', { 'aria-label': 'Website' },
-        order.includes('services') && h('a', { href: '#services' }, 'Services'),
+        (showVenue ? visitors.filter(link => ['browse', 'events', 'menu'].includes(link.action)).slice(0, 2).map(link =>
+          h('a', { key: link.action, href: link.url }, ({ browse: 'Browse', events: 'Events', menu: 'Menu' })[link.action]))
+          : order.includes('services') && h('a', { href: '#services' }, 'Services')),
         order.includes('team') && h('a', { href: '#team' }, showProfile ? 'Meet ' + personParts(owner.label).name.split(' ')[0] : 'Team'),
         order.includes('reviews') && h('a', { href: '#reviews' }, 'Reviews'),
-        h('a', { href: '#contact' }, 'Contact')),
+        h('a', { href: '#contact' }, visitLink ? 'Visit' : 'Contact')),
       call && h('a', { className: 'plan-header-phone', href: call }, displayPhone(business.phone)))),
   h('main', { id: 'top' },
     h(PlannedHero, { plan, site, onTalk, action, callLabel, name, interactive: includeStyles }),
@@ -367,6 +417,6 @@ export function PlannedWebsite({ site, onTalk, includeStyles = true }) {
     scene && h(WebsiteScene, { scene })),
   h('footer', { className: 'plan-footer' },
     h('span', null, business.name),
-    h('div', { className: 'plan-links' }, plan.links.map(({ title, url, action: linkKind }) =>
+    h('div', { className: 'plan-links' }, plan.links.filter(link => !visitors.some(visitor => visitor.action === link.action)).map(({ title, url, action: linkKind }) =>
       h('a', { key: url, href: url }, ({ offers: 'Special offers', financing: 'Financing', calculator: 'Savings calculator' })[linkKind] || title)))));
 }

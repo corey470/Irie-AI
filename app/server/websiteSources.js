@@ -3,17 +3,26 @@ import { businessWebsiteUrl } from './publicSite.js';
 
 const categories = {
   services: /\b(services?|treatments?|repairs?|maintenance|products?|programs?|menu|solutions?|offerings?)\b/i,
-  people: /\b(about|staff|team|doctors?|dentists?|our people|providers?|crew|company)\b/i,
+  people: /\b(about|staff|team|doctors?|dentists?|our people|providers?|crew|company|our story|our history)\b/i,
   proof: /\b(reviews?|testimonials?|portfolio|gallery|case studies|our work|community)\b/i,
-  contact: /\b(contact|locations?|hours|service areas?|visit us)\b/i,
+  contact: /\b(contact|locations?|hours|service areas?|visit us|directions|find us)\b/i,
 };
 const actions = {
   booking: /\b(book( an?)? (appointment|visit|ride|service|time)|request (an? )?(service|appointment|ride)|service request|schedule (an? )?(service|visit|appointment)|appointments?|reservations?|booking|book now)\b/i,
+  events: /\b(?:events?|event calendar|what[’']s on|upcoming readings)\b/i,
+  browse: /^(?:bookstore|shop|shop online|catalog(?:ue)?|browse(?: our)? (?:books|shelves|collection|products)|books)$/i,
+  menu: /^(?:our |food |dinner |lunch )?menus?$/i,
+  order: /^(?:order online|order for pickup|start an order)$/i,
+  visit: /\b(map(?: and| &)? directions|directions|plan (?:your|a) visit|visit us|find us)\b/i,
+  tour: /\b(?:bookstore|shop|studio|campus|facility|gallery|store) tour\b|\btake a tour\b/i,
   offers: /\b(offers?|rebates?|specials?)\b/i,
   financing: /\b(financing|payment plans?)\b/i,
   calculator: /\bcalculator\b/i,
 };
-const pageLimit = 6;
+const pageLimit = 8;
+const visitorActions = ['booking', 'visit', 'browse', 'menu', 'order', 'events', 'tour'];
+const contextPhoto = /\b(storefront|facade|façade|exterior|interior|showroom|inside the|bookshelves|poetry room|main floor|on the job|in the workshop)\b/i;
+const historicalPhoto = /\b(original (?:cover|storefront)|historic(?:al)?|archive|circa|obscenity trial|[12]\d{3}s|in [12]\d{3}|first edition|early[ _-]?[89]0s|late[ _-]?[89]0s)\b/i;
 const priority = {
   services: /\b(services|treatments|menu|programs)\b/i,
   people: /\b(team|staff|doctors|providers|crew)\b/i,
@@ -42,7 +51,7 @@ function watchLink(value, base) {
 export function describeWebsitePage(html, pageUrl) {
   const $ = load(html);
   const url = new URL(pageUrl);
-  const title = trim($('h1').first().text() || $('title').text(), 120);
+  const title = trim($('h1').first().text() || $('head title').first().text() || $('title').first().text(), 120);
   $('script, style, noscript, template, [hidden]').remove();
 
   const links = $('a[href]').toArray().flatMap(element => {
@@ -55,7 +64,12 @@ export function describeWebsitePage(html, pageUrl) {
         /\.(?:png|webp|jpe?g|pdf|zip|mp4|svg)$/i.test(href.pathname)) return [];
     const role = /\b(service areas?|areas served)\b/i.test(label) ? 'contact'
       : Object.keys(categories).find(kind => categories[kind].test(label));
-    const action = Object.keys(actions).find(kind => actions[kind].test(label));
+    const action = Object.keys(actions).find(kind => {
+      if (['browse', 'order', 'menu'].includes(kind)) return actions[kind].test(title);
+      if (kind === 'events') return /^(?:upcoming |readings (?:and|&) )?(?:events|event calendar|what[’']s on)$/i.test(title)
+        || (/^\/events\/?$/i.test(href.pathname) && /^view all$/i.test(title));
+      return actions[kind].test(label);
+    });
     return title && (role || action) ? [{ url: href.href, title, ...(role ? { role } : {}), ...(action ? { action } : {}) }] : [];
   });
   const photos = $('img').toArray().flatMap(element => {
@@ -72,7 +86,13 @@ export function describeWebsitePage(html, pageUrl) {
     const subject = trim(group.find('h2,h3,h4,h5,h6').first().text(), 85);
     const width = Number(img.attr('width'));
     const height = Number(img.attr('height'));
+    const catalog = img.closest('.product, [class*="product-card"], [itemtype$="/Product"]').length ||
+      /imageloader|bookstore.new.releases|book.cover|cover of the|t.shirt|merchandise/i.test(signal) ||
+      (width && height && height / width > 1.2 && width < 640);
+    const content = catalog ? 'catalog' : historicalPhoto.test(signal) ? 'archive'
+      : contextPhoto.test(signal.replace(/[_-]/g, ' ')) ? 'place' : 'photo';
     return [{ kind: logo ? 'logo' : 'image', url: href.href, title: alt,
+      ...(!logo ? { content } : {}),
       ...(subject && !logo ? { subject } : {}),
       ...(width > 0 && height > 0 ? { width, height } : {}),
     }];
@@ -88,23 +108,43 @@ export function describeWebsitePage(html, pageUrl) {
 
   const body = $('body');
   const candidate = body.clone();
-  candidate.find('nav, footer, [role=navigation]').remove();
+  const contact = body.find('footer, address').clone();
+  contact.find('script,style').remove();
+  contact.find('h1,h2,h3,h4,h5,h6,p,li,a,div,address,br').each((_, element) => $(element).before(' ').after(' '));
+  candidate.find('nav, footer, [role=navigation], .pojo-a11y-toolbar, [id*=a11y-toolbar]').remove();
   candidate.find('p, li, h1, h2, h3, h4, address, blockquote, figcaption').each((_, element) => $(element).append(' '));
-  return { url: url.href, title, links, assets: [...photos, ...videos], text: trim(candidate.text(), 13_000) };
+  return {
+    url: url.href, title, links, assets: [...photos, ...videos],
+    contact: trim(contact.text(), 2600), text: trim(candidate.text(), 13_000),
+  };
 }
 
 export async function collectWebsiteSources(home, fetchPage) {
-  const links = home.links.filter(link => link.url !== home.url);
-  const queue = new Set();
-  for (const kind of Object.keys(categories)) {
-    const matching = links.filter(link => link.role === kind);
-    const candidate = matching.find(link => priority[kind].test(link.title)) || matching[0];
-    if (candidate) queue.add(candidate.url);
+  const key = (href) => {
+    const url = new URL(href);
+    return url.origin + url.pathname.replace(/\/$/, '') + url.search;
+  };
+  const links = home.links.filter(link => key(link.url) !== key(home.url));
+  const queue = new Map([[key(home.url), home.url]]);
+  function add(link) {
+    if (link && queue.size < pageLimit && !queue.has(key(link.url))) queue.set(key(link.url), link.url);
   }
-  const booking = links.find(link => link.action === 'booking');
-  if (booking) queue.add(booking.url);
-  const pack = await Promise.allSettled([...queue].slice(0, pageLimit - 1).map(fetchPage));
-  const pages = [home, ...pack.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])];
+  for (const action of visitorActions) add(links.find(link => link.action === action));
+  for (const kind of Object.keys(categories)) {
+    const matching = links.filter(link => link.role === kind && !/staff picks|faq/i.test(link.title));
+    add(matching.find(link => priority[kind].test(link.title)) || matching[0]);
+  }
+  async function read(urls) {
+    const results = await Promise.allSettled(urls.map(fetchPage));
+    return results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+  }
+  const pages = [home, ...await read([...queue.values()].slice(1))];
+  const previous = queue.size;
+  for (const action of ['tour', 'visit', 'events', 'browse']) {
+    if ([...queue.values()].some(url => pages.some(page => page.links.some(link => link.url === url && link.action === action)))) continue;
+    add(pages.flatMap(page => page.links).find(link => link.action === action));
+  }
+  pages.push(...await read([...queue.values()].slice(previous)));
   const assets = [];
   const usefulLinks = [];
   for (const page of pages) {
@@ -118,16 +158,22 @@ export async function collectWebsiteSources(home, fetchPage) {
       }
     }
     for (const link of page.links) {
-      if (link.action && !usefulLinks.some(item => item.action === link.action)) usefulLinks.push({ ...link, source: page.url });
+      if (!link.action) continue;
+      const existing = usefulLinks.find(item => item.action === link.action);
+      const checked = pages.find(source => key(source.url) === key(link.url));
+      const item = { ...link, ...(checked ? { url: checked.url, verified: true } : {}), source: page.url };
+      if (!existing) usefulLinks.push(item);
+      else if (item.verified && !existing.verified) Object.assign(existing, item);
     }
   }
   const picked = [
     ...assets.filter(item => item.kind === 'logo').slice(0, 1),
     ...assets.filter(item => item.kind === 'video').slice(0, 2),
-    ...assets.filter(item => item.kind === 'image').slice(0, 24),
+    ...assets.filter(item => item.kind === 'image').sort((a, b) => Number(b.content === 'place') - Number(a.content === 'place')
+      || Number(a.content === 'catalog') - Number(b.content === 'catalog')).slice(0, 24),
   ].map((item, index) => ({ ...item, id: `media-${index + 1}` }));
   return {
-    pages: pages.map(({ url, title, text }) => ({ url, title, text })),
+    pages: pages.map(({ url, title, text, contact }) => ({ url, title, text, contact })),
     assets: picked,
     links: usefulLinks,
   };
@@ -135,5 +181,5 @@ export async function collectWebsiteSources(home, fetchPage) {
 
 export function sourceAttribution(value, pages) {
   const needle = searchable(value);
-  return needle ? pages.find(page => searchable(page.text).includes(needle))?.url || null : null;
+  return needle ? pages.find(page => searchable(page.text + ' ' + (page.contact || '')).includes(needle))?.url || null : null;
 }

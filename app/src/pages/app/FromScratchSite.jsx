@@ -468,6 +468,14 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                         ))}
                       </ul>
                       <p>{facts.sourceMaterial.assets.length} media assets · {facts.sourceMaterial.staff.length} team entries · {facts.sourceMaterial.reviews.length} sourced reviews</p>
+                      {facts.sourceMaterial.links.some(link => link.verified) ? (
+                        <div>
+                          <strong>Visitor links</strong>
+                          <ul>{facts.sourceMaterial.links.filter(link => link.verified).map(link => (
+                            <li key={link.action}><a href={link.url} target="_blank" rel="noreferrer">{link.title} ↗</a></li>
+                          ))}</ul>
+                        </div>
+                      ) : null}
                       {facts.sourceMaterial.links.some(link => link.action === 'booking')
                         ? <p>The builder can use the existing booking link. Set a different link in Appointments if needed.</p> : null}
                       <label className="irie-media-check">
