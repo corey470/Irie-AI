@@ -19,6 +19,7 @@ import { authoredTemplateFor, AUTHORED_ASSET_DIRS } from '../shared/authored/ind
 import { designWebsite } from './websiteDesign.js';
 import { addFalRoutes } from './falRoutes.js';
 import { addMiaCalendarDemoRoute } from './miaCalendarDemo.js';
+import { addMiaTranscriptRoutes } from './miaTranscripts.js';
 import { addGetDesignProjectRoutes } from './getDesignProjects.js';
 import { addTransportationMiaRoutes, canShareMia } from './transportationMia.js';
 import { reviewWebsiteFacts } from './websiteFacts.js';
@@ -125,8 +126,9 @@ if (hostedPreview) {
     return next();
   });
 }
-app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
+addMiaTranscriptRoutes(app, auth);
+app.use(express.json({ limit: '2mb' }));
 
 const COOKIE = 'irie_session';
 

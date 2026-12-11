@@ -9,6 +9,8 @@ function setupInput(input) {
   if (!templateUrl) throw new Error('Choose a template or paste its GetDesign template page URL.');
   const facts = reviewWebsiteFacts(input?.business);
   if (!facts.name) throw new Error('Enter the business name.');
+  const pricingNotes = input?.business?.pricingNotes;
+  if (typeof pricingNotes === 'string' && pricingNotes.trim()) facts.pricingNotes = pricingNotes.trim().slice(0, 600);
   return { templateUrl, facts, timeZone: normaliseMiaTimeZone(input?.timeZone) };
 }
 

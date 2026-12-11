@@ -7,6 +7,7 @@ import { bookLiveMia, calEventLink, liveMiaSlots, miaAttendee, miaTimeZone, miaT
 import { getRetellSettings, retellCall } from './retell.js';
 import { db_, persist, projectById } from './store.js';
 import { addMiaEmbedSetup, miaEmbedConfig, miaEmbedEngineApi, miaEmbedPrivateApi, miaEmbedVisitor, miaEmbedVisitorApi } from './miaEmbed.js';
+import { canSaveMiaTranscript, expectMiaTranscript, miaTranscriptOverride } from './miaTranscripts.js';
 
 export const miaConfigPath = path.resolve('data', 'transportation-mia.json');
 export const MIA_API = '/api/transportation-mia';
@@ -387,16 +388,20 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     const calendarUrl = requestedLive && req.mia.bookingProvider !== 'book-rides' ? req.mia.calendarUrl : null;
     const timeZone = req.mia.timeZone || miaTimeZone;
     const token = randomBytes(32).toString('base64url');
+    const transcriptProject = embed && !requestedLive && req.body?.saveTranscript === true && canSaveMiaTranscript(req.mia)
+      ? projectById(req.params.projectId) : null;
     try {
       if (requestedLive && !calendarUrl) return res.status(409).json({ error: 'Connect a Cal.com appointment link before starting a live booking call.' });
       const result = await retellCall('/v3/create-web-call', {
         method: 'POST', apiKey, timeout: 10_000,
         body: { agent_id: req.mia.agentId, agent_version: 'latest',
+          ...(transcriptProject ? { agent_override: miaTranscriptOverride(transcriptProject.id, req.mia) } : {}),
           retell_llm_dynamic_variables: {
             irie_today: miaToday(timeZone), irie_calendar_mode: calendarUrl ? 'live' : 'test', irie_test_tool_token: token,
           } },
       });
       if (!result?.access_token || !result.call_id || result.transport !== 'gateway') throw new Error('Invalid web call response.');
+      if (transcriptProject) expectMiaTranscript(transcriptProject, result.call_id, req.mia.agentId);
       sessions.set(result.call_id, { scope, token, calendarUrl, shareToken: req.demoShareToken, voiceBooking: Boolean(calendarUrl && req.mia.voiceBooking),
         timeZone, embedRevision: req.mia.revision, expires: Date.now() + 15 * 60_000, offered: new Set(), toolCount: 0 });
       res.json({ accessToken: result.access_token, callId: result.call_id, transport: result.transport, iceServers: result.ice_servers });
@@ -456,6 +461,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     const metadata = (req, res) => res.json({
       businessName: req.mia.businessName, calendarUrl: req.mia.liveEnabled ? req.mia.calendarUrl : '',
       demoOnly: !req.mia.liveEnabled, embedded: true,
+      ...(canSaveMiaTranscript(req.mia) ? { testTranscripts: true } : {}),
     });
     app.get(miaEmbedVisitorApi, visitor, metadata);
     app.post(`${miaEmbedVisitorApi}/call`, visitor, startCall);

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api, post } from '../../lib/api.js';
+import MiaTestTranscripts from './MiaTestTranscripts.jsx';
 import '../../styles/transportation-mia.css';
 
 const statusCopy = {
@@ -24,6 +25,8 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
   const [proposed, setProposed] = useState(null);
   const [bookingBusy, setBookingBusy] = useState(false);
   const [bookingError, setBookingError] = useState('');
+  const [saveTranscript, setSaveTranscript] = useState(false);
+  const [transcriptCallId, setTranscriptCallId] = useState('');
   const client = useRef(null);
   const attempt = useRef(0);
   const busy = state === 'starting' || state === 'live';
@@ -56,18 +59,21 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
 
   async function start() {
     const current = ++attempt.current;
+    const transcriptRequested = settings.testTranscripts && saveTranscript && !useLive;
     setError('');
     setBooking(null);
     setProposed(null);
     setBookingError('');
     setBookingBusy(false);
     setCallId('');
+    setTranscriptCallId('');
+    setSaveTranscript(false);
     setAudioBlocked(false);
     setState('starting');
     try {
       const { RetellWebClient } = await import('retell-client-js-sdk');
       if (attempt.current !== current) return;
-      const options = await post(`${endpoint}/call`, { live: useLive });
+      const options = await post(`${endpoint}/call`, { live: useLive, ...(transcriptRequested ? { saveTranscript: true } : {}) });
       if (attempt.current !== current) return;
       const voice = new RetellWebClient();
       client.current = voice;
@@ -85,6 +91,7 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
         setError('The call stopped. Check microphone permission and try again.');
       });
       setCallId(options.callId);
+      if (transcriptRequested) setTranscriptCallId(options.callId);
       await voice.startCall(options);
       if (attempt.current !== current) voice.stopCall();
     } catch (failure) {
@@ -201,8 +208,14 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
             setError('Your browser is blocking playback. Try opening this link directly in Safari or Chrome.');
           });
         }}>Enable audio</button> : null}
+        {settings.testTranscripts && !busy ? <label className="mia-check">
+          <input type="checkbox" checked={saveTranscript} onChange={(event) => setSaveTranscript(event.target.checked)} />
+          Save a text transcript of this test call for seven days
+        </label> : null}
         {busy ? <button type="button" className="mia-secondary" onClick={stop}>{state === 'starting' ? 'Cancel call' : 'End call'}</button>
           : <button type="button" className="mia-primary" disabled={calendarBusy || bookingBusy} onClick={start}>Start voice call</button>}
+        {settings.testTranscripts ? <MiaTestTranscripts endpoint={endpoint}
+          finishedCallId={state === 'ended' ? transcriptCallId : ''} /> : null}
       </div>
     ) : <button type="button" className="mia-primary" aria-expanded={open} onClick={() => setOpen(true)}>Talk to Mia</button>}
   </section>

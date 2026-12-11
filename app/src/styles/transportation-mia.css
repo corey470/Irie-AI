@@ -37,6 +37,9 @@
 .mia-calendar-controls { display: flex; gap: .4rem .8rem; flex-wrap: wrap; align-items: center; font-size: .85rem; }
 .mia-text { width: fit-content; text-align: left; color: #253a31; text-decoration: underline; min-height: 32px; }
 .mia-check { display: flex; align-items: center; gap: .35rem; }
+.mia-transcripts { font-size: .85rem; }
+.mia-transcripts summary { cursor: pointer; padding-block: .3rem; }
+.mia-transcripts pre { max-height: 15rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
 .mia-form { display: grid; gap: .65rem; min-width: 0; }
 .mia-form label { display: grid; gap: .25rem; min-width: 0; font-size: .85rem; font-weight: 550; }
 .mia-form input {

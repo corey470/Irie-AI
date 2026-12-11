@@ -143,6 +143,8 @@
 .getdesign-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; }
 .getdesign-setup :is(input, textarea, select) { font-size: 1rem; }
 section.getdesign-panel { margin-top: 24px; }
+.getdesign-widget-details summary { cursor: pointer; color: var(--foreground); font-size: .88rem; font-weight: 650; }
+.getdesign-widget-preview { display: block; width: 100%; height: 290px; margin-block: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--secondary); }
 
 @media (max-width: 63.999rem) {
   .app-shell .app-rail { width: min(300px, 86%); }

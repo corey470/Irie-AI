@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -7,6 +7,18 @@ import { join } from 'node:path';
 import test from 'node:test';
 import express from 'express';
 import { parseBusinessHours } from '../shared/businessHours.js';
+import { getMiaWidgetSetup } from '../shared/miaWidget.js';
+
+test('GetDesign widget setup is generated only for a private HTTPS Mia link', () => {
+  const link = 'https://voice.example.test/mia/private/prj_123456789012';
+  const widget = getMiaWidgetSetup(link);
+  assert.match(widget.script, /src="https:\/\/voice\.example\.test\/mia-widget\.js" data-mia-project="prj_123456789012"/);
+  assert.ok(widget.instructions.includes(link));
+  assert.ok(widget.instructions.includes('Only people invited'));
+  assert.equal(getMiaWidgetSetup(link + '?token=other'), null);
+  assert.equal(getMiaWidgetSetup(link.replace('/private/', '/')), null);
+  assert.equal(getMiaWidgetSetup(link.replace('https:', 'http:')), null);
+});
 
 test('Business hours preserve weekday, Saturday, and split shifts', () => {
   const hours = parseBusinessHours('Monday through Friday, 8 a.m. to 4 p.m. Mountain Time; Sat 9 am–noon, 1 pm–2 pm. Closed Sunday.');
@@ -38,6 +50,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
     import('./transportationMia.js'), import('./store.js'), import('./retell.js'),
   ]);
   const { addGetDesignProjectRoutes } = await import('./getDesignProjects.js');
+  const { addMiaTranscriptRoutes } = await import('./miaTranscripts.js');
   const { bookAppointment, checkAvailability } = await import('./calendar.js');
   const dst = { sandboxNamespace: randomUUID(), sandboxTimeZone: 'America/Denver', sandboxHours: parseBusinessHours('Sun 1 am to 4 am') };
   const springSlots = (await checkAvailability('owner-a', { ...dst, date: '2026-03-08' })).slots;
@@ -90,13 +103,14 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   };
 
   const app = express();
-  app.use(express.json());
   const auth = (req, res, next) => {
     const id = req.get('x-test-owner');
     if (!id) return res.sendStatus(401);
     req.user = { id };
     next();
   };
+  addMiaTranscriptRoutes(app, auth);
+  app.use(express.json());
   addTransportationMiaRoutes(app, auth);
   addGetDesignProjectRoutes(app, auth, ({ id, status, getDesign, websiteFacts }) => ({
     id, status, templateUrl: getDesign.templateUrl, websiteFacts,
@@ -197,7 +211,8 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
     requestId: randomUUID(),
     templateUrl: 'https://getdesign.md/website-templates/cleaning-service-website-template?ref=catalog',
     timeZone: 'America/Phoenix',
-    business: { name: 'Juniper Cleaning', services: ['Move-out cleaning'], hoursText: 'Weekdays 8–4' },
+    business: { name: 'Juniper Cleaning', services: ['Move-out cleaning'], hoursText: 'Weekdays 8–4',
+      pricingNotes: 'Quotes follow an in-home walkthrough.' },
   };
   assert.equal((await http(draftPath, 'POST', form)).status, 401);
   assert.equal((await http(draftPath, 'POST', { ...form, templateUrl: 'https://getdesign.md.example.test/website-templates/cleaning' }, a)).status, 400);
@@ -228,6 +243,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.equal(wizardSetup.data.liveEnabled, false);
   assert.equal(wizardSetup.data.calendarUrl, '');
   assert.match(prompts.at(-2).general_prompt, /Juniper Cleaning[\s\S]*America\/Phoenix/);
+  assert.match(prompts.at(-2).general_prompt, /Quotes follow an in-home walkthrough/);
   assert.match(prompts.at(-1).general_prompt, /Acacia Cleaning/);
   const wizardApi = `/api${new URL(wizardSetup.data.link).pathname}`;
   const anotherApi = `/api${new URL(anotherSetup.data.link).pathname}`;
@@ -235,6 +251,33 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.equal((await http(wizardApi, 'GET', undefined, b)).status, 404);
   assert.equal((await http(`${wizardApi}/call`, 'POST', { live: true }, a)).status, 409);
   const wizardCall = (await http(`${wizardApi}/call`, 'POST', {}, a)).data.callId;
+  assert.equal(calls.get(wizardCall).agent_override, undefined);
+  const recorded = (await http(`${wizardApi}/call`, 'POST', { saveTranscript: true }, a)).data.callId;
+  const callOverride = calls.get(recorded).agent_override;
+  assert.equal(callOverride.agent.data_storage_setting, 'basic_attributes_only');
+  assert.deepEqual(callOverride.agent.webhook_events, ['call_ended']);
+  const webhook = new URL(callOverride.agent.webhook_url).pathname;
+  const signed = (data) => {
+    const timestamp = Date.now();
+    const digest = createHmac('sha256', 'fake-provider-key').update(JSON.stringify(data) + timestamp).digest('hex');
+    return { 'x-retell-signature': `v=${timestamp},d=${digest}` };
+  };
+  const payload = { event: 'call_ended', call: {
+    call_type: 'web_call', call_id: recorded, agent_id: calls.get(recorded).agent_id,
+    transcript: 'Agent: Hi, I’m Mia.\nUser: Can I ask about prices?', recording_url: 'https://voice.example.test/audio',
+  } };
+  assert.equal((await http(webhook, 'POST', payload)).status, 401);
+  assert.equal((await http(webhook, 'POST', payload, signed(payload))).status, 204);
+  const ignored = { ...payload, call: { ...payload.call, call_id: wizardCall, transcript: 'Should not be saved.' } };
+  assert.equal((await http(webhook, 'POST', ignored, signed(ignored))).status, 204);
+  const history = `${wizardApi}/transcripts`;
+  assert.equal((await http(history)).status, 401);
+  assert.equal((await http(history, 'GET', undefined, b)).status, 404);
+  const savedTranscripts = (await http(history, 'GET', undefined, a)).data.transcripts;
+  assert.equal(savedTranscripts.length, 1);
+  assert.equal(savedTranscripts[0].callId, recorded);
+  assert.equal(savedTranscripts[0].text, payload.call.transcript);
+  assert.deepEqual(Object.keys(savedTranscripts[0]).sort(), ['callId', 'startedAt', 'text']);
   const anotherCall = (await http(`${anotherApi}/call`, 'POST', {}, a)).data.callId;
   const offered = (await tool(wizard, wizardCall, 'times')).data.slots;
   assert.ok(offered.length);
