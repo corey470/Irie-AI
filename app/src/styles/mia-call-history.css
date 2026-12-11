@@ -1,0 +1,74 @@
+.mia-history-page { max-width: 1080px; }
+.mia-history-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.mia-history-controls .studio-field { width: min(100%, 360px); }
+.mia-history-controls select { min-height: 44px; }
+.mia-history-retention { margin: 12px 0 18px; }
+.mia-history-page .studio-secondary { min-height: 40px; text-align: center; }
+.mia-history-list {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  list-style: none;
+}
+.mia-history-list > li + li { border-top: 1px solid var(--border); }
+.mia-history-call {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  gap: 12px 20px;
+  align-items: center;
+  padding: 14px 18px;
+  min-height: 72px;
+  font-size: .875rem;
+}
+.mia-history-call-time { display: grid; gap: 2px; }
+.mia-history-call-time time { font-weight: 650; }
+.mia-history-call-time > span:last-child,
+.mia-history-no-transcript,
+.mia-history-call-details { color: var(--muted-foreground); font-size: .8rem; }
+.mia-history-call-details { display: flex; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; }
+.mia-history-call-details > span:last-child { font-variant-numeric: tabular-nums; }
+.mia-history-call > :last-child { justify-self: end; }
+.mia-history-notice { margin-bottom: 14px; }
+.mia-history-empty {
+  padding: 20px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.mia-history-empty > :first-child { margin-bottom: 6px; }
+.mia-history-more { margin-top: 14px; }
+.mia-history-transcript {
+  border-top: 1px solid var(--border);
+  padding: 16px 18px;
+}
+.mia-history-transcript-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.mia-history-transcript pre {
+  max-height: 380px;
+  padding: 16px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  font: inherit;
+  font-size: .9rem;
+  line-height: 1.6;
+}
+@media (max-width: 650px) {
+  .mia-history-call { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 12px; }
+  .mia-history-call-details { grid-row: 2; grid-column: 1 / -1; }
+  .mia-history-call > :last-child { grid-row: 1; grid-column: 2; }
+  .mia-history-transcript { padding-inline: 12px; }
+}

@@ -1,13 +1,17 @@
 import { db_, persist, projectById } from './store.js';
 
-const retentionMs = 7 * 24 * 60 * 60 * 1000;
-const maxTranscripts = 20;
+export const miaTranscriptRetention = { days: 7, limit: 20 };
+const retentionMs = miaTranscriptRetention.days * 24 * 60 * 60 * 1000;
 const maxTextLength = 48_000;
 
 export const canSaveMiaTranscript = (settings) => Boolean(settings?.ownerOnly && !settings.liveEnabled);
 
 function recent(project) {
   return (project.miaTranscripts || []).filter((call) => call.startedAt > Date.now() - retentionMs);
+}
+
+export function savedMiaTranscripts(project) {
+  return recent(project).filter(({ text }) => text);
 }
 
 export function miaTranscriptOverride(settings) {
@@ -41,8 +45,8 @@ export function captureMiaTranscript(project, callId, agentId, apiKey, callDurat
     const text = [...turns.values()].sort((a, b) => a.time_sec - b.time_sec)
       .map(({ role, content }) => `${role === 'agent' ? 'Mia' : 'Caller'}: ${content}`)
       .join('\n').slice(0, maxTextLength);
-    project.miaTranscripts = [{ callId, startedAt, text }, ...recent(project).filter((call) => call.text)]
-      .sort((a, b) => b.startedAt - a.startedAt).slice(0, maxTranscripts);
+    project.miaTranscripts = [{ callId, startedAt, text }, ...savedMiaTranscripts(project)]
+      .sort((a, b) => b.startedAt - a.startedAt).slice(0, miaTranscriptRetention.limit);
     persist();
   }
 
@@ -81,7 +85,7 @@ export function addMiaTranscriptRoutes(app, auth) {
     res.set('Cache-Control', 'private, no-store');
     const project = projectById(req.params.projectId);
     if (!canSaveMiaTranscript(project?.miaEmbed) || project.userId !== req.user.id) return res.sendStatus(404);
-    return res.json({ transcripts: recent(project).filter(({ text }) => text).map(({ callId, startedAt, text }) => ({ callId, startedAt, text })) });
+    return res.json({ transcripts: savedMiaTranscripts(project).map(({ callId, startedAt, text }) => ({ callId, startedAt, text })) });
   });
 
   const prune = () => {

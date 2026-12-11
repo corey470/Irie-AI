@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useRouter } from '../lib/router.jsx';
 import { api, post } from '../lib/api.js';
-import { GETDESIGN_SETUP_PATH, projectPath } from '../lib/projectEntry.js';
+import { GETDESIGN_SETUP_PATH, MIA_CALL_HISTORY_PATH, projectPath } from '../lib/projectEntry.js';
 import { useSession, logout } from '../lib/session.jsx';
 import { Logo } from './Ui.jsx';
 
 const NAV = [
   { id: 'home', label: 'Home', to: '/projects' },
   { id: 'templates', label: 'Templates', to: '/projects/templates' },
+  { id: 'call-history', label: 'Call history', to: MIA_CALL_HISTORY_PATH },
   { id: 'usage', label: 'Usage', to: '/projects/usage' },
   { id: 'keys', label: 'Keys', to: '/projects/keys' },
 ];
@@ -21,9 +22,7 @@ const initials = (name = '') =>
     .join('')
     .toUpperCase() || 'IA';
 
-// The workspace shell. Every sidebar option is a page of its own: Home,
-// Templates, Usage and Keys each render inside this frame, with the same
-// rail, project list and account controls.
+// Workspace pages share the same rail, project list, and account controls.
 export default function Workspace({ active = 'home', projects: projectsProp, currentProject, onCreate, studio = false, children }) {
   const { user } = useSession();
   const { navigate, path } = useRouter();

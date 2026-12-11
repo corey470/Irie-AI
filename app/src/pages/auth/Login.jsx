@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useQuery, useRouter } from '../../lib/router.jsx';
 import { post } from '../../lib/api.js';
-import { GETDESIGN_SETUP_PATH, projectPath, projectQuery } from '../../lib/projectEntry.js';
+import { GETDESIGN_SETUP_PATH, miaCallHistoryPath, projectPath, projectQuery } from '../../lib/projectEntry.js';
 import { useSession } from '../../lib/session.jsx';
 import { Logo } from '../../components/Ui.jsx';
 
@@ -26,6 +26,11 @@ export default function Login() {
     try {
       await post('/api/auth/login', { email, password });
       await refresh();
+      if (query.get('history') === '1') {
+        const business = query.get('business');
+        navigate(miaCallHistoryPath(/^prj_[\w-]{12}$/.test(business || '') ? business : null));
+        return;
+      }
       if (mia && /^prj_[A-Za-z0-9_-]{12}$/.test(mia)) {
         navigate(`/mia/private/${mia}`);
         return;

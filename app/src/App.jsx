@@ -1,6 +1,7 @@
 import React from 'react';
 import { RouterProvider, useRouter } from './lib/router.jsx';
 import { SessionProvider } from './lib/session.jsx';
+import { MIA_CALL_HISTORY_PATH } from './lib/projectEntry.js';
 
 import Header from './components/Header.jsx';
 import Footer from './components/Footer.jsx';
@@ -38,6 +39,7 @@ import TemplateDesigner from './pages/app/TemplateDesigner.jsx';
 import WorkspaceTemplates from './pages/app/WorkspaceTemplates.jsx';
 import WorkspaceUsage from './pages/app/WorkspaceUsage.jsx';
 import WorkspaceKeys from './pages/app/WorkspaceKeys.jsx';
+import MiaCallHistory from './pages/app/MiaCallHistory.jsx';
 import PublishedSite from './pages/site/PublishedSite.jsx';
 import NotFound from './pages/NotFound.jsx';
 
@@ -101,6 +103,8 @@ function Routes({ path }) {
       return <WorkspaceUsage />;
     case '/projects/keys':
       return <WorkspaceKeys />;
+    case MIA_CALL_HISTORY_PATH:
+      return <MiaCallHistory />;
     default:
       if (/^\/projects\/prj_[\w-]{12}\/getdesign$/.test(path)) {
         return <GetDesignSetup id={path.split('/')[2]} />;

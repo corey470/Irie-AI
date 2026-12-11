@@ -7,6 +7,11 @@ export function projectEntry(user, { kind = 'website', source, start, agent } = 
 }
 
 export const GETDESIGN_SETUP_PATH = '/projects/getdesign';
+export const MIA_CALL_HISTORY_PATH = '/projects/call-history';
+
+export function miaCallHistoryPath(projectId) {
+  return MIA_CALL_HISTORY_PATH + (projectId ? '?business=' + encodeURIComponent(projectId) : '');
+}
 
 export function projectPath(project) {
   return `/projects/${project.id}${project.getDesign ? '/getdesign' : ''}`;

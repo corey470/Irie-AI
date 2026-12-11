@@ -60,11 +60,12 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
     await rm(scratch, { recursive: true, force: true });
   });
 
-  const [{ addTransportationMiaRoutes }, { createProject }, { setRetellSettings }] = await Promise.all([
+  const [{ addTransportationMiaRoutes }, { createProject, projectById }, { setRetellSettings }] = await Promise.all([
     import('./transportationMia.js'), import('./store.js'), import('./retell.js'),
   ]);
   const { addGetDesignProjectRoutes } = await import('./getDesignProjects.js');
   const { addMiaTranscriptRoutes } = await import('./miaTranscripts.js');
+  const { addMiaCallHistoryRoutes } = await import('./miaCallHistory.js');
   const { bookAppointment, checkAvailability } = await import('./calendar.js');
   const dst = { sandboxNamespace: randomUUID(), sandboxTimeZone: 'America/Denver', sandboxHours: parseBusinessHours('Sun 1 am to 4 am') };
   const springSlots = (await checkAvailability('owner-a', { ...dst, date: '2026-03-08' })).slots;
@@ -83,6 +84,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   const secondLiveTime = new Date(Date.now() + 5 * 86_400_000).toISOString();
   let engines = 0;
   let agents = 0;
+  let callHistoryFixture;
   globalThis.fetch = async (input, options) => {
     const url = new URL(input);
     const body = options?.body ? JSON.parse(options.body) : null;
@@ -97,6 +99,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
         calls.set(callId, body);
         return Response.json({ access_token: 'fake-call-token', call_id: callId, transport: 'gateway' });
       }
+      if (url.pathname === '/v3/list-calls') return callHistoryFixture(body);
     }
     if (url.hostname === 'api.cal.com' && url.pathname === '/v2/slots') {
       const owner = url.searchParams.get('username');
@@ -124,6 +127,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
     next();
   };
   addMiaTranscriptRoutes(app, auth);
+  addMiaCallHistoryRoutes(app, auth);
   app.use(express.json());
   addTransportationMiaRoutes(app, auth);
   addGetDesignProjectRoutes(app, auth, ({ id, status, getDesign, websiteFacts }) => ({
@@ -291,6 +295,59 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.equal(savedTranscripts[0].callId, recorded);
   assert.equal(savedTranscripts[0].text, 'Mia: Hi, I’m Mia.\nCaller: Can I ask about prices?');
   assert.deepEqual(Object.keys(savedTranscripts[0]).sort(), ['callId', 'startedAt', 'text']);
+  const callHistory = '/api/mia/call-history';
+  const wizardHistory = callHistory + '/' + wizard.id;
+  const wizardTranscript = wizardHistory + '/transcripts/' + recorded;
+  const anotherHistory = callHistory + '/' + anotherProject.id;
+  const wizardAgentId = calls.get(recorded).agent_id;
+  const item = { agent_id: wizardAgentId, call_type: 'web_call', call_status: 'ended', duration_ms: 39_000 };
+  const now = Date.now();
+  callHistoryFixture = (body) => {
+    assert.deepEqual(body.filter_criteria, { agent: [{ agent_id: wizardAgentId }] });
+    assert.equal(body.sort_order, 'descending');
+    assert.equal(body.limit, 25);
+    if (body.pagination_key === 'page-two') return Response.json({
+      items: [{ ...item, start_timestamp: now - 60_000, call_id: 'older-call' }], has_more: false,
+    });
+    return Response.json({
+      items: [
+        { ...item, call_id: recorded, start_timestamp: now, access_token: 'provider-token', transcript: 'Provider text' },
+        { ...item, call_id: wizardCall, start_timestamp: now - 40_000, recording_url: 'https://example.test/recording' },
+        { ...item, call_id: 'wrong-agent', agent_id: 'other-agent' },
+      ], has_more: true, pagination_key: 'page-two',
+    });
+  };
+  const anonymous = await http(callHistory);
+  assert.equal(anonymous.status, 401);
+  assert.match(anonymous.headers.get('Cache-Control'), /private, no-store/);
+  const businesses = (await http(callHistory, 'GET', undefined, a)).data.businesses;
+  assert.deepEqual(businesses.map(({ id }) => id), [anotherProject.id, wizard.id]);
+  assert.deepEqual((await http(callHistory, 'GET', undefined, b)).data.businesses.map(({ id }) => id), [second.id]);
+  assert.equal((await http(wizardHistory, 'GET', undefined, b)).status, 404);
+  assert.equal((await http(wizardTranscript)).status, 401);
+  assert.equal((await http(wizardTranscript + '?download=1', 'GET', undefined, b)).status, 404);
+  assert.equal((await http(anotherHistory + '/transcripts/' + recorded, 'GET', undefined, a)).status, 404);
+  const listed = await http(wizardHistory, 'GET', undefined, a);
+  assert.deepEqual(listed.data, {
+    calls: [
+      { id: recorded, startedAt: now, status: 'ended', durationMs: 39_000, hasTranscript: true },
+      { id: wizardCall, startedAt: now - 40_000, status: 'ended', durationMs: 39_000, hasTranscript: false },
+    ],
+    nextCursor: 'page-two', providerUnavailable: false,
+  });
+  assert.equal((await http(wizardHistory + '?cursor=page-two', 'GET', undefined, a)).data.calls[0].id, 'older-call');
+  assert.equal((await http(wizardHistory + '?cursor=a&cursor=b', 'GET', undefined, a)).status, 400);
+  const download = await http(wizardTranscript + '?download=1', 'GET', undefined, a);
+  assert.equal(download.status, 200);
+  assert.match(download.headers.get('Content-Disposition'), /^attachment; filename="juniper-cleaning-.*\.txt"$/);
+  assert.match(download.headers.get('Content-Type'), /^text\/plain/);
+  assert.equal(download.data, savedTranscripts[0].text);
+  assert.equal((await http(wizardTranscript, 'GET', undefined, a)).data.text, savedTranscripts[0].text);
+  callHistoryFixture = () => new Response('', { status: 503 });
+  const fallback = (await http(wizardHistory, 'GET', undefined, a)).data;
+  assert.ok(fallback.providerUnavailable && fallback.calls[0].hasTranscript);
+  projectById(wizard.id).miaTranscripts.push({ callId: 'expired', startedAt: now - 8 * 86_400_000, text: 'Expired.' });
+  assert.equal((await http(wizardHistory + '/transcripts/expired?download=1', 'GET', undefined, a)).status, 404);
   const anotherCall = (await http(`${anotherApi}/call`, 'POST', {}, a)).data.callId;
   const offered = (await tool(wizard, wizardCall, 'times')).data.slots;
   assert.ok(offered.length);

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Workspace from '../../components/Workspace.jsx';
 import { api } from '../../lib/api.js';
-import { GETDESIGN_SETUP_PATH, projectPath } from '../../lib/projectEntry.js';
+import { GETDESIGN_SETUP_PATH, miaCallHistoryPath, projectPath } from '../../lib/projectEntry.js';
 import { Link, useRouter } from '../../lib/router.jsx';
 import { useSession } from '../../lib/session.jsx';
 import { parseBusinessHours } from '../../../shared/businessHours.js';
@@ -239,6 +239,7 @@ export default function GetDesignSetup({ id }) {
           <div className="irie-actions">
             <button type="button" className="studio-secondary" onClick={() => copy(privateLink, 'link', linkInput)}>{copied === 'link' ? 'Link copied' : 'Copy link'}</button>
             <a className="studio-secondary" href={privateLink} target="_blank" rel="noreferrer">Test Mia ↗</a>
+            <Link className="studio-secondary" to={miaCallHistoryPath(project?.id || id)}>Call history</Link>
           </div>
         </section> : null}
       </>}

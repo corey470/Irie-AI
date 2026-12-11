@@ -20,6 +20,7 @@ import { designWebsite } from './websiteDesign.js';
 import { addFalRoutes } from './falRoutes.js';
 import { addMiaCalendarDemoRoute } from './miaCalendarDemo.js';
 import { addMiaTranscriptRoutes } from './miaTranscripts.js';
+import { addMiaCallHistoryRoutes } from './miaCallHistory.js';
 import { addGetDesignProjectRoutes } from './getDesignProjects.js';
 import { addTransportationMiaRoutes, canShareMia } from './transportationMia.js';
 import { reviewWebsiteFacts } from './websiteFacts.js';
@@ -128,6 +129,7 @@ if (hostedPreview) {
 }
 app.use(cookieParser());
 addMiaTranscriptRoutes(app, auth);
+addMiaCallHistoryRoutes(app, auth);
 app.use(express.json({ limit: '2mb' }));
 
 const COOKIE = 'irie_session';
