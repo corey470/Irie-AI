@@ -16,6 +16,9 @@ const statuses = {
   error: 'Call error',
   not_connected: 'Didn’t connect',
 };
+const callCountFormat = new Intl.NumberFormat();
+const bookingRateFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
+
 function duration(milliseconds) {
   if (milliseconds === null) return '—';
   const seconds = Math.floor(milliseconds / 1000);
@@ -95,6 +98,47 @@ function HistoryExport({ businessId, appointmentFilter, dateQuery, disabled }) {
     </button>
     {error ? <p className="mia-history-export-error" role="alert">{error}</p> : null}
   </>;
+}
+
+function HistoryOverview({ businessId, dateQuery }) {
+  const [overview, setOverview] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const request = new AbortController();
+    const url = historyApi + '/' + encodeURIComponent(businessId) + '/overview' + (dateQuery ? '?' + dateQuery : '');
+    api(url, { signal: request.signal }).then((result) => {
+      if (!request.signal.aborted) setOverview(result);
+    }).catch(() => {
+      if (!request.signal.aborted) setFailed(true);
+    });
+    return () => request.abort();
+  }, [businessId, dateQuery]);
+
+  const tracked = overview?.trackedCalls || 0;
+  const loading = !overview && !failed;
+  const hasBookingData = tracked > 0 || overview?.totalCalls === 0;
+  return <section className="mia-history-overview" aria-label="Call history overview">
+    <dl className="irie-usage-totals" aria-busy={loading}>
+      <div>
+        <dt>Total calls</dt>
+        <dd>{overview?.totalCalls != null ? callCountFormat.format(overview.totalCalls) : '—'}</dd>
+      </div>
+      <div>
+        <dt>Appointments booked</dt>
+        <dd>{hasBookingData ? callCountFormat.format(overview.bookedAppointments) : '—'}</dd>
+        <p>Tracked test calls</p>
+      </div>
+      <div>
+        <dt>Booking rate</dt>
+        <dd>{tracked ? bookingRateFormat.format(overview.bookedAppointments / tracked) : '—'}</dd>
+        {overview ? <p>{tracked ? `Of ${callCountFormat.format(tracked)} tracked ${tracked === 1 ? 'call' : 'calls'}` : 'No tracked outcomes'}</p> : null}
+      </div>
+    </dl>
+    {loading ? <p className="sr-only" role="status">Loading call overview…</p> : null}
+    {failed ? <p role="alert">Couldn’t load the call overview.</p> : null}
+    {overview?.totalCalls === null ? <p role="status">Call total unavailable. Booking figures use saved outcomes.</p> : null}
+  </section>;
 }
 
 function BusinessCalls({ business, retention, appointmentFilter, dateQuery }) {
@@ -245,6 +289,7 @@ export default function MiaCallHistory() {
         <Link className="studio-secondary" to={GETDESIGN_SETUP_PATH}>Set up Mia</Link>
       </div> : null}
       {business ? <>
+        {!dateError ? <HistoryOverview key={'overview:' + business.id + ':' + dateQuery} businessId={business.id} dateQuery={dateQuery} /> : null}
         <div className="mia-history-controls">
           <label className="studio-field">Business
             <select value={business.id} onChange={(event) => navigate(miaCallHistoryPath(event.target.value), { replace: true, scroll: false })}>
@@ -279,7 +324,7 @@ export default function MiaCallHistory() {
             appointmentFilter={appointmentFilter} dateQuery={dateQuery} disabled={dateError} />
           <a className="studio-secondary" href={'/mia/private/' + encodeURIComponent(business.id)}>Open Mia</a>
         </div>
-        {!dateError ? <BusinessCalls key={business.id + ':' + dateQuery} business={business}
+        {!dateError ? <BusinessCalls key={'calls:' + business.id + ':' + dateQuery} business={business}
           retention={owned.retention} appointmentFilter={appointmentFilter} dateQuery={dateQuery} /> : null}
       </> : null}
     </section>

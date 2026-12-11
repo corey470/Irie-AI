@@ -298,6 +298,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.deepEqual(Object.keys(savedTranscripts[0]).sort(), ['callId', 'startedAt', 'text']);
   const callHistory = '/api/mia/call-history';
   const wizardHistory = callHistory + '/' + wizard.id;
+  const overviewPath = wizardHistory + '/overview';
   const csvHistory = wizardHistory + '/export';
   const wizardTranscript = wizardHistory + '/transcripts/' + recorded;
   const anotherHistory = callHistory + '/' + anotherProject.id;
@@ -371,9 +372,18 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   const noBookingCsv = await http(csvHistory + '?appointment=not_booked', 'GET', undefined, a);
   assert.deepEqual(noBookingCsv.data.trim().split('\r\n'), csv.data.trim().split('\r\n').slice(0, 2));
   assert.equal((await http(anotherHistory + '/export', 'GET', undefined, a)).data.trim(), csvHeader);
+  assert.equal((await http(overviewPath)).status, 401);
+  assert.equal((await http(overviewPath, 'GET', undefined, b)).status, 404);
+  const overview = await http(overviewPath + '?appointment=booked', 'GET', undefined, a);
+  assert.match(overview.headers.get('Cache-Control'), /^private, no-store$/);
+  assert.deepEqual(overview.data, { totalCalls: 3, bookedAppointments: 0, trackedCalls: 1 });
+  const siblingOverview = await http(anotherHistory + '/overview', 'GET', undefined, a);
+  assert.deepEqual(siblingOverview.data, { totalCalls: 0, bookedAppointments: 0, trackedCalls: 0 });
   callHistoryFixture = () => new Response('', { status: 503 });
   const fallback = (await http(wizardHistory, 'GET', undefined, a)).data;
   assert.ok(fallback.providerUnavailable && fallback.calls[0].hasTranscript);
+  assert.deepEqual((await http(overviewPath, 'GET', undefined, a)).data,
+    { totalCalls: null, bookedAppointments: 0, trackedCalls: 1 });
   assert.equal((await http(csvHistory, 'GET', undefined, a)).status, 502);
   assert.match((await http(csvHistory + '?appointment=not_booked', 'GET', undefined, a)).data, /Can I ask about prices/);
   projectById(wizard.id).miaTranscripts.push({
@@ -454,6 +464,9 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   };
   const dateList = (await http(wizardHistory + '?' + dateQuery, 'GET', undefined, a)).data.calls;
   assert.deepEqual(dateList.map(({ id }) => id), ['end-unbooked', 'start-booked']);
+  const dateOverview = await http(overviewPath + '?' + dateQuery, 'GET', undefined, a);
+  assert.deepEqual(dateOverview.data, { totalCalls: 2, bookedAppointments: 1, trackedCalls: 2 });
+  assert.equal((await http(overviewPath + '?' + dateQuery, 'GET', undefined, b)).status, 404);
   const getCsv = (outcome) => http(csvHistory + '?' + dateQuery + '&appointment=' + outcome, 'GET', undefined, a);
   assert.deepEqual((await getCsv('all')).data.trim().split('\r\n'), [
     csvHeader,
@@ -487,6 +500,8 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   const londonDate = await http(londonHistory + dstRange, 'GET', undefined, b);
   assert.deepEqual(londonDate.data.calls.map(({ id }) => id), ['end-change', 'start-change']);
   assert.equal(londonDate.data.nextCursor, null);
+  const londonOverview = await http(londonHistory + '/overview' + dstRange, 'GET', undefined, b);
+  assert.deepEqual(londonOverview.data, { totalCalls: 2, bookedAppointments: 0, trackedCalls: 0 });
   const londonCsv = await http(londonHistory + '/export' + dstRange, 'GET', undefined, b);
   assert.equal(londonCsv.data.trim().split('\r\n').length, 3);
   const untilChange = await http(londonHistory + '?to=' + change, 'GET', undefined, b);

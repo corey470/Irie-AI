@@ -6,7 +6,7 @@ import { matchesMiaAppointmentFilter, miaAppointmentFilters, miaBookingOutcomes 
 const base = '/api/mia/call-history';
 const callIdPattern = /^[\w-]{1,100}$/;
 const pageSize = 25;
-const exportPageSize = 250;
+const fullHistoryPageSize = 250;
 const cursorLimit = 2048;
 const dayMs = 86_400_000;
 const knownStatuses = new Set(['registered', 'ongoing', 'ended', 'error', 'not_connected']);
@@ -117,6 +117,36 @@ function historyWithSummaries(project, providerCalls, includeSaved, dates) {
   }).filter((call) => !dates || dates.includes(call.startedAt)).sort((a, b) => b.startedAt - a.startedAt);
 }
 
+async function completeHistory(req, res, firstPageOnly = false) {
+  const project = req.miaHistoryProject;
+  const dates = req.miaHistoryDates;
+  const agentId = project.miaEmbed.agentId;
+  const apiKey = getRetellSettings(req.user.id)?.apiKey;
+  const available = () => !res.destroyed && stillOwnsHistory(project, req.user.id, agentId);
+  const calls = new Map();
+  const seenCursors = new Set();
+  let cursor, providerUnavailable = false;
+  try {
+    do {
+      const page = await retellHistoryPage(agentId, apiKey, cursor, { dates, limit: firstPageOnly ? pageSize : fullHistoryPageSize });
+      if (!available()) return null;
+      for (const call of page.calls) {
+        if (!calls.has(call.id)) calls.set(call.id, call);
+      }
+      // The first page includes all retained summaries after merging local records.
+      if (firstPageOnly) break;
+      cursor = page.nextCursor;
+      if (page.hasMore && (!cursor || seenCursors.has(cursor))) throw new Error('Call history pagination stalled.');
+      if (cursor) seenCursors.add(cursor);
+    } while (cursor);
+  } catch {
+    if (!available()) return null;
+    providerUnavailable = true;
+    calls.clear();
+  }
+  return { calls: historyWithSummaries(project, calls.values(), true, dates), providerUnavailable };
+}
+
 function csvField(text) {
   // Caller text is untrusted, including when a spreadsheet opens the file.
   const safe = /^[\t\r\n]|^[\s\p{Cc}\p{Cf}]*[=+\-@＝＋－＠]/u.test(text) ? "'" + text : text;
@@ -169,6 +199,23 @@ export function addMiaCallHistoryRoutes(app, auth) {
     return res.json({ calls: history, nextCursor, providerUnavailable: false });
   });
 
+  app.get(base + '/:projectId/overview', noStore, auth, owned, historyDateRange, async (req, res) => {
+    const history = await completeHistory(req, res);
+    if (!history) return res.destroyed ? undefined : res.sendStatus(404);
+    let bookedAppointments = 0;
+    let trackedCalls = 0;
+    for (const { summary } of history.calls) {
+      if (summary?.bookingStatus === 'booked') {
+        bookedAppointments++;
+        trackedCalls++;
+      } else if (summary?.bookingStatus === 'not_booked') trackedCalls++;
+    }
+    return res.json({
+      totalCalls: history.providerUnavailable ? null : history.calls.length,
+      bookedAppointments, trackedCalls,
+    });
+  });
+
   app.get(base + '/:projectId/export', noStore, auth, owned, historyDateRange, async (req, res) => {
     const filter = req.query.appointment ?? 'all';
     if (!miaAppointmentFilters.some(({ value }) => value === filter)) {
@@ -176,31 +223,12 @@ export function addMiaCallHistoryRoutes(app, auth) {
     }
     const project = req.miaHistoryProject;
     const dates = req.miaHistoryDates;
-    const agentId = project.miaEmbed.agentId;
-    const apiKey = getRetellSettings(req.user.id)?.apiKey;
-    const calls = new Map();
-    const seenCursors = new Set();
-    let cursor;
-    try {
-      do {
-        const page = await retellHistoryPage(agentId, apiKey, cursor, { dates, limit: filter === 'all' ? exportPageSize : pageSize });
-        if (res.destroyed) return;
-        if (!stillOwnsHistory(project, req.user.id, agentId)) return res.sendStatus(404);
-        for (const call of page.calls) {
-          if (!calls.has(call.id)) calls.set(call.id, call);
-        }
-        // Every call with a tracked booking outcome comes from a retained summary.
-        if (filter !== 'all') break;
-        cursor = page.nextCursor;
-        if (page.hasMore && (!cursor || seenCursors.has(cursor))) throw new Error('Call history pagination stalled.');
-        if (cursor) seenCursors.add(cursor);
-      } while (cursor);
-    } catch {
-      if (res.destroyed) return;
-      if (!stillOwnsHistory(project, req.user.id, agentId)) return res.sendStatus(404);
-      if (filter === 'all') return res.status(502).json({ error: 'Couldn’t export all calls from Retell. Try again.' });
+    const history = await completeHistory(req, res, filter !== 'all');
+    if (!history) return res.destroyed ? undefined : res.sendStatus(404);
+    if (filter === 'all' && history.providerUnavailable) {
+      return res.status(502).json({ error: 'Couldn’t export all calls from Retell. Try again.' });
     }
-    const rows = historyWithSummaries(project, calls.values(), true, dates)
+    const rows = history.calls
       .filter((call) => matchesMiaAppointmentFilter(call, filter))
       .map((call) => [
         call.startedAt ? new Date(call.startedAt).toISOString() : '',
