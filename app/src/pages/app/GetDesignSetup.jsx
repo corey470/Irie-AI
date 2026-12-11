@@ -4,6 +4,7 @@ import { api } from '../../lib/api.js';
 import { GETDESIGN_SETUP_PATH, projectPath } from '../../lib/projectEntry.js';
 import { Link, useRouter } from '../../lib/router.jsx';
 import { useSession } from '../../lib/session.jsx';
+import { parseBusinessHours } from '../../../shared/businessHours.js';
 import { GETDESIGN_CATALOG, GETDESIGN_TEMPLATES, getDesignTemplateUrl } from '../../../shared/getDesignTemplates.js';
 import '../../styles/website-builder.css';
 
@@ -175,12 +176,14 @@ export default function GetDesignSetup({ id }) {
               ].map(([field, label, required]) => <label className="studio-field" key={field}>{label}
                 <input type={field === 'phone' ? 'tel' : 'text'} required={required} maxLength={240} value={values[field]}
                   list={field === 'timeZone' ? 'getdesign-time-zones' : undefined}
+                  placeholder={field === 'hoursText' ? 'Mon–Fri 8 am–4 pm' : undefined}
                   onChange={(event) => change(field, event.target.value)} />
               </label>)}
               <datalist id="getdesign-time-zones">
                 {['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'Europe/London', 'UTC'].map((zone) => <option key={zone} value={zone} />)}
               </datalist>
             </div>
+            {!parseBusinessHours(values.hoursText) ? <p className="irie-quiet">Set regular business hours to enable test bookings. Use a format like Mon–Fri 8 am–4 pm.</p> : null}
             <label className="studio-field">Services, one per line
               <textarea rows={3} maxLength={1416} value={values.services} onChange={(event) => change('services', event.target.value)} />
             </label>

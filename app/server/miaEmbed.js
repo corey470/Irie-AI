@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { parseBusinessHours } from '../shared/businessHours.js';
 import { calEventLink, liveMiaSlots, miaTimeZone, miaToday, normaliseMiaTimeZone } from './miaCal.js';
 import { getRetellSettings, retellCall } from './retell.js';
 import { persist, projectById } from './store.js';
@@ -33,7 +34,7 @@ function activeSettings(project) {
   const business = reviewedBusiness(project);
   if (!settings?.embedToken || !business || settings.signature !== signature(business, settings.timeZone, settings.serviceOrigin)) return null;
   if (project.getDesign && (!settings.ownerOnly || settings.liveEnabled || settings.calendarUrl || settings.timeZone !== project.getDesign.timeZone)) return null;
-  return { ...settings, businessName: business.name, ownerId: project.userId };
+  return { ...settings, businessName: business.name, ownerId: project.userId, businessHours: parseBusinessHours(business.hours) };
 }
 
 export function miaEmbedConfig(projectId) {

@@ -121,6 +121,40 @@ function slotsForDay(date, timeZone) {
   return hours.map(hour => new Date(`${date}T${String(hour).padStart(2, '0')}:00:00${offset || 'Z'}`).toISOString());
 }
 
+const testSlotMinutes = 30;
+const minuteMs = 60_000;
+
+function localCalendarDate(timeZone) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+}
+
+function businessHoursSlots(date, timeZone, hours) {
+  const midnight = Date.parse(date + 'T00:00:00Z');
+  const windows = hours?.[new Date(midnight).getUTCDay()] || [];
+  if (!windows.length) return [];
+  const offsetFormat = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' });
+  const localOffset = (time) => {
+    const zone = offsetFormat.formatToParts(time).find(({ type }) => type === 'timeZoneName').value;
+    const match = zone.match(/^GMT([+-])(\d{2}):(\d{2})$/);
+    return match ? (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3])) * minuteMs : 0;
+  };
+  const dayMs = 24 * 60 * minuteMs;
+  const offsets = new Set([midnight - dayMs, midnight, midnight + dayMs].map(localOffset));
+  const starts = [];
+  for (const [open, close] of windows) {
+    for (let minute = open; minute + testSlotMinutes <= close; minute += testSlotMinutes) {
+      const wallTime = midnight + minute * minuteMs;
+      for (const offset of offsets) {
+        const start = wallTime - offset;
+        if (localOffset(start) === offset && localOffset(start + testSlotMinutes * minuteMs) === offset) {
+          starts.push(start);
+        }
+      }
+    }
+  }
+  return starts.sort((a, b) => a - b).map((start) => new Date(start).toISOString());
+}
+
 /* ------------------------------------------------------------------ */
 /* Cal.com                                                            */
 /* ------------------------------------------------------------------ */
@@ -203,7 +237,7 @@ export function calendarStatus(userId) {
  * The result is the calendar's own answer. If it cannot be reached, the
  * error is returned rather than an invented list.
  */
-export async function checkAvailability(userId, { date, sandboxNamespace, sandboxTimeZone }) {
+export async function checkAvailability(userId, { date, sandboxNamespace, sandboxTimeZone, sandboxHours }) {
   const settings = sandboxNamespace ? null : getCalendarSettings(userId);
   const provider = providerById(settings?.provider) || providerById('sandbox');
 
@@ -229,7 +263,9 @@ export async function checkAvailability(userId, { date, sandboxNamespace, sandbo
   const taken = new Set(
     store.bookings.filter((b) => (sandboxTimeZone || b.date === date) && b.status !== 'cancelled').map((b) => b.start)
   );
-  const slots = slotsForDay(date, sandboxTimeZone).filter((s) => !taken.has(s));
+  const options = sandboxHours === undefined ? slotsForDay(date, sandboxTimeZone)
+    : businessHoursSlots(date, sandboxTimeZone, sandboxHours);
+  const slots = options.filter((s) => !taken.has(s));
   return { slots, source: 'sandbox' };
 }
 
@@ -239,7 +275,7 @@ export async function checkAvailability(userId, { date, sandboxNamespace, sandbo
  * Returns `{ confirmed: true, booking }` only when the calendar accepted it.
  * A failure throws, and the caller must not tell the visitor it worked.
  */
-export async function bookAppointment(userId, { name, email, phone, start, notes, sandboxNamespace }) {
+export async function bookAppointment(userId, { name, email, phone, start, notes, sandboxNamespace, sandboxTimeZone, sandboxHours }) {
   const settings = sandboxNamespace ? null : getCalendarSettings(userId);
   const provider = providerById(settings?.provider) || providerById('sandbox');
 
@@ -305,6 +341,15 @@ export async function bookAppointment(userId, { name, email, phone, start, notes
     const err = new Error('That appointment time is not a valid date.');
     err.code = 'calendar_bad_input';
     throw err;
+  }
+  if (sandboxHours !== undefined) {
+    const localDate = localCalendarDate(sandboxTimeZone).format(startDate);
+    const slots = businessHoursSlots(localDate, sandboxTimeZone, sandboxHours);
+    if (startDate <= Date.now() || !slots.includes(startDate.toISOString())) {
+      const err = new Error('Choose an available time within the business’s hours.');
+      err.code = 'calendar_conflict';
+      throw err;
+    }
   }
   const date = startDate.toISOString().slice(0, 10);
   const taken = store.bookings.find((b) => b.date === date && b.start === startDate.toISOString() && b.status !== 'cancelled');

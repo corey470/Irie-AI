@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { parseBusinessHours } from '../shared/businessHours.js';
 import { bookAppointment, checkAvailability } from './calendar.js';
 import { bookLiveMia, calEventLink, liveMiaSlots, miaAttendee, miaTimeZone, miaToday } from './miaCal.js';
 import { getRetellSettings, retellCall } from './retell.js';
@@ -271,7 +272,8 @@ export function addTransportationMiaRoutes(app, auth) {
 function projectMia(projectId) {
   const project = projectById(projectId);
   if (project?.kind !== 'both' || !project.site || !project.miaPreview) return null;
-  return { ...project.miaPreview, ownerId: project.userId };
+  const hours = project.site.design?.business?.hours || project.websiteFacts?.hoursText || project.business?.hoursText;
+  return { ...project.miaPreview, ownerId: project.userId, businessHours: parseBusinessHours(hours) };
 }
 
 function addMiaRoutes(app, auth, { base, config, save, unavailable, website = false, share = false, embed = false }) {
@@ -355,7 +357,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     if (!canShareMia(project)) return res.status(404).json({ error: 'This voice preview is no longer available.' });
     req.demoProjectId = project.id;
     req.demoShareToken = project.shareToken;
-    req.mia = { ...project.miaPreview, ownerId: project.userId };
+    req.mia = projectMia(project.id);
     next();
   };
 
@@ -478,6 +480,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     if (++session.toolCount > 20) return res.status(429).json({ error: 'This call reached its test calendar limit.' });
     const { ownerId, sandboxNamespace } = settings;
     const { timeZone } = session;
+    const sandbox = { sandboxNamespace, sandboxTimeZone: share || embed ? timeZone : undefined, sandboxHours: settings.businessHours };
     const args = req.body.args || {};
     try {
       const live = Boolean(session.calendarUrl);
@@ -493,9 +496,12 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
           }
           starts = await liveMiaSlots(calEventLink(session.calendarUrl), date || first, date || liveRange(14, timeZone)[1], timeZone);
         } else {
+          if (sandbox.sandboxHours === null) {
+            return res.json({ test: true, slots: [], timeZone, error: 'Test booking is unavailable until the business’s hours are confirmed.' });
+          }
           const days = testDates(timeZone);
           const dates = args.date ? days.filter((date) => date === args.date) : days;
-          const availability = await Promise.all(dates.map((date) => checkAvailability(ownerId, { date, sandboxNamespace, sandboxTimeZone: settings.shareDemo || embed ? timeZone : undefined })));
+          const availability = await Promise.all(dates.map((date) => checkAvailability(ownerId, { date, ...sandbox })));
           starts = availability.flatMap(({ slots }) => slots);
         }
         const slots = starts.slice(0, 8).map((start) => ({ start, display: displayTime(start, timeZone) }));
@@ -547,7 +553,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
       if (session.bookingPending) return res.json({ confirmed: false, error: 'The test calendar is still confirming this time.' });
       session.bookingPending = true;
       try {
-        const result = await bookAppointment(ownerId, { sandboxNamespace, start: args.start, name: 'Mia preview visitor' });
+        const result = await bookAppointment(ownerId, { ...sandbox, start: args.start, name: 'Mia preview visitor' });
         const { id, start } = result.booking;
         session.booking = { id, start, status: 'confirmed', test: true, display: displayTime(start, timeZone) };
         return res.json({ test: true, confirmed: true, booking: session.booking });

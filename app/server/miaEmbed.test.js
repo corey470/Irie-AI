@@ -6,6 +6,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import express from 'express';
+import { parseBusinessHours } from '../shared/businessHours.js';
+
+test('Business hours preserve weekday, Saturday, and split shifts', () => {
+  const hours = parseBusinessHours('Monday through Friday, 8 a.m. to 4 p.m. Mountain Time; Sat 9 am–noon, 1 pm–2 pm. Closed Sunday.');
+  assert.deepEqual(hours, [[], ...Array.from({ length: 5 }, () => [[480, 960]]), [[540, 720], [780, 840]]]);
+  assert.deepEqual(parseBusinessHours('Mon–Thu 8 am–5 pm and Friday 8 am–2 pm')[5], [[480, 840]]);
+  assert.deepEqual(parseBusinessHours('Mon, Wed, Fri 09:00–16:00')[2], []);
+  assert.equal(parseBusinessHours('Mon 8 am–noon, 11 am–3 pm'), null);
+  assert.equal(parseBusinessHours('Open by appointment'), null);
+  assert.equal(parseBusinessHours(''), null);
+});
 
 test('Mia voice links isolate business facts, call sessions, and calendars', async (t) => {
   const originalDirectory = process.cwd();
@@ -27,10 +38,14 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
     import('./transportationMia.js'), import('./store.js'), import('./retell.js'),
   ]);
   const { addGetDesignProjectRoutes } = await import('./getDesignProjects.js');
+  const { bookAppointment, checkAvailability } = await import('./calendar.js');
+  const dst = { sandboxNamespace: randomUUID(), sandboxTimeZone: 'America/Denver', sandboxHours: parseBusinessHours('Sun 1 am to 4 am') };
+  const springSlots = (await checkAvailability('owner-a', { ...dst, date: '2026-03-08' })).slots;
+  assert.deepEqual(springSlots, ['2026-03-08T08:00:00.000Z', '2026-03-08T09:00:00.000Z', '2026-03-08T09:30:00.000Z']);
   const first = createProject('owner-a', { kind: 'both', name: 'Oak Dental' });
   const second = createProject('owner-b', { kind: 'both', name: 'Harbor Studio' });
   for (const project of [first, second]) {
-    project.websiteFacts = { name: project.name, approved: true, reviewedForWebsite: true, reviewedJobId: null };
+    project.websiteFacts = { name: project.name, hoursText: 'Daily 8 am to 4 pm', approved: true, reviewedForWebsite: true, reviewedJobId: null };
     setRetellSettings(project.userId, { apiKey: 'fake-provider-key', voiceId: 'test-voice' });
   }
 
@@ -197,7 +212,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.equal(retry.status, 200);
   assert.equal(retry.data.project.id, wizard.id);
   const another = await http(draftPath, 'POST', {
-    ...form, requestId: randomUUID(), business: { name: 'Acacia Cleaning', services: ['Office cleaning'] },
+    ...form, requestId: randomUUID(), business: { name: 'Acacia Cleaning', services: ['Office cleaning'], hoursText: 'Weekdays 8 am–12 pm; Saturdays by request' },
   }, a);
   assert.equal(another.status, 201);
   const anotherProject = another.data.project;
@@ -221,9 +236,34 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.equal((await http(`${wizardApi}/call`, 'POST', { live: true }, a)).status, 409);
   const wizardCall = (await http(`${wizardApi}/call`, 'POST', {}, a)).data.callId;
   const anotherCall = (await http(`${anotherApi}/call`, 'POST', {}, a)).data.callId;
-  const slot = (await tool(wizard, wizardCall, 'times')).data.slots[0].start;
+  const offered = (await tool(wizard, wizardCall, 'times')).data.slots;
+  assert.ok(offered.length);
+  assert.ok(offered.every(({ display }) => !/Saturday|Sunday/.test(display)));
+  assert.match(offered[0].display, /8:00 AM/);
+  const slot = offered[0].start;
+  const nextSaturday = new Date();
+  nextSaturday.setUTCDate(nextSaturday.getUTCDate() + (6 - nextSaturday.getUTCDay() || 7));
+  const saturday = nextSaturday.toISOString().slice(0, 10);
+  assert.deepEqual((await tool(wizard, wizardCall, 'times', { date: saturday })).data.slots, []);
+  assert.equal((await tool(wizard, wizardCall, 'book', { start: saturday + 'T17:00:00.000Z' })).data.confirmed, false);
+  await assert.rejects(bookAppointment('owner-a', {
+    sandboxNamespace: randomUUID(), sandboxTimeZone: 'America/Phoenix', sandboxHours: parseBusinessHours('Weekdays 8 am–4 pm'),
+    start: saturday + 'T17:00:00.000Z',
+  }), { code: 'calendar_conflict' });
   assert.equal((await tool(wizard, wizardCall, 'book', { start: slot })).data.booking.test, true);
-  assert.equal((await tool(anotherProject, anotherCall, 'times')).data.slots[0].start, slot);
+  const ambiguousHours = (await tool(anotherProject, anotherCall, 'times')).data;
+  assert.deepEqual(ambiguousHours.slots, []);
+  assert.match(ambiguousHours.error, /hours are confirmed/);
+  assert.equal((await http(`/api/projects/${anotherProject.id}/getdesign`, 'PUT', {
+    ...form, business: { name: 'Acacia Cleaning', hoursText: 'Weekdays 10:30 am–11:30 am; Sat 9 am–10 am' },
+  }, a)).status, 200);
+  assert.equal((await http(ownerPath(anotherProject), 'PUT', {}, a)).status, 200);
+  const freshCall = (await http(`${anotherApi}/call`, 'POST', {}, a)).data.callId;
+  const slotDate = slot.slice(0, 10);
+  const acaciaSlots = (await tool(anotherProject, freshCall, 'times', { date: slotDate })).data.slots;
+  assert.equal(acaciaSlots.length, 2);
+  assert.match(acaciaSlots[0].display, /10:30 AM/);
+  assert.match(acaciaSlots[1].display, /11:00 AM/);
   assert.equal((await http(`${anotherApi}/booking/${wizardCall}`, 'GET', undefined, a)).data.booking, null);
   assert.equal((await http(edit, 'PUT', { ...form, timeZone: 'America/Denver' }, a)).status, 200);
   assert.equal((await http(wizardApi, 'GET', undefined, a)).status, 404);
