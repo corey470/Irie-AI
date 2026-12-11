@@ -165,7 +165,9 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.equal((await http(privateApi)).status, 401);
   assert.equal((await http(`${privateApi}/call`, 'POST', {}, a)).status, 404);
   assert.equal((await http(privateApi, 'GET', undefined, b)).data.businessName, 'Harbor Studio');
-  assert.equal((await http(privatePage)).headers.get('Content-Security-Policy'), "frame-ancestors 'none'");
+  const privateDocument = await http(privatePage);
+  assert.equal(privateDocument.status, 200);
+  assert.equal(privateDocument.headers.get('Content-Security-Policy'), "frame-ancestors 'none'");
   assert.equal((await http(`${privateApi}/call`, 'POST', { live: true }, b)).status, 409);
   assert.ok((await http(`${privateApi}/call`, 'POST', {}, b)).data.callId);
 });

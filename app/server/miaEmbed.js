@@ -192,7 +192,7 @@ export function addMiaEmbedSetup(app, auth, template, createAgent, fallbackVoice
     res.set('Content-Security-Policy', "frame-ancestors 'none'");
     next();
   });
-  app.get('/mia/:projectId/:embedToken', (req, res, next) => {
+  app.get('/mia/:projectId(prj_[A-Za-z0-9_-]{12})/:embedToken', (req, res, next) => {
     const settings = miaEmbedVisitor(req);
     res.set('Cache-Control', 'private, no-store');
     res.set('Referrer-Policy', 'no-referrer');
