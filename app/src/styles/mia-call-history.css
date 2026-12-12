@@ -16,6 +16,14 @@
 }
 .mia-trend-header { margin-bottom: 10px; }
 .mia-trend-header p { margin-top: 4px; }
+.mia-trend-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 18px 24px;
+}
+.mia-trend-panel { min-width: 0; }
+.mia-trend-panel h3 { font-size: .9rem; }
+.mia-trend-period-dates { margin-bottom: 8px; color: var(--muted-foreground); font-size: .8rem; }
 .mia-trend-legend {
   display: flex;
   flex-wrap: wrap;

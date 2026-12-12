@@ -190,10 +190,10 @@ function callTrend(project, calls, dates) {
     last = Math.max(last, day);
   }
   const undatedCalls = calls.length - datedCalls.length;
-  if (!datedCalls.length) return { daysPerPeriod: 1, periods: [], undatedCalls };
-
   if (dates?.from) first = Date.parse(dates.from + 'T00:00:00Z');
   if (dates?.to) last = Date.parse(dates.to + 'T00:00:00Z');
+  if (!Number.isFinite(first) || !Number.isFinite(last)) return { daysPerPeriod: 1, periods: [], undatedCalls };
+
   const days = (last - first) / dayMs + 1;
   const daysPerPeriod = days <= maxTrendPeriods ? 1 : 7 * Math.ceil(days / (maxTrendPeriods * 7));
   const periodMs = daysPerPeriod * dayMs;
@@ -283,7 +283,12 @@ export function addMiaCallHistoryRoutes(app, auth) {
     return res.json({
       ...historyTotals(history),
       trend: history.providerUnavailable ? null : callTrend(project, history.calls, req.miaHistoryDates),
-      ...(earlier && { previous: { from: previous.from, to: previous.to, ...historyTotals(earlier) } }),
+      ...(earlier && {
+        previous: {
+          from: previous.from, to: previous.to, ...historyTotals(earlier),
+          trend: earlier.providerUnavailable ? null : callTrend(project, earlier.calls, previous),
+        },
+      }),
     });
   });
 

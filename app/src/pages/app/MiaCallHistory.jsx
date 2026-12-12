@@ -166,7 +166,8 @@ function HistoryOverview({ businessId, dateQuery, boundedDates, selection, onSel
     {overview && !previous ? <p className="mia-history-comparison">
       {boundedDates ? 'No matching earlier period for these dates.' : 'Set a start and end date to compare with the previous period.'}
     </p> : null}
-    {overview?.trend ? <MiaCallTrend trend={overview.trend} selection={selection} onSelect={onSelect} /> : null}
+    {overview?.trend || previous?.trend
+      ? <MiaCallTrend trend={overview.trend} previous={previous} selection={selection} onSelect={onSelect} /> : null}
   </section>;
 }
 

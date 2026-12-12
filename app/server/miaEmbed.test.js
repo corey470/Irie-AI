@@ -477,7 +477,10 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   const dateOverview = await http(overviewPath + '?' + dateQuery, 'GET', undefined, a);
   assert.deepEqual(dateOverview.data, {
     totalCalls: 2, bookedAppointments: 1, trackedCalls: 2,
-    previous: { from: previousDay, to: previousDay, totalCalls: 1, bookedAppointments: 0, trackedCalls: 1 },
+    previous: {
+      from: previousDay, to: previousDay, totalCalls: 1, bookedAppointments: 0, trackedCalls: 1,
+      trend: { daysPerPeriod: 1, periods: [{ start: previousDay, end: previousDay, calls: 1, booked: 0 }], undatedCalls: 0 },
+    },
     trend: { daysPerPeriod: 1, periods: [{ start: phoenixDay, end: phoenixDay, calls: 2, booked: 1 }], undatedCalls: 0 },
   });
   assert.equal((await http(overviewPath + '?' + dateQuery)).status, 401);
@@ -518,12 +521,17 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   const londonOverview = await http(londonHistory + '/overview' + dstRange, 'GET', undefined, b);
   assert.deepEqual(londonOverview.data, {
     totalCalls: 2, bookedAppointments: 0, trackedCalls: 0,
-    previous: { from: '2026-03-28', to: '2026-03-28', totalCalls: 1, bookedAppointments: 0, trackedCalls: 0 },
+    previous: {
+      from: '2026-03-28', to: '2026-03-28', totalCalls: 1, bookedAppointments: 0, trackedCalls: 0,
+      trend: { daysPerPeriod: 1, periods: [{ start: '2026-03-28', end: '2026-03-28', calls: 1, booked: null }], undatedCalls: 0 },
+    },
     trend: { daysPerPeriod: 1, periods: [{ start: change, end: change, calls: 2, booked: null }], undatedCalls: 0 },
   });
   const londonSpan = await http(londonHistory + '/overview?from=2026-03-27&to=2026-03-30', 'GET', undefined, b);
-  assert.deepEqual(londonSpan.data.previous,
-    { from: '2026-03-23', to: '2026-03-26', totalCalls: 0, bookedAppointments: 0, trackedCalls: 0 });
+  const { trend: emptyPriorChart, ...emptyPriorTotals } = londonSpan.data.previous;
+  assert.deepEqual(emptyPriorTotals, { from: '2026-03-23', to: '2026-03-26', totalCalls: 0, bookedAppointments: 0, trackedCalls: 0 });
+  assert.deepEqual(emptyPriorChart.periods.map(({ start, end, calls, booked }) => [start, end, calls, booked]),
+    ['2026-03-23', '2026-03-24', '2026-03-25', '2026-03-26'].map(day => [day, day, 0, 0]));
   assert.deepEqual(londonSpan.data.trend.periods.map(({ calls, booked }) => [calls, booked]), [[0, 0], [1, null], [2, null], [1, null]]);
   const londonLong = await http(londonHistory + '/overview?from=2026-01-01&to=2026-06-30', 'GET', undefined, b);
   const longerTrend = londonLong.data.trend;
@@ -531,6 +539,11 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.equal(longerTrend.periods[0].start, '2026-01-01');
   assert.equal(longerTrend.periods.at(-1).end, '2026-06-30');
   assert.equal(longerTrend.periods.reduce((sum, period) => sum + period.calls, 0), 4);
+  const longerPriorTrend = londonLong.data.previous.trend;
+  assert.equal(longerPriorTrend.daysPerPeriod, longerTrend.daysPerPeriod);
+  assert.equal(longerPriorTrend.periods.length, longerTrend.periods.length);
+  assert.equal(longerPriorTrend.periods[0].start, londonLong.data.previous.from);
+  assert.equal(longerPriorTrend.periods.at(-1).end, '2025-12-31');
   const londonCsv = await http(londonHistory + '/export' + dstRange, 'GET', undefined, b);
   assert.equal(londonCsv.data.trim().split('\r\n').length, 3);
   const londonSingleBound = await http(londonHistory + '/overview?to=' + change, 'GET', undefined, b);
@@ -541,6 +554,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   const priorUnavailable = await http(londonHistory + '/overview' + dstRange, 'GET', undefined, b);
   assert.equal(priorUnavailable.data.totalCalls, 2);
   assert.equal(priorUnavailable.data.previous.totalCalls, null);
+  assert.equal(priorUnavailable.data.previous.trend, null);
   assert.equal(priorUnavailable.data.trend.periods[0].calls, 2);
   callHistoryFixture = normalLondonHistory;
   const untilChange = await http(londonHistory + '?to=' + change, 'GET', undefined, b);
