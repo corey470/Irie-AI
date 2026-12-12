@@ -73,7 +73,7 @@ export function hasRetellKey(userId) {
   return Boolean(getRetellSettings(userId)?.apiKey);
 }
 
-async function call(path, { method = 'GET', body, apiKey, timeout = 30_000 } = {}) {
+async function call(path, { method = 'GET', body, apiKey, timeout = 30_000, signal } = {}) {
   if (!apiKey) {
     const err = new Error('No Retell API key is connected.');
     err.code = 'retell_not_configured';
@@ -89,7 +89,7 @@ async function call(path, { method = 'GET', body, apiKey, timeout = 30_000 } = {
         authorization: `Bearer ${apiKey}`,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: controller.signal,
+      signal: signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
     });
     const text = await res.text();
     let data = null;
@@ -108,11 +108,12 @@ async function call(path, { method = 'GET', body, apiKey, timeout = 30_000 } = {
         `${res.status} ${res.statusText}`;
       const err = new Error(String(message));
       err.status = res.status;
+      err.retryAfter = res.headers.get('retry-after');
       throw err;
     }
     return data;
   } catch (err) {
-    if (err.name === 'AbortError') {
+    if (!signal?.aborted && err.name === 'AbortError') {
       const e = new Error(`Retell did not respond within ${timeout}ms.`);
       e.code = 'retell_timeout';
       throw e;

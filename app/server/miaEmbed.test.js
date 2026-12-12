@@ -113,7 +113,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
         calls.set(callId, body);
         return Response.json({ access_token: 'fake-call-token', call_id: callId, transport: 'gateway' });
       }
-      if (url.pathname === '/v3/list-calls') return callHistoryFixture(body);
+      if (url.pathname === '/v3/list-calls') return callHistoryFixture(body, options);
     }
     if (url.hostname === 'api.cal.com' && url.pathname === '/v2/slots') {
       const owner = url.searchParams.get('username');
@@ -570,6 +570,39 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.equal(priorUnavailable.data.previous.totalCalls, null);
   assert.equal(priorUnavailable.data.previous.trend, null);
   assert.equal(priorUnavailable.data.trend.periods[0].calls, 2);
+
+  let previousReads = 0;
+  callHistoryFixture = (body) => {
+    if (body.filter_criteria.start_timestamp.value[0] === Date.parse('2026-03-27T00:00:00Z')
+      && !body.pagination_key && ++previousReads === 1) {
+      return new Response('', { status: 429, headers: { 'Retry-After': '0' } });
+    }
+    return normalLondonHistory(body);
+  };
+  const recoveredOverview = await http(londonHistory + '/overview' + dstRange, 'GET', undefined, b);
+  assert.equal(previousReads, 2);
+  assert.deepEqual(recoveredOverview.data, londonOverview.data);
+
+  const requestEvents = new EventTarget();
+  const testTimeout = AbortSignal.timeout(3000);
+  const started = once(requestEvents, 'started', { signal: testTimeout });
+  const cancelled = once(requestEvents, 'cancelled', { signal: testTimeout });
+  let providerReads = 0, providerCancellations = 0;
+  callHistoryFixture = (_body, { signal }) => new Promise((_resolve, reject) => {
+    signal.addEventListener('abort', () => {
+      if (++providerCancellations === 2) requestEvents.dispatchEvent(new Event('cancelled'));
+      reject(signal.reason);
+    }, { once: true });
+    if (++providerReads === 2) requestEvents.dispatchEvent(new Event('started'));
+  });
+  const oldRange = new AbortController();
+  const abandoned = assert.rejects(request(`http://127.0.0.1:${server.address().port}${londonHistory}/overview${dstRange}`, {
+    headers: b, signal: AbortSignal.any([oldRange.signal, testTimeout]),
+  }), { name: 'AbortError' });
+  await started;
+  oldRange.abort();
+  await Promise.all([cancelled, abandoned]);
+  assert.equal(providerReads, 2);
   callHistoryFixture = normalLondonHistory;
   const untilChange = await http(londonHistory + '?to=' + change, 'GET', undefined, b);
   assert.deepEqual(untilChange.data.calls.map(({ id }) => id), ['end-change', 'start-change', 'before-change']);

@@ -1,3 +1,4 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import { getRetellSettings, retellCall } from './retell.js';
 import { canSaveMiaTranscript, miaTranscriptRetention, savedMiaTranscripts, summarizeMiaTranscript } from './miaTranscripts.js';
 import { projectById, projectsFor } from './store.js';
@@ -75,6 +76,9 @@ function historyDateRange(req, res, next) {
   }
   if (from && to && from > to) return res.status(400).json({ error: 'The end date must be on or after the start date.' });
   if (from || to) req.miaHistoryDates = dateRange(req.miaHistoryProject, from, to);
+  const request = new AbortController();
+  res.once('close', () => request.abort());
+  req.miaHistorySignal = request.signal;
   next();
 }
 
@@ -89,9 +93,17 @@ function previousDateRange(project, dates) {
   return dateRange(project, previousStart, previousEnd);
 }
 
-async function retellHistoryPage(agentId, apiKey, cursor, { limit = pageSize, dates } = {}) {
-  const result = await retellCall('/v3/list-calls', {
-    method: 'POST', timeout: 8000, apiKey,
+function retryDelay(error) {
+  if (error.status !== 429 && !(error.status >= 500) && error.code !== 'retell_timeout') return null;
+  if (!error.retryAfter) return 700;
+  const seconds = Number(error.retryAfter);
+  const delay = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(error.retryAfter) - Date.now();
+  return delay > 5000 ? null : Math.max(700, delay || 0);
+}
+
+async function retellHistoryPage(agentId, apiKey, cursor, { limit = pageSize, dates, signal } = {}) {
+  const options = {
+    method: 'POST', timeout: 8000, apiKey, signal,
     body: {
       filter_criteria: {
         agent: [{ agent_id: agentId }],
@@ -100,7 +112,16 @@ async function retellHistoryPage(agentId, apiKey, cursor, { limit = pageSize, da
       sort_order: 'descending', limit,
       ...(cursor ? { pagination_key: cursor } : {}),
     },
-  });
+  };
+  let result;
+  try {
+    result = await retellCall('/v3/list-calls', options);
+  } catch (error) {
+    const delay = retryDelay(error);
+    if (signal?.aborted || delay === null) throw error;
+    await wait(delay, undefined, { signal });
+    result = await retellCall('/v3/list-calls', options);
+  }
   if (!Array.isArray(result?.items)) throw new Error('Invalid call history response.');
   const calls = [];
   for (const call of result.items) {
@@ -145,7 +166,9 @@ async function completeHistory(req, res, { dates = req.miaHistoryDates, firstPag
   let cursor, providerUnavailable = false;
   try {
     do {
-      const page = await retellHistoryPage(agentId, apiKey, cursor, { dates, limit: firstPageOnly ? pageSize : fullHistoryPageSize });
+      const page = await retellHistoryPage(agentId, apiKey, cursor, {
+        dates, signal: req.miaHistorySignal, limit: firstPageOnly ? pageSize : fullHistoryPageSize,
+      });
       if (!available()) return null;
       for (const call of page.calls) {
         if (!calls.has(call.id)) calls.set(call.id, call);
@@ -253,7 +276,7 @@ export function addMiaCallHistoryRoutes(app, auth) {
     try {
       do {
         if (nextCursor) seen.add(nextCursor);
-        const page = await retellHistoryPage(agentId, apiKey, nextCursor, { dates });
+        const page = await retellHistoryPage(agentId, apiKey, nextCursor, { dates, signal: req.miaHistorySignal });
         if (res.destroyed) return;
         if (!stillOwnsHistory(project, req.user.id, agentId)) return res.sendStatus(404);
         history = historyWithSummaries(project, page.calls, !cursor, dates);

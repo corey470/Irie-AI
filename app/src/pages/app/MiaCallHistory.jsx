@@ -12,6 +12,7 @@ import '../../styles/website-builder.css';
 import '../../styles/mia-call-history.css';
 
 const historyApi = '/api/mia/call-history';
+const historyRangeDelay = 300;
 const statuses = {
   registered: 'Awaiting connection',
   ongoing: 'In progress',
@@ -124,23 +125,37 @@ function PeriodChange({ current, previous, rate = false }) {
 function HistoryOverview({ businessId, dateQuery, boundedDates, selection, onSelect }) {
   const [overview, setOverview] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const request = new AbortController();
     const url = historyApi + '/' + encodeURIComponent(businessId) + '/overview' + (dateQuery ? '?' + dateQuery : '');
-    api(url, { signal: request.signal }).then((result) => {
-      if (!request.signal.aborted) setOverview(result);
-    }).catch(() => {
-      if (!request.signal.aborted) setFailed(true);
-    });
-    return () => request.abort();
-  }, [businessId, dateQuery]);
+    const timer = setTimeout(() => {
+      api(url, { signal: request.signal }).then((result) => {
+        if (!request.signal.aborted) setOverview(result);
+      }).catch(() => {
+        if (!request.signal.aborted) setFailed(true);
+      });
+    }, historyRangeDelay);
+    return () => {
+      clearTimeout(timer);
+      request.abort();
+    };
+  }, [businessId, dateQuery, attempt]);
 
   const tracked = overview?.trackedCalls || 0;
   const loading = !overview && !failed;
   const previous = overview?.previous;
+  const currentUnavailable = overview?.totalCalls === null;
+  const previousUnavailable = previous?.totalCalls === null;
   const booked = bookedCount(overview);
   const rate = bookingRate(overview);
+  function retryOverview() {
+    setOverview(null);
+    setFailed(false);
+    setAttempt((value) => value + 1);
+  }
+
   return <section className="mia-history-overview" aria-label="Call history overview">
     {previous ? <p className="mia-history-comparison">Compared with {formatTrendPeriod(previous.from, previous.to)}</p> : null}
     <dl className="irie-usage-totals" aria-busy={loading}>
@@ -162,9 +177,13 @@ function HistoryOverview({ businessId, dateQuery, boundedDates, selection, onSel
         {previous ? <PeriodChange current={rate} previous={bookingRate(previous)} rate /> : null}
       </div>
     </dl>
-    {loading ? <p className="sr-only" role="status">Loading call overview…</p> : null}
-    {failed ? <p role="alert">Couldn’t load the call overview.</p> : null}
-    {overview?.totalCalls === null ? <p role="status">Call total unavailable. Booking figures use saved outcomes.</p> : null}
+    {loading ? <p role="status">Loading call overview…</p> : null}
+    {failed || currentUnavailable || previousUnavailable ? <div className="mia-history-notice irie-actions">
+      <p role="status">{failed ? 'Couldn’t load the call overview.'
+        : currentUnavailable ? 'Call total unavailable. Booking figures use saved outcomes.'
+        : 'Previous period call total unavailable.'}</p>
+      <button type="button" className="studio-secondary" onClick={retryOverview}>Retry overview</button>
+    </div> : null}
     {overview && !previous ? <p className="mia-history-comparison">
       {boundedDates ? 'No matching earlier period for these dates.' : 'Set a start and end date to compare with the previous period.'}
     </p> : null}
@@ -194,19 +213,24 @@ function BusinessCalls({ business, retention, appointmentFilter, dateQuery }) {
     const query = new URLSearchParams(dateQuery);
     if (request.cursor) query.set('cursor', request.cursor);
     const suffix = query.size ? '?' + query : '';
-    api(endpoint + suffix, { signal: controller.signal }).then((result) => {
-      if (controller.signal.aborted) return;
-      setCalls((previous) => {
-        const merged = new Map((request.cursor ? previous : []).map((call) => [call.id, call]));
-        for (const call of result.calls) merged.set(call.id, call);
-        return [...merged.values()].sort((a, b) => b.startedAt - a.startedAt);
-      });
-      setNextCursor(result.nextCursor);
-      setNotice(result.providerUnavailable ? 'Retell call records are unavailable. Saved transcripts are still accessible.' : '');
-    }).catch(() => {
-      if (!controller.signal.aborted) setNotice('Couldn’t load call history.');
-    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
+    const timer = setTimeout(() => {
+      api(endpoint + suffix, { signal: controller.signal }).then((result) => {
+        if (controller.signal.aborted) return;
+        setCalls((previous) => {
+          const merged = new Map((request.cursor ? previous : []).map((call) => [call.id, call]));
+          for (const call of result.calls) merged.set(call.id, call);
+          return [...merged.values()].sort((a, b) => b.startedAt - a.startedAt);
+        });
+        setNextCursor(result.nextCursor);
+        setNotice(result.providerUnavailable ? 'Retell call records are unavailable. Saved transcripts are still accessible.' : '');
+      }).catch(() => {
+        if (!controller.signal.aborted) setNotice('Couldn’t load call history.');
+      }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    }, request.cursor ? 0 : historyRangeDelay);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [endpoint, request, dateQuery]);
 
   function load(cursor) {
