@@ -106,12 +106,13 @@ export const SITE_MOTION = [
 ];
 
 export function normaliseStudio(input = {}) {
-  const { start, animation, model, direction, booking } = input || {};
+  const { start, animation, model, direction, booking, riseCalendar } = input || {};
   return {
     start: SITE_STARTS.some((item) => item.id === start) ? start : 'original',
     animation: SITE_MOTION.some((item) => item.value === Number(animation)) ? Number(animation) : 2,
     model: typeof model === 'string' ? model.trim().slice(0, 120) : '',
     direction: typeof direction === 'string' ? direction.trim().slice(0, 450) : '',
     booking: typeof booking === 'string' ? booking.trim().slice(0, 600) : '',
+    ...(riseCalendar === true ? { riseCalendar: true } : {}),
   };
 }

@@ -20,6 +20,7 @@ export default function NewProject() {
   const { user, ready } = useSession();
   const presetAgent = AGENT_TEMPLATES.find((item) => item.id === query.get('agent'));
   const starter = siteStarter(query.get('start'));
+  const riseCalendar = query.get('calendar') === 'rise';
   const source = query.get('source') || '';
   const requested = query.get('kind');
   const entry = projectQuery(query);
@@ -45,7 +46,7 @@ export default function NewProject() {
         kind,
         ...(kind === 'agent'
           ? { templateId: agent?.template, business: { industry: agent?.industry } }
-          : { studio: { start: starter?.id, source } }),
+          : { studio: { start: starter?.id, source, riseCalendar } }),
       });
       navigate(`/projects/${project.id}${params.size ? '?' + params : ''}`);
     } catch (error) {
@@ -61,6 +62,7 @@ export default function NewProject() {
         <div className="irie-entry-body">
           <h1>What are you building?</h1>
           {starter && kind !== 'agent' ? <p className="irie-entry-layout">Starting layout: <strong>{starter.label}</strong></p> : null}
+          {riseCalendar && kind !== 'agent' ? <p className="irie-entry-layout">Website section <strong>Rise calendar</strong></p> : null}
           <form onSubmit={create}>
             <fieldset className="irie-entry-options">
               <legend className="sr-only">Project type</legend>

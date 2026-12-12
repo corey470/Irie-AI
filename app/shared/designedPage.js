@@ -1,5 +1,6 @@
 import { heroPhoto, heroVideo, playHeroVideo } from './heroMedia.js';
 import { createElement as h } from 'react';
+import { SiteRiseCalendar } from './riseCalendarView.js';
 
 const palettes = {
   ink: ['#f2efe7', '#21251f', '#293d33', '#fff9e9', '#d6d2c7'],
@@ -216,6 +217,7 @@ export function DesignedPage({ site, includeStyles = true }) {
       ])),
     )),
   ),
+  includeStyles && h(SiteRiseCalendar, { site }),
   h('footer', { className: 'designed-foot designed-wrap' }, h('span', null, business.name),
     h('span', null, site.example ? 'Fictional template example' : business.city)),
   );

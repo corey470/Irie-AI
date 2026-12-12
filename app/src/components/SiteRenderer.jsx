@@ -1,5 +1,6 @@
 import AuthoredSite from './AuthoredSite.jsx';
 import { authoredTemplateFor } from '../../shared/authored/index.js';
+import { SiteRiseCalendar } from '../../shared/riseCalendarView.js';
 import React, { useEffect } from 'react';
 import { PlannedWebsite } from '../../shared/plannedWebsite.js';
 import { CinematicPage, WebsiteScene, SCENE_CSS } from '../../shared/cinematicPage.js';
@@ -1476,7 +1477,7 @@ function TemplateSite({ site, brand }) {
           case 'cta':
             return <Cta key={i} s={s} theme={theme} />;
           case 'footer':
-            return <Footer key={i} s={s} theme={theme} />;
+            return <><SiteRiseCalendar site={site} /><Footer s={s} theme={theme} /></>;
           default:
             return null;
         }
@@ -1504,6 +1505,7 @@ function TemplateSite({ site, brand }) {
     >
       <style>{MOTION_CSS}</style>
       {body}
+      {!sections.some((section) => section.type === 'footer') ? <SiteRiseCalendar site={site} /> : null}
     </div>
   );
 }

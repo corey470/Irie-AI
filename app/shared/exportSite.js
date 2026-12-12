@@ -4,7 +4,6 @@ import { authoredTemplateFor } from './authored/index.js';
 // The site is described as data (see shared/generate.js), so the same site
 // that is published can be exported as a single .html file with its styles
 // inlined — no build step, no dependencies, no hosting required.
-
 import { MOTION_CSS, MOTION_RUNTIME, splitCharsHtml } from './siteMotion.js';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -12,6 +11,7 @@ import { PlannedWebsite, PLANNED_WEBSITE_CSS, plannedFilmScript } from './planne
 import { CinematicPage, WebsiteScene, CINEMATIC_CSS, SCENE_CSS, cinematicScript } from './cinematicPage.js';
 import { heroPhoto, heroScene, heroVideoScript } from './heroMedia.js';
 import { DesignedPage, DESIGNED_PAGE_CSS } from './designedPage.js';
+import { insertRiseCalendar } from './riseCalendar.js';
 
 const esc = (s = '') =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -223,8 +223,11 @@ function renderSection(s) {
   }
 }
 
-export function exportSiteHtml(site, { assetUrl, modelViewerSource } = {}) {
-  if (!site) return null;
+export function exportSiteHtml(site, options) {
+  return site ? insertRiseCalendar(exportSiteDocument(site, options), site) : null;
+}
+
+function exportSiteDocument(site, { assetUrl, modelViewerSource } = {}) {
   const scene = heroScene(site.media?.scene);
   const viewerScript = scene && modelViewerSource
     ? `<script type="module">${modelViewerSource.replace(/<\/script/gi, '<\\/script')}</script>`

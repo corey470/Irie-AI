@@ -1,6 +1,7 @@
 import { Fragment, createElement as h, useEffect, useRef } from 'react';
 import { CinematicStory, CINEMATIC_STORY_CSS } from './cinematicStory.js';
 import { heroPhoto, heroScene, heroVideo } from './heroMedia.js';
+import { SiteRiseCalendar } from './riseCalendarView.js';
 
 const palettes = {
   tidal: ['#101b20', '#eff5ed', '#c2e38f', '#304448'],
@@ -229,5 +230,6 @@ export function CinematicPage({ site, includeStyles = true, onTalk }) {
       className: section.type === 'visit' ? 'cine-close' : 'cine-body' },
     h('h2', null, section.heading), section.body && h('p', null, section.body),
     section.type === 'visit' && (booking || phone) && cta())))),
+  includeStyles && h(SiteRiseCalendar, { site }),
   h('footer', { className: 'cine-footer' }, business.name));
 }

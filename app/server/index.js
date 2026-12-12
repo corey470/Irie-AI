@@ -14,6 +14,7 @@ import { agentContext } from './agent-context.js';
 import { buildAgent, buildSite, detectIndustry, slugify } from '../shared/generate.js';
 import { exportSiteHtml } from '../shared/exportSite.js';
 import { withReviewedPortraits } from '../shared/websiteCuration.js';
+import { withRiseCalendar } from '../shared/riseCalendar.js';
 import { normalizeStory } from '../shared/cinematicStory.js';
 import { authoredTemplateFor, AUTHORED_ASSET_DIRS } from '../shared/authored/index.js';
 import { designWebsite } from './websiteDesign.js';
@@ -263,7 +264,7 @@ app.post('/api/projects', auth, (req, res) => {
     project.studio = { ...normaliseStudio({ ...studio, booking: '' }), source: source || '', manual: studio.manual === true };
     const starter = siteStarter(project.studio.start);
     if (starter?.hasSampleDraft) {
-      project.site = starterExample(starter.id);
+      project.site = withRiseCalendar(starterExample(starter.id), project.studio);
       project.studio.animation = project.site.animation;
       if (!name && !business.name) project.name = `${starter.label} website`;
     }
@@ -304,6 +305,9 @@ app.put('/api/projects/:id/studio', auth, (req, res) => {
     }
   }
   p.studio = { ...next, source: p.studio?.source || '', manual: p.studio?.manual === true };
+  const draft = withRiseCalendar(p.site, p.studio);
+  if (draft !== p.site && p.status === 'published' && p.publishedSite === undefined) p.publishedSite = p.site;
+  p.site = draft;
   p.updatedAt = new Date().toISOString();
   persist();
   ok(res, { project: projectPublic(p) });
@@ -561,7 +565,7 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
     }
     if (!spendCredits(req.user, cost, `build:${p.id}`)) return res.status(402).json({ error: 'You don’t have enough build credits.', code: 'credits' });
     if (p.status === 'published' && p.publishedSite === undefined) p.publishedSite = p.site;
-    p.site = site;
+    p.site = withRiseCalendar(site, p.studio);
     if (p.siteMedia) p.site.media = p.siteMedia;
     if (p.studio) p.studio = { ...p.studio, model, animation, direction: site.generation.direction };
     if (p.kind === 'both') {
