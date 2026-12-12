@@ -55,7 +55,12 @@
   justify-content: center;
   gap: clamp(2px, .6vw, 5px);
 }
-.mia-trend-period > span { width: min(32%, 25px); border-radius: 3px 3px 0 0; }
+.mia-trend-mark { display: flex; align-items: flex-end; width: min(38%, 29px); height: 100%; }
+button.mia-trend-mark, .mia-trend-count { cursor: pointer; }
+.mia-trend-mark > span { display: block; width: 100%; border-radius: 3px 3px 0 0; }
+.mia-trend-mark:hover > span, .mia-trend-mark[aria-pressed="true"] > span { outline: 2px solid var(--irie-focus); }
+.mia-trend-mark:focus-visible, .mia-trend-count:focus-visible { outline: 2px solid var(--irie-focus); outline-offset: 2px; }
+.mia-trend-mark:focus-visible { z-index: 1; }
 .mia-trend-dates { grid-column: 2; display: grid; text-align: center; }
 .mia-trend-dates span { justify-self: center; width: max-content; }
 .mia-trend-details { margin-top: 12px; font-size: .8rem; }
@@ -64,7 +69,22 @@
 .mia-trend-details :is(th, td) { text-align: right; padding: 6px; border-top: 1px solid var(--border); }
 .mia-trend-details :is(th, td):first-child { text-align: left; }
 .mia-trend-details th[scope="row"] { font-weight: 500; }
+.mia-trend-count { min-width: 40px; min-height: 40px; padding-inline: 6px; text-decoration: underline; text-underline-offset: 3px; }
+.mia-trend-count[aria-pressed="true"] { background: var(--secondary); border-radius: 6px; font-weight: 650; }
 .mia-trend-undated { margin-top: 8px; }
+.mia-history-period-selection {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+.mia-history-period-selection h2 { scroll-margin-top: 72px; }
 .mia-history-controls {
   display: flex;
   flex-wrap: wrap;

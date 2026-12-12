@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { matchesMiaAppointmentFilter, miaAppointmentFilters, miaBookingOutcomes } from '../../../shared/miaCallHistory.js';
 import Workspace from '../../components/Workspace.jsx';
-import MiaCallTrend from './MiaCallTrend.jsx';
+import MiaCallTrend, { formatTrendPeriod } from './MiaCallTrend.jsx';
 import { api } from '../../lib/api.js';
 import { GETDESIGN_SETUP_PATH, miaCallHistoryPath } from '../../lib/projectEntry.js';
 import { Link, useQuery, useRouter } from '../../lib/router.jsx';
@@ -101,7 +101,7 @@ function HistoryExport({ businessId, appointmentFilter, dateQuery, disabled }) {
   </>;
 }
 
-function HistoryOverview({ businessId, dateQuery }) {
+function HistoryOverview({ businessId, dateQuery, selection, onSelect }) {
   const [overview, setOverview] = useState(null);
   const [failed, setFailed] = useState(false);
 
@@ -139,7 +139,7 @@ function HistoryOverview({ businessId, dateQuery }) {
     {loading ? <p className="sr-only" role="status">Loading call overview…</p> : null}
     {failed ? <p role="alert">Couldn’t load the call overview.</p> : null}
     {overview?.totalCalls === null ? <p role="status">Call total unavailable. Booking figures use saved outcomes.</p> : null}
-    {overview?.trend ? <MiaCallTrend trend={overview.trend} /> : null}
+    {overview?.trend ? <MiaCallTrend trend={overview.trend} selection={selection} onSelect={onSelect} /> : null}
   </section>;
 }
 
@@ -160,12 +160,12 @@ function BusinessCalls({ business, retention, appointmentFilter, dateQuery }) {
   });
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     const query = new URLSearchParams(dateQuery);
     if (request.cursor) query.set('cursor', request.cursor);
     const suffix = query.size ? '?' + query : '';
-    api(endpoint + suffix).then((result) => {
-      if (!active) return;
+    api(endpoint + suffix, { signal: controller.signal }).then((result) => {
+      if (controller.signal.aborted) return;
       setCalls((previous) => {
         const merged = new Map((request.cursor ? previous : []).map((call) => [call.id, call]));
         for (const call of result.calls) merged.set(call.id, call);
@@ -174,9 +174,9 @@ function BusinessCalls({ business, retention, appointmentFilter, dateQuery }) {
       setNextCursor(result.nextCursor);
       setNotice(result.providerUnavailable ? 'Retell call records are unavailable. Saved transcripts are still accessible.' : '');
     }).catch(() => {
-      if (active) setNotice('Couldn’t load call history.');
-    }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+      if (!controller.signal.aborted) setNotice('Couldn’t load call history.');
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, [endpoint, request, dateQuery]);
 
   function load(cursor) {
@@ -248,8 +248,11 @@ export default function MiaCallHistory() {
   const [appointmentFilter, setAppointmentFilter] = useState('all');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [periodSelection, setPeriodSelection] = useState(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const resultsHeading = useRef(null);
+  const chartTrigger = useRef(null);
 
   useEffect(() => {
     if (!ready || user) return;
@@ -267,6 +270,12 @@ export default function MiaCallHistory() {
     return () => { active = false; };
   }, [attempt, user]);
 
+  useEffect(() => {
+    if (!periodSelection || !resultsHeading.current) return;
+    resultsHeading.current.focus({ preventScroll: true });
+    resultsHeading.current.scrollIntoView({ block: 'start' });
+  }, [periodSelection]);
+
   if (!user) return null;
   const owned = history?.owner === user.id ? history : null;
   const business = owned?.businesses.find(({ id }) => id === selected) || owned?.businesses[0];
@@ -275,9 +284,25 @@ export default function MiaCallHistory() {
   if (fromDate) dateParams.set('from', fromDate);
   if (toDate) dateParams.set('to', toDate);
   const dateQuery = dateParams.toString();
+  const chartScope = business?.id + ':' + dateQuery;
+  const selectedPeriod = periodSelection?.scope === chartScope ? periodSelection : null;
+  const resultDateQuery = selectedPeriod ? new URLSearchParams({ from: selectedPeriod.start, to: selectedPeriod.end }).toString() : dateQuery;
+  const resultAppointmentFilter = selectedPeriod ? (selectedPeriod.series === 'booked' ? 'booked' : 'all') : appointmentFilter;
   const businessTimeZone = business && new Intl.DateTimeFormat(undefined, {
     timeZone: business.timeZone, timeZoneName: 'longGeneric',
   }).formatToParts(new Date()).find(({ type }) => type === 'timeZoneName')?.value;
+
+  function selectPeriod({ start, end }, series, trigger) {
+    chartTrigger.current = trigger;
+    setPeriodSelection({ scope: chartScope, start, end, series });
+  }
+
+  function clearChartSelection() {
+    setPeriodSelection(null);
+    chartTrigger.current?.focus();
+    chartTrigger.current = null;
+  }
+
   return <Workspace active="call-history" studio>
     <section className="irie-workspace-page mia-history-page">
       <header><h1>Call history</h1></header>
@@ -291,15 +316,22 @@ export default function MiaCallHistory() {
         <Link className="studio-secondary" to={GETDESIGN_SETUP_PATH}>Set up Mia</Link>
       </div> : null}
       {business ? <>
-        {!dateError ? <HistoryOverview key={'overview:' + business.id + ':' + dateQuery} businessId={business.id} dateQuery={dateQuery} /> : null}
+        {!dateError ? <HistoryOverview key={'overview:' + chartScope} businessId={business.id} dateQuery={dateQuery}
+          selection={selectedPeriod} onSelect={selectPeriod} /> : null}
         <div className="mia-history-controls">
           <label className="studio-field">Business
-            <select value={business.id} onChange={(event) => navigate(miaCallHistoryPath(event.target.value), { replace: true, scroll: false })}>
+            <select value={business.id} onChange={(event) => {
+              setPeriodSelection(null);
+              navigate(miaCallHistoryPath(event.target.value), { replace: true, scroll: false });
+            }}>
               {owned.businesses.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select>
           </label>
           <label className="studio-field mia-history-outcome">Appointment outcome
-            <select value={appointmentFilter} onChange={(event) => setAppointmentFilter(event.target.value)}>
+            <select value={resultAppointmentFilter} onChange={(event) => {
+              setPeriodSelection(null);
+              setAppointmentFilter(event.target.value);
+            }}>
               {miaAppointmentFilters.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
@@ -308,13 +340,20 @@ export default function MiaCallHistory() {
             <div className="mia-history-date-fields">
               <label className="studio-field">Start date
                 <input type="date" min="0001-01-01" max="9999-12-31" value={fromDate} aria-invalid={dateError || undefined}
-                  onChange={(event) => setFromDate(event.target.value)} />
+                  onChange={(event) => {
+                    setPeriodSelection(null);
+                    setFromDate(event.target.value);
+                  }} />
               </label>
               <label className="studio-field">End date
                 <input type="date" min="0001-01-01" max="9999-12-31" value={toDate} aria-invalid={dateError || undefined}
-                  onChange={(event) => setToDate(event.target.value)} />
+                  onChange={(event) => {
+                    setPeriodSelection(null);
+                    setToDate(event.target.value);
+                  }} />
               </label>
               {dateQuery ? <button type="button" className="studio-secondary" onClick={() => {
+                setPeriodSelection(null);
                 setFromDate('');
                 setToDate('');
               }}>Clear dates</button> : null}
@@ -322,12 +361,21 @@ export default function MiaCallHistory() {
             <p id="mia-history-date-note">Dates include both days and use {businessTimeZone || 'the business’s time zone'}.</p>
             {dateError ? <p id="mia-history-date-error" role="alert">The end date must be on or after the start date.</p> : null}
           </fieldset>
-          <HistoryExport key={business.id + ':' + appointmentFilter + ':' + dateQuery} businessId={business.id}
-            appointmentFilter={appointmentFilter} dateQuery={dateQuery} disabled={dateError} />
+          <HistoryExport key={business.id + ':' + resultAppointmentFilter + ':' + resultDateQuery} businessId={business.id}
+            appointmentFilter={resultAppointmentFilter} dateQuery={resultDateQuery} disabled={dateError} />
           <a className="studio-secondary" href={'/mia/private/' + encodeURIComponent(business.id)}>Open Mia</a>
         </div>
-        {!dateError ? <BusinessCalls key={'calls:' + business.id + ':' + dateQuery} business={business}
-          retention={owned.retention} appointmentFilter={appointmentFilter} dateQuery={dateQuery} /> : null}
+        {!dateError ? <section id="mia-call-history-results" aria-label={selectedPeriod ? undefined : 'Call history results'}
+          aria-labelledby={selectedPeriod ? 'mia-history-period-heading' : undefined}>
+          {selectedPeriod ? <div className="mia-history-period-selection">
+            <h2 ref={resultsHeading} id="mia-history-period-heading" tabIndex={-1}>
+              {selectedPeriod.series === 'booked' ? 'Test bookings' : 'Calls'} for {formatTrendPeriod(selectedPeriod.start, selectedPeriod.end)}
+            </h2>
+            <button type="button" className="studio-secondary" onClick={clearChartSelection}>Clear chart selection</button>
+          </div> : null}
+          <BusinessCalls key={'calls:' + business.id + ':' + resultDateQuery} business={business}
+            retention={owned.retention} appointmentFilter={resultAppointmentFilter} dateQuery={resultDateQuery} />
+        </section> : null}
       </> : null}
     </section>
   </Workspace>;
