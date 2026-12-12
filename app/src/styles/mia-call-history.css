@@ -105,8 +105,16 @@ button.mia-trend-mark, .mia-trend-count { cursor: pointer; }
 .mia-history-controls .studio-field { width: min(100%, 360px); }
 .mia-history-controls .mia-history-outcome { width: min(100%, 220px); }
 .mia-history-controls select { min-height: 44px; }
+.mia-history-scope { margin-bottom: 20px; }
 .mia-history-date-range { flex: 1 0 100%; min-width: 0; }
 .mia-history-date-range legend { margin-bottom: 6px; font-weight: 650; font-size: .875rem; }
+.mia-history-date-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.mia-history-date-presets .studio-secondary[aria-pressed="true"] {
+  border-color: var(--irie-accent);
+  background: var(--irie-accent);
+  color: var(--irie-ink);
+  font-weight: 650;
+}
 .mia-history-date-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
 .mia-history-date-fields .studio-field { flex: 0 1 158px; min-width: 124px; }
 .mia-history-date-fields input { min-height: 44px; }

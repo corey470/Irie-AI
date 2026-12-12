@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import express from 'express';
 import { parseBusinessHours } from '../shared/businessHours.js';
+import { miaHistoryDatePresets, miaHistoryPresetDates } from '../shared/miaCallHistory.js';
 import { getMiaWidgetSetup } from '../shared/miaWidget.js';
 
 test('GetDesign widget setup is generated only for a private HTTPS Mia link', () => {
@@ -28,6 +29,19 @@ test('Business hours preserve weekday, Saturday, and split shifts', () => {
   assert.equal(parseBusinessHours('Mon 8 am–noon, 11 am–3 pm'), null);
   assert.equal(parseBusinessHours('Open by appointment'), null);
   assert.equal(parseBusinessHours(''), null);
+});
+
+test('Call History presets count inclusive days in the business time zone', () => {
+  const [week, rollingMonth, monthToDate] = miaHistoryDatePresets;
+  const midnight = new Date('2026-01-01T01:00:00Z');
+  assert.deepEqual(miaHistoryPresetDates(week, 'America/Los_Angeles', midnight), { from: '2025-12-25', to: '2025-12-31' });
+  assert.deepEqual(miaHistoryPresetDates(rollingMonth, 'America/Los_Angeles', midnight), { from: '2025-12-02', to: '2025-12-31' });
+  assert.deepEqual(miaHistoryPresetDates(monthToDate, 'America/Los_Angeles', midnight), { from: '2025-12-01', to: '2025-12-31' });
+  assert.deepEqual(miaHistoryPresetDates(monthToDate, 'Asia/Tokyo', midnight), { from: '2026-01-01', to: '2026-01-01' });
+  assert.deepEqual(miaHistoryPresetDates(week, 'America/New_York', new Date('2026-03-09T12:00:00Z')),
+    { from: '2026-03-03', to: '2026-03-09' });
+  assert.deepEqual(miaHistoryPresetDates(rollingMonth, 'America/New_York', new Date('2024-03-01T03:00:00Z')),
+    { from: '2024-01-31', to: '2024-02-29' });
 });
 
 test('Mia voice links isolate business facts, call sessions, and calendars', async (t) => {

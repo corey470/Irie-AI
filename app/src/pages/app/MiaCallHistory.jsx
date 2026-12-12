@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { matchesMiaAppointmentFilter, miaAppointmentFilters, miaBookingOutcomes } from '../../../shared/miaCallHistory.js';
+import {
+  matchesMiaAppointmentFilter, miaAppointmentFilters, miaBookingOutcomes, miaHistoryDatePresets, miaHistoryPresetDates,
+} from '../../../shared/miaCallHistory.js';
 import Workspace from '../../components/Workspace.jsx';
 import MiaCallTrend, { formatTrendPeriod } from './MiaCallTrend.jsx';
 import { api } from '../../lib/api.js';
@@ -184,7 +186,7 @@ function BusinessCalls({ business, retention, appointmentFilter, dateQuery }) {
   const endpoint = historyApi + '/' + encodeURIComponent(business.id);
   const formatter = new Intl.DateTimeFormat(undefined, {
     year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-    timeZoneName: 'short', timeZone: business.timeZone,
+    timeZoneName: 'short', timeZone: business.timeZone || 'UTC',
   });
 
   useEffect(() => {
@@ -274,8 +276,7 @@ export default function MiaCallHistory() {
   const selected = useQuery().get('business');
   const [history, setHistory] = useState(null);
   const [appointmentFilter, setAppointmentFilter] = useState('all');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
+  const [dateRange, setDateRange] = useState({ from: '', to: '' });
   const [periodSelection, setPeriodSelection] = useState(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -307,6 +308,8 @@ export default function MiaCallHistory() {
   if (!user) return null;
   const owned = history?.owner === user.id ? history : null;
   const business = owned?.businesses.find(({ id }) => id === selected) || owned?.businesses[0];
+  const { from: fromDate, to: toDate } = dateRange.preset
+    ? miaHistoryPresetDates(dateRange.preset, business?.timeZone) : dateRange;
   const dateError = Boolean(fromDate && toDate && fromDate > toDate);
   const dateParams = new URLSearchParams();
   if (fromDate) dateParams.set('from', fromDate);
@@ -317,7 +320,7 @@ export default function MiaCallHistory() {
   const resultDateQuery = selectedPeriod ? new URLSearchParams({ from: selectedPeriod.start, to: selectedPeriod.end }).toString() : dateQuery;
   const resultAppointmentFilter = selectedPeriod ? (selectedPeriod.series === 'booked' ? 'booked' : 'all') : appointmentFilter;
   const businessTimeZone = business && new Intl.DateTimeFormat(undefined, {
-    timeZone: business.timeZone, timeZoneName: 'longGeneric',
+    timeZone: business.timeZone || 'UTC', timeZoneName: 'longGeneric',
   }).formatToParts(new Date()).find(({ type }) => type === 'timeZoneName')?.value;
 
   function selectPeriod({ start, end }, series, trigger) {
@@ -329,6 +332,11 @@ export default function MiaCallHistory() {
     setPeriodSelection(null);
     chartTrigger.current?.focus();
     chartTrigger.current = null;
+  }
+
+  function changeDates(range) {
+    setPeriodSelection(null);
+    setDateRange(range);
   }
 
   return <Workspace active="call-history" studio>
@@ -344,9 +352,7 @@ export default function MiaCallHistory() {
         <Link className="studio-secondary" to={GETDESIGN_SETUP_PATH}>Set up Mia</Link>
       </div> : null}
       {business ? <>
-        {!dateError ? <HistoryOverview key={'overview:' + chartScope} businessId={business.id} dateQuery={dateQuery} boundedDates={Boolean(fromDate && toDate)}
-          selection={selectedPeriod} onSelect={selectPeriod} /> : null}
-        <div className="mia-history-controls">
+        <div className="mia-history-controls mia-history-scope">
           <label className="studio-field">Business
             <select value={business.id} onChange={(event) => {
               setPeriodSelection(null);
@@ -355,6 +361,33 @@ export default function MiaCallHistory() {
               {owned.businesses.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select>
           </label>
+          <fieldset className="mia-history-date-range" aria-describedby={dateError ? 'mia-history-date-error' : 'mia-history-date-note'}>
+            <legend>Call dates</legend>
+            <div className="mia-history-date-presets" role="group" aria-label="Quick date ranges">
+              {miaHistoryDatePresets.map((preset) => <button key={preset.label} type="button" className="studio-secondary"
+                aria-pressed={dateRange.preset === preset} onClick={() => changeDates({ preset })}>
+                {preset.label}
+              </button>)}
+            </div>
+            <div className="mia-history-date-fields">
+              <label className="studio-field">Start date
+                <input type="date" min="0001-01-01" max="9999-12-31" value={fromDate} aria-invalid={dateError || undefined}
+                  onChange={(event) => changeDates({ from: event.target.value, to: toDate })} />
+              </label>
+              <label className="studio-field">End date
+                <input type="date" min="0001-01-01" max="9999-12-31" value={toDate} aria-invalid={dateError || undefined}
+                  onChange={(event) => changeDates({ from: fromDate, to: event.target.value })} />
+              </label>
+              {dateQuery ? <button type="button" className="studio-secondary"
+                onClick={() => changeDates({ from: '', to: '' })}>Clear dates</button> : null}
+            </div>
+            <p id="mia-history-date-note">Dates include both days and use {businessTimeZone || 'the business’s time zone'}.</p>
+            {dateError ? <p id="mia-history-date-error" role="alert">The end date must be on or after the start date.</p> : null}
+          </fieldset>
+        </div>
+        {!dateError ? <HistoryOverview key={'overview:' + chartScope} businessId={business.id} dateQuery={dateQuery} boundedDates={Boolean(fromDate && toDate)}
+          selection={selectedPeriod} onSelect={selectPeriod} /> : null}
+        <div className="mia-history-controls">
           <label className="studio-field mia-history-outcome">Appointment outcome
             <select value={resultAppointmentFilter} onChange={(event) => {
               setPeriodSelection(null);
@@ -363,32 +396,6 @@ export default function MiaCallHistory() {
               {miaAppointmentFilters.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
-          <fieldset className="mia-history-date-range" aria-describedby={dateError ? 'mia-history-date-error' : 'mia-history-date-note'}>
-            <legend>Call dates</legend>
-            <div className="mia-history-date-fields">
-              <label className="studio-field">Start date
-                <input type="date" min="0001-01-01" max="9999-12-31" value={fromDate} aria-invalid={dateError || undefined}
-                  onChange={(event) => {
-                    setPeriodSelection(null);
-                    setFromDate(event.target.value);
-                  }} />
-              </label>
-              <label className="studio-field">End date
-                <input type="date" min="0001-01-01" max="9999-12-31" value={toDate} aria-invalid={dateError || undefined}
-                  onChange={(event) => {
-                    setPeriodSelection(null);
-                    setToDate(event.target.value);
-                  }} />
-              </label>
-              {dateQuery ? <button type="button" className="studio-secondary" onClick={() => {
-                setPeriodSelection(null);
-                setFromDate('');
-                setToDate('');
-              }}>Clear dates</button> : null}
-            </div>
-            <p id="mia-history-date-note">Dates include both days and use {businessTimeZone || 'the business’s time zone'}.</p>
-            {dateError ? <p id="mia-history-date-error" role="alert">The end date must be on or after the start date.</p> : null}
-          </fieldset>
           <HistoryExport key={business.id + ':' + resultAppointmentFilter + ':' + resultDateQuery} businessId={business.id}
             appointmentFilter={resultAppointmentFilter} dateQuery={resultDateQuery} disabled={dateError} />
           <a className="studio-secondary" href={'/mia/private/' + encodeURIComponent(business.id)}>Open Mia</a>
