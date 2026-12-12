@@ -51,29 +51,42 @@ function businessDayFormat(project) {
   });
 }
 
+function dateRange(project, from, to) {
+  const format = businessDayFormat(project);
+  // Fetch a wider UTC window, then compare business-local calendar dates.
+  const lower = from ? Date.parse(from + 'T00:00:00Z') - dayMs : null;
+  const upper = to ? Date.parse(to + 'T00:00:00Z') + 2 * dayMs : null;
+  const providerFilter = from && to ? { type: 'range', op: 'bt', value: [lower, upper] }
+    : from ? { type: 'number', op: 'ge', value: lower } : { type: 'number', op: 'lt', value: upper };
+  return {
+    from, to, providerFilter,
+    includes(startedAt) {
+      if (startedAt === null) return false;
+      const day = format.format(startedAt);
+      return (!from || day >= from) && (!to || day <= to);
+    },
+  };
+}
+
 function historyDateRange(req, res, next) {
   const { from, to } = req.query;
   if ((from !== undefined && !validCalendarDate(from)) || (to !== undefined && !validCalendarDate(to))) {
     return res.status(400).json({ error: 'Use valid start and end dates.' });
   }
   if (from && to && from > to) return res.status(400).json({ error: 'The end date must be on or after the start date.' });
-  if (from || to) {
-    const format = businessDayFormat(req.miaHistoryProject);
-    // Fetch a wider UTC window, then compare business-local calendar dates.
-    const lower = from ? Date.parse(from + 'T00:00:00Z') - dayMs : null;
-    const upper = to ? Date.parse(to + 'T00:00:00Z') + 2 * dayMs : null;
-    const providerFilter = from && to ? { type: 'range', op: 'bt', value: [lower, upper] }
-      : from ? { type: 'number', op: 'ge', value: lower } : { type: 'number', op: 'lt', value: upper };
-    req.miaHistoryDates = {
-      from, to, providerFilter,
-      includes(startedAt) {
-        if (startedAt === null) return false;
-        const day = format.format(startedAt);
-        return (!from || day >= from) && (!to || day <= to);
-      },
-    };
-  }
+  if (from || to) req.miaHistoryDates = dateRange(req.miaHistoryProject, from, to);
   next();
+}
+
+function previousDateRange(project, dates) {
+  if (!dates?.from || !dates.to) return null;
+  // Work with date labels so daylight saving changes don't shorten or extend the comparison.
+  const start = Date.parse(dates.from + 'T00:00:00Z');
+  const end = Date.parse(dates.to + 'T00:00:00Z');
+  const previousStart = new Date(start - (end - start + dayMs)).toISOString().slice(0, 10);
+  if (!validCalendarDate(previousStart)) return null;
+  const previousEnd = new Date(start - dayMs).toISOString().slice(0, 10);
+  return dateRange(project, previousStart, previousEnd);
 }
 
 async function retellHistoryPage(agentId, apiKey, cursor, { limit = pageSize, dates } = {}) {
@@ -122,9 +135,8 @@ function historyWithSummaries(project, providerCalls, includeSaved, dates) {
   }).filter((call) => !dates || dates.includes(call.startedAt)).sort((a, b) => b.startedAt - a.startedAt);
 }
 
-async function completeHistory(req, res, firstPageOnly = false) {
+async function completeHistory(req, res, { dates = req.miaHistoryDates, firstPageOnly = false } = {}) {
   const project = req.miaHistoryProject;
-  const dates = req.miaHistoryDates;
   const agentId = project.miaEmbed.agentId;
   const apiKey = getRetellSettings(req.user.id)?.apiKey;
   const available = () => !res.destroyed && stillOwnsHistory(project, req.user.id, agentId);
@@ -150,6 +162,18 @@ async function completeHistory(req, res, firstPageOnly = false) {
     calls.clear();
   }
   return { calls: historyWithSummaries(project, calls.values(), true, dates), providerUnavailable };
+}
+
+function historyTotals({ calls, providerUnavailable }) {
+  let bookedAppointments = 0;
+  let trackedCalls = 0;
+  for (const { summary } of calls) {
+    if (summary?.bookingStatus === 'booked') {
+      bookedAppointments++;
+      trackedCalls++;
+    } else if (summary?.bookingStatus === 'not_booked') trackedCalls++;
+  }
+  return { totalCalls: providerUnavailable ? null : calls.length, bookedAppointments, trackedCalls };
 }
 
 function callTrend(project, calls, dates) {
@@ -247,20 +271,19 @@ export function addMiaCallHistoryRoutes(app, auth) {
   });
 
   app.get(base + '/:projectId/overview', noStore, auth, owned, historyDateRange, async (req, res) => {
-    const history = await completeHistory(req, res);
-    if (!history) return res.destroyed ? undefined : res.sendStatus(404);
-    let bookedAppointments = 0;
-    let trackedCalls = 0;
-    for (const { summary } of history.calls) {
-      if (summary?.bookingStatus === 'booked') {
-        bookedAppointments++;
-        trackedCalls++;
-      } else if (summary?.bookingStatus === 'not_booked') trackedCalls++;
-    }
+    const project = req.miaHistoryProject;
+    const agentId = project.miaEmbed.agentId;
+    const previous = previousDateRange(project, req.miaHistoryDates);
+    const [history, earlier] = await Promise.all([
+      completeHistory(req, res),
+      previous && completeHistory(req, res, { dates: previous }),
+    ]);
+    if (res.destroyed) return;
+    if (!history || (previous && !earlier) || !stillOwnsHistory(project, req.user.id, agentId)) return res.sendStatus(404);
     return res.json({
-      totalCalls: history.providerUnavailable ? null : history.calls.length,
-      bookedAppointments, trackedCalls,
-      trend: history.providerUnavailable ? null : callTrend(req.miaHistoryProject, history.calls, req.miaHistoryDates),
+      ...historyTotals(history),
+      trend: history.providerUnavailable ? null : callTrend(project, history.calls, req.miaHistoryDates),
+      ...(earlier && { previous: { from: previous.from, to: previous.to, ...historyTotals(earlier) } }),
     });
   });
 
@@ -271,7 +294,7 @@ export function addMiaCallHistoryRoutes(app, auth) {
     }
     const project = req.miaHistoryProject;
     const dates = req.miaHistoryDates;
-    const history = await completeHistory(req, res, filter !== 'all');
+    const history = await completeHistory(req, res, { firstPageOnly: filter !== 'all' });
     if (!history) return res.destroyed ? undefined : res.sendStatus(404);
     if (filter === 'all' && history.providerUnavailable) {
       return res.status(502).json({ error: 'Couldn’t export all calls from Retell. Try again.' });

@@ -19,6 +19,7 @@ const statuses = {
 };
 const callCountFormat = new Intl.NumberFormat();
 const bookingRateFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
+const changeFormat = new Intl.NumberFormat(undefined, { signDisplay: 'exceptZero', maximumFractionDigits: 1 });
 
 function duration(milliseconds) {
   if (milliseconds === null) return '—';
@@ -101,7 +102,24 @@ function HistoryExport({ businessId, appointmentFilter, dateQuery, disabled }) {
   </>;
 }
 
-function HistoryOverview({ businessId, dateQuery, selection, onSelect }) {
+function bookedCount(totals) {
+  return totals?.trackedCalls > 0 || totals?.totalCalls === 0 ? totals.bookedAppointments : null;
+}
+
+function bookingRate(totals) {
+  return totals?.trackedCalls > 0 ? totals.bookedAppointments / totals.trackedCalls : null;
+}
+
+function PeriodChange({ current, previous, rate = false }) {
+  const format = rate ? bookingRateFormat : callCountFormat;
+  const difference = current == null || previous == null ? null : (current - previous) * (rate ? 100 : 1);
+  return <p className="mia-history-change">
+    <span>Previous {previous == null ? '—' : format.format(previous)}</span>
+    {difference != null ? <strong>{changeFormat.format(difference)}{rate ? ' percentage points' : ''}</strong> : null}
+  </p>;
+}
+
+function HistoryOverview({ businessId, dateQuery, boundedDates, selection, onSelect }) {
   const [overview, setOverview] = useState(null);
   const [failed, setFailed] = useState(false);
 
@@ -118,27 +136,36 @@ function HistoryOverview({ businessId, dateQuery, selection, onSelect }) {
 
   const tracked = overview?.trackedCalls || 0;
   const loading = !overview && !failed;
-  const hasBookingData = tracked > 0 || overview?.totalCalls === 0;
+  const previous = overview?.previous;
+  const booked = bookedCount(overview);
+  const rate = bookingRate(overview);
   return <section className="mia-history-overview" aria-label="Call history overview">
+    {previous ? <p className="mia-history-comparison">Compared with {formatTrendPeriod(previous.from, previous.to)}</p> : null}
     <dl className="irie-usage-totals" aria-busy={loading}>
       <div>
         <dt>Total calls</dt>
         <dd>{overview?.totalCalls != null ? callCountFormat.format(overview.totalCalls) : '—'}</dd>
+        {previous ? <PeriodChange current={overview.totalCalls} previous={previous.totalCalls} /> : null}
       </div>
       <div>
         <dt>Appointments booked</dt>
-        <dd>{hasBookingData ? callCountFormat.format(overview.bookedAppointments) : '—'}</dd>
+        <dd>{booked != null ? callCountFormat.format(booked) : '—'}</dd>
         <p>Tracked test calls</p>
+        {previous ? <PeriodChange current={booked} previous={bookedCount(previous)} /> : null}
       </div>
       <div>
         <dt>Booking rate</dt>
-        <dd>{tracked ? bookingRateFormat.format(overview.bookedAppointments / tracked) : '—'}</dd>
+        <dd>{rate != null ? bookingRateFormat.format(rate) : '—'}</dd>
         {overview ? <p>{tracked ? `Of ${callCountFormat.format(tracked)} tracked ${tracked === 1 ? 'call' : 'calls'}` : 'No tracked outcomes'}</p> : null}
+        {previous ? <PeriodChange current={rate} previous={bookingRate(previous)} rate /> : null}
       </div>
     </dl>
     {loading ? <p className="sr-only" role="status">Loading call overview…</p> : null}
     {failed ? <p role="alert">Couldn’t load the call overview.</p> : null}
     {overview?.totalCalls === null ? <p role="status">Call total unavailable. Booking figures use saved outcomes.</p> : null}
+    {overview && !previous ? <p className="mia-history-comparison">
+      {boundedDates ? 'No matching earlier period for these dates.' : 'Set a start and end date to compare with the previous period.'}
+    </p> : null}
     {overview?.trend ? <MiaCallTrend trend={overview.trend} selection={selection} onSelect={onSelect} /> : null}
   </section>;
 }
@@ -316,7 +343,7 @@ export default function MiaCallHistory() {
         <Link className="studio-secondary" to={GETDESIGN_SETUP_PATH}>Set up Mia</Link>
       </div> : null}
       {business ? <>
-        {!dateError ? <HistoryOverview key={'overview:' + chartScope} businessId={business.id} dateQuery={dateQuery}
+        {!dateError ? <HistoryOverview key={'overview:' + chartScope} businessId={business.id} dateQuery={dateQuery} boundedDates={Boolean(fromDate && toDate)}
           selection={selectedPeriod} onSelect={selectPeriod} /> : null}
         <div className="mia-history-controls">
           <label className="studio-field">Business

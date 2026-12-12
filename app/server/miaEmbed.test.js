@@ -450,16 +450,21 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
 
   const dayMs = 86_400_000;
   const phoenixDay = new Date(now - 2 * dayMs).toISOString().slice(0, 10);
+  const previousDay = new Date(now - 3 * dayMs).toISOString().slice(0, 10);
   const phoenixMidnight = Date.parse(phoenixDay + 'T07:00:00Z');
   projectById(wizard.id).miaTranscripts.push(
     { callId: 'start-booked', startedAt: phoenixMidnight, text: 'Caller: Can I book the first visit?', appointment: 'Monday morning' },
     { callId: 'end-unbooked', startedAt: phoenixMidnight + dayMs - 1, text: 'Caller: What does the visit cost?', appointment: null },
     { callId: 'next-day', startedAt: phoenixMidnight + dayMs, text: 'Caller: Is there a Tuesday opening?', appointment: 'Tuesday morning' },
+    { callId: 'prior-day', startedAt: phoenixMidnight - 1, text: 'Caller: When do you open?', appointment: null },
   );
   const dateQuery = 'from=' + phoenixDay + '&to=' + phoenixDay;
   callHistoryFixture = (body) => {
+    const midnight = phoenixMidnight - 7 * 3600_000;
+    const lower = body.filter_criteria.start_timestamp.value[0];
+    const periodStart = lower === midnight - 2 * dayMs ? midnight - dayMs : midnight;
     assert.deepEqual(body.filter_criteria.start_timestamp, {
-      type: 'range', op: 'bt', value: [phoenixMidnight - 7 * 3600_000 - dayMs, phoenixMidnight - 7 * 3600_000 + 2 * dayMs],
+      type: 'range', op: 'bt', value: [periodStart - dayMs, periodStart + 2 * dayMs],
     });
     return Response.json({ items: [
       { ...item, call_id: 'end-unbooked', start_timestamp: phoenixMidnight + dayMs + 2000 },
@@ -472,8 +477,10 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   const dateOverview = await http(overviewPath + '?' + dateQuery, 'GET', undefined, a);
   assert.deepEqual(dateOverview.data, {
     totalCalls: 2, bookedAppointments: 1, trackedCalls: 2,
+    previous: { from: previousDay, to: previousDay, totalCalls: 1, bookedAppointments: 0, trackedCalls: 1 },
     trend: { daysPerPeriod: 1, periods: [{ start: phoenixDay, end: phoenixDay, calls: 2, booked: 1 }], undatedCalls: 0 },
   });
+  assert.equal((await http(overviewPath + '?' + dateQuery)).status, 401);
   assert.equal((await http(overviewPath + '?' + dateQuery, 'GET', undefined, b)).status, 404);
   const getCsv = (outcome) => http(csvHistory + '?' + dateQuery + '&appointment=' + outcome, 'GET', undefined, a);
   assert.deepEqual((await getCsv('all')).data.trim().split('\r\n'), [
@@ -511,9 +518,12 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   const londonOverview = await http(londonHistory + '/overview' + dstRange, 'GET', undefined, b);
   assert.deepEqual(londonOverview.data, {
     totalCalls: 2, bookedAppointments: 0, trackedCalls: 0,
+    previous: { from: '2026-03-28', to: '2026-03-28', totalCalls: 1, bookedAppointments: 0, trackedCalls: 0 },
     trend: { daysPerPeriod: 1, periods: [{ start: change, end: change, calls: 2, booked: null }], undatedCalls: 0 },
   });
   const londonSpan = await http(londonHistory + '/overview?from=2026-03-27&to=2026-03-30', 'GET', undefined, b);
+  assert.deepEqual(londonSpan.data.previous,
+    { from: '2026-03-23', to: '2026-03-26', totalCalls: 0, bookedAppointments: 0, trackedCalls: 0 });
   assert.deepEqual(londonSpan.data.trend.periods.map(({ calls, booked }) => [calls, booked]), [[0, 0], [1, null], [2, null], [1, null]]);
   const londonLong = await http(londonHistory + '/overview?from=2026-01-01&to=2026-06-30', 'GET', undefined, b);
   const longerTrend = londonLong.data.trend;
@@ -523,6 +533,16 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.equal(longerTrend.periods.reduce((sum, period) => sum + period.calls, 0), 4);
   const londonCsv = await http(londonHistory + '/export' + dstRange, 'GET', undefined, b);
   assert.equal(londonCsv.data.trim().split('\r\n').length, 3);
+  const londonSingleBound = await http(londonHistory + '/overview?to=' + change, 'GET', undefined, b);
+  assert.equal(londonSingleBound.data.previous, undefined);
+  const normalLondonHistory = callHistoryFixture;
+  callHistoryFixture = (body) => body.filter_criteria.start_timestamp.value[0] === Date.parse('2026-03-27T00:00:00Z')
+    ? new Response('', { status: 503 }) : normalLondonHistory(body);
+  const priorUnavailable = await http(londonHistory + '/overview' + dstRange, 'GET', undefined, b);
+  assert.equal(priorUnavailable.data.totalCalls, 2);
+  assert.equal(priorUnavailable.data.previous.totalCalls, null);
+  assert.equal(priorUnavailable.data.trend.periods[0].calls, 2);
+  callHistoryFixture = normalLondonHistory;
   const untilChange = await http(londonHistory + '?to=' + change, 'GET', undefined, b);
   assert.deepEqual(untilChange.data.calls.map(({ id }) => id), ['end-change', 'start-change', 'before-change']);
   const fromChange = await http(londonHistory + '?from=' + change, 'GET', undefined, b);
