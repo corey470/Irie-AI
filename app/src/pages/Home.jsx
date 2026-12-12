@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import MiaAppointmentDemo from '../components/MiaAppointmentDemo.jsx';
 import { Link, useRouter } from '../lib/router.jsx';
-import { projectEntry } from '../lib/projectEntry.js';
+import { operatorEntry } from '../lib/projectEntry.js';
 import { useSession } from '../lib/session.jsx';
 import DentalHeroFilm from './site/DentalHeroFilm.jsx';
 import '../styles/home.css';
 
 const CLINIC = '/demo/tonys-dental';
-const ASTRA_SITE = '/irie-transportation-preview.html';
 
 function Arrow({ diagonal = false }) {
   return (
@@ -26,13 +25,12 @@ function Brand() {
   );
 }
 
-function BuildLink({ to, children = 'Build your website' }) {
+function BuildLink({ to, children = 'Add a business' }) {
   return <Link className="home-cta" to={to}>{children}<Arrow /></Link>;
 }
 
 function HomeProjectStart({ user }) {
   const { navigate } = useRouter();
-  const [kind, setKind] = useState('both');
   const [source, setSource] = useState('');
   const [error, setError] = useState('');
 
@@ -50,35 +48,23 @@ function HomeProjectStart({ user }) {
         return;
       }
     }
-    navigate(projectEntry(user, { kind, source: url }));
+    navigate(operatorEntry(user, { source: url }));
   }
 
   return (
     <section id="start" className="home-start" aria-labelledby="home-start-title">
       <div className="home-wrap home-start-inner">
         <div>
-          <h2 id="home-start-title">Bring your business website.</h2>
-          <p className="home-description">Start with its address, or add the business details in the builder.</p>
+          <h2 id="home-start-title">Start with a prospect’s website.</h2>
+          <p className="home-description">Paste its URL to add the business to your workspace.</p>
         </div>
         <form onSubmit={openProject}>
-          <fieldset>
-            <legend className="sr-only">What to build</legend>
-            <div className="home-kind">
-              {[
-                ['both', 'Talking website'],
-                ['website', 'Website'],
-                ['agent', 'AI receptionist'],
-              ].map(([id, label]) => (
-                <label key={id}><input name="kind" type="radio" value={id} checked={kind === id} onChange={() => setKind(id)} /><span>{label}</span></label>
-              ))}
-            </div>
-          </fieldset>
-          <label htmlFor="home-source">Business website <span>Optional</span></label>
+          <label htmlFor="home-source">Business website</label>
           <div className="home-source">
             <input id="home-source" value={source} onChange={(event) => { setSource(event.target.value); setError(''); }}
-              inputMode="url" autoCapitalize="off" spellCheck={false} maxLength={600} placeholder="example.com"
+              required inputMode="url" autoCapitalize="off" spellCheck={false} maxLength={600} placeholder="example.com"
               aria-invalid={Boolean(error)} aria-describedby={error ? 'home-source-error' : undefined} />
-            <button className="home-cta" type="submit">Continue <Arrow /></button>
+            <button className="home-cta" type="submit">Add business <Arrow /></button>
           </div>
           {error ? <p id="home-source-error" role="alert">{error}</p> : null}
         </form>
@@ -89,7 +75,7 @@ function HomeProjectStart({ user }) {
 
 export default function Home() {
   const { user } = useSession();
-  const start = projectEntry(user, { kind: 'both' });
+  const start = operatorEntry(user);
   return (
     <div className="irie-home">
       <a className="home-skip" href="#main">Skip to content</a>
@@ -102,8 +88,8 @@ export default function Home() {
             <Link to="/pricing">Pricing</Link>
           </nav>
           <div className="home-account">
-            <Link to={user ? '/projects' : '/login'}>{user ? 'Projects' : 'Sign in'}</Link>
-            <Link to={start} className="home-header-cta">Start a site<Arrow /></Link>
+            <Link to={user ? '/businesses' : operatorEntry(null, {}, '/login')}>{user ? 'Businesses' : 'Sign in'}</Link>
+            <Link to={start} className="home-header-cta">Add a business<Arrow /></Link>
           </div>
         </div>
       </header>
@@ -111,11 +97,11 @@ export default function Home() {
       <main id="main">
         <section className="home-wrap home-hero" aria-labelledby="home-title">
           <div className="home-hero-copy">
-            <p className="home-label">Websites with a receptionist</p>
-            <h1 id="home-title">Your website<br />answers.<br /><em>Customers book.</em></h1>
-            <p className="home-description">Turn a business website into a place customers can ask questions and book an appointment, even when you’re with someone else.</p>
+            <p className="home-label">For operators serving local businesses</p>
+            <h1 id="home-title">Build and sell<br /><em>talking websites.</em></h1>
+            <p className="home-description">Pick a local business, build a website with Mia, and send the owner a preview they can try. Mia answers questions and helps customers book.</p>
             <div className="home-actions">
-              <a className="home-cta" href="#start">Build your website<Arrow /></a>
+              <a className="home-cta" href="#start">Add a business<Arrow /></a>
               <a className="home-text-link" href="#demo">Try Mia <Arrow /></a>
             </div>
           </div>
@@ -149,27 +135,26 @@ export default function Home() {
 
         <section id="how-it-works" className="home-wrap home-how" aria-labelledby="home-how-title">
           <div className="home-how-copy">
-            <h2 id="home-how-title">Start with the site<br className="home-desktop-break" /> you already have.</h2>
+            <h2 id="home-how-title">From prospect to client.</h2>
             <ol className="home-steps">
-              <li><strong>Bring in your business.</strong><p>Paste your existing website and review the services and contact details Irie finds.</p></li>
-              <li><strong>Build around the business.</strong><p>Choose how much motion you want and preview the result on desktop and phone.</p></li>
-              <li><strong>Give visitors a way to book.</strong><p>Add your booking page, or connect Cal.com for appointment scheduling through your receptionist.</p></li>
+              <li><strong>Add a business.</strong><p>Save its website, review what it offers, and keep a follow-up date.</p></li>
+              <li><strong>Build a talking preview.</strong><p>Pick a GetDesign.md template and give Mia the business’s details and test calendar.</p></li>
+              <li><strong>Send the owner a link.</strong><p>Let them try Mia for a week, then keep the site and conversations together when they become a client.</p></li>
             </ol>
           </div>
           <figure className="home-case">
-            <a href={ASTRA_SITE} className="home-case-image" aria-label="Open the Astra-generated Irie Transportation site">
-              <img src="/showcase/irie-transportation-astra.webp" alt="The Astra-generated Irie Transportation homepage with an airport and cruise transfer headline" width="1000" height="690" loading="lazy" decoding="async" />
-            </a>
-            <figcaption>
-              <div><strong>Irie Transportation</strong><span>Generated with GPT-6.2 Astra</span></div>
-              <a className="home-text-link" href={ASTRA_SITE}>Open example <Arrow diagonal /></a>
+            <Link to={CLINIC} className="home-case-image" aria-label="Open the Tony’s Dental demo">
+              <img src="/showcase/tonys-dental-preview.webp" alt="Tony’s Dental website preview" width="1000" height="690" loading="lazy" decoding="async" />
+            </Link>
+            <figcaption><div><strong>Tony’s Dental</strong><span>Example talking website</span></div>
+              <Link to={CLINIC} className="home-text-link">Open example <Arrow diagonal /></Link>
             </figcaption>
           </figure>
         </section>
 
         <section className="home-close" aria-labelledby="home-close-title">
           <div className="home-wrap home-close-inner">
-            <h2 id="home-close-title">Give the next customer<br className="home-desktop-break" /> a place to book.</h2>
+            <h2 id="home-close-title">Build a demo for your next prospect.</h2>
             <BuildLink to={start} />
           </div>
         </section>

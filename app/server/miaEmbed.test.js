@@ -77,6 +77,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   const [{ addTransportationMiaRoutes }, { createProject, projectById }, { setRetellSettings }] = await Promise.all([
     import('./transportationMia.js'), import('./store.js'), import('./retell.js'),
   ]);
+  const { addOperatorBusinessRoutes } = await import('./operatorBusinesses.js');
   const { addGetDesignProjectRoutes } = await import('./getDesignProjects.js');
   const { addMiaTranscriptRoutes } = await import('./miaTranscripts.js');
   const { addMiaCallHistoryRoutes } = await import('./miaCallHistory.js');
@@ -144,6 +145,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   addMiaCallHistoryRoutes(app, auth);
   app.use(express.json());
   addTransportationMiaRoutes(app, auth);
+  addOperatorBusinessRoutes(app, auth);
   addGetDesignProjectRoutes(app, auth, ({ id, status, getDesign, websiteFacts }) => ({
     id, status, templateUrl: getDesign.templateUrl, websiteFacts,
   }));
@@ -626,4 +628,63 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.equal((await http(wizardApi, 'GET', undefined, a)).status, 404);
   assert.equal((await http(ownerPath(wizard), 'PUT', {}, a)).data.link, wizardSetup.data.link);
   assert.match(prompts.at(-1).general_prompt, /America\/Denver/);
+  const operator = '/api/operator/businesses';
+  const incoming = { name: 'Oak Studio', website: 'oak.example.test', notes: 'Private outreach notes' };
+  assert.equal((await http(operator, 'GET')).status, 401);
+  const registered = (await http(operator, 'POST', incoming, a)).data.business;
+  const record = operator + '/' + registered.id;
+  assert.equal((await http(operator, 'POST', incoming, a)).data.business.id, registered.id);
+  assert.equal((await http(record, 'GET', null, b)).status, 404);
+  assert.equal((await http(record, 'PATCH', { followUp: '2027-02-30' }, a)).status, 400);
+  assert.equal((await http(record, 'PATCH', { followUp: '2027-02-24' }, a)).data.business.followUp, '2027-02-24');
+  const operatorForm = {
+    requestId: randomUUID(), templateUrl: 'https://getdesign.md/website-templates/consulting-firm-website-template',
+    businessId: registered.id, timeZone: 'America/Chicago',
+    business: { name: 'Oak Studio', services: ['Project consultation'], hoursText: 'Daily 8 am–4 pm' },
+  };
+  assert.equal((await http('/api/projects/getdesign', 'POST', operatorForm, b)).status, 404);
+  const clientProject = (await http('/api/projects/getdesign', 'POST', operatorForm, a)).data.project;
+  assert.equal((await http('/api/projects/getdesign', 'POST', { ...operatorForm, requestId: randomUUID() }, a)).data.project.id, clientProject.id);
+  assert.equal((await http(ownerPath(clientProject), 'PUT', {}, a)).status, 200);
+  assert.match(prompts.at(-1).general_prompt, /Oak Studio/);
+  const build = { files: [{ name: 'index.html', data: Buffer.from('<h1>Oak Studio</h1>').toString('base64') }] };
+  assert.equal((await http(record + '/build', 'PUT', { files: [{ ...build.files[0], name: '../index.html' }] }, a)).status, 400);
+  assert.equal((await http(record + '/build', 'PUT', build, a)).data.business.stage, 'draft-ready');
+  const privatePreview = '/api/operator/preview/' + registered.id;
+  assert.equal((await http(privatePreview)).status, 401);
+  assert.equal((await http(privatePreview, 'GET', null, b)).status, 404);
+  const draftSite = (await http(privatePreview, 'GET', null, a)).data.site;
+  assert.match((await http(draftSite)).data, /Oak Studio/);
+  const { share } = (await http(record + '/share', 'POST', {}, a)).data.business;
+  const shared = '/api/operator/preview/' + share.path.split('/').at(-1);
+  const preview = (await http(shared)).data;
+  assert.equal(preview.name, 'Oak Studio');
+  assert.equal(Object.hasOwn(preview, 'notes'), false);
+  const rendered = await http(preview.site);
+  assert.match(rendered.data, /Oak Studio/);
+  assert.match(rendered.headers.get('Content-Security-Policy'), /sandbox allow-scripts/);
+  assert.equal((await http(preview.mia + '/call', 'POST', { live: true })).status, 409);
+  const operatorCall = (await http(preview.mia + '/call', 'POST', {})).data.callId;
+  const available = await tool(clientProject, operatorCall, 'times');
+  assert.equal(available.data.test, true);
+  assert.ok(available.data.slots.length);
+  const testBooking = await tool(clientProject, operatorCall, 'book', { start: available.data.slots[0].start });
+  assert.equal(testBooking.data.booking.test, true);
+  assert.equal((await http(preview.mia + '/booking/' + operatorCall)).data.booking.test, true);
+  const launched = await http(record + '/live', 'POST', { calendarUrl: 'https://cal.com/oak/visit' }, a);
+  assert.equal(launched.status, 200);
+  assert.equal(launched.data.business.stage, 'client-live');
+  const live = (await http('/api/operator/live-site/' + launched.data.business.live.path.split('/').at(-1))).data;
+  assert.equal(live.calendarUrl, 'https://cal.com/oak/visit');
+  const clientCall = (await http(live.mia + '/call', 'POST', { live: true })).data.callId;
+  assert.equal((await tool(clientProject, clientCall, 'times')).data.slots[0].start, liveTime);
+  assert.equal((await http(preview.mia + '/booking/' + clientCall)).data.booking, null);
+  await http(record + '/share', 'DELETE', null, a);
+  assert.equal((await http(shared)).status, 404);
+  assert.equal((await http(preview.site)).status, 404);
+  assert.equal((await tool(clientProject, operatorCall, 'times')).status, 401);
+  assert.equal((await http(live.site)).status, 200);
+  await http(record + '/live', 'DELETE', null, a);
+  assert.equal((await http(live.site)).status, 404);
+
 });

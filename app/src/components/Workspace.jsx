@@ -6,6 +6,7 @@ import { useSession, logout } from '../lib/session.jsx';
 import { Logo } from './Ui.jsx';
 
 const NAV = [
+  { id: 'businesses', label: 'Businesses', to: '/businesses' },
   { id: 'home', label: 'Home', to: '/projects' },
   { id: 'templates', label: 'Templates', to: '/projects/templates' },
   { id: 'call-history', label: 'Call history', to: MIA_CALL_HISTORY_PATH },

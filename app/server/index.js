@@ -22,6 +22,7 @@ import { addFalRoutes } from './falRoutes.js';
 import { addMiaCalendarDemoRoute } from './miaCalendarDemo.js';
 import { addMiaTranscriptRoutes } from './miaTranscripts.js';
 import { addMiaCallHistoryRoutes } from './miaCallHistory.js';
+import { addOperatorBusinessRoutes, businessForProject } from './operatorBusinesses.js';
 import { addGetDesignProjectRoutes } from './getDesignProjects.js';
 import { addTransportationMiaRoutes, canShareMia } from './transportationMia.js';
 import { reviewWebsiteFacts } from './websiteFacts.js';
@@ -131,6 +132,7 @@ if (hostedPreview) {
 app.use(cookieParser());
 addMiaTranscriptRoutes(app, auth);
 addMiaCallHistoryRoutes(app, auth);
+app.use('/api/operator/businesses/:id/build', auth, express.json({ limit: '21mb' }));
 app.use(express.json({ limit: '2mb' }));
 
 const COOKIE = 'irie_session';
@@ -148,6 +150,7 @@ addFalRoutes(app, auth, projectPublic);
 addTransportationMiaRoutes(app, auth);
 addMiaCalendarDemoRoute(app, auth);
 addGetDesignProjectRoutes(app, auth, projectPublic);
+addOperatorBusinessRoutes(app, auth);
 
 app.post('/api/auth/signup', (req, res) => {
   const { email, password, name } = req.body || {};
@@ -1786,7 +1789,7 @@ function projectPublic(p) {
     websiteFacts: p.websiteFacts || null,
     websiteResearchJob: p.websiteResearchJob || null,
     studio: p.studio || null,
-    getDesign: p.getDesign ? { templateUrl: p.getDesign.templateUrl, timeZone: p.getDesign.timeZone } : null,
+    getDesign: p.getDesign ? { templateUrl: p.getDesign.templateUrl, timeZone: p.getDesign.timeZone, businessId: businessForProject(p)?.id || null } : null,
     miaPreview: Boolean(p.miaPreview?.agentId),
     voiceDemo: canShareMia(p),
     websiteBuilding: websiteBuilds.has(p.id),
@@ -1803,6 +1806,10 @@ app.use(express.static(dist, {
     }
   },
 }));
+app.get('/client-preview/:key', (_req, res, next) => {
+  res.set({ 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' });
+  next();
+});
 app.get(/^\/(s|share)\//, (req, res) => res.sendFile(path.join(dist, 'index.html')));
 app.get(/.*/, (req, res) => {
   const index = path.join(dist, 'index.html');

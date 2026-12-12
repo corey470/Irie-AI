@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useQuery, useRouter } from '../../lib/router.jsx';
 import { post } from '../../lib/api.js';
-import { GETDESIGN_SETUP_PATH, miaCallHistoryPath, projectPath, projectQuery } from '../../lib/projectEntry.js';
+import { GETDESIGN_SETUP_PATH, miaCallHistoryPath, projectPath, projectQuery, operatorEntry } from '../../lib/projectEntry.js';
 import { useSession } from '../../lib/session.jsx';
 import { Logo } from '../../components/Ui.jsx';
 
@@ -10,6 +10,9 @@ export default function Login() {
   const { refresh } = useSession();
   const query = useQuery();
   const entry = projectQuery(query);
+  const operator = query.get('operator') === '1';
+  const operatorSource = { source: query.get('source'), business: query.get('business') };
+  const operatorDestination = operatorEntry(true, operatorSource);
   const miaPreview = query.get('preview');
   const draft = query.get('draft');
   const mia = query.get('mia');
@@ -26,6 +29,10 @@ export default function Login() {
     try {
       await post('/api/auth/login', { email, password });
       await refresh();
+      if (operator) {
+        navigate(operatorDestination);
+        return;
+      }
       if (query.get('history') === '1') {
         const business = query.get('business');
         navigate(miaCallHistoryPath(/^prj_[\w-]{12}$/.test(business || '') ? business : null));
@@ -57,7 +64,7 @@ export default function Login() {
         <Link to="/" aria-label="Irie AI home" className="-ml-1 flex w-fit items-center gap-2.5">
           <Logo />
         </Link>
-        <Link to={`/signup${entry}`} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+        <Link to={operator ? operatorEntry(null, operatorSource) : `/signup${entry}`} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
           Create an account
         </Link>
       </header>
@@ -65,7 +72,7 @@ export default function Login() {
         <div className="w-full max-w-md">
           <h1 className="text-3xl font-semibold tracking-tight">Log in</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Pick up where you left off. Every project you build lives in one list.
+            {operator ? 'Open your prospects, talking websites, and clients.' : 'Pick up where you left off. Every project you build lives in one list.'}
           </p>
           <form onSubmit={submit} className="mt-8 space-y-4">
             <label className="flex w-full flex-col gap-1.5">
@@ -108,7 +115,7 @@ export default function Login() {
           </form>
           <p className="mt-6 text-sm text-muted-foreground">
             New here?{' '}
-            <Link to={`/signup${entry}`} className="font-medium text-foreground underline underline-offset-4">
+            <Link to={operator ? operatorEntry(null, operatorSource) : `/signup${entry}`} className="font-medium text-foreground underline underline-offset-4">
               Create an account
             </Link>
           </p>

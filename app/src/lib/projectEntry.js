@@ -25,3 +25,16 @@ export function projectQuery(query) {
   }
   return params.size ? `?${params}` : '';
 }
+
+export function operatorEntry(user, { source, business } = {}, authPath = '/signup') {
+  const params = new URLSearchParams();
+  if (!user) params.set('operator', '1');
+  if (source) params.set('source', source);
+  const record = /^biz_[\w-]{12}$/.test(business || '') ? business : '';
+  if (!user && record) params.set('business', record);
+  return (user ? '/businesses' + (record ? '/' + record : '') : authPath) + (params.size ? '?' + params : '');
+}
+
+export function getDesignBusinessPath(businessId) {
+  return GETDESIGN_SETUP_PATH + '?business=' + encodeURIComponent(businessId);
+}

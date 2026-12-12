@@ -6,6 +6,8 @@ import { MIA_CALL_HISTORY_PATH } from './lib/projectEntry.js';
 import Header from './components/Header.jsx';
 import Footer from './components/Footer.jsx';
 
+import Businesses from './pages/app/Businesses.jsx';
+import OperatorPreview from './pages/site/OperatorPreview.jsx';
 import Home from './pages/Home.jsx';
 import Templates from './pages/Templates.jsx';
 import DemoSite from './pages/site/DemoSite.jsx';
@@ -87,6 +89,8 @@ function Routes({ path }) {
       return <ForgotPassword />;
     case '/reset-password':
       return <ResetPassword />;
+    case '/businesses':
+      return <Businesses />;
     case '/projects':
       return <Projects />;
     case '/projects/new':
@@ -106,6 +110,7 @@ function Routes({ path }) {
     case MIA_CALL_HISTORY_PATH:
       return <MiaCallHistory />;
     default:
+      if (/^\/businesses\/biz_[\w-]{12}$/.test(path)) return <Businesses id={path.split('/')[2]} />;
       if (/^\/projects\/prj_[\w-]{12}\/getdesign$/.test(path)) {
         return <GetDesignSetup id={path.split('/')[2]} />;
       }
@@ -121,6 +126,10 @@ function Shell() {
   const { path } = useRouter();
   // Strip the query and hash — routing is by pathname only.
   const clean = path.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+  const clientSite = clean.match(/^\/client-site\/(live_[\w-]{12})$/);
+  if (clientSite) return <OperatorPreview key={clean} previewKey={clientSite[1]} live />;
+  const operatorPreview = clean.match(/^\/client-preview\/([\w-]{43}|biz_[\w-]{12})$/);
+  if (operatorPreview) return <OperatorPreview key={clean} previewKey={operatorPreview[1]} />;
   const privateMia = clean.match(/^\/mia\/private\/(prj_[\w-]{12})$/);
   if (privateMia) return <MiaEmbed key={clean} projectId={privateMia[1]} />;
   const miaEmbed = clean.match(/^\/mia\/([\w-]+)\/([\w-]{43})$/);

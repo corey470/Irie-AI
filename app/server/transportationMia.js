@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { activeOperatorLive, activeOperatorShare } from './operatorBusinesses.js';
 import { parseBusinessHours } from '../shared/businessHours.js';
 import { bookAppointment, checkAvailability } from './calendar.js';
 import { bookLiveMia, calEventLink, liveMiaSlots, miaAttendee, miaTimeZone, miaToday } from './miaCal.js';
@@ -285,6 +286,10 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     const session = sessions.get(id);
     if (!session || session.scope !== scopeFor(req) || session.expires <= Date.now()) return null;
     if (embed && config(req)?.revision !== session.embedRevision) return null;
+    if (session.operatorShare && !activeOperatorShare(session.operatorShare)) return null;
+    if (session.operatorLive && activeOperatorLive(session.operatorLive)?.mia.calendarUrl !== session.calendarUrl) return null;
+    if ((req.operatorLive || session.operatorLive) && req.operatorLive !== session.operatorLive && !req.params.action) return null;
+    if ((req.operatorShare || session.operatorShare) && req.operatorShare !== session.operatorShare && !req.params.action) return null;
     return session;
   }
 
@@ -384,7 +389,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     limit.starting = true;
     limit.attempts.push(now);
     limits.set(scope, limit);
-    const requestedLive = !req.demoProjectId && !req.mia.shareDemo && req.body?.live === true;
+    const requestedLive = Boolean(req.operatorLive) || !req.demoProjectId && !req.mia.shareDemo && req.body?.live === true;
     const calendarUrl = requestedLive && req.mia.bookingProvider !== 'book-rides' ? req.mia.calendarUrl : null;
     const timeZone = req.mia.timeZone || miaTimeZone;
     const token = randomBytes(32).toString('base64url');
@@ -401,7 +406,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
           } },
       });
       if (!result?.access_token || !result.call_id || result.transport !== 'gateway') throw new Error('Invalid web call response.');
-      const session = { scope, token, calendarUrl, shareToken: req.demoShareToken, voiceBooking: Boolean(calendarUrl && req.mia.voiceBooking),
+      const session = { scope, token, calendarUrl, shareToken: req.demoShareToken, operatorShare: req.operatorShare, operatorLive: req.operatorLive, voiceBooking: Boolean(calendarUrl && req.mia.voiceBooking),
         timeZone, embedRevision: req.mia.revision, expires: Date.now() + 15 * 60_000, offered: new Set(), toolCount: 0,
         saveTranscript: Boolean(transcriptProject) };
       sessions.set(result.call_id, session);
@@ -465,6 +470,31 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
       demoOnly: !req.mia.liveEnabled, embedded: true,
       ...(canSaveMiaTranscript(req.mia) ? { testTranscripts: true } : {}),
     });
+    const operatorPreview = '/api/operator/preview/:token/mia';
+    const operatorVisitor = (req, res, next) => {
+      res.set('Cache-Control', 'private, no-store');
+      const access = activeOperatorShare(req.params.token);
+      if (!access) return res.status(404).json({ error: 'This preview link is unavailable or expired.' });
+      req.params.projectId = access.project.id;
+      req.mia = access.mia;
+      req.operatorShare = req.params.token;
+      next();
+    };
+    app.post(operatorPreview + '/call', operatorVisitor, startCall);
+    app.get(operatorPreview + '/booking/:callId', operatorVisitor, currentBooking);
+    const operatorLivePath = '/api/operator/live-site/:slug/mia';
+    const operatorLiveVisitor = (req, res, next) => {
+      res.set('Cache-Control', 'private, no-store');
+      const access = activeOperatorLive(req.params.slug);
+      if (!access) return res.status(404).json({ error: 'This site is unavailable.' });
+      req.params.projectId = access.project.id;
+      req.mia = access.mia;
+      req.operatorLive = req.params.slug;
+      next();
+    };
+    app.post(operatorLivePath + '/call', operatorLiveVisitor, startCall);
+    app.get(operatorLivePath + '/booking/:callId', operatorLiveVisitor, currentBooking);
+    app.post(operatorLivePath + '/booking/:callId', operatorLiveVisitor, confirmBooking);
     app.get(miaEmbedVisitorApi, visitor, metadata);
     app.post(`${miaEmbedVisitorApi}/call`, visitor, startCall);
     app.get(`${miaEmbedVisitorApi}/booking/:callId`, visitor, currentBooking);
@@ -476,9 +506,10 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
   }
 
   app.post(`${base}/tools/:action`, async (req, res) => {
-    const settings = config(req);
+    const current = config(req);
     const call = req.body?.call;
     const session = sessionFor(req, call?.call_id);
+    const settings = session?.operatorLive ? activeOperatorLive(session.operatorLive)?.mia : current;
     if (!settings?.agentId || !namespacePattern.test(settings.sandboxNamespace) || !session
       || (session.shareToken && projectById(req.params.projectId)?.shareToken !== session.shareToken)
       || call.agent_id !== settings.agentId || !tokenMatches(req.get('authorization'), session.token)) {

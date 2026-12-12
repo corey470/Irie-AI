@@ -28,6 +28,16 @@ fake booking. If a service is not connected, the app says so plainly.
 
 ---
 
+## Operator workspace
+
+Open **Businesses** to save a prospect, import public website details, and track the contact, notes, stage, and follow-up. An operator can link an existing GetDesign project or choose a template and set up one Mia project from the business. Review the facts and hours before generating the private setup.
+
+Copy the GetDesign build brief into an AI tool connected to GetDesign.md MCP. Build in the operator’s own account using a template licensed for the intended use. Export the finished site's static build with relative asset paths and an `index.html` at its root. Upload that folder or a self-contained HTML file to the business record. Irie AI hosts the build and adds Mia across its pages. Site authoring and export are performed in the connected tool.
+
+The operator can review the private draft, create a revocable seven-day link, copy it for outreach, and mark it as sent. The prospect can open the link without signing in. Calls through it always use the business’s test calendar. To launch an approved build, verify the client’s Cal.com event from the same record and choose **Publish client website**. The published build and calendar run separately from the prospect preview.
+
+The workspace uses the existing model connection for website import, Retell for voice, and an HTTPS `IRIE_PUBLIC_ORIGIN` for Mia’s call tools. Coolify must retain the existing `/app/data` volume, which stores both `db.json` and `operator-sites/`. Include both in backups. No additional service is required to serve the static site.
+
 ## Running it
 
 ```bash

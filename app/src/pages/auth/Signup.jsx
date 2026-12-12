@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useRouter, useQuery } from '../../lib/router.jsx';
 import { post } from '../../lib/api.js';
-import { projectQuery } from '../../lib/projectEntry.js';
+import { projectQuery, operatorEntry } from '../../lib/projectEntry.js';
 import { useSession } from '../../lib/session.jsx';
 import { Logo } from '../../components/Ui.jsx';
 
@@ -16,6 +16,9 @@ export default function Signup() {
   const [busy, setBusy] = useState(false);
 
   const entry = projectQuery(query);
+  const operator = query.get('operator') === '1';
+  const operatorSource = { source: query.get('source'), business: query.get('business') };
+  const operatorDestination = operatorEntry(true, operatorSource);
   const plan = query.get('plan');
 
   const submit = async (e) => {
@@ -25,6 +28,10 @@ export default function Signup() {
     try {
       await post('/api/auth/signup', { email, password, name });
       await refresh();
+      if (operator) {
+        navigate(operatorDestination);
+        return;
+      }
       // A plan chosen on the pricing page is confirmed in Billing, never
       // silently charged: this build has no payment provider.
       if (plan && ['starter', 'plus', 'pro'].includes(plan)) {
@@ -45,7 +52,7 @@ export default function Signup() {
         <Link to="/" aria-label="Irie AI home" className="-ml-1 flex w-fit items-center gap-2.5">
           <Logo />
         </Link>
-        <Link to={`/login${entry}`} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+        <Link to={operator ? operatorEntry(null, operatorSource, '/login') : `/login${entry}`} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
           Log in
         </Link>
       </header>
@@ -53,7 +60,7 @@ export default function Signup() {
         <div className="w-full max-w-md">
           <h1 className="text-3xl font-semibold tracking-tight">Create your account</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Free to build. You get 50 credits and no card. Plans start at $20 a month when you publish.
+            {operator ? 'Create an operator workspace for your prospects, talking websites, and clients.' : 'Free to build. You get 50 credits and no card. Plans start at $20 a month when you publish.'}
           </p>
           <form onSubmit={submit} className="mt-8 space-y-4">
             <label className="flex w-full flex-col gap-1.5">
@@ -108,7 +115,7 @@ export default function Signup() {
           </form>
           <p className="mt-6 text-sm text-muted-foreground">
             Already have an account?{' '}
-            <Link to={`/login${entry}`} className="font-medium text-foreground underline underline-offset-4">
+            <Link to={operator ? operatorEntry(null, operatorSource, '/login') : `/login${entry}`} className="font-medium text-foreground underline underline-offset-4">
               Log in
             </Link>
           </p>
