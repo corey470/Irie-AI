@@ -82,7 +82,7 @@ export function studioPlan(site, slots, alternate = false, locked = false, repai
     about: alternate ? 'frame(title,story)' : 'row(32,top(title),story)',
     gallery: alternate || projectIndex ? 'row(28,top(title),content)' : 'stack(title,content)',
     faq: 'row(36,top(title),content)',
-    steps: alternate ? 'stack(title,content)' : 'row(32,top(title),content)',
+    steps: alternate || ['crosshaven','encore'].includes(key) ? 'stack(title,content)' : 'row(32,top(title),content)',
     footer: alternate
       ? 'ink(stack(identity,note),row(60,action,top))'
       : ['encore', 'essence', 'stillpoint', 'nexus', 'hugo', 'stillness', 'launch'].includes(key)
@@ -92,7 +92,7 @@ export function studioPlan(site, slots, alternate = false, locked = false, repai
   return {
     order,
     heroFit: profile.art === 'drawing' || ['auralink','fizz'].includes(key) || repair ? 'contain' : 'cover',
-    galleryFit: ['spacex','bistro','essence','stillness'].includes(key) ? 'cover' : 'contain',
+    galleryFit: ['spacex','bistro','essence','stillness','hously','stillpoint'].includes(key) ? 'cover' : 'contain',
     font,
     paper,
     ink,

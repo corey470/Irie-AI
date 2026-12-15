@@ -170,7 +170,7 @@ export function layoutCss(key,spec) {
         // Keep the building visible beneath the title without cropping to a portrait.
         accent('hously',' > .ir-box.ir-box','background:#121921;padding:0;gap:0');
         accent('hously',' > .ir-box > .ir-box.ir-box','background:transparent;color:white;z-index:1;padding:2.5rem 6vw 0');
-        accent('hously',' > .ir-box > .ir-slot.ir-photo','margin-top:-2rem;aspect-ratio:1.32');
+        accent('hously',' > .ir-box > .ir-slot.ir-photo','margin-top:0;aspect-ratio:1.32');
         accent('hously',' > .ir-box > .ir-photo::before','content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(#121921,transparent 50%)');
         lines.push('}');
       }
@@ -210,9 +210,32 @@ export function layoutCss(key,spec) {
       }
     }
     if (key==='about') add(' .ir-story p','font-size:clamp(18px,1.65vw,25px);line-height:1.44;max-width:42ch;text-wrap:pretty');
+    if (key==='steps') {
+      const sequence=(id,selector,styles)=>lines.push(root.replace('[data-template]','[data-template="'+id+'"]')+selector+'{'+styles+'}');
+      sequence('crosshaven',' > .ir-box.ir-box.layout-1','background:var(--ink);color:var(--paper);padding:clamp(24px,4vw,72px)');
+      sequence('crosshaven',' .ir-slot .ic-steps li','border:0;border-radius:0;border-top:1px solid;padding-inline:0');
+      sequence('crosshaven',' .ir-slot .ic-steps small','font:normal clamp(22px,3vw,36px)/1 Georgia,serif;white-space:nowrap;width:auto;justify-content:start;aspect-ratio:auto;border:none');
+      sequence('encore',' .ic-steps','display:block;border-bottom:1px solid var(--line)');
+      sequence('encore',' .ir-slot .ic-steps li','border:0;border-top:1px solid var(--line);border-radius:0;display:grid;grid-template-columns:2.5rem 1fr;gap:12px;padding:1.6rem 0;align-items:baseline');
+      sequence('encore',' .ic-steps li small','grid-row:span 2;border:0');
+      sequence('encore',' .ic-steps li h3','font-size:clamp(24px,2.8vw,44px);font-style:italic;margin:0');
+      sequence('encore',' .ic-steps li p','margin:0');
+      sequence('hugo',' .ic-steps small','background:var(--accent);color:var(--accent-ink)');
+    }
+    if (key==='pricing') {
+      const plans=root.replace('[data-template]','[data-template="auralink"]');
+      lines.push(plans+' .ic-plans article:nth-child(2){background:var(--accent);color:var(--accent-ink)}');
+      lines.push(plans+' .ic-plans article h3{font-size:clamp(24px,2.8vw,44px);margin-top:0;letter-spacing:-.035em}');
+    }
     if (key==='services') {
       const serviceStyle=(id,sel,css)=>lines.push(root.replace('[data-template]','[data-template="'+id+'"]')+sel+'{'+css+'}');
       serviceStyle('folio',' .ir-slot .ir-items li::before','color:var(--accent);font:bold clamp(36px,5vw,84px)/1 system-ui;letter-spacing:-.05em;margin-bottom:.32em');
+      if (!spec.list) {
+        const sample=root.replace('[data-template]','[data-template="folio"][data-sample]')+' .ir-slot .ir-items li';
+        lines.push(sample+'::before{content:"";display:block;aspect-ratio:1.46;margin-bottom:24px;background:repeating-radial-gradient(ellipse at 50% 86%,#f4c38b 0 6%,#9c321b 6% 9%)}');
+        lines.push(sample+':nth-child(2)::before{background:repeating-radial-gradient(ellipse at 0 100%,#032754 0 4%,#aae6f8 4% 6%,#356bc1 6% 8%)}');
+        lines.push(sample+':nth-child(3)::before{background:conic-gradient(from 45deg,#151326 0 25%,#ed644a 0 50%,#ffe791 0 75%,#395543 0) 0 0/33.333% 50%}');
+      }
       serviceStyle('nexus',' .ir-slot .ir-items li','border-color:var(--accent);position:relative');
       serviceStyle('nexus',' .ir-slot .ir-items li::before','content:"";position:absolute;top:-5px;width:10px;height:10px;border-radius:50%;background:var(--accent)');
       serviceStyle('fizz',' .ir-items.ir-slot ol li','border:2px solid;padding:1.25rem;font-weight:800');
@@ -233,6 +256,8 @@ export function layoutCss(key,spec) {
       }
     }
     if (key==='gallery') {
+      add(' .ir-slot .designed-gallery:has(img:first-child:nth-last-child(2))','grid-template-columns:repeat(2,minmax(0,1fr))');
+      add(' .ir-slot .designed-gallery:has(img:first-child:nth-last-child(2)) img','height:auto;aspect-ratio:1.38');
       // Avoid full-width square spacers around landscape collections.
       add(' .ir-slot .designed-gallery:has(img:only-child)','grid-template-columns:1fr');
       add(' .ir-slot .designed-gallery img:only-child','grid-column:auto;grid-row:auto;aspect-ratio:auto;height:auto');
@@ -240,6 +265,7 @@ export function layoutCss(key,spec) {
       add(' .ir-slot .designed-gallery:has(img:nth-child(4)) img','height:auto;aspect-ratio:1.25');
       add(' .ir-slot .designed-gallery:has(img:nth-child(4)) img:first-child:nth-last-child(odd)','height:100%;aspect-ratio:auto');
       lines.push('@media(max-width:760px){');
+      add(' .ir-slot .designed-gallery:has(img:first-child:nth-last-child(2))','grid-template-columns:1fr');
       add(' .ir-slot .designed-gallery:has(img:nth-child(4))','grid-template-columns:repeat(2,minmax(0,1fr))');
       add(' .ir-slot .designed-gallery:has(img:nth-child(4)) img:first-child:nth-last-child(odd)','grid-row:auto;aspect-ratio:1.65');
       lines.push('}');

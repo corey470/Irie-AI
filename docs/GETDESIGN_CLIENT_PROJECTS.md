@@ -43,3 +43,5 @@ The ten layouts that use these settings are Auralink, Bistro, Crosshaven, Encore
 | Hously | Waterfront house | [1732414](https://www.pexels.com/photo/1732414/) |
 | Hugo | Two puppies | [1108099](https://www.pexels.com/photo/1108099/) |
 | Stillpoint | Living room | [1571460](https://www.pexels.com/photo/1571460/) |
+
+Gallery photos for the Hously and Stillpoint samples also come from Pexels. Hously uses [the turf roof](https://www.pexels.com/photo/2581922/) and [the ochre facade](https://www.pexels.com/photo/2102587/). Stillpoint uses [the tiled fireplace](https://www.pexels.com/photo/271795/) and [the wood interior](https://www.pexels.com/photo/276724/). Sample programs, prices and project names are fictional.

@@ -46,6 +46,14 @@ const profiles = {
 };
 
 const questions = {
+  auralink:[
+    ['Where did an answer come from?', 'Open the source under an answer to read the original passage in the project file.'],
+    ['Can I narrow a search?', 'Choose a team space before asking a question to search only that project.'],
+  ],
+  crosshaven:[
+    ['What should we bring to the first meeting?', 'Bring your ownership timeline and the questions your partners disagree on. We can start there.'],
+    ['Do we need a buyer in mind?', 'No. We can compare staying independent, transferring ownership internally and selling to a third party.'],
+  ],
   stillness:[
     ['Do I need experience?', 'No. We begin with a guided practice and leave time for questions.'],
     ['What should I bring?', 'Wear comfortable clothes. Chairs and cushions are available.'],
@@ -112,7 +120,7 @@ const demoAbout={
    stillness:'Take a seat, find a comfortable position and follow your teacher’s voice. You can pause at any time.'
 
 };
-const demoGallery={mono:'Elevation studies',katachi:'The seating edit',spacex:'Launch archive',optimus:'Selected work',terra:'Field journal',stillness:'In practice'};
+const demoGallery={hously:'Selected homes',stillpoint:'Rooms in color',mono:'Elevation studies',katachi:'The seating edit',spacex:'Launch archive',optimus:'Selected work',terra:'Field journal',stillness:'In practice'};
 const demoActions={
   auralink:'Explore features',crosshaven:'See our approach',encore:'View performances',
   essence:'Explore the menu',fizz:'See flavours',folio:'View selected work',hously:'Explore services',
@@ -125,6 +133,32 @@ export function workspaceExample(starter) {
   const services = list.split('|');
   const gallery = id === 'fizz' ? [] : siteImagesFor(id)?.gallery;
   const extras = [];
+  if (id === 'auralink') extras.push({type:'pricing', heading:'Choose a workspace',items:[
+    {name:'Personal',detail:'Free for one person',annual:'Free for one person'},
+    {name:'Team',detail:'$12 per seat monthly',annual:'$120 per seat yearly'},
+    {name:'Studio',detail:'$24 per seat monthly',annual:'$240 per seat yearly'},
+  ]});
+  const journeys = {
+    crosshaven:['Working together',[
+      ['Set the horizon','Choose a date for the next ownership decision.'],
+      ['Compare paths','Map the people, timing and funding each path needs.'],
+      ['Name the next move','Leave with one decision and the person responsible for it.'],
+    ]],
+    encore:['Dusk to daybreak',[
+      ['Opening','Chopin · Nocturne in E-flat major, Op. 9 No. 2'],
+      ['After dark','Chopin · Nocturne in C minor, Op. 48 No. 1'],
+      ['Finale','Debussy · Étude pour les arpèges composés'],
+    ]],
+    hugo:['Your first visit',[
+      ['Before you arrive','Tell us your pet’s name, age and what you’d like us to check.'],
+      ['At the clinic','Meet the care team and walk us through a typical day at home.'],
+      ['Back at home','Take a written visit summary and notes for your next checkup.'],
+    ]],
+  };
+  if (journeys[id]) {
+    const [heading,items]=journeys[id];
+    extras.push({type:'steps',heading,items:items.map(([name,detail])=>({name,detail}))});
+  }
   if (id === 'stillness') {
     extras.push({type:'steps', heading:'Your first visit', items:[
       {name:'Choose a class',detail:'Pick a guided group or a breathing session.'},
@@ -147,6 +181,9 @@ export function workspaceExample(starter) {
     meta:{title:name, description:intro},
     design: { ...design, ...(business.photo && design.layout === 'type' ? {layout:'split'} : {}),
       edition:'studio', headline, intro, business, action: demoActions[id] || 'Learn more',
+      ...(id==='auralink'?{secondary:{label:'Compare plans',destination:'pricing'}}:{}),
+      ...(id==='encore'?{secondary:{label:'Recital program',destination:'steps'}}:{}),
+      ...(id==='hously'?{secondary:{label:'Selected homes',destination:'gallery'}}:{}),
       ...(id==='katachi'?{destination:'gallery'}:id==='nexus'?{destination:'pricing'}:{}),
       ...(id === 'stillness' ? { kicker:'Meditation & breathwork',secondary:{label:'Read the FAQ',destination:'faq'} } : {}),
       ...(id === 'bistro' ? { kicker:'Burgers · Fries · Shakes',secondary:{label:'Our story',destination:'about'} } : {}),
