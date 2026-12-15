@@ -1,3 +1,4 @@
+import {styledDocument} from './specialDesign.js';
 import { authoredTemplateFor } from './authored/index.js';
 // Renders a generated site into one self-contained HTML file.
 //
@@ -224,7 +225,7 @@ function renderSection(s) {
 }
 
 export function exportSiteHtml(site, options) {
-  return site ? insertRiseCalendar(exportSiteDocument(site, options), site) : null;
+  return site ? insertRiseCalendar(styledDocument(exportSiteDocument(site, options),site.design || {}), site) : null;
 }
 
 function exportSiteDocument(site, { assetUrl, modelViewerSource } = {}) {

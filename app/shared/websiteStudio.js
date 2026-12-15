@@ -1,3 +1,4 @@
+import { WORKSPACE_TEMPLATES, workspaceExample } from './workspaceTemplates.js';
 import { authoredTemplateFor } from './authored/index.js';
 import { OPEN_ROAD_VERSION } from './authored/openRoad.js';
 import { SIGNAL_BLOOM_VERSION } from './authored/signalBloom.js';
@@ -35,7 +36,7 @@ export const SITE_STARTS = [
   },
 ];
 
-export const SITE_STARTERS = SITE_STARTS.filter(({ design }) => design);
+export const SITE_STARTERS = [...SITE_STARTS.filter(({ design }) => design), ...WORKSPACE_TEMPLATES];
 export const siteStarter = (id) => SITE_STARTERS.find((item) => item.id === id);
 
 export const LAUNCH_ART = {
@@ -47,6 +48,7 @@ export function starterExample(id) {
   const starter = siteStarter(id);
   if (!starter) return null;
 
+  if (starter.design.catalog) return workspaceExample(starter);
   const authored = authoredTemplateFor(starter.design);
   if (authored) return authored.example();
 
@@ -108,7 +110,7 @@ export const SITE_MOTION = [
 export function normaliseStudio(input = {}) {
   const { start, animation, model, direction, booking, riseCalendar } = input || {};
   return {
-    start: SITE_STARTS.some((item) => item.id === start) ? start : 'original',
+    start: siteStarter(start) ? start : 'original',
     animation: SITE_MOTION.some((item) => item.value === Number(animation)) ? Number(animation) : 2,
     model: typeof model === 'string' ? model.trim().slice(0, 120) : '',
     direction: typeof direction === 'string' ? direction.trim().slice(0, 450) : '',

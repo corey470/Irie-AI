@@ -1,9 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Link, useRouter } from '../../lib/router.jsx';
+import React, { useEffect, useState } from 'react';
+import { Link, useQuery, useRouter } from '../../lib/router.jsx';
 import { api, del, patch, post } from '../../lib/api.js';
 import { GETDESIGN_SETUP_PATH, projectPath } from '../../lib/projectEntry.js';
 import { useSession } from '../../lib/session.jsx';
-import { Badge, Spinner } from '../../components/Ui.jsx';
+import { ShareWebsite } from '../../components/WebsiteSettings.jsx';
+import ProjectGalleries from '../../components/ProjectGalleries.jsx';
+import { Dialog, Icon, NewMenu, ProjectMark } from '../../components/WorkspaceTools.jsx';
+import { Spinner } from '../../components/Ui.jsx';
 import Workspace from '../../components/Workspace.jsx';
 
 const FILTERS = [
@@ -18,57 +21,6 @@ const KIND_LABEL = {
   both: 'Talking website',
 };
 
-const when = (iso) => {
-  if (!iso) return '';
-  const then = new Date(iso).getTime();
-  if (!then) return '';
-  const mins = Math.round((Date.now() - then) / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.round(hours / 24);
-  if (days < 30) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString();
-};
-
-const initials = (name = '') =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase() || 'IA';
-
-function ProjectPreview({ project }) {
-  const name = project.business?.name || project.name || 'Untitled';
-  const headline = project.site?.design?.headline || project.site?.sections?.find((s) => s.type === 'hero')?.title;
-  const photo = project.site?.design?.business?.photo;
-
-  if (photo && project.kind !== 'agent') {
-    return <div className="proj-shot"><img src={photo} alt="" loading="lazy" /><span className="proj-shot-tag">{name}</span></div>;
-  }
-
-  if (project.kind === 'agent') {
-    return (
-      <div className="proj-shot proj-shot-agent">
-        <span className="proj-agent-mark">{initials(name)}</span>
-        <span className="proj-agent-line">
-          {project.agent?.name || 'AI receptionist'}
-        </span>
-      </div>
-    );
-  }
-
-  return (
-    <div className="proj-shot proj-shot-blank">
-      <span className="proj-blank-eyebrow">{KIND_LABEL[project.kind] || 'Project'}</span>
-      <span className="proj-blank-title">{headline || name}</span>
-    </div>
-  );
-}
-
 export default function Projects() {
   const { user, ready } = useSession();
   const { navigate } = useRouter();
@@ -82,12 +34,18 @@ export default function Projects() {
   const [renaming, setRenaming] = useState(null);
   const [renameValue, setRenameValue] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(null);
-  const [headOpen, setHeadOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [searching, setSearching] = useState(false);
   const [shareFor, setShareFor] = useState(null);
-  const [share, setShare] = useState(null);
-  const [shareBusy, setShareBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const headRef = useRef(null);
+  const query = useQuery();
+  useEffect(() => {
+    const show = query.get('show');
+    setFilter(FILTERS.find(f => f.id === show)?.id || 'all');
+    setSearch('');
+  }, [query]);
+  useEffect(() => {
+    if (!loading && location.hash === '#home-projects') document.getElementById('home-projects')?.scrollIntoView();
+  }, [loading, query]);
 
   useEffect(() => {
     if (ready && !user) navigate('/login');
@@ -108,15 +66,6 @@ export default function Projects() {
   }, [user]);
 
   useEffect(() => {
-    if (!headOpen) return undefined;
-    const onDoc = (e) => {
-      if (headRef.current && !headRef.current.contains(e.target)) setHeadOpen(false);
-    };
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [headOpen]);
-
-  useEffect(() => {
     if (!menuFor) return undefined;
     const close = () => setMenuFor(null);
     document.addEventListener('mousedown', close);
@@ -133,57 +82,12 @@ export default function Projects() {
     setError('');
     try {
       const data = await post('/api/projects', payload.kind === 'agent' ? payload : {
-        ...payload, studio: {},
+        studio: {}, ...payload,
       });
       navigate(`/projects/${data.project.id}`);
     } catch (e) {
       setError(e.message);
       setStarting(false);
-    }
-  };
-
-  const openShare = async (project) => {
-    setMenuFor(null);
-    setShareFor(project);
-    setShare(null);
-    setCopied(false);
-    setShareBusy(true);
-    setError('');
-    try {
-      const data = await post(`/api/projects/${project.id}/share`, {});
-      setShare(data.share);
-    } catch (e) {
-      setError(e.message);
-      setShareFor(null);
-    } finally {
-      setShareBusy(false);
-    }
-  };
-
-  const revokeShare = async () => {
-    if (!shareFor) return;
-    setShareBusy(true);
-    try {
-      await del(`/api/projects/${shareFor.id}/share`);
-      setShare(null);
-      setCopied(false);
-      setNotice('Sharing is off. The old preview link no longer opens.');
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setShareBusy(false);
-    }
-  };
-
-  const copyShare = async () => {
-    if (!share?.url) return;
-    try {
-      await navigator.clipboard.writeText(share.url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    } catch {
-      const input = document.querySelector('.share-link');
-      input?.select();
     }
   };
 
@@ -201,9 +105,9 @@ export default function Projects() {
 
   const remove = async (id) => {
     setConfirmDelete(null);
-    setProjects((p) => p.filter((x) => x.id !== id));
     try {
       await del(`/api/projects/${id}`);
+      setProjects((p) => p.filter((x) => x.id !== id));
     } catch (e) {
       setError(e.message);
     }
@@ -242,15 +146,16 @@ export default function Projects() {
     const name = renameValue.trim();
     setRenaming(null);
     if (!name || name === project.name) return;
-    setProjects((all) => all.map((p) => (p.id === project.id ? { ...p, name } : p)));
     try {
-      await patch(`/api/projects/${project.id}`, { name });
+      const data = await patch(`/api/projects/${project.id}`, { name });
+      setProjects(all => all.map(p => p.id === project.id ? data.project : p));
     } catch (e) {
       setError(e.message);
     }
   };
 
   const shown = projects.filter((p) => {
+    if (![p.name, p.business?.name, p.business?.city].some(value => value?.toLowerCase().includes(search.trim().toLowerCase()))) return false;
     if (filter === 'agent') return p.kind === 'agent' || p.kind === 'both';
     if (filter === 'website') return p.kind === 'website' || p.kind === 'both';
     return true;
@@ -258,257 +163,73 @@ export default function Projects() {
 
   const createFromRail = (kind) => create({ kind });
 
-  if (!ready) return null;
+  if (!ready || !user) return null;
 
   return (
-    <>
-      <Workspace active="home" projects={projects} onCreate={createFromRail}>
-        <header className="app-head">
-          <div>
-            <h1 className="app-title">Projects</h1>
-            <p className="app-sub">
-              Every receptionist and website you build, in one list.
-            </p>
-          </div>
-          <div className="app-head-actions">
-            <div className="seg" role="group" aria-label="Filter projects">
-              {FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  className="seg-item"
-                  aria-pressed={filter === f.id}
-                  onClick={() => setFilter(f.id)}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-            <div className="app-new" ref={headRef}>
-              <button
-                type="button"
-                className="app-new-btn"
-                aria-expanded={headOpen}
-                onClick={() => setHeadOpen((v) => !v)}
-              >
-                <svg width="13" height="13" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-                  <path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z" />
-                </svg>
-                New project
-              </button>
-              {headOpen ? (
-                <div className="app-new-menu">
-                  {[
-                    { kind: 'agent', label: 'New agent', blurb: 'Books calls and messages' },
-                    { kind: 'website', label: 'New website', blurb: 'A one-page site' },
-                    { kind: 'both', label: 'New talking website', blurb: 'Site with a receptionist' },
-                    { kind: 'getdesign', label: 'GetDesign template', blurb: 'Private Mia link and test calendar' },
-                  ].map((k) => (
-                    <button
-                      key={k.kind}
-                      type="button"
-                      onClick={() => {
-                        setHeadOpen(false);
-                        create({ kind: k.kind });
-                      }}
-                    >
-                      <span className="rail-new-dot" />
-                      <span className="min-w-0">
-                        <span className="block text-sm font-medium">{k.label}</span>
-                        <span className="block text-micro text-muted-foreground">{k.blurb}</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </header>
-
-        {error ? <p className="app-error">{error}</p> : null}
-        {notice ? <p className="app-notice">{notice}</p> : null}
-
-        {loading ? (
-          <div className="app-loading">
-            <Spinner />
-          </div>
-        ) : shown.length === 0 ? (
-          <section className="app-empty">
-            <div>
-              <p className="app-empty-eyebrow">Projects</p>
-              <h2>Start with a demo, or with a sentence.</h2>
-              <p>
-                {projects.length
-                  ? 'No project matches this filter. Clear the filter to see the rest.'
-                  : 'Pick a finished site below, or describe a business in the chat and Irie writes the site and the receptionist.'}
-              </p>
-              <div className="app-empty-actions">
-                <button type="button" onClick={() => create({ kind: 'both' })}>
-                  New talking website
-                </button>
-                <button
-                  type="button"
-                  className="is-quiet"
-                  onClick={() => create({ kind: 'agent' })}
-                >
-                  New agent
-                </button>
-              </div>
-            </div>
-          </section>
-        ) : (
-          <div className="proj-grid">
-            {shown.map((p) => (
-              <article key={p.id} className="proj-card">
-                <Link to={projectPath(p)} className="proj-open">
-                  <ProjectPreview project={p} />
+    <Workspace active="home" projects={projects} onCreate={createFromRail} studio>
+      <div className="ws-home">
+        <header><h1>Home</h1><NewMenu onCreate={createFromRail} busy={starting} /></header>
+        <ProjectGalleries create={create} busy={starting} error={error} />
+        <section className="ws-section" aria-labelledby="home-projects">
+          <header className="ws-filters">
+            <h2 id="home-projects">Projects</h2>
+            {FILTERS.map(f => <button key={f.id} aria-pressed={filter === f.id} onClick={() => {
+              setFilter(f.id);
+              if (query.has('show')) navigate('/projects?show=' + f.id + '#home-projects', {replace:true, scroll:false});
+            }}>{f.label}</button>)}
+            {searching ? <input autoFocus type="search" aria-label="Search projects" placeholder="Search projects"
+              value={search} onChange={e => setSearch(e.target.value)} onBlur={() => !search && setSearching(false)}
+              onKeyDown={e => { if (e.key === 'Escape') { setSearch(''); setSearching(false); } }} />
+              : <button className="ws-icon" aria-label="Search projects" onClick={() => setSearching(true)}><Icon name="search" /></button>}
+          </header>
+          {error && <p role="alert">{error}</p>}
+          {notice && <p role="status">{notice}</p>}
+          {loading ? <Spinner /> : !shown.length ? <div className="ws-empty">
+            {projects.length ? <>No matching projects. <button onClick={() => { setSearch(''); setFilter('all'); }}>Clear filters</button></>
+              : 'Choose a template above or start a new project.'}
+          </div> : shown.map(p => (
+            <article key={p.id} className="ws-row">
+              {renaming === p.id ? <form onSubmit={e => { e.preventDefault(); saveRename(p); }}>
+                <input aria-label="Project name" autoFocus maxLength={120} required value={renameValue} onChange={e => setRenameValue(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Escape') setRenaming(null); }} />
+                <button type="submit">Save</button><button type="button" onClick={() => setRenaming(null)}>Cancel</button>
+              </form> : <>
+                <Link to={projectPath(p)}>
+                  <ProjectMark project={p} />
+                  <span className="truncate">{p.name}<small>{p.getDesign ? 'GetDesign · Private Mia' : KIND_LABEL[p.kind]}</small></span>
+                  <span className="ws-status">{p.status === 'published' ? 'Published' : 'Draft'}</span>
                 </Link>
-                <div className="proj-body">
-                  <div className="proj-title-row">
-                    {renaming === p.id ? (
-                      <input
-                        className="proj-rename"
-                        autoFocus
-                        value={renameValue}
-                        onChange={(e) => setRenameValue(e.target.value)}
-                        onBlur={() => saveRename(p)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') saveRename(p);
-                          if (e.key === 'Escape') setRenaming(null);
-                        }}
-                        aria-label="Project name"
-                      />
-                    ) : (
-                      <Link to={projectPath(p)} className="proj-title">
-                        {p.name}
-                      </Link>
-                    )}
-                    <div className="proj-menu-wrap">
-                      <button
-                        type="button"
-                        className="proj-menu-btn"
-                        aria-label={`Actions for ${p.name}`}
-                        aria-expanded={menuFor === p.id}
-                        onMouseDown={(e) => e.stopPropagation()}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setMenuFor(menuFor === p.id ? null : p.id);
-                        }}
-                      >
-                        <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-                          <circle cx="128" cy="60" r="12" />
-                          <circle cx="128" cy="128" r="12" />
-                          <circle cx="128" cy="196" r="12" />
-                        </svg>
+                <div className="ws-more" onMouseDown={e => e.stopPropagation()}
+                  onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setMenuFor(null); }}
+                  onKeyDown={e => { if (e.key === 'Escape') setMenuFor(null); }}>
+                  <button className="ws-icon" aria-label={'Actions for ' + p.name} aria-expanded={menuFor === p.id}
+                    onClick={e => {
+                      const el = e.currentTarget.parentElement;
+                      el.classList.toggle('above', el.getBoundingClientRect().bottom + 210 > window.innerHeight);
+                      setMenuFor(menuFor === p.id ? null : p.id);
+                    }}>···</button>
+                  {menuFor === p.id && <div className="ws-dropdown">
+                    {p.status === 'published' && p.slug && <a href={'/s/' + p.slug} target="_blank" rel="noreferrer">View live site</a>}
+                    {!p.getDesign && <>
+                      <button onClick={() => { setMenuFor(null); setShareFor(p); }} disabled={!p.site && !p.agent}>Share</button>
+                      <button onClick={() => togglePublish(p)} disabled={p.status !== 'published' && (p.site?.example || p.agent?.example || (!p.site && !p.agent))}>
+                        {p.status === 'published' ? 'Unpublish' : 'Publish'}
                       </button>
-                      {menuFor === p.id ? (
-                        <div className="proj-menu" onMouseDown={(e) => e.stopPropagation()}>
-                          <button type="button" onClick={() => navigate(projectPath(p))}>
-                            Open project
-                          </button>
-                          {p.status === 'published' && p.slug ? (
-                            <a href={`/s/${p.slug}`} target="_blank" rel="noreferrer" onClick={() => setMenuFor(null)}>
-                              View live site
-                            </a>
-                          ) : null}
-                          {!p.getDesign ? <button type="button" onClick={() => openShare(p)}>
-                            Share preview…
-                          </button> : null}
-                          <button type="button" onClick={() => duplicate(p)}>
-                            Duplicate
-                          </button>
-                          {!p.getDesign ? <button type="button" onClick={() => togglePublish(p)}>
-                            {p.status === 'published' ? 'Unpublish' : 'Publish'}
-                          </button> : null}
-                          <button type="button" onClick={() => beginRename(p)}>
-                            Rename
-                          </button>
-                          <button
-                            type="button"
-                            className="is-danger"
-                            onClick={() => {
-                              setMenuFor(null);
-                              setConfirmDelete(p);
-                            }}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-                  <p className="proj-meta">
-                    {p.getDesign ? 'GetDesign · Private Mia' : KIND_LABEL[p.kind] || 'Project'}
-                    {p.business?.city ? ` · ${p.business.city}` : ''}
-                    {p.updatedAt ? ` · ${when(p.updatedAt)}` : ''}
-                  </p>
-                  <div className="proj-foot">
-                    <Badge tone={p.status === 'published' ? 'good' : 'neutral'}>
-                      {p.status === 'published' ? 'Published' : 'Draft'}
-                    </Badge>
-                    <Link to={projectPath(p)} className="proj-open-link">
-                      Open
-                    </Link>
-                  </div>
+                    </>}
+                    <button onClick={() => beginRename(p)}>Rename</button>
+                    <button onClick={() => duplicate(p)}>Duplicate</button>
+                    <button className="ws-danger" onClick={() => { setMenuFor(null); setConfirmDelete(p); }}>Delete</button>
+                  </div>}
                 </div>
-              </article>
-            ))}
-          </div>
-        )}
-
-        <section className="irie-project-layout-link">
-          <div><h2>Start with a layout</h2><p>Preview the same design the builder will use.</p></div>
-          <Link to="/projects/templates" className="studio-secondary">Browse templates ↗</Link>
+              </>}
+            </article>
+          ))}
         </section>
-      </Workspace>
-
-      {shareFor ? (
-        <div className="app-modal" role="dialog" aria-modal="true" aria-labelledby="share-title">
-          <div className="app-modal-card">
-            <h2 id="share-title">Share a preview</h2>
-            <p>
-              A private link to <strong className="font-medium text-foreground">{shareFor.name}</strong>. It works
-              without an account, and it stops working when you turn sharing off.
-            </p>
-            {shareBusy && !share ? (
-              <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
-                <Spinner /> Creating the link…
-              </div>
-            ) : null}
-            {share ? (
-              <>
-                <div className="share-row">
-                  <input className="share-link" readOnly value={share.url} onFocus={(e) => e.target.select()} />
-                  <button type="button" className="share-copy" onClick={copyShare}>
-                    {copied ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
-                <div className="share-actions">
-                  <a href={share.url} target="_blank" rel="noreferrer" className="share-open">
-                    Open preview
-                  </a>
-                  <button type="button" className="is-quiet" onClick={revokeShare} disabled={shareBusy}>
-                    {shareBusy ? 'Stopping…' : 'Stop sharing'}
-                  </button>
-                </div>
-              </>
-            ) : null}
-            {!shareBusy && !share ? (
-              <p className="mt-4 text-xs text-muted-foreground">
-                Sharing is off for this project. Create a link to send it to a client.
-              </p>
-            ) : null}
-            <div className="app-modal-actions">
-              <button type="button" className="is-quiet" onClick={() => setShareFor(null)}>
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      </div>
+      {shareFor && <ShareWebsite project={shareFor} close={() => setShareFor(null)} />}
 
       {confirmDelete ? (
-        <div className="app-modal" role="dialog" aria-modal="true" aria-labelledby="del-title">
+        <Dialog label="Delete project" close={() => setConfirmDelete(null)}>
           <div className="app-modal-card">
             <h2 id="del-title">Delete {confirmDelete.name}?</h2>
             <p>
@@ -524,8 +245,8 @@ export default function Projects() {
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       ) : null}
-    </>
+    </Workspace>
   );
 }

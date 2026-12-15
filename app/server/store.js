@@ -18,15 +18,17 @@ function load() {
 let db = load();
 let flushTimer = null;
 
+export function persistNow() {
+  clearTimeout(flushTimer);
+  flushTimer=null;
+  fs.mkdirSync(DATA_DIR,{recursive:true});
+  const tmp=DB_PATH+'.tmp';
+  fs.writeFileSync(tmp,JSON.stringify(db,null,1),{mode:0o600});
+  fs.renameSync(tmp,DB_PATH);
+}
+
 export function persist() {
-  if (flushTimer) return;
-  flushTimer = setTimeout(() => {
-    flushTimer = null;
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    const tmp = DB_PATH + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(db, null, 1));
-    fs.renameSync(tmp, DB_PATH);
-  }, 30);
+  if (!flushTimer) flushTimer=setTimeout(persistNow,30);
 }
 
 export const db_ = () => db;
@@ -133,10 +135,14 @@ export function publicUser(u) {
   return rest;
 }
 
-export function spendCredits(user, amount, reason) {
+export function spendCredits(user, amount, reason, category, operationId) {
+  if (operationId) {
+    const debit=db.events.find(e=>e.userId===user.id && e.kind==='credits' && e.detail?.operationId===operationId);
+    if (debit) return debit.detail.reason===reason && debit.detail.amount===-amount;
+  }
   if (user.credits < amount) return false;
   user.credits -= amount;
-  addEvent(user.id, 'credits', { amount: -amount, reason });
+  addEvent(user.id, 'credits', { amount: -amount, reason, category, ...(operationId?{operationId}:{}) });
   persist();
   return true;
 }

@@ -521,13 +521,13 @@ export default function Builder({ id }) {
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
             >
               {building ? <Spinner className="size-3.5" /> : null}
-              {site || agent ? 'Rebuild' : 'Build'}
+              {site || (agent && !agent.example) ? 'Rebuild' : 'Build'}
             </button> : null}
             {agent ? (
               <button
                 type="button"
                 onClick={deploy}
-                disabled={deploying}
+                disabled={deploying || agent.example}
                 title={retell?.connected ? 'Create this agent in your Retell account' : 'Connect a Retell API key in Settings'}
                 className="hidden h-9 items-center rounded-lg border border-border px-3.5 text-sm font-medium transition-colors hover:bg-secondary disabled:opacity-40 md:inline-flex"
               >
@@ -537,7 +537,7 @@ export default function Builder({ id }) {
             <button
               type="button"
               onClick={publish}
-              disabled={publishing || project.websiteBuilding || (!site && !agent)}
+              disabled={publishing || agent?.example || site?.example || project.websiteBuilding || (!site && !agent)}
               className="inline-flex h-9 items-center rounded-lg bg-foreground px-3.5 text-sm font-medium text-background transition-opacity disabled:opacity-40"
             >
               {publishing ? 'Publishing…' : 'Publish'}

@@ -20,7 +20,8 @@ export default function OwnerSitePreview({ id }) {
   useEffect(() => {
     if (!user) return;
     let active = true;
-    api(`${projectPath}/draft`)
+    const proposal = new URLSearchParams(window.location.search).get('proposal');
+    api(`${projectPath}/draft` + (proposal ? '?proposal=' + encodeURIComponent(proposal) : ''))
       .then((value) => { if (active) setDraft(value); })
       .catch((error) => { if (active) setError(error.message); });
     return () => { active = false; };

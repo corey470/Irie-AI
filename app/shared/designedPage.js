@@ -1,5 +1,10 @@
+import { artCss } from './layoutTree.js';
+import { componentCss, renderPiece } from './components.js';
+import { directionCss } from './artDirection.js';
+import { Plans, Collection, CatalogSteps, CATALOG_CSS } from './catalogBlocks.js';
+import { templateById } from './templates.js';
 import { heroPhoto, heroVideo, playHeroVideo } from './heroMedia.js';
-import { createElement as h } from 'react';
+import { createElement as h, Fragment } from 'react';
 import { SiteRiseCalendar } from './riseCalendarView.js';
 
 const palettes = {
@@ -152,12 +157,53 @@ export const DESIGNED_PAGE_CSS = `
   .designed-chapter-media img{aspect-ratio:16/10}
   .designed-section[data-variant="numbered"] .designed-services li{grid-template-columns:1.85rem minmax(0,1fr)}
 }
+
+.designed-site[data-template]:not([data-template="launch"]) h1 {font-weight:var(--weight);letter-spacing:-.045em}
+.designed-site[data-template]:not([data-template="launch"]) .designed-cta {border-radius:var(--radius)}
+.designed-site:is([data-template="bistro"],[data-template="fizz"]) .designed-hero {border:3px solid var(--ink);box-shadow:7px 7px var(--ink);border-radius:var(--radius)}
+.designed-site:is([data-template="bistro"],[data-template="fizz"],[data-template="spacex"]) h1 {text-transform:uppercase;font-weight:900;line-height:.93}
+.designed-site[data-template="mono"] .designed-hero {margin-top:0;background:var(--paper);color:var(--ink)}
+.designed-site[data-template="mono"] .designed-hero:before {content:attr(data-brand);font:900 clamp(4rem,19vw,17rem)/.9 system-ui;letter-spacing:-.09em;text-transform:uppercase;overflow-wrap:anywhere;text-align:center;order:-2}
+.designed-site[data-template="mono"] .designed-hero-media {margin-top:-3vw}
+.designed-site[data-template="mono"] .designed-cta {background:var(--ink);color:var(--paper)!important}
+.designed-site:is([data-template="stillness"],[data-template="essence"],[data-template="terra"],[data-template="hugo"],[data-template="nexus"]) .designed-hero-copy {text-align:center;justify-self:center;align-self:center}
+.designed-site:is([data-template="stillness"],[data-template="essence"],[data-template="terra"],[data-template="hugo"],[data-template="nexus"]) .designed-hero-copy :is(h1,p) {margin-inline:auto}
+.designed-site[data-template="stillness"] .designed-hero h1 {font-family:Georgia,serif;letter-spacing:-.06em;font-weight:400}
+.designed-site:is([data-template="optimus"],[data-template="folio"],[data-template="stillpoint"],[data-template="encore"]) .designed-hero {background:var(--paper);color:var(--ink);border-bottom:1px solid var(--line)}
+.designed-site:is([data-template="optimus"],[data-template="folio"],[data-template="stillpoint"],[data-template="encore"]) .designed-cta {color:var(--accent-ink)!important;background:var(--accent)}
+.designed-site[data-template="nexus"] .designed-hero {background:radial-gradient(ellipse at top,#12453c,transparent 80%),#090b0d;color:white}
+.designed-site[data-template="nexus"] .designed-cta {color:var(--ink)!important}
+.designed-site:is([data-template="crosshaven"],[data-template="hously"]) .designed-hero h1 {font-family:Georgia,serif;max-width:13ch}
+.designed-site[data-template="katachi"] .designed-hero h1 {font-style:italic}
+.designed-site[data-template="auralink"] .designed-hero {border-radius:1.5rem}
+
+.designed-reviews { min-width:0; display:flex; gap:1rem; overflow:auto; scroll-snap-type:x mandatory; padding-bottom:1.5rem }
+.designed-reviews figure { flex:0 0 85%; scroll-snap-align:start; padding:1.6rem; border:1px solid var(--line); border-radius:var(--radius) }
+.designed-reviews blockquote { margin:0 0 1.5rem; font:500 clamp(1.2rem,2.5vw,2rem)/1.3 var(--face); overflow-wrap:anywhere }
+.designed-section#gallery { grid-template-columns:1fr; gap:1.7rem }
+.designed-gallery { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(.4rem,1vw,1rem) }
+.designed-gallery img { width:100%; height:100%; aspect-ratio:1; object-fit:cover; border-radius:var(--radius); min-height:0 }
+.designed-gallery img:first-child:nth-last-child(odd) { grid-row:span 2; grid-column:span 2 }
+.designed-faq details { padding:1.2rem 0; border-top:1px solid var(--line); overflow-wrap:anywhere }
+.designed-faq summary { cursor:pointer; font-size:1.25rem }
+.designed-faq p { margin-top:1rem }
+@media(max-width:670px){.designed-gallery {grid-template-columns:repeat(2,minmax(0,1fr))}}
+${CATALOG_CSS}
 `;
 
-export function DesignedPage({ site, includeStyles = true }) {
-  const { design, sections, animation } = site;
-  const { business, headline, intro, layout, palette, type, edition, servicesLayout, serviceDetails, action } = design;
-  const [paper, ink, accent, accentInk, line] = palettes[palette] || palettes.ink;
+export function DesignedPage({ site, includeStyles = true, stylesheet, components }) {
+  const { design, animation } = site;
+  const sections = site.sections.filter(s => !s.hidden);
+  const order = design.art?.order;
+  if (order) sections.sort((a,b)=>(order.indexOf(a.type)<0?999:order.indexOf(a.type))-(order.indexOf(b.type)<0?999:order.indexOf(b.type)));
+  const theme = design.catalog && templateById(design.catalog)?.theme;
+  const { business, headline, intro, palette, type, edition, serviceDetails, action } = design;
+  const direction = design.direction || {};
+  const pieces = design.components || {};
+  const css = stylesheet ?? [directionCss(direction),artCss(design.art),...Object.entries(pieces).map(([key,spec])=>componentCss(key,spec))].filter(Boolean).join('\n');
+  const layout = ({left:'split',right:'split',center:'type',cover:'cover'})[direction.hero] || design.layout;
+  const servicesLayout = ({cards:'tiles',list:'rows',accordion:'accordion'})[direction.services] || design.servicesLayout;
+  const [paper, ink, accent, accentInk, line] = theme ? [theme.bg,theme.ink,theme.accent,theme.accentInk,theme.line] : palettes[palette] || palettes.ink;
   const photo = site.media?.image ? heroPhoto(site.media.image) : business.photo;
   const video = heroVideo(site.media?.video);
   const backdrop = ['cover', 'launch'].includes(layout);
@@ -170,54 +216,125 @@ export function DesignedPage({ site, includeStyles = true }) {
   const bookingAction = action || 'Book an appointment';
   const offerings = serviceDetails || business.services.map((name) => ({ name }));
   const actions = [
-    ...(launch && business.chapter ? [['#about', 'Mission']] : []),
-    ...(services ? [['#services', launch ? 'Capabilities' : 'Services']] : []),
+    ...(launch && business.chapter && sections.some(s => s.type === 'about') ? [['#about', 'Mission']] : []),
+    ...(services ? [['#services', launch ? 'Capabilities' : site.example && theme ? sections.find(s => s.type === 'services').heading : 'Services']] : []),
+    ...(sections.some(s => s.type === 'gallery') ? [['#gallery','Gallery']] : []),
+    ...(sections.some(s => s.type === 'faq') ? [['#faq','FAQ']] : []),
+    ...(sections.some(s => s.type === 'pricing') ? [['#pricing','Pricing']] : []),
     ...(visit ? [['#visit', 'Contact']] : []),
   ];
   const contact = [
     ['Phone', business.phone, call], ['Location', business.address || business.city], ['Hours', business.hours],
   ].filter(([, value]) => value);
-  const heroLink = booking ? [booking, bookingAction] : call ? [call, action || 'Call us'] : visit ? ['#visit', action || 'Get in touch'] : services ? ['#services', action || 'Explore services'] : null;
+  const target = design.destination;
+  const heroLink = target === 'hide' ? null
+    : target === 'services' && services ? ['#services', action || 'See services']
+    : target === 'about' && sections.some(s => s.type === 'about') ? ['#about', action || 'About us']
+    : ['gallery','faq','visit','steps','pricing','reviews'].includes(target) && sections.some(s => s.type === target) ? ['#' + target, action || 'Learn more']
+    : target === 'link' && design.link ? [design.link, action || 'Learn more']
+    : target === 'call' && call ? [call, action || 'Call us']
+    : booking ? [booking, bookingAction] : call ? [call, action || 'Call us'] : visit ? ['#visit', action || 'Get in touch'] : services ? ['#services', action || 'Explore services'] : null;
 
+  const second = design.secondary;
+  const extra = second && sections.find(s => s.type === second.destination);
+  const nav = (actions.length > 0 || booking) && h('nav', { 'aria-label': 'Website' },
+    actions.map(([href, label]) => h('a', { key: href, href }, label)),
+    booking && h('a', { href: booking, className: 'designed-book-nav' }, bookingAction));
+  const piece = (key,slots) => renderPiece(key,pieces[key],slots,components);
+  const links = (heroLink || extra) && h('div',{className:'ic-actions',key:'actions'},
+    heroLink && h('a', { className:'designed-cta', href:heroLink[0] }, heroLink[1]),
+    extra && h('a',{className:'designed-cta ic-second',href:'#'+extra.type},second.label || extra.heading));
+  function sectionPiece(section) {
+    const key = section.type;
+    const title = h('div',{key:'title'},h('h2',null,section.heading),
+      key==='services' && section.body && h('p',{className:'designed-copy'},section.body));
+    const slots = key==='about' ? {title,story:launch && business.chapter ?
+        h('div',{className:'designed-chapter-media',key:'story'},
+          h('img',{src:business.chapter,alt:'A payload component inside an aerospace hangar',loading:'lazy'}),
+          h('p',null,section.body)) : h('p',{key:'story'},section.body)} : {
+      title,items:h('ol',{className:'ir-items',key:'items'},offerings.map(({name,detail},i)=>
+        h('li',{key:i},detail && servicesLayout==='accordion'
+          ? h('details',{name:'service',open:i===0},h('summary',null,name),h('p',null,detail))
+          : h('div',null,name,detail && h('p',null,detail)))))};
+    return h('section',{id:key,key,className:'designed-section designed-wrap','data-piece':key},piece(key,slots));
+  }
+  function standardSection(section,heading,...children) {
+    const key=section.type;
+    if (pieces[key]?.tree) return h('section',{id:key,key,className:'designed-section designed-wrap','data-piece':key},
+      piece(key,{title:heading,content:h(Fragment,null,...children)}));
+    return h('section',{key,id:key,className:'designed-section designed-wrap','data-variant':key==='services'?servicesLayout:undefined},heading,...children);
+  }
   return h('div', {
-    className: 'designed-site', 'data-level': animation, 'data-type': type, 'data-edition': edition, 'data-template': launch ? 'launch' : undefined,
-    style: { '--paper': paper, '--ink': ink, '--accent': accent, '--accent-ink': accentInk, '--line': line },
+    'data-art':design.art?'yes':undefined, 'data-direction':css ? 'custom' : undefined,
+    'data-hero':pieces.hero ? undefined : direction.hero,'data-headings':direction.type,'data-colors':direction.palette,
+    'data-services':services && !pieces.services ? direction.services : undefined,
+    'data-contrast':design.highContrast, 'data-compact':design.compact,
+    className: 'designed-site', 'data-level': animation, 'data-type': type, 'data-edition': edition, 'data-template': launch && !design.art ? 'launch' : design.catalog || (css ? 'studio' : undefined),
+    style: { ...(theme ? { '--face':theme.display, '--weight':theme.displayWeight, '--radius':theme.radius } : {}), '--paper': paper, '--ink': ink, '--accent': accent, '--accent-ink': accentInk, '--line': line },
   },
   includeStyles && h('style', null, DESIGNED_PAGE_CSS),
+  css && h('style', null, css),
   h('header', { className: 'designed-nav designed-wrap' },
     h('a', { className: 'designed-brand', href: '#top' }, business.name),
-    (actions.length > 0 || booking) && h('nav', { 'aria-label': 'Website' },
-      actions.map(([href, label]) => h('a', { key: href, href }, label)),
-      booking && h('a', { href: booking, className: 'designed-book-nav' }, bookingAction),
-    ),
+    nav, (theme || css) && nav && h('details',{className:'ic-nav'},h('summary',null,'Menu'),nav),
   ),
   h('main', { id: 'top' },
-    h('section', { className: 'designed-hero designed-wrap', 'data-layout': layout },
+    pieces.hero ? h('section',{className:'designed-hero designed-wrap','data-piece':'hero','data-layout':'custom'},
+      piece('hero',{
+        title:h('div',{className:'designed-hero-copy',key:'title'},
+          design.kicker && h('span',{className:'ic-kicker'},design.kicker),h('h1',null,headline)),
+        intro:h('p',{key:'intro'},intro),actions:links,
+        photo:photo && h('figure',{key:'photo',className:'designed-hero-media'},h('img',{src:photo,alt:'',fetchPriority:'high'}))
+      })) :
+    h('section', { className: 'designed-hero designed-wrap', 'data-brand': business.name, 'data-layout': layout },
       h('div', { className: 'designed-hero-copy' },
+        design.kicker && h('span',{className:'ic-kicker'},design.kicker),
         h('h1', null, headline), h('p', null, intro),
-        heroLink && h('a', { className: 'designed-cta', href: heroLink[0] }, heroLink[1]),
+        theme ? links
+          : heroLink && h('a', { className:'designed-cta', href:heroLink[0] }, heroLink[1]),
       ),
-      (layout !== 'type' || site.media) && (video || photo) && h('figure', { className: 'designed-hero-media' },
+      direction.hero !== 'center' && (layout !== 'type' || site.media) && (video || photo) && h('figure', { className: 'designed-hero-media' },
         video ? h('video', { src: video, poster: photo || undefined, controls: !backdrop, muted: true, playsInline: true, preload: 'metadata',
           'aria-label': 'Hero video', ...(backdrop ? { 'data-hero-background': '', loop: true, ref: playHeroVideo } : {}) })
           : h('img', { src: photo, alt: '', fetchPriority: 'high' })),
     ),
-    sections.map((section) => launch && section.type === 'about' && business.chapter
+    sections.map((section) => ['services','about'].includes(section.type) && pieces[section.type]
+      ? sectionPiece(section) : launch && section.type === 'about' && business.chapter
       ? h('section', { key: section.type, id: section.type, className: 'designed-section designed-wrap designed-chapter' },
         h('figure', { className: 'designed-chapter-media' },
           h('img', { src: business.chapter, alt: 'A payload component inside an aerospace hangar', loading: 'lazy' })),
         h('div', { className: 'designed-chapter-copy' }, h('h2', null, section.heading), h('p', { className: 'designed-copy' }, section.body)))
-      : h('section', { key: section.type, id: section.type, className: 'designed-section designed-wrap', 'data-variant': section.type === 'services' ? servicesLayout : undefined },
+      : standardSection(section,
       h('div', null, h('h2', null, section.heading), section.type !== 'about' && section.body && h('p', { className: 'designed-copy' }, section.body),
         section.type === 'visit' && booking && h('a', { className: 'designed-cta', href: booking }, bookingAction)),
       section.type === 'about' && h('p', { className: 'designed-copy' }, section.body),
-      section.type === 'services' && h('ul', { className: 'designed-services' }, offerings.map(({ name, detail }) => h('li', { key: name }, name, detail && h('p', null, detail)))),
+      section.type === 'services' && servicesLayout === 'accordion' && h('div', { className:'designed-faq' },
+        offerings.map(({name,detail},i) => detail
+          ? h('details',{ key:i, name:'service', open:i === 0 }, h('summary',null,name),h('p',{className:'designed-copy'},detail))
+          : h('p',{key:i,className:'designed-copy'},name))),
+      section.type === 'steps' && h(CatalogSteps,{items:section.items}),
+      section.type === 'pricing' && h(Plans,{items:section.items}),
+      section.type === 'reviews' && h(Collection,{items:section.items,label:section.heading}),
+      section.type === 'services' && servicesLayout !== 'accordion' && h('ul', { className: 'designed-services' }, offerings.map(({ name, detail }, i) => h('li', { key: i }, name, detail && h('p', null, detail)))),
+      section.type === 'gallery' && ['katachi','fizz','folio','mono','optimus'].includes(design.catalog)
+        ? h(Collection,{items:section.photos.map(src => ({src})),label:section.heading})
+        : section.type === 'gallery' && h('div', { className:'designed-gallery' }, section.photos.map((src,i) =>
+        h('img',{key:i, src, alt:'', loading:'lazy'}))),
+      section.type === 'faq' && h('div', { className:'designed-faq' }, section.items.map(({name,detail},i) =>
+        h('details', {key:i,name:'faq'}, h('summary',null,name), h('p', { className:'designed-copy' }, detail)))),
       section.type === 'visit' && contact.length > 0 && h('dl', { className: 'designed-contact' }, contact.flatMap(([label, value, href]) => [
         h('dt', { key: label }, label), h('dd', { key: `${label}-value` }, href ? h('a', { href }, value) : value),
       ])),
     )),
   ),
   includeStyles && h(SiteRiseCalendar, { site }),
+  pieces.footer ? h('footer',{className:'designed-foot designed-wrap','data-piece':'footer'},
+    piece('footer',{
+      identity:h('strong',{className:'ir-identity',key:'identity'},business.name),
+      note:h('span',{key:'note'},site.example ? 'Fictional template example' : business.city),
+      action:heroLink && h('a',{key:'action',className:'designed-cta',href:heroLink[0]},heroLink[1]),
+      top:h('a',{className:'ir-top',key:'top',href:'#top'},'Back to top ↑')
+    })) :
   h('footer', { className: 'designed-foot designed-wrap' }, h('span', null, business.name),
     h('span', null, site.example ? 'Fictional template example' : business.city)),
   );

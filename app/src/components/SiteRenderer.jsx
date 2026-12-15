@@ -1,3 +1,4 @@
+import {specialCss} from '../../shared/specialDesign.js';
 import AuthoredSite from './AuthoredSite.jsx';
 import { authoredTemplateFor } from '../../shared/authored/index.js';
 import { SiteRiseCalendar } from '../../shared/riseCalendarView.js';
@@ -1371,13 +1372,14 @@ export default function SiteRenderer(props) {
     import('@google/model-viewer').catch((error) => console.error('Could not load the 3D viewer.', error));
   }, [scene]);
 
-  if (site?.design?.pagePlan) return <PlannedWebsite site={site} onTalk={props.onTalk} />;
-  if (site?.design?.cinematic) return <CinematicPage site={site} onTalk={props.onTalk} />;
+  const styles=site?.design?.special && <style>{specialCss(site.design.special)}</style>;
+  if (site?.design?.pagePlan) return <><PlannedWebsite site={site} onTalk={props.onTalk} />{styles}</>;
+  if (site?.design?.cinematic) return <><CinematicPage site={site} onTalk={props.onTalk} />{styles}</>;
   const authored = authoredTemplateFor(site?.design);
   const page = authored ? <AuthoredSite site={site} template={authored} />
     : site?.design ? <DesignedPage site={site} /> : <TemplateSite {...props} />;
   if (!scene) return page;
-  return <>{page}<style>{SCENE_CSS}</style><WebsiteScene scene={scene} poster={heroPhoto(site.media.image)} /></>;
+  return <>{page}{styles}<style>{SCENE_CSS}</style><WebsiteScene scene={scene} poster={heroPhoto(site.media.image)} /></>;
 }
 
 function TemplateSite({ site, brand }) {

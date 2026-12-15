@@ -32,7 +32,7 @@ export default function WorkspaceKeys() {
   return (
     <Workspace active="keys" studio>
       <section className="irie-workspace-page">
-        <header><h1>Connections</h1><p>Connect your website models, media tools, phone agents, and calendar.</p></header>
+        <header><h1>Keys</h1><p>Connect your website models, media tools, phone agents, and calendar.</p></header>
         <div className="irie-connection-grid">
           <section id="models">
             <h2>Website models</h2>

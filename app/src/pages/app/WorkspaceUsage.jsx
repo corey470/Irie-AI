@@ -4,14 +4,36 @@ import { api } from '../../lib/api.js';
 import Workspace from '../../components/Workspace.jsx';
 import '../../styles/website-builder.css';
 
-function chartFor(events) {
-  const daily = new Map();
-  for (const event of events) {
-    if (event.kind !== 'credits' || !(event.detail?.amount < 0) || !event.at) continue;
-    const date = new Date(event.at).toLocaleDateString();
-    daily.set(date, (daily.get(date) || 0) - event.detail.amount);
-  }
-  return [...daily].reverse();
+import { monthActivity, usageMonth } from '../../../shared/usage.js';
+
+const colors = ['#79b5f5','#b6a0f4','#71c7ae','#edaf70'];
+const format = n => n.toLocaleString(undefined, {maximumFractionDigits:2});
+
+function Activity({ charges }) {
+  const current = usageMonth(Date.now());
+  const [month, setMonth] = useState(current);
+  const months = [...new Set([current, ...charges.map(c => usageMonth(c.at))])].sort().reverse();
+  const {total, days, active, busiest, categories} = monthActivity(charges, month);
+  return <section className="irie-usage-section ws-usage">
+    <header><h2>Credit usage</h2>
+      <select aria-label="Usage month" value={month} onChange={e => setMonth(e.target.value)}>
+        {months.map(m => <option value={m} key={m}>{new Date(m + '-01T12:00:00').toLocaleDateString(undefined, {month:'long', year:'numeric'})}</option>)}
+      </select>
+    </header>
+    {busiest ? <>
+      <p>{format(total)} credits · {active} {active === 1 ? 'day' : 'days'} used · Busiest day {busiest.date.toLocaleDateString()} ({format(busiest.total)})</p>
+      <ol aria-label="Credits spent by day">{days.map(({date, total, parts}, i) => {
+        const label = date.toLocaleDateString() + ' · ' + format(total) + ' credits ' +
+          [...parts].map(([name, amount]) => name + ' ' + format(amount)).join(', ');
+        return <li key={i} title={label} aria-label={label}>
+          {categories.map(([name], j) => <span key={name} style={{background:colors[j % colors.length],height:((parts.get(name) || 0) / busiest.total * 100) + '%'}} />)}
+          {i % 5 === 0 && <small>{i + 1}</small>}
+        </li>;
+      })}</ol>
+      {categories.map(([name, amount], i) => <div key={name}><i style={{background:colors[i % colors.length]}} />{name}
+        <span>{format(amount / total * 100)}%</span> {format(amount)} credits</div>)}
+    </> : <p>No credits spent this month.</p>}
+  </section>;
 }
 
 const names = {
@@ -30,9 +52,6 @@ export default function WorkspaceUsage() {
       .catch((error) => { if (active) setError(error.message); });
     return () => { active = false; };
   }, []);
-  const daily = chartFor(data?.events || []);
-  const maximum = Math.max(1, ...daily.map(([, value]) => value));
-  const latestTotal = daily.reduce((sum, [, value]) => sum + value, 0);
   return (
     <Workspace active="usage" studio>
       <section className="irie-workspace-page">
@@ -45,17 +64,7 @@ export default function WorkspaceUsage() {
             <div><dt>Builds completed</dt><dd>{data.totals.builds}</dd></div>
             <div><dt>Published projects</dt><dd>{data.totals.published}</dd></div>
           </dl>
-          <section className="irie-usage-section">
-            <h2>Credits in recent activity</h2>
-            {daily.length ? <>
-              <p>{latestTotal} spent across the credit records shown here.</p>
-              <ul className="irie-usage-bars">
-                {daily.map(([date, value]) => <li key={date}>
-                  <span>{date}</span><meter min="0" max={maximum} value={value} aria-label={`${value} credits spent on ${date}`} /><strong>{value}</strong>
-                </li>)}
-              </ul>
-            </> : <p>Completed builds will appear here when they use credits.</p>}
-          </section>
+          <Activity charges={data.charges || []} />
           <section className="irie-usage-section">
             <h2>Recent activity</h2>
             {data.events.length ? <ul className="irie-usage-log">

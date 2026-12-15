@@ -1,11 +1,18 @@
+import {specialDesign} from '../../../shared/specialDesign.js';
+import {canCompose} from '../../../shared/components.js';
+import DesignComparison from '../../components/DesignComparison.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from '../../lib/router.jsx';
 import { api, post } from '../../lib/api.js';
 import WebsiteModelConnection from '../../components/WebsiteModelConnection.jsx';
+import { Icon, ProjectMark } from '../../components/WorkspaceTools.jsx';
+import WebsiteSettings, { ShareWebsite, TemplatePicker } from '../../components/WebsiteSettings.jsx';
 import WebsiteMedia from '../../components/WebsiteMedia.jsx';
 import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
 import MiaEmbedSettings from '../../components/MiaEmbedSettings.jsx';
-import { SITE_MOTION, SITE_STARTS, SITE_STARTERS, normaliseStudio, siteStarter } from '../../../shared/websiteStudio.js';
+import { siteImagesFor } from '../../../shared/siteImages.js';
+import { ANIMATION_LEVELS } from '../../../shared/templates.js';
+import { SITE_MOTION, SITE_STARTS, normaliseStudio, siteStarter } from '../../../shared/websiteStudio.js';
 import '../../styles/website-builder.css';
 
 function isWebsiteAddress(value) {
@@ -54,12 +61,16 @@ function draftStage(project, facts, job, manual) {
   return facts || manual ? 'facts' : 'source';
 }
 
-function Canvas({ project, mobile, setMobile, version, setVersion, starter, reading, building, onShowChat }) {
+const showcase = ['mono','terra','katachi','fizz','essence','spacex','stillness','optimus'];
+
+function Canvas({ cycle, choose, locked, project, mobile, setMobile, version, setVersion, starter, reading, building, onShowChat }) {
   const [reload, setReload] = useState(0);
   const site = project.site;
+  const current = showcase.indexOf(starter);
+  const proposed = version === 'proposal' && project.proposal;
   const isDraft = Boolean(site && version === 'draft');
   const revision = encodeURIComponent(project.updatedAt || site?.generation?.createdAt);
-  const preview = isDraft ? `/draft/${project.id}?v=${revision}` : `/starter/${starter}?v=1`;
+  const preview = proposed ? `/draft/${project.id}?v=${revision}&proposal=${project.proposal.id}` : isDraft ? `/draft/${project.id}?v=${revision}` : `/starter/${starter}?v=1`;
   return (
     <section className="irie-canvas" aria-label="Website preview">
       <header className="irie-canvas-bar">
@@ -68,26 +79,32 @@ function Canvas({ project, mobile, setMobile, version, setVersion, starter, read
           {site ? (
             <select aria-label="Preview version" value={version} onChange={(event) => setVersion(event.target.value)}>
               <option value="draft">{site.example ? 'Template draft' : 'Draft preview'}</option>
+              {project.proposal && <option value="proposal">Proposed design</option>}
               <option value="starter">Starter preview</option>
             </select>
           ) : <span>Starter preview</span>}
         </div>
         <div className="irie-canvas-controls">
           <div className="studio-switch" role="group" aria-label="Preview viewport">
-            <button type="button" aria-pressed={!mobile} onClick={() => setMobile(false)}>Desktop</button>
-            <button type="button" aria-pressed={mobile} onClick={() => setMobile(true)}>Mobile</button>
+            <button type="button" aria-pressed={!mobile} onClick={() => setMobile(false)} aria-label="Desktop" title="Desktop"><Icon name="desktop" /></button>
+            <button type="button" aria-pressed={mobile} onClick={() => setMobile(true)} aria-label="Phone" title="Phone"><Icon name="phone" /></button>
           </div>
-          <a className="irie-quiet irie-open-preview" href={preview} target="_blank" rel="noreferrer">Open preview ↗</a>
-          <button className="irie-quiet" type="button" onClick={() => setReload((value) => value + 1)}>Refresh</button>
+          <a className="irie-quiet irie-open-preview" href={preview} target="_blank" rel="noreferrer">Preview ↗</a>
+          <button className="irie-quiet" type="button" onClick={() => setReload((value) => value + 1)} aria-label="Refresh" title="Refresh"><Icon name="refresh" /></button>
         </div>
       </header>
       <div className="irie-canvas-bed">
         <WebsitePreviewFrame src={`${preview}&r=${reload}`} mobile={mobile} />
       </div>
       <footer className="irie-canvas-foot" aria-live="polite">
-        {building ? 'Building a new draft' : reading ? 'Reading the source website' : isDraft
+        {building ? 'Checking your website' : proposed ? 'Private proposal · Awaiting your approval' : reading ? 'Reading the source website' : isDraft
           ? site.generation ? `Built with ${site.generation.model} · Level ${site.animation}` : site.example ? 'Template example · Add your business details' : 'Saved draft'
-          : `${siteStarter(starter)?.label || 'Layout'} · ${siteStarter(starter)?.hasSampleDraft ? 'Farline Orbital' : 'Tony’s Dental'} example`}
+          : <>
+            <button aria-label="Previous template" className="ws-icon" onClick={() => cycle(showcase[(current + showcase.length - 1) % showcase.length])}><Icon name="prev" /></button>
+            {siteStarter(starter)?.label}
+            <button aria-label="Next template" className="ws-icon" onClick={() => cycle(showcase[(current + 1) % showcase.length])}><Icon name="next" /></button>
+            <button className="studio-secondary" disabled={locked || project.studio?.start === starter} onClick={() => choose(starter)}>{project.studio?.start === starter ? 'Selected' : 'Use template'}</button>
+          </>}
       </footer>
     </section>
   );
@@ -151,7 +168,9 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const jobKey = talking ? 'websiteResearchJob' : 'researchJob';
   const facts = project[factsKey];
   const job = project[jobKey];
-  const [phase, setPhase] = useState(() => draftStage(project, facts, job, manual));
+  const [phase, setPhase] = useState(() => project.proposal ? 'redesign' : draftStage(project, facts, job, manual));
+  const [brief,setBrief] = useState('');
+  const canRedesign = canCompose(project.site) || specialDesign(project.site);
   const [setup, setSetup] = useState(() => normaliseStudio({
     animation: project.site?.animation, booking: project.site?.booking, ...project.studio,
     direction: project.studio?.direction || project.site?.generation?.direction || initialDirection,
@@ -169,23 +188,50 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const [since, setSince] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [canStop, setCanStop] = useState(false);
-  const [version, setVersion] = useState(project.site ? 'draft' : 'starter');
+  const [version, setVersion] = useState(project.proposal ? 'proposal' : project.site ? 'draft' : 'starter');
   const [sampleStart, setSampleStart] = useState(null);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
   const [pane, setPane] = useState('builder');
-  const [chatWidth, setChatWidth] = useState(400);
+  const [chatWidth, setChatWidth] = useState(420);
+  const [agentTab, setAgentTab] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const [changes, setChanges] = useState(null);
+  const dirty = Boolean(changes);
+  const [coverChoice, setCoverChoice] = useState(null);
+  const [activity, setActivity] = useState(project.designRun);
+  const [sourceOpen, setSourceOpen] = useState(false);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = event => { event.preventDefault(); event.returnValue = ''; };
+    const leaving = event => {
+      const link = event.target.closest('a[href]');
+      if (!link || link.target === '_blank' || link.download || event.metaKey || event.ctrlKey) return;
+      if (!window.confirm('Discard unsaved website changes?')) { event.preventDefault(); event.stopPropagation(); }
+    };
+    window.addEventListener('beforeunload', warn);
+    document.addEventListener('click', leaving, true);
+    return () => { window.removeEventListener('beforeunload', warn); document.removeEventListener('click', leaving, true); };
+  }, [dirty]);
   const transcript = useRef(null);
   const composer = useRef(null);
   const resizeStart = useRef(null);
   const models = provider?.models || [];
   const model = models.some(({ id }) => id === setup.model) ? setup.model : provider?.model;
   const reading = pending === 'read' || job?.state === 'running';
-  const building = pending === 'build' || project.websiteBuilding;
+  const designing = pending === 'redesign' || (project.websiteBuilding && activity?.operation === 'redesign');
+  const building = designing || pending === 'build' || pending === 'check' || project.websiteBuilding;
+  const checking = pending === 'check' || (project.websiteBuilding && activity?.operation === 'check');
   const locked = Boolean(pending || reading || building);
   const reviewed = facts?.approved && facts?.reviewedForWebsite && facts.reviewedJobId === (job?.id || null);
   const motion = SITE_MOTION.find(({ value }) => value === setup.animation);
-  const layout = SITE_STARTS.find(({ id }) => id === setup.start);
+  const layout = siteStarter(setup.start) || SITE_STARTS[0];
+  const buildCost = Math.max(1,Math.round((project.site && !project.site.example ? 5 : 10) *
+    (ANIMATION_LEVELS.find(item=>item.level === setup.animation)?.credits || 1)));
   const hasApprovedPhoto = Boolean(facts?.photo && facts?.photoApproved);
+  const cover = !hasApprovedPhoto && !project.site?.media?.image && !project.site?.media?.video &&
+    siteImagesFor(layout.design?.catalog)?.hero;
 
   useEffect(() => {
     let active = true;
@@ -212,7 +258,8 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
           return;
         }
         if (!current.websiteBuilding && current[jobKey]?.state !== 'running') {
-          if (current.site?.generation?.createdAt !== project.site?.generation?.createdAt) {
+          if (current.proposal) { setVersion('proposal'); setPhase('redesign'); }
+          else if (current.site?.generation?.createdAt !== project.site?.generation?.createdAt) {
             setPhase('done');
             setVersion('draft');
           }
@@ -228,6 +275,21 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   }, [job?.state, jobKey, factsKey, onProject, pending, project.websiteBuilding, project.site?.generation?.createdAt, projectPath]);
 
   useEffect(() => {
+    if (!building) { setActivity(project.designRun); return; }
+    let active = true;
+    let timer;
+    const poll = async () => {
+      try {
+        const {run} = await api(projectPath + '/design-activity');
+        if (active && run) setActivity(run);
+      } catch { /* A later read or the final build response will refresh it. */ }
+      if (active) timer = setTimeout(poll,900);
+    };
+    timer = setTimeout(poll,350);
+    return () => { active = false; clearTimeout(timer); };
+  },[projectPath,building,project.designRun]);
+
+  useEffect(() => {
     if (!(reading || building)) return;
     const time = since || (reading && Date.parse(job?.startedAt)) || Date.now();
     const tick = () => setElapsed(Math.floor((Date.now() - time) / 1000));
@@ -238,7 +300,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
 
   useEffect(() => {
     const log = transcript.current;
-    log?.scrollTo({ top: log.scrollHeight });
+    log?.scrollTo({ top: phase === 'redesign' && !error ? 0 : log.scrollHeight });
   }, [phase, turns.length, reading, building, status, error, connectModel]);
 
   function move(next) { setPhase(next); setError(''); setStatus(''); }
@@ -247,7 +309,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
 
   async function work(kind, task) {
     setPending(kind); setError(''); setStatus('');
-    if (kind === 'read' || kind === 'build') setSince(Date.now());
+    if (['read','build','check','redesign'].includes(kind)) setSince(Date.now());
     try { await task(); }
     catch (error) {
       if (error.code === 'build_stopped') setStatus('Build stopped.');
@@ -291,6 +353,12 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
       enterDetails(value);
       return;
     }
+    if (phase === 'done' && canRedesign && !project.proposal) {
+      setBrief(value);
+      setTyped('');
+      quickActions('redesign');
+      return;
+    }
     if (!reviewed) {
       setError('Approve the business details before adding a design brief.');
       return;
@@ -320,7 +388,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
 
   async function persistSetup(changes = {}) {
     const { project: current } = await api(`${projectPath}/studio`, {
-      method: 'PUT', body: { ...setup, ...changes, model: model || '' },
+      method: 'PUT', body: { ...setup, ...changes, model: model || '', updatedAt:project.updatedAt },
     });
     onProject(current);
     setSetup(current.studio);
@@ -328,13 +396,14 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   }
 
   function chooseStart(id) {
-    const item = SITE_STARTS.find((option) => option.id === id);
+    const item = siteStarter(id) || SITE_STARTS[0];
+    setPicker(false);
     setVersion('starter');
     work('save', async () => {
       await persistSetup({ start: id });
       setSampleStart(null);
       record(id === 'original' ? questions.start : questions.starters, item.label);
-      move('motion');
+      move(reviewed ? 'motion' : 'source');
     });
   }
 
@@ -342,7 +411,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
     work('save', async () => {
       await persistSetup({ animation: item.value });
       record(questions.motion, `Level ${item.value} · ${item.label}`);
-      move('build');
+      move(reviewed ? 'build' : 'source');
     });
   }
 
@@ -358,19 +427,69 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
     });
   }
 
-  function build() {
+  async function refreshActivity() {
+    try {
+      const {run} = await api(projectPath + '/design-activity');
+      onProject(current => ({...current,designRun:run}));
+    } catch { /* Preserve the original build error on network loss. */ }
+  }
+  function redesign(selected,options={}) {
+    work('redesign',async()=>{
+      setCanStop(true);
+      try {
+        const {project:next} = await post(projectPath+'/redesign',{...options,brief,model:selected,updatedAt:project.updatedAt});
+        onProject(next);
+        setSettings(false);
+        setVersion('proposal');
+        setPane('preview');
+      } catch (error) { await refreshActivity(); throw error; }
+      finally { setCanStop(false); }
+    });
+  }
+  function decide(action) {
+    work('decision',async()=>{
+      const {project:next} = await post(projectPath+'/redesign/'+project.proposal.id,{action,updatedAt:project.updatedAt});
+      onProject(next);
+      setVersion('draft');
+      if (action==='apply') {
+        setBrief('');
+        move(draftStage(next,facts,job,manual));
+        setStatus('Applied to your draft. The previous design is available in Settings.');
+      } else setStatus('Proposal discarded. Your draft is unchanged.');
+    });
+  }
+  function checkDraft() {
+    work('check',async () => {
+      setCanStop(true);
+      try {
+        const {run} = await post(projectPath + '/check-design',{updatedAt:project.updatedAt});
+        onProject(current => ({...current,designRun:run}));
+      } catch (e) { await refreshActivity(); throw e; }
+      finally { setCanStop(false); }
+    });
+  }
+  function build(templateOnly = false) {
     work('build', async () => {
-      const { model, animation, direction } = await persistSetup();
+      const {project:saved} = await api(projectPath + '/studio',{
+        method:'PUT', body:{...setup,model:model || '',updatedAt:project.updatedAt},
+      });
+      onProject(saved);
+      setSetup(saved.studio);
+      const {animation,direction} = saved.studio;
       if (project.site) setVersion('draft');
       setCanStop(true);
       try {
-        const { project: current } = await post(`${projectPath}/design-site`, { model, animation, direction });
+        const { project: current } = await post(`${projectPath}/design-site`, {
+          model:templateOnly ? 'irie-template' : model, animation, direction, updatedAt:saved.updatedAt,
+          templatePhoto:Boolean(cover && coverChoice === setup.start),
+        });
         onProject(current);
         setVersion('draft');
-        record(questions.build, `Generate with ${models.find(({ id }) => id === model)?.label || model}.`);
+        record(questions.build, templateOnly ? 'Use approved details' : `Generate with ${models.find(({ id }) => id === model)?.label || model}.`);
         move('done');
         onBuilt();
-      } finally { setCanStop(false); }
+      } catch (e) { await refreshActivity(); throw e; }
+      finally { setCanStop(false); }
     });
   }
 
@@ -395,8 +514,11 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   }
 
   function resize(width) { setChatWidth(Math.max(315, Math.min(width, 530))); }
-  const starter = sampleStart || (setup.start === 'original' ? 'cover' : setup.start);
+  const starter = sampleStart || (setup.start === 'original' ? 'mono' : setup.start);
   const quickActions = (id) => {
+    if (dirty) return;
+    setSettings(false);
+    if (id === 'source') setSourceOpen(true);
     move(id);
     setPane('builder');
   };
@@ -404,24 +526,34 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   return (
     <section className="irie-editor" aria-label="Website builder">
       <header className="irie-editor-bar">
-        <div className="irie-project-name"><strong>{project.name}</strong><span>{project.status === 'published' ? 'Published' : 'Draft'}</span></div>
+        <div className="irie-project-name"><ProjectMark project={project} /><strong>{project.name}</strong></div>
+        <div className="ws-view-tabs">
+          <button className="ws-icon" type="button" aria-label="Project" title="Project" disabled={dirty} aria-pressed={!settings}
+            onClick={() => { setSettings(false); setPane('preview'); }}><ProjectMark project={project} /></button>
+          <button className="ws-icon" type="button" aria-label="Settings" title="Settings" aria-pressed={settings}
+            onClick={() => { setAgentTab(false); setSettings(true); setPane('preview'); }}><Icon name="settings" /></button>
+        </div>
         <div className="irie-editor-actions">
-          {talking && project.agent ? <button className="irie-quiet irie-wide-only" type="button" onClick={onAgentSettings}>Agent settings</button> : null}
-          {project.site ? <a className="irie-quiet irie-wide-only" href={`${projectPath}/export`}>Download</a> : null}
-          <button type="button" className="studio-primary" onClick={onPublish} disabled={publishing || locked || !project.site || project.site.example}>
+          <button className="ws-icon" aria-label="Share" title="Share" disabled={!project.site || dirty || locked} onClick={() => setSharing(true)}><Icon name="share" /></button>
+          <button type="button" className="studio-primary" onClick={onPublish} disabled={publishing || dirty || locked || !project.site || project.site.example}>
             {publishing ? 'Publishing…' : 'Publish'}
           </button>
         </div>
       </header>
+      {sharing && <ShareWebsite project={project} close={() => setSharing(false)} />}
+      {picker && <TemplatePicker current={setup.start} choose={chooseStart} busy={locked} close={() => setPicker(false)} />}
       <div className="irie-compact-tabs studio-switch" role="group" aria-label="Workspace pane">
         <button type="button" aria-pressed={pane === 'builder'} onClick={() => setPane('builder')}>Builder</button>
-        <button type="button" aria-pressed={pane === 'preview'} onClick={() => setPane('preview')}>Preview</button>
+        <button type="button" aria-pressed={pane === 'preview'} onClick={() => setPane('preview')}>{settings ? 'Settings' : 'Preview'}</button>
       </div>
       <div className="irie-edit-body" data-pane={pane} style={{ '--irie-chat-width': `${chatWidth}px` }}>
-        <section className="irie-conversation" aria-label="Build conversation">
+        <section className="irie-conversation" inert={dirty} aria-label="Build conversation">
           <div className="irie-conversation-head">
             <h2>Builder</h2>
             <div className="irie-actions">
+              {canRedesign && <button className="irie-quiet" disabled={locked || dirty} aria-pressed={phase==='redesign'}
+                onClick={()=>quickActions('redesign')}>{project.proposal?'Compare':'Redesign'}</button>}
+              {project.site?.design && <button className="irie-quiet" disabled={locked || dirty} onClick={checkDraft}>Check design</button>}
               <button type="button" className="irie-quiet" aria-pressed={phase === 'media'} onClick={() => quickActions('media')}>fal visuals</button>
               <button type="button" className="irie-quiet" aria-pressed={phase === 'booking'} onClick={() => quickActions('booking')}>Appointments</button>
               {talking && reviewed ? <button type="button" className="irie-quiet" aria-expanded={showMiaEmbed}
@@ -429,29 +561,39 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
             </div>
           </div>
           <div className="irie-transcript" ref={transcript}>
-            {turns.map(({ prompt, answer }, index) => (
+            {phase!=='redesign' && turns.map(({ prompt, answer }, index) => (
               <div className="irie-turn" key={index}>
                 {answer ? <p className="irie-question">{prompt}</p> : null}
                 <p className="irie-answer">{answer || prompt}</p>
               </div>
             ))}
-            {turns.length === 0 && job?.url ? <p className="irie-answer">{job.url}</p> : null}
+            {phase!=='redesign' && turns.length === 0 && job?.url ? <p className="irie-answer">{job.url}</p> : null}
             <div className="irie-current">
-              <h1>{reading ? 'Reading the business website' : building ? 'Building your website' : questions[phase]}</h1>
+              <h1>{phase === 'redesign' ? designing ? 'Checking the new design' : project.proposal ? 'Compare designs' : 'Change the design' : phase === 'source' && project.site?.example && !reading ? `${project.site.templateLabel} is ready to explore.` : reading ? 'Reading the business website' : checking ? 'Checking your website' : building ? 'Building your website' : questions[phase]}</h1>
               {reading || building ? (
-                <div className="irie-progress" role="status"><span />{reading ? 'Reading and extracting details' : 'Writing and composing the site'} · {elapsed}s
+                <div className="irie-progress" role="status"><span />{reading ? 'Reading and extracting details' : designing ? 'Preparing a private preview' : checking ? 'Checking the saved draft' : 'Writing and composing the site'} · {elapsed}s
                   {building && (canStop || project.websiteBuilding) ? <button type="button" className="irie-quiet" onClick={stop}>Stop</button> : null}
                 </div>
               ) : null}
+              {!building && canRedesign && phase==='redesign' && <DesignComparison project={project}
+                brief={brief} setBrief={setBrief} model={provider?.connected ? model : null} locked={locked}
+                localVision={provider?.localVision} request={redesign} decide={decide} version={version}
+                compare={value=>{setVersion(value);setSettings(false);setPane('preview');}}
+                back={()=>{setVersion('draft');move(draftStage(project,facts,job,manual));}} />}
               {!reading && !building && phase === 'source' ? (
                 <>
                   {job?.state === 'failed' ? (
                     <p className="studio-error">I couldn’t read that site. {job.error}</p>
-                  ) : <p>{project.site?.example ? 'Your template draft is ready to preview. Add your business website or type your details to make it yours.' : 'Paste the public website in the message box, or enter the details yourself.'}</p>}
-                  <div className="irie-actions">
+                  ) : <p>{project.site?.example ? 'Keep this demo as a draft or use your client’s business details.' : 'Start with a business website or enter the details here.'}</p>}
+                  {project.site?.example && !sourceOpen && !job ? <div className="irie-actions">
+                    <button type="button" className="studio-secondary" onClick={() => setSourceOpen(true)}>Make it my client’s</button>
+                    {!talking && <button type="button" className="studio-secondary" onClick={() => { setAgentTab(true); setSettings(true); setPane('preview'); }}>Add the web agent</button>}
+                  </div> : <div className="irie-actions">
+                    <button type="button" className="studio-secondary" onClick={() => { setSourceOpen(true); composer.current?.focus(); }}>Enter business URL</button>
                     <button type="button" className="studio-secondary" onClick={() => enterDetails()}>Type business details</button>
+                    {!project.site && <button type="button" className="studio-secondary" onClick={() => setPicker(true)}>Use a template</button>}
                     {job?.state === 'failed' ? <button type="button" className="irie-quiet" onClick={() => { setTyped(job.url); composer.current?.focus(); }}>Try again</button> : null}
-                  </div>
+                  </div>}
                 </>
               ) : null}
               {!reading && !building && phase === 'facts' ? (
@@ -504,20 +646,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
               {!reading && !building && phase === 'start' ? (
                 <div className="irie-actions">
                   <button type="button" className="studio-primary" disabled={locked} onClick={() => chooseStart('original')}>Start from scratch</button>
-                  <button type="button" className="studio-secondary" disabled={locked} onClick={() => move('starters')}>Use a starter</button>
-                </div>
-              ) : null}
-              {!reading && !building && phase === 'starters' ? (
-                <div className="irie-stack irie-starter-list">
-                  {SITE_STARTS.filter(({ id }) => id !== 'original').map(({ id, label, detail }) => (
-                    <div key={id} className="irie-option">
-                      <button type="button" onClick={() => { update('start', id); setVersion('starter'); setPane('preview'); }} aria-pressed={setup.start === id}>
-                        <strong>{label}</strong><span>{detail}</span>
-                      </button>
-                      <button type="button" className="irie-quiet" disabled={locked} onClick={() => chooseStart(id)} aria-label={`Use ${label}`}>Use layout</button>
-                    </div>
-                  ))}
-                  <button className="irie-quiet" type="button" onClick={() => move('start')}>Back to starting point</button>
+                  <button type="button" className="studio-secondary" disabled={locked} onClick={() => setPicker(true)}>Use a template</button>
                 </div>
               ) : null}
               {!reading && !building && phase === 'motion' ? (
@@ -532,11 +661,18 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
               ) : null}
               {!reading && !building && phase === 'build' ? (
                 <>
-                  <p>{layout.label} · Level {setup.animation} {motion.label}</p>
+                  <p>{layout.label} · Level {setup.animation} {motion.label} · {buildCost} credits</p>
+                  {layout.design?.catalog && <p>Desktop and phone checks run before saving. A failed check keeps the last draft and uses no Irie build credits.</p>}
+                  {cover && <label className="ws-cover"><img alt="" src={cover} />
+                    <span>Use the template cover photo<small>Confirm you can use it before publishing.</small></span>
+                    <input type="checkbox" checked={coverChoice === setup.start} onChange={e=>setCoverChoice(e.target.checked ? setup.start : null)} />
+                  </label>}
                   {setup.direction ? <p className="irie-brief">{setup.direction}</p> : null}
                   <div className="irie-actions">
-                    {reviewed ? <button type="button" className="studio-primary" disabled={locked || !model} onClick={build}>Generate website</button>
+                    {reviewed ? <button type="button" className="studio-primary" disabled={locked || !model} onClick={() => build()}>Generate website</button>
                       : <button type="button" className="studio-primary" onClick={() => move(facts ? 'facts' : 'source')}>Review business details</button>}
+                    {reviewed && layout.design?.catalog && <button className="studio-secondary" disabled={locked}
+                      onClick={() => build(true)}>Build from approved details</button>}
                     <button type="button" className="studio-secondary" onClick={() => move('booking')}>{setup.booking ? 'Edit booking link' : 'Add booking link'}</button>
                   </div>
                 </>
@@ -620,11 +756,20 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                   }} />
                 </div>
               ) : null}
+              {phase === 'build' && !building && reviewed && layout.design?.catalog && <p className="studio-note">
+                Build from approved details uses the selected layout without a writing model or design brief. Both build options use {buildCost} credits.</p>}
+              {activity && <details className="ws-activity" key={activity.id + activity.state} open={activity.state === 'failed' || activity.state === 'running'}>
+                <summary>{activity.operation === 'redesign' ? 'Redesign' : activity.operation === 'check' ? 'Design check' : 'Build'} · {activity.state}
+                  {activity.state === 'completed' ? ' · ' + activity.cost + ' credits' : ''}</summary>
+                {activity.steps.map((step,i) => <div key={i}><time>{new Date(step.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}</time>{step.label}</div>)}
+                {activity.passes?.length > 0 && <p>Offline layout checks cover anchors, labels, overflow and solid button colors. External media and links need a live review.</p>}
+                {!building && (activity.savedAt || activity.revision) !== project.updatedAt && <p>This result belongs to an earlier revision.</p>}
+              </details>}
               {status ? <p className="studio-note" role="status">{status}</p> : null}
               {error ? <p className="studio-error" role="alert">{error}</p> : null}
             </div>
           </div>
-          <form className="irie-composer" onSubmit={send}>
+          {phase!=='redesign' && <form className="irie-composer"  onSubmit={send}>
             <div className="irie-compose-box">
               <input ref={composer} aria-label="Message the builder" value={typed} onChange={(event) => setTyped(event.target.value)}
                 placeholder={phase === 'source' ? 'Paste a website or type a business name' : 'Tell the builder what to change'} maxLength={600} disabled={locked} />
@@ -639,7 +784,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                 <button className="studio-secondary" type="button" onClick={() => setConnectModel(true)}>Connect a model</button>
               ) : null}
             </div>
-          </form>
+          </form>}
         </section>
         <div className="irie-resize" role="separator" aria-label="Resize builder panel" aria-orientation="vertical" tabIndex={0}
           aria-valuemin={315} aria-valuemax={530} aria-valuenow={chatWidth}
@@ -650,8 +795,12 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
             event.preventDefault();
             resize(chatWidth + (event.key === 'ArrowRight' ? 20 : -20));
           }} />
-        <Canvas project={project} mobile={mobile} setMobile={setMobile} version={version} setVersion={setVersion} starter={starter}
-          reading={reading} building={building} onShowChat={() => setPane('builder')} />
+        {settings ? <WebsiteSettings project={project} setup={setup} onProject={onProject} agentTab={agentTab}
+          facts={facts} reviewed={reviewed} onAgentSettings={onAgentSettings} dirty={dirty} changes={changes} setChanges={setChanges}
+          locked={locked} onChoose={chooseStart} onMotion={chooseMotion} quickActions={quickActions}
+          onClose={() => { if (!dirty) setSettings(false); }} onSaved={() => { setVersion('draft'); setSettings(false); }} />
+          : <Canvas cycle={setSampleStart} choose={chooseStart} locked={locked} project={project} mobile={mobile} setMobile={setMobile} version={version==='proposal' && !project.proposal ? 'draft' : version} setVersion={setVersion} starter={starter}
+          reading={reading} building={building} onShowChat={() => setPane('builder')} />}
       </div>
     </section>
   );

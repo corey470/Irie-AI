@@ -1,3 +1,4 @@
+import { visionMessage } from './vision.js';
 // Real LLM access.
 //
 // One interface, several providers. Nothing here fakes a response: if no
@@ -916,10 +917,10 @@ export async function requireWebsiteModel(userId, model) {
   return config;
 }
 
-async function chatWebsite(userId, { system, prompt, model, effort, maxTokens, signal }) {
+async function chatWebsite(userId, { system, prompt, model, effort, maxTokens, signal, images }) {
   const config = await requireWebsiteModel(userId, model);
   signal?.throwIfAborted();
-  const input = `Return a JSON object for this request.\n\n${prompt}`;
+  const input = visionMessage(config.provider,`Return a JSON object for this request.\n\n${prompt}`,images);
   if (config.provider === 'anthropic') {
     const result = await anthropic.chat(config, { system, messages: [{ role: 'user', content: input }], model, maxTokens, signal });
     if (result.model !== model && !result.model?.startsWith(`${model}-`)) throw new Error('The provider did not confirm the selected build model.');
@@ -1016,9 +1017,9 @@ export async function chatStream(
  * A completion constrained to JSON. Used by the builder chat to read facts
  * out of a freeform sentence.
  */
-export async function chatJson(userId, { system, prompt, model, strictModel, temperature = 0, maxTokens = 900, websiteEffort, signal } = {}) {
+export async function chatJson(userId, { system, prompt, model, strictModel, temperature = 0, maxTokens = 900, websiteEffort, signal, images } = {}) {
   const raw = websiteEffort
-    ? await chatWebsite(userId, { system, prompt, model, maxTokens, effort: websiteEffort, signal })
+    ? await chatWebsite(userId, { system, prompt, model, maxTokens, effort: websiteEffort, signal, images })
     : await chat(userId, { system, messages: [{ role: 'user', content: prompt }], model, strictModel, temperature, maxTokens });
   const text = raw.text.trim();
   const body = extractJson(text);

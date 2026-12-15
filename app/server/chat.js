@@ -154,7 +154,7 @@ export function advance(project, userText) {
       b.name = parsed.name || b.name;
       b.city = parsed.city;
       project.name = b.name || 'Untitled project';
-      const guess = detectIndustry(text) || detectIndustry(b.name);
+      const guess = detectIndustry(text) || detectIndustry(b.name) || (project.agentPreset && project.agent?.industry);
       if (guess) {
         b.industry = guess;
         project.step = 'contact';
@@ -296,6 +296,18 @@ export function advance(project, userText) {
 }
 
 export function greeting(project) {
+  if (project.agentPreset && project.agent?.example) {
+    const setup = {
+      salon:'Review the appointment and returning caller settings. Connect your calendar before taking bookings.',
+      hvac:'Review urgent transfers, scheduling and call logging before taking calls.',
+      law:'Review the intake questions and where to send each new inquiry.',
+      business:'Review the greeting and decide how the agent should handle sales inquiries.',
+    };
+    return [
+      msg(project.name + ' is a sample agent. ' + (setup[project.agentPreset] || 'Review the prompt and functions.')),
+      msg('Enter the business name and city to personalize it.', { form:{kind:'text', placeholder:'Business name, city'} }),
+    ];
+  }
   if (project.kind === 'website') {
     return [
       msg('A website it is. Who is it for?'),

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-export default function WebsitePreviewFrame({ src, mobile }) {
+export default function WebsitePreviewFrame({ src, mobile, lazy = false }) {
   const [width, setWidth] = useState(0);
   const frame = useRef(null);
 
@@ -16,9 +16,9 @@ export default function WebsitePreviewFrame({ src, mobile }) {
   const scale = mobile ? 1 : Math.min(1, (width || viewport) / viewport);
 
   return (
-    <div ref={frame} className="website-builder-frame" data-mobile={mobile}>
-      <iframe key={`${src}:${mobile}`} title={mobile ? 'Mobile website preview' : 'Desktop website preview'}
+    <span ref={frame} className="website-builder-frame" data-mobile={mobile}>
+      <iframe loading={lazy ? 'lazy' : 'eager'} key={`${src}:${mobile}`} title={mobile ? 'Mobile website preview' : 'Desktop website preview'}
         src={src} style={{ width: viewport, height: `${100 / scale}%`, transform: `scale(${scale})` }} />
-    </div>
+    </span>
   );
 }

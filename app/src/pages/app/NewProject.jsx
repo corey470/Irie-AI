@@ -5,6 +5,7 @@ import { GETDESIGN_SETUP_PATH, projectQuery } from '../../lib/projectEntry.js';
 import { useSession } from '../../lib/session.jsx';
 import Workspace from '../../components/Workspace.jsx';
 import { AGENT_TEMPLATES } from '../../../shared/templates.js';
+import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
 import { siteStarter } from '../../../shared/websiteStudio.js';
 import '../../styles/website-builder.css';
 
@@ -45,7 +46,7 @@ export default function NewProject() {
       const { project } = await post('/api/projects', {
         kind,
         ...(kind === 'agent'
-          ? { templateId: agent?.template, business: { industry: agent?.industry } }
+          ? { agentPreset:agent?.id, name:agent?.label, templateId: agent?.template, business: { industry: agent?.industry } }
           : { studio: { start: starter?.id, source, riseCalendar } }),
       });
       navigate(`/projects/${project.id}${params.size ? '?' + params : ''}`);
@@ -89,7 +90,9 @@ export default function NewProject() {
         </div>
         {kind !== 'agent' ? <div className="irie-entry-sample">
           {starter ? (
-            <Link to={`/starter/${starter.id}?gallery=1`}><img src={`/showcase/irie-layout-${starter.id}.webp`} alt="" /><span>Preview {starter.label} ↗</span></Link>
+            <Link to={`/starter/${starter.id}?gallery=1`}>{starter.design.catalog || !starter.hasSampleDraft
+              ? <div className="ws-layout-preview" inert><WebsitePreviewFrame src={'/starter/' + starter.id} mobile={false} /></div>
+              : <img src={`/showcase/irie-layout-${starter.id}.webp`} alt="" />}<span>Preview {starter.label} ↗</span></Link>
           ) : (
             <Link to="/demo/tonys-dental"><img src="/showcase/tonys-dental-preview.webp" alt="" /><span>Tony’s Dental example ↗</span></Link>
           )}

@@ -65,3 +65,6 @@ playwright-report/
 .mcp.json
 .claude/
 .cursor/
+
+# Private comparison notes from local Flip investigations
+/artifacts/flip/

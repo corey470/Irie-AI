@@ -1,5 +1,6 @@
 import { chatJson } from './llm.js';
 import { normalizeStory } from '../shared/cinematicStory.js';
+import { catalogSections } from '../shared/workspaceTemplates.js';
 import { siteStarter } from '../shared/websiteStudio.js';
 import { curatePeople } from '../shared/websiteCuration.js';
 import { selectVisualDirection, visualDirections } from './designDirections.js';
@@ -137,6 +138,26 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
   }
   const serviceDetails = facts.services.map((name) => ({ name, detail: serviceCopy.get(name) || '' }));
   const starter = siteStarter(start);
+  const catalog = starter?.design.catalog;
+  if (catalog) {
+    const faq = [];
+    if (facts.address || facts.city) faq.push({name:'Where are you located?',detail:facts.address || facts.city});
+    if (facts.hours) faq.push({name:'When are you open?',detail:facts.hours});
+    if (facts.phone) faq.push({name:'How can I get in touch?',detail:facts.phone});
+    if (faq.length && ['stillness','hugo','hously','terra'].includes(catalog)) {
+      sections.push({type:'faq',heading:'Common questions',items:faq});
+    }
+    if (['stillness','optimus','stillpoint'].includes(catalog)) {
+      const steps = [];
+      if (facts.services.length) steps.push({name:'Explore the options',detail:'Choose the service that fits your visit.'});
+      if (facts.hours) steps.push({name:'Check the hours',detail:facts.hours});
+      if (booking || facts.phone) steps.push(booking
+        ? {name:'Choose a time',detail:'Use the appointment link to see available times.'}
+        : {name:'Call the team',detail:facts.phone});
+      if (steps.length > 1) sections.push({type:'steps',heading:'Getting started',items:steps});
+    }
+  }
+  const secondary = sections.find(s=>s.type === 'faq') || sections.find(s=>s.type === 'about');
   const layout = facts.photo ? (PHOTO_LAYOUTS.includes(data.layout) ? data.layout : 'cover') : 'type';
 
   const visual = data.cinematic || {};
@@ -154,7 +175,7 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
   const pagePlan = start === 'original' ? planFromDesign(data.pagePlan, facts, sections, { chosenDirection: data.visualDirection, booking }) : null;
 
   return {
-    templateId: null,
+    templateId: starter?.design.catalog || null,
     templateLabel: starter?.label || 'Designed from scratch',
     animation,
     brand: { name: facts.name, city: facts.city, phone: facts.phone },
@@ -170,6 +191,11 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
       type: STYLES.includes(data.type) ? data.type : 'sans',
       servicesLayout: SERVICE_LAYOUTS.includes(data.servicesLayout) ? data.servicesLayout : 'rows',
       ...starter?.design,
+      ...(catalog && facts.services.length && !booking && ['stillness','bistro'].includes(catalog)
+        ? { destination:'services',action:catalog === 'bistro' ? 'Explore the menu' : 'Explore classes' } : {}),
+      ...(catalog && secondary ? { secondary:{label:secondary.type === 'faq' ? 'Read the FAQ' : 'About us',destination:secondary.type} } : {}),
+      ...(catalog && facts.city ? {kicker:facts.city.slice(0,110)} : {}),
+      ...(starter?.design.catalog && !facts.photo ? { layout: 'type' } : {}),
       serviceDetails,
       artDirection,
       ...(cinematic ? { cinematic } : {}),
@@ -177,7 +203,7 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
       ...(pagePlan ? { pagePlan, visualReason: copy(data.visualReason, 180) } : {}),
       business: Object.fromEntries(Object.entries(facts).filter(([key]) => key !== 'material')),
     },
-    sections,
+    sections:catalog ? catalogSections(start, sections, facts.material || {}, facts.photo) : sections,
     generation: { provider, providerLabel, model, createdAt: new Date().toISOString() },
   };
 }
@@ -191,6 +217,22 @@ export async function designWebsite(userId, approved, { model, animation, direct
     new Error('Approve a business photo or choose the Type-led layout.'), { code: 'starter_photo_required' },
   );
   const designDirection = clean(direction, 450);
+  if (model === 'irie-template') {
+    if (!starter?.design.catalog) throw Object.assign(new Error('Choose a catalog template first.'),{code:'template_input'});
+    if (!facts.description && !facts.services.length) throw Object.assign(
+      new Error('Add a description or at least one service for a template build.'),{code:'template_input'});
+    const data = {
+      headline:facts.name.slice(0,110),
+      intro:facts.description || facts.services.join(' · ').slice(0,280),
+      sections:[
+        ...(facts.services.length ? [{kind:'services',heading:start === 'bistro' ? 'Menu' : start === 'stillness' ? 'Classes' : 'Services'}] : []),
+        ...(!facts.services.length && facts.description ? [{kind:'about',heading:'About us',body:facts.description}] : []),
+      ],
+    };
+    const page = siteFromDesign(facts,{data,provider:'irie',providerLabel:'Irie',model:'Template layout'}, {animation,start,booking});
+    page.generation.direction = '';
+    return page;
+  }
   const prompt = JSON.stringify({
     business: textFacts, approvedPhoto: Boolean(photo), hasBooking: Boolean(booking),
     approvedSource: material && {

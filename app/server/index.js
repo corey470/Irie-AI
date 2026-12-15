@@ -1,3 +1,13 @@
+import {specialDesign} from '../shared/specialDesign.js';
+import {canCompose} from '../shared/components.js';
+import {reviewPage} from './pageCapture.js';
+import { improvePage } from './pageDesign.js';
+import { enterQueue, canResume, saveArtifact, readArtifact, pruneArtifacts } from './designJobs.js';
+import {persistNow} from './store.js';
+import { improveComponent } from './creative.js';
+import { localVision, hasLocalVision } from './vision.js';
+import { verifySource, hashHtml } from './verifySource.js';
+import { compose, currentProposal, fingerprint, planDirection } from './redesign.js';
 import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -12,6 +22,8 @@ import {
 import { advance, greeting } from './chat.js';
 import { agentContext } from './agent-context.js';
 import { buildAgent, buildSite, detectIndustry, slugify } from '../shared/generate.js';
+import { reviewDesign } from './designReview.js';
+import { sourceArchive } from './sourceArchive.js';
 import { exportSiteHtml } from '../shared/exportSite.js';
 import { withReviewedPortraits } from '../shared/websiteCuration.js';
 import { withRiseCalendar } from '../shared/riseCalendar.js';
@@ -28,8 +40,10 @@ import { addTransportationMiaRoutes, canShareMia } from './transportationMia.js'
 import { reviewWebsiteFacts } from './websiteFacts.js';
 import { FAL_ASSETS, FAL_ASSET_FILE } from './fal.js';
 import { businessWebsiteUrl } from './publicSite.js';
-import { ANIMATION_LEVELS, TEMPLATES } from '../shared/templates.js';
-import { LAUNCH_ART, normaliseStudio, siteStarter, starterExample } from '../shared/websiteStudio.js';
+import { AGENT_TEMPLATES, ANIMATION_LEVELS, TEMPLATES } from '../shared/templates.js';
+import { editableSite, editSite, visibleSite } from '../shared/siteEdits.js';
+import { siteImagesFor } from '../shared/siteImages.js';
+import { normaliseStudio, siteStarter, starterExample } from '../shared/websiteStudio.js';
 import {
   PROVIDER_IDS,
   chat,
@@ -94,6 +108,45 @@ const app = express();
 const PORT = process.env.PORT || 4310;
 const BUILD_COST = 10;
 const websiteBuilds = new Map();
+const recovered=[];
+
+// Only unbilled local redesigns can resume on restart.
+for (const project of db_().projects) {
+  pruneArtifacts(project);
+  if (canResume(project)) { recovered.push(project); continue; }
+  if (project.designRun?.state === 'running') {
+    delete project.designJob;
+    project.designRun.state = 'interrupted';
+    project.designRun.endedAt = new Date().toISOString();
+    persist();
+  }
+}
+
+function beginReview(project, operation, cost, resume) {
+  const run = resume ? project.designRun : { id:id('run'), state:'running', operation, cost, startedAt:new Date().toISOString(),
+    revision:project.updatedAt, steps:[] };
+  project.designRun = run;
+  const controller = new AbortController();
+  websiteBuilds.set(project.id,controller);
+  const record = label => {
+    run.steps.push({label,at:new Date().toISOString()});
+    persist();
+  };
+  const finish = state => {
+    run.state = state;
+    run.endedAt = new Date().toISOString();
+    if(project.designJob?.runId===run.id) {delete project.designJob;run.queue='finished';}
+    persistNow();
+  };
+  async function verify(site, repair) {
+    const result = await reviewDesign(site,{ signal:controller.signal, record, repair });
+    run.passes = result.passes;
+    run.repairs = result.repairs;
+    if (!result.passed) throw Object.assign(new Error('Design checks failed. Your saved page is unchanged.'),{code:'review_failed'});
+    return result.candidate;
+  }
+  return {run,controller,record,finish,verify};
+}
 
 if (process.env.IRIE_TRUST_PROXY === '1') app.set('trust proxy', 1);
 const hostedPreview = process.env.IRIE_HOSTED_PREVIEW === '1';
@@ -267,13 +320,24 @@ app.post('/api/projects', auth, (req, res) => {
     project.studio = { ...normaliseStudio({ ...studio, booking: '' }), source: source || '', manual: studio.manual === true };
     const starter = siteStarter(project.studio.start);
     if (starter?.hasSampleDraft) {
+      project.templateId = starter.design.catalog || null;
       project.site = withRiseCalendar(starterExample(starter.id), project.studio);
       project.studio.animation = project.site.animation;
       if (!name && !business.name) project.name = `${starter.label} website`;
     }
   }
-  const opener = greeting(project);
-  project.chat = [...opener];
+  const preset = kind === 'agent' && AGENT_TEMPLATES.find(t => t.id === req.body?.agentPreset);
+  if (preset) {
+    project.industry = preset.industry;
+    project.templateId = preset.template;
+    project.agent = buildAgent({ business: { name:project.name }, industry:preset.industry });
+    project.agent.functions.transfer.number = '';
+    project.agent.functions.transfer.enabled = false;
+    project.agentPreset = preset.id;
+    project.agent.example = true;
+    project.step = 'business';
+  }
+  project.chat = greeting(project);
   persist();
   ok(res, { project: projectPublic(project) });
 });
@@ -288,15 +352,85 @@ app.get('/api/projects/:id/draft', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id || !p.site) return res.status(404).json({ error: 'Website draft not found.' });
   res.setHeader('Cache-Control', 'private, no-store');
-  ok(res, { site: withReviewedPortraits(p.site, p), miaPreview: Boolean(p.miaPreview?.agentId), agent: p.kind === 'both' && p.agent ? {
+  let draft = p.site;
+  if (req.query.proposal !== undefined) {
+    const proposal = currentProposal(p);
+    if (!proposal || proposal.id !== req.query.proposal) return res.status(409).json({error:'This proposal is no longer available.'});
+    draft = compose(draft,proposal.overrides);
+  }
+  ok(res, { site: visibleSite(withReviewedPortraits(draft, p)), miaPreview: Boolean(p.miaPreview?.agentId), agent: p.kind === 'both' && p.agent ? {
     name: p.agent.name, persona: p.agent.persona,
   } : null });
 });
+
+app.patch('/api/projects/:id/content', auth, (req, res) => {
+  const p = projectById(req.params.id);
+  if (!p || p.userId !== req.user.id || !p.site?.design || p.getDesign) return res.status(404).json({ error:'Website draft not found.' });
+  if (websiteBuilds.has(p.id) || !req.body?.updatedAt || req.body.updatedAt !== p.updatedAt) {
+    return res.status(409).json({ error:'This draft changed. Reload before saving.' });
+  }
+  const previous = req.body.revision ? p.contentHistory?.find(r => r.id === req.body.revision) : null;
+  if (req.body.revision && !previous) return res.status(409).json({ error:'This version is no longer available.' });
+  let next;
+  try { next = editSite(p.site, previous ? previous.content : req.body.changes); }
+  catch (e) { return res.status(400).json({ error:e.message }); }
+  if (p.status === 'published' && p.publishedSite === undefined) p.publishedSite = p.site;
+  // Restore only editable content within the same design. Do not copy credentials,
+  // media, booking, live state or business approval into the history.
+  const saved = { id:id('rev'), at:p.updatedAt, content:editableSite(p.site) };
+  p.contentHistory = [saved, ...(p.contentHistory || [])].slice(0, 10);
+  p.site = next;
+  p.updatedAt = new Date().toISOString();
+  persist();
+  ok(res, { project: projectPublic(p) });
+});
+
+// A website can prepare a receptionist without connecting or deploying it.
+// Copy configuration only. Never carry another business's facts or credentials.
+app.post('/api/projects/:id/web-agent', auth, (req, res) => {
+  const p = projectById(req.params.id);
+  if (!p || p.userId !== req.user.id || p.kind !== 'website' || p.getDesign) return res.status(404).json({ error:'Website not found.' });
+  if (websiteBuilds.has(p.id) || p.researchJob?.state === 'running' || p.status === 'published') {
+    return res.status(409).json({ error:'Finish work on a private draft before adding an agent.' });
+  }
+  const source = req.body?.sourceId && projectById(req.body.sourceId);
+  if (req.body?.sourceId && (!source || source.userId !== req.user.id || source.kind !== 'agent' || !source.agent)) {
+    return res.status(404).json({ error:'Agent not found.' });
+  }
+  const agent = source?.agent;
+  p.kind = 'both';
+  p.websiteFacts = p.facts || null;
+  p.websiteResearchJob = p.researchJob || null;
+  p.researchJob = null;
+  p.agentSetup = agent ? { name:agent.persona, outcome:agent.outcome, voice:agent.voice, model:agent.model } : {};
+  p.facts = null;
+  if (p.websiteFacts?.approved && p.websiteFacts.reviewedForWebsite && !p.site?.example && p.site) {
+    attachWebsiteAgent(p, p.websiteFacts);
+  }
+  p.updatedAt = new Date().toISOString();
+  persist();
+  ok(res, { project:projectPublic(p) });
+});
+
+function attachWebsiteAgent(p, facts) {
+  const business = structuredClone(facts);
+  delete business.photo;
+  const industry = business.industry || detectIndustry(business.name);
+  if (!p.agent) {
+    const settings = p.agentSetup || {};
+    const agent = buildAgent({ business, industry, voice:settings.voice, model:settings.model, agent:settings });
+    if (!business.phone) agent.functions.transfer = { ...agent.functions.transfer, number:'', enabled:false };
+    p.agent = { ...agent, greeting:agent.introduction, faqs:[], activation:{ ...agent.activation, factsApproved:true } };
+  }
+  p.facts = business;
+  p.business = { ...p.business, name:business.name, industry };
+}
 
 app.put('/api/projects/:id/studio', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id || !['website', 'both'].includes(p.kind)) return res.status(404).json({ error: 'Website project not found.' });
   if (websiteBuilds.has(p.id)) return res.status(409).json({ error: 'Wait for the build to finish.' });
+  if (req.body?.updatedAt && req.body.updatedAt !== p.updatedAt) return res.status(409).json({error:'This draft changed. Reload before making another change.'});
   const next = normaliseStudio({ ...p.studio, ...req.body });
   if (next.booking) {
     try {
@@ -382,7 +516,9 @@ app.delete('/api/projects/:id', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
   const db = db_();
+  websiteBuilds.get(p.id)?.abort();
   db.projects = db.projects.filter((project) => project.id !== p.id);
+  pruneArtifacts(p,true);
   persist();
   ok(res, { ok: true });
 });
@@ -492,10 +628,10 @@ app.post('/api/projects/:id/build', auth, (req, res) => {
   if (websiteBuilds.has(p.id)) return res.status(409).json({ error: 'A website build is already running.' });
   if (p.studio) return res.status(409).json({ error: 'Open the website studio to generate this project.' });
   if (!p.business?.name) return res.status(400).json({ error: 'Add a business name first.' });
-  const baseCost = p.site || p.agent ? 5 : BUILD_COST;
+  const baseCost = p.site || (p.agent && !p.agent.example) ? 5 : BUILD_COST;
   const level = ANIMATION_LEVELS.find((l) => l.level === (p.animation || 2));
   const cost = Math.max(1, Math.round(baseCost * (level?.credits || 1)));
-  if (!spendCredits(req.user, cost, `build:${p.id}`)) {
+  if (!spendCredits(req.user, cost, `build:${p.id}`, p.kind === 'agent' ? 'Writing agents' : 'Website builds')) {
     return res.status(402).json({ error: 'Out of credits. Pick a plan to keep building.', code: 'credits' });
   }
   const industry = p.business.industry || p.industry || detectIndustry(p.business.name) || 'consultant';
@@ -531,6 +667,180 @@ app.post('/api/projects/:id/build', auth, (req, res) => {
   ok(res, { project: projectPublic(p), credits: req.user.credits });
 });
 
+app.get('/api/projects/:id/design-activity', auth, (req,res) => {
+  const p = projectById(req.params.id);
+  if (!p || p.userId !== req.user.id || p.getDesign) return res.status(404).json({error:'Website not found.'});
+  res.setHeader('Cache-Control','private, no-store');
+  ok(res,{run:p.designRun || null});
+});
+
+app.post('/api/projects/:id/redesign', auth, async (req,res) => {
+  const p = projectById(req.params.id);
+  if (!p || p.userId !== req.user.id || (!canCompose(p.site) && !specialDesign(p.site)) || p.getDesign) {
+    return res.status(404).json({error:'Choose an editable Studio website draft.'});
+  }
+  if (websiteBuilds.has(p.id) || p.updatedAt !== req.body?.updatedAt || currentProposal(p)) {
+    return res.status(409).json({error:'Refresh the draft and finish any open proposal first.'});
+  }
+  const input=Object.fromEntries(['component','target','program','brief','reviewer','model','shareScreens','updatedAt']
+    .filter(k=>Object.hasOwn(req.body,k)).map(k=>[k,req.body[k]]));
+  if (JSON.stringify(input).length>16000) return res.status(400).json({error:'The design request is too large.'});
+  if(specialDesign(p.site) && (input.component!=='page' || input.program!==undefined)) return res.status(400).json({error:'Choose a native layout review.'});
+  const response=await redesignProject(p,input);
+  if(response.error) return res.status(409).json(response);
+  ok(res,response);
+});
+
+async function redesignProject(p,input,resume) {
+  const review=beginReview(p,'redesign',0,resume);
+  const {run,controller,record,finish,verify}=review;
+  let release;
+  const base = fingerprint(p.site);
+  const {signal} = controller;
+  try {
+    let candidate, changes, comparison;
+    release=await enterQueue(p,input,review,resume);
+    if(resume) record('Resuming the local review after restart');
+    if (input.component !== undefined) {
+      if (!['metrics','local','connected'].includes(input.reviewer)) throw Object.assign(new Error('Select a reviewer and confirm screenshot sharing for a connected model.'),{code:'design_input'});
+      let vision;
+      if (input.reviewer==='local') {
+        if (!(await hasLocalVision())) throw Object.assign(new Error('Local Gemma vision is unavailable.'),{code:'design_input'});
+        vision=localVision;
+      }
+      if (input.reviewer==='connected') {
+        if (input.shareScreens!==true || typeof input.model!=='string') throw Object.assign(new Error('Select a reviewer and confirm screenshot sharing for a connected model.'),{code:'design_input'});
+        vision=async ({images,prompt,system,signal}) => {
+          const result=await chatJson(p.userId,{images,system,prompt,model:input.model,websiteEffort:'medium',maxTokens:2400,signal});
+          return result.data;
+        };
+      }
+      run.reviewer=input.reviewer;
+      const improve=input.component==='page'?improvePage:improveComponent;
+      ({candidate,comparison,changes}=await improve(structuredClone(p.site),input,{signal,record,run,vision}));
+    } else {
+      record(input.model ? 'Planning with the connected model' : 'Matching the brief to design options');
+      const plan=await planDirection(p.site,input,options=>chatJson(p.userId,{...options,signal}));
+      signal.throwIfAborted();
+      changes=plan.changes;
+      const components={...p.site.design.components};
+      for (const change of changes) {
+        record(change.label + ' · ' + change.from + ' → ' + change.to);
+        delete components[change.key];
+      }
+      candidate=await verify(compose(p.site,{direction:plan.direction,components}),true);
+    }
+    const {design} = candidate;
+    record('Rebuilding the source ZIP in a clean folder');
+    const prepared = prepareExport(candidate);
+    let archive;
+    const source = await verifySource(prepared.site,prepared.html,signal,bytes=>{archive=bytes;});
+    run.source = source;
+    record('Rebuilt HTML matches the export byte for byte');
+    signal.throwIfAborted();
+    if (p !== projectById(p.id) || p.updatedAt !== run.revision || fingerprint(p.site) !== base) {
+      finish('stale');
+      return {error:'The draft changed during review. Reload it and try again.'};
+    }
+    const {highContrast,compact} = design;
+    const item = {id:run.id,base,revision:p.updatedAt,changes,repairs:run.repairs,
+      checks:run.passes.at(-1),source,comparison,overrides:{special:design.special,direction:design.direction,components:design.components,art:design.art,highContrast,compact}};
+    saveArtifact(p,item,archive,run);
+    p.proposal=item;
+    run.steps.push({label:'Private comparison ready',at:new Date().toISOString()});
+    finish('completed');
+    return {project:{...projectPublic(p),websiteBuilding:false}};
+  } catch (error) {
+    finish(signal.aborted ? 'stopped' : 'failed');
+    const known = ['review_failed','design_input'].includes(error.code);
+    return {error:signal.aborted ? 'Redesign stopped.' : known ? error.message : 'Could not create a proposal. Check the model connection or try the local choices.'};
+  } finally {
+    release?.();
+    websiteBuilds.delete(p.id);
+    pruneArtifacts(p,p!==projectById(p.id));
+  }
+}
+
+app.get('/api/projects/:id/redesign/:proposal/screens/:width/:side',auth,(req,res)=>{
+  const p=projectById(req.params.id);
+  const item=p && p.userId===req.user.id && currentProposal(p);
+  const screen=item && item.id===req.params.proposal &&
+    item.comparison?.screens.find(row=>String(row.width)===req.params.width);
+  if(!screen || !['before','after'].includes(req.params.side)) return res.sendStatus(404);
+  res.setHeader('Cache-Control','private, no-store');
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.type('image/jpeg').send(Buffer.from(screen[req.params.side],'base64'));
+});
+
+app.post('/api/projects/:id/redesign/:proposal', auth, (req,res) => {
+  const p = projectById(req.params.id);
+  if (!p || p.userId !== req.user.id || p.getDesign) return res.status(404).json({error:'Website not found.'});
+  const item = currentProposal(p);
+  if (websiteBuilds.has(p.id) || !item || item.id !== req.params.proposal || req.body?.updatedAt !== p.updatedAt) {
+    return res.status(409).json({error:'This proposal is out of date. Reload your draft.'});
+  }
+  if (!['apply','discard'].includes(req.body.action)) return res.status(400).json({error:'Choose Apply or Discard.'});
+  if (req.body.action === 'apply') {
+    if (item.artifact && !readArtifact(p,item.artifact,'source.zip')) return res.status(409).json({error:'Verified source is unavailable. Rebuild this proposal.'});
+    if (hashHtml(prepareExport(compose(p.site,item.overrides)).html) !== item.source?.sha256) {
+      return res.status(409).json({error:'The renderer changed. Discard this proposal and create a fresh one.'});
+    }
+    if (p.status === 'published' && p.publishedSite === undefined) p.publishedSite = p.site;
+    p.designHistory = [{id:id('version'),at:p.updatedAt,site:p.site},...(p.designHistory || [])].slice(0,4);
+    p.site = compose(p.site,item.overrides);
+    if(item.artifact) p.designRecords=[{...item.artifact,changes:item.changes},...(p.designRecords||[])].slice(0,4);
+    p.updatedAt = new Date().toISOString();
+    if (p.designRun?.id === item.id) p.designRun.savedAt = p.updatedAt;
+  }
+  delete p.proposal;
+  persistNow();
+  pruneArtifacts(p);
+  ok(res,{project:projectPublic(p)});
+});
+
+app.get('/api/projects/:id/reviews/:review/:file',auth,(req,res)=>{
+  const p=projectById(req.params.id);
+  if(!p || p.userId!==req.user.id) return res.sendStatus(404);
+  const record=p.designRecords?.find(item=>item.id===req.params.review);
+  const name=req.params.file;
+  const data=readArtifact(p,record,name);
+  if(!data) return res.sendStatus(404);
+  res.setHeader('Cache-Control','private, no-store');
+  res.setHeader('X-Content-Type-Options','nosniff');
+  if(name.endsWith('.jpg')) return res.type('image/jpeg').send(data);
+  res.attachment(name).send(data);
+});
+
+app.post('/api/projects/:id/check-design', auth, async (req,res) => {
+  const p = projectById(req.params.id);
+  if (!p || p.userId !== req.user.id || !p.site?.design || p.getDesign) return res.status(404).json({error:'Website draft not found.'});
+  if (websiteBuilds.has(p.id) || p.updatedAt !== req.body?.updatedAt) return res.status(409).json({error:'Wait for the current work or reload the draft.'});
+  const {run,controller,record,finish,verify} = beginReview(p,'check',0);
+  try {
+    record('Rendering the saved draft');
+    await verify(withReviewedPortraits(p.site,p),false);
+    controller.signal.throwIfAborted();
+    if (p.updatedAt !== run.revision) throw new Error('Draft changed');
+    finish('passed');
+    ok(res,{run});
+  } catch (error) {
+    finish(controller.signal.aborted ? 'stopped' : 'failed');
+    res.status(409).json({error:controller.signal.aborted ? 'Check stopped.' : error.code === 'review_failed' ? error.message : 'Reload the draft and check again.',run});
+  } finally { websiteBuilds.delete(p.id); }
+});
+
+app.post('/api/projects/:id/design-history/:version/copy', auth, (req,res) => {
+  const p = projectById(req.params.id);
+  if (!p || p.userId !== req.user.id || p.getDesign) return res.status(404).json({error:'Website not found.'});
+  const entry = p.designHistory?.find(item => item.id === req.params.version);
+  if (!entry) return res.status(404).json({error:'Version no longer available.'});
+  const copy = createProject(req.user.id,{kind:'website',name:p.name + ' (restored)',templateId:entry.site.templateId,step:'built'});
+  copy.site = structuredClone(entry.site);
+  copy.studio = normaliseStudio({start:entry.site.templateId,animation:entry.site.animation,booking:entry.site.booking});
+  persist();
+  ok(res,{project:projectPublic(copy)});
+});
+
 app.post('/api/projects/:id/design-site/stop', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'Website project not found.' });
@@ -556,45 +866,62 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
   const cost = Math.max(1, Math.round((p.site && !p.site.example ? 5 : BUILD_COST) * level.credits));
   if (req.user.credits < cost) return res.status(402).json({ error: 'You don’t have enough build credits.', code: 'credits' });
 
-  const controller = new AbortController();
-  websiteBuilds.set(p.id, controller);
+  if (req.body.updatedAt && req.body.updatedAt !== p.updatedAt) return res.status(409).json({error:'Reload this draft before building.'});
+  const catalog = siteStarter(p.studio?.start)?.design.catalog;
+  const {run,controller,record,finish,verify} = beginReview(p,'build',cost);
   const input = structuredClone(approved);
   try {
-    const site = await designWebsite(req.user.id, input, { model, animation, direction, start: p.studio?.start, booking: p.studio?.booking, signal: controller.signal });
-    controller.signal.throwIfAborted();
-    if (projectById(p.id) !== p) return res.status(404).json({ error: 'Website project not found.' });
-    if (JSON.stringify(p[factsKey]) !== JSON.stringify(input) || p[jobKey]?.state === 'running') {
-      return res.status(409).json({ error: 'Business details changed during the build. Review them and try again.' });
-    }
-    if (!spendCredits(req.user, cost, `build:${p.id}`)) return res.status(402).json({ error: 'You don’t have enough build credits.', code: 'credits' });
-    if (p.status === 'published' && p.publishedSite === undefined) p.publishedSite = p.site;
-    p.site = withRiseCalendar(site, p.studio);
-    if (p.siteMedia) p.site.media = p.siteMedia;
-    if (p.studio) p.studio = { ...p.studio, model, animation, direction: site.generation.direction };
-    if (p.kind === 'both') {
-      const agentFacts = structuredClone(input);
-      delete agentFacts.photo;
-      const industry = agentFacts.industry || detectIndustry(agentFacts.name);
-      const agent = buildAgent({ business: agentFacts, industry });
-      if (!p.agent) {
-        p.agent = {
-          ...agent,
-          greeting: agent.introduction,
-          faqs: [],
-          activation: { ...agent.activation, factsApproved: true },
-        };
+    record(model === 'irie-template' ? 'Composing the selected template from approved details' : 'Generating the design from approved details');
+    let site = await designWebsite(req.user.id, input, { model, animation, direction, start: p.studio?.start, booking: p.studio?.booking, signal: controller.signal });
+    if (catalog && req.body.templatePhoto === true && !site.design.business.photo && !p.siteMedia?.image && !p.siteMedia?.video) {
+      const hero = siteImagesFor(catalog)?.hero;
+      if (hero) {
+        site.design.business.photo = hero;
+        site.design.layout = siteStarter(catalog).design.layout;
+        record('Applied the selected template cover');
       }
-      p.facts = agentFacts;
-      p.business = { ...p.business, name: agentFacts.name, industry };
     }
+    site = withRiseCalendar(site, p.studio);
+    if (p.siteMedia) site.media = p.siteMedia;
+    if (catalog) site = await verify(site,true);
+    controller.signal.throwIfAborted();
+    if (projectById(p.id) !== p) { finish('stopped'); return res.status(404).json({ error:'Website project not found.' }); }
+    if (run.revision !== p.updatedAt || JSON.stringify(p[factsKey]) !== JSON.stringify(input) || p[jobKey]?.state === 'running') {
+      finish('stale');
+      return res.status(409).json({ error: 'The draft changed during the build. Review it and try again.' });
+    }
+    const assistant = p.kind === 'both' ? {...p} : null;
+    if (assistant) attachWebsiteAgent(assistant, input);
+    if (!spendCredits(req.user, cost, `build:${p.id}`, 'Website builds',run.id)) {
+      finish('failed');
+      return res.status(402).json({error:'You don’t have enough build credits.',code:'credits'});
+    }
+    if (p.status === 'published' && p.publishedSite === undefined) p.publishedSite = p.site;
+    if (p.site?.design?.catalog) {
+      p.designHistory = [{ id:id('version'),at:p.updatedAt,site:p.site },...(p.designHistory || [])].slice(0,4);
+    }
+    p.contentHistory = [];
+    p.site = site;
+    if (p.studio) p.studio = { ...p.studio, model:model === 'irie-template' ? p.studio.model : model, animation, direction:site.generation.direction };
+    if (assistant) {
+      p.agent = assistant.agent;
+      p.business = assistant.business;
+      p.facts = assistant.facts;
+    }
+    p.templateId = site.templateId;
     p.animation = animation;
     p.step = 'built';
     p.updatedAt = new Date().toISOString();
     if (p.status !== 'published') p.name = approved.name;
     addEvent(req.user.id, 'build', { project: p.id, kind: p.kind, mode: 'from-scratch', model: site.generation.model, animation });
     persist();
+    record('Saved the new draft');
+    run.savedAt = p.updatedAt;
+    finish('completed');
     ok(res, { project: { ...projectPublic(p), websiteBuilding: false }, credits: req.user.credits });
   } catch (error) {
+    finish(controller.signal.aborted ? 'stopped' : 'failed');
+    if (error.code === 'review_failed' || error.code === 'template_input') return res.status(409).json({error:error.message,code:error.code,run});
     if (controller.signal.aborted) return res.status(409).json({ error: 'Build stopped.', code: 'build_stopped' });
     const configuration = ['llm_not_configured', 'model_unavailable', 'starter_photo_required'].includes(error.code);
     res.status(configuration ? 409 : 502).json({ error: configuration ? error.message : `The model could not finish the site. ${error.message}`, code: error.code || 'site_design_failed' });
@@ -618,6 +945,7 @@ app.post('/api/projects/:id/publish', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
   if (p.getDesign) return res.status(409).json({ error: 'GetDesign setups are private.' });
+  if (p.agent?.example) return res.status(409).json({ error:'Build the agent with your business details before publishing.' });
   if (p.site?.example) return res.status(409).json({ error: 'Build the template with your business details before publishing.' });
   if (!p.site && !p.agent) return res.status(400).json({ error: 'Build it first.' });
   if (req.user.plan === 'free') {
@@ -642,6 +970,14 @@ app.post('/api/projects/:id/unpublish', auth, (req, res) => {
   p.status = 'draft';
   persist();
   ok(res, { project: projectPublic(p) });
+});
+
+app.get('/api/projects/:id/share', auth, (req, res) => {
+  const p = projectById(req.params.id);
+  if (!p || p.userId !== req.user.id || p.getDesign) return res.status(404).json({ error:'Project not found.' });
+  res.setHeader('Cache-Control', 'private, no-store');
+  const origin = `${req.protocol}://${req.get('host')}`;
+  ok(res, { share:p.shareToken ? { url:`${origin}/preview/${p.shareToken}`, createdAt:p.sharedAt } : null });
 });
 
 /**
@@ -687,6 +1023,8 @@ app.post('/api/projects/:id/duplicate', auth, (req, res) => {
     step: src.step,
     chat: structuredClone(src.chat || []),
   });
+  copy.agentSetup = structuredClone(src.agentSetup);
+  copy.agentPreset = src.agentPreset;
   copy.site = src.site ? structuredClone(src.site) : null;
   copy.agent = src.agent ? structuredClone(src.agent) : null;
   copy.facts = src.facts ? structuredClone(src.facts) : null;
@@ -731,24 +1069,20 @@ app.get('/api/usage', auth, (req, res) => {
       builds: events.filter((e) => e.kind === 'build').length,
       minutes: events.filter((e) => e.kind === 'build').length * 3,
     },
+    charges: events.filter(e => e.kind === 'credits' && e.detail?.amount < 0).map(e => ({
+      at:e.at, amount:-e.detail.amount, category:e.detail.category || 'Other builds',
+    })),
     events: events.slice(-40).reverse(),
   });
 });
 
-app.get('/api/projects/:id/export', auth, (req, res) => {
-  const p = projectById(req.params.id);
-  if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
-  if (!p.site) return res.status(400).json({ error: 'This project has no website yet.' });
-  let site = withReviewedPortraits(p.site, p);
-  if (site.example) {
-    const business = { ...site.design.business };
-    for (const [field, asset] of Object.entries(LAUNCH_ART)) {
-      if (business[field] === asset) {
-        const bytes = fs.readFileSync(path.join(dist, asset));
-        business[field] = `data:image/webp;base64,${bytes.toString('base64')}`;
-      }
-    }
-    site = { ...site, design: { ...site.design, business } };
+function prepareExport(input) {
+  let site = visibleSite(input);
+  if (canCompose(site) || site.design?.catalog) {
+    // Resolve the same template media as the reviewer. Project media is
+    // embedded separately below, including videos and 3D models.
+    const {design,sections}=reviewPage({...site,media:undefined});
+    site={...site,design,sections};
   }
   const authored = authoredTemplateFor(site.design);
   const assetUrl = authored
@@ -774,6 +1108,28 @@ app.get('/api/projects/:id/export', auth, (req, res) => {
     ? fs.readFileSync(new URL('../node_modules/@google/model-viewer/dist/model-viewer.min.js', import.meta.url), 'utf8')
     : undefined;
   const html = exportSiteHtml(site, { assetUrl, modelViewerSource });
+  return {site,html};
+}
+
+app.get('/api/projects/:id/export', auth, (req, res) => {
+  const p = projectById(req.params.id);
+  if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
+  if (!p.site) return res.status(400).json({ error: 'This project has no website yet.' });
+  const proposal = req.query.proposal !== undefined ? currentProposal(p) : null;
+  if (req.query.proposal !== undefined && (!proposal || proposal.id !== req.query.proposal)) {
+    return res.status(409).json({error:'This proposal is no longer available.'});
+  }
+  const {site,html} = prepareExport(proposal ? compose(p.site,proposal.overrides) : withReviewedPortraits(p.site,p));
+  if (proposal && proposal.source?.sha256 !== hashHtml(html)) {
+    return res.status(409).json({error:'The renderer changed. Discard this proposal and create a fresh one.'});
+  }
+  res.setHeader('Cache-Control','private, no-store');
+  if (req.query.format === 'zip') {
+    const archive = proposal?.artifact ? readArtifact(p,proposal.artifact,'source.zip') : sourceArchive(site, html);
+    if(!archive) return res.status(409).json({error:'The verified package is unavailable.'});
+    res.attachment(slugify(p.business.name || p.name || 'site') + '-website.zip');
+    return res.type('application/zip').send(archive);
+  }
   const filename = `${slugify(p.business.name || p.name || 'site')}.html`;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -788,7 +1144,7 @@ app.get('/api/sites/:slug', (req, res) => {
   const site = p.publishedSite === undefined ? p.site : p.publishedSite;
   if (!site && !p.agent) return res.status(404).json({ error: 'not a site' });
   ok(res, {
-    site: site || null,
+    site: visibleSite(site) || null,
     agent: p.agent
       ? {
           name: p.agent.name,
@@ -813,7 +1169,7 @@ app.get('/api/preview/:token', (req, res) => {
   if (!p) return res.status(404).json({ error: 'This preview link is no longer active.' });
   if (!p.site && !p.agent) return res.status(404).json({ error: 'This project has not been built yet.' });
   ok(res, {
-    site: withReviewedPortraits(p.site, p) || null,
+    site: visibleSite(withReviewedPortraits(p.site, p)) || null,
     agent: p.agent
       ? {
           name: p.agent.name,
@@ -916,6 +1272,8 @@ app.patch('/api/projects/:id/facts', auth, (req, res) => {
     const facts = reviewWebsiteFacts(req.body, p[factsKey], job);
     if (!facts.name) return res.status(400).json({ error: 'Enter the business name before approving the details.' });
     p[factsKey] = facts;
+    if (p.site?.example && p.status !== 'published') p.name = facts.name;
+    p.updatedAt = new Date().toISOString();
     persist();
     return ok(res, { facts, project: projectPublic(p) });
   }
@@ -1307,7 +1665,10 @@ app.get('/api/llm/models', auth, async (req, res) => {
 });
 
 app.get('/api/llm/status', auth, async (req, res) => {
-  if (req.query.purpose === 'website') return ok(res, await websiteModelStatus(req.user.id));
+  if (req.query.purpose === 'website') {
+    const [models,localVision] = await Promise.all([websiteModelStatus(req.user.id),hasLocalVision()]);
+    return ok(res,{...models,localVision});
+  }
   const config = await resolveConfig(req.user.id);
   if (!config.ok) {
     return ok(res, {
@@ -1406,6 +1767,7 @@ app.post('/api/projects/:id/deploy', auth, async (req, res) => {
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
   if (!p.agent) return res.status(400).json({ error: 'Build the receptionist first.' });
 
+  if (p.agent.example) return res.status(409).json({ error:'Build the agent with your business details before deployment.' });
   try {
     const result = await deployAgent(req.user.id, {
       name: `${p.business?.name || p.name} — Receptionist`,
@@ -1779,8 +2141,11 @@ app.post('/api/projects/:id/talk', auth, async (req, res) => {
 });
 
 function projectPublic(p) {
+  const proposal = currentProposal(p);
+  const {screens,...comparison} = proposal?.comparison || {};
   return {
-    id: p.id, kind: p.kind, name: p.name, templateId: p.templateId, industry: p.industry,
+    proposal:proposal ? {id:proposal.id,comparison:screens?comparison:null,changes:proposal.changes,checks:proposal.checks,repairs:proposal.repairs,source:proposal.source} : null,
+    id: p.id, kind: p.kind, name: p.name, templateId: p.templateId, industry: p.industry, agentPreset:p.agentPreset,
     business: p.business, tone: p.tone, status: p.status, slug: p.slug, site: withReviewedPortraits(p.site, p), agent: p.agent,
     chat: p.chat, step: p.step, createdAt: p.createdAt, updatedAt: p.updatedAt, publishedAt: p.publishedAt || null,
     retell: p.retell || null,
@@ -1792,6 +2157,10 @@ function projectPublic(p) {
     getDesign: p.getDesign ? { templateUrl: p.getDesign.templateUrl, timeZone: p.getDesign.timeZone, businessId: businessForProject(p)?.id || null } : null,
     miaPreview: Boolean(p.miaPreview?.agentId),
     voiceDemo: canShareMia(p),
+    designRun:p.designRun || null,
+    designRecords:(p.designRecords||[]).map(r=>({id:r.id,createdAt:r.createdAt,changes:r.changes,files:Object.keys(r.files)})),
+    designHistory:(p.designHistory || []).map(r => ({id:r.id,at:r.at,headline:r.site.design.headline,template:r.site.templateLabel})),
+    contentHistory:(p.contentHistory || []).map(r => ({ id:r.id, at:r.at, headline:r.content.headline })),
     websiteBuilding: websiteBuilds.has(p.id),
     animation: p.animation || 2,
   };
@@ -1816,6 +2185,12 @@ app.get(/.*/, (req, res) => {
   if (fs.existsSync(index)) return res.sendFile(index);
   res.status(200).send('Irie AI API running. Start Vite on 5173 for the app.');
 });
+
+for(const project of recovered) {
+  void redesignProject(project,project.designJob.input,project.designJob).catch(()=>{
+    console.error('A local design could not be recovered.');
+  });
+}
 
 app.listen(PORT, process.env.IRIE_AI_BIND_HOST, () => {
   console.log(`Irie AI server on http://127.0.0.1:${PORT}`);
