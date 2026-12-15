@@ -23,9 +23,12 @@ export function specialCss(pieces={}) {
       add(':is(.plan-hero-art,.cine-shot-media,.road-photo,.designed-hero-media) img','object-position:'+p.focus+'% '+p.horizon+'%!important');
       add(':is(.plan-actions,.cine-actions,.ic-actions)','gap:'+p.gap+'px!important;flex-wrap:wrap');
       add(':is(.hero-action,.plan-button,.cine-button,.designed-cta,.hero .btn)','border-radius:'+p.radius+'px!important;min-height:44px');
+      rules.push('body[data-template="open-road"] #wrapper>section.intro>header .hero-action{background:#102b23;color:#fff!important;padding:.85rem 1.45rem;border:0}body[data-template="open-road"] #wrapper>section.intro>header h1+p{text-transform:none;letter-spacing:0;font-size:1.18rem} @media(max-width:600px){body[data-template="open-road"] #wrapper>section.intro>header h1{max-width:9ch!important;font-size:clamp(36px,10.5vw,58px)!important}}');
+      rules.push('body[data-template="signal-bloom"] .hero h1{font-family:"Bebas Neue",Impact,sans-serif!important;line-height:.92!important;font-size:clamp(52px,9.5vw,145px)!important;letter-spacing:0!important}body[data-template="signal-bloom"] .hero{min-height:85svh}body[data-template="signal-bloom"] .stage-photo{object-position:62% 85%;transform:scale(1.27);transform-origin:60% 100%}');
     }
     if(name==='body'){
       add('main h2',headline+'font-size:clamp(1.7rem,5vw,'+Math.round(p.title*.65)+'px)!important');
+      rules.push('body[data-template="signal-bloom"] main h2{font-family:"Bebas Neue",Impact,sans-serif!important;letter-spacing:0!important;font-size:clamp(42px,7vw,106px)!important}body[data-template="open-road"] #wrapper .content p{font-size:1.1rem;color:#263931}');
       add('main section:not(:first-child) img','border-radius:'+p.radius+'px');
       add('main section:not(:first-child) p','line-height:1.65;text-wrap:pretty');
     }

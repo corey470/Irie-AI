@@ -4,27 +4,27 @@ import {TEMPLATES} from '../shared/templates.js';
 import {contentProfile, composition} from './composition.js';
 
 const directions = {
-  auralink: ['row(44,pad(title,intro,actions),frame(photo))', 'modern', 76, 650, 'services', 'grid'],
-  bistro: ['row(48,accent(title,intro,actions),photo)', 'modern', 100, 800, 'services', 'list'],
-  crosshaven: ['ink(row(60,title,end(intro,actions)))', 'classic', 88, 400, 'about', 'list'],
-  encore: ['center(title,frame(intro,actions))', 'editorial', 112, 400, 'services', 'list'],
+  auralink: ['row(45,pad(title,intro,actions),photo)', 'modern', 76, 650, 'services', 'grid'],
+  bistro: ['row(45,accent(title,intro,actions),photo)', 'modern', 100, 800, 'services', 'list'],
+  crosshaven: ['ink(row(62,title,end(intro,actions)))', 'classic', 112, 400, 'about', 'list'],
+  encore: ['center(title,intro,actions)', 'editorial', 112, 400, 'services', 'list'],
   essence: ['row(57,photo,pad(title,intro,actions))', 'editorial', 100, 400, 'gallery', 'list'],
-  fizz: ['row(47,pad(title,intro,actions),photo)', 'modern', 112, 800, 'gallery', 'grid'],
-  folio: ['stack(title,row(60,intro,end(actions)))', 'modern', 112, 650, 'gallery', 'grid'],
-  hously: ['frame(row(54,title,stack(intro,actions)))', 'modern', 76, 500, 'services', 'list'],
-  hugo: ['center(title,intro,actions)', 'classic', 76, 500, 'services', 'grid'],
+  fizz: ['row(47,accent(title,intro,actions),photo)', 'modern', 112, 800, 'services', 'grid'],
+  folio: ['stack(title,intro,actions)', 'modern', 112, 650, 'gallery', 'grid'],
+  hously: ['accent(row(66,title,end(intro,actions)))', 'classic', 112, 400, 'services', 'list'],
+  hugo: ['center(title,intro,actions)', 'classic', 100, 400, 'services', 'grid'],
   katachi: ['row(46,pad(title,intro,actions),photo)', 'editorial', 100, 400, 'gallery', 'grid'],
   mono: ['row(45,stack(title,intro,actions),photo)', 'modern', 88, 800, 'services', 'list'],
-  nexus: ['center(title,intro,actions)', 'modern', 88, 800, 'pricing', 'grid'],
+  nexus: ['center(title,intro,actions)', 'modern', 112, 800, 'services', 'grid'],
   optimus: ['stack(title,row(52,intro,end(actions)))', 'modern', 112, 800, 'gallery', 'list'],
   spacex: ['coverLeft(title,intro,actions,photo)', 'modern', 88, 800, 'services', 'list'],
   stillness: ['row(50,photo,center(title,intro,actions))', 'classic', 76, 400, 'services', 'grid'],
-  stillpoint: ['narrow(center(title,intro,actions))', 'editorial', 100, 400, 'about', 'list'],
+  stillpoint: ['stack(title,intro,actions)', 'editorial', 100, 400, 'about', 'list'],
   terra: ['stack(row(62,title,pad(intro,actions)),photo)', 'classic', 88, 400, 'services', 'list'],
-  launch: ['coverLeft(title,intro,actions,photo)', 'modern', 88, 800, 'about', 'list'],
-  cover: ['coverCenter(title,intro,actions,photo)', 'classic', 76, 400, 'services', 'grid'],
-  split: ['row(56,photo,pad(title,intro,actions))', 'classic', 76, 400, 'services', 'list'],
-  type: ['row(58,title,ink(intro,actions))', 'modern', 88, 650, 'services', 'spotlight'],
+  launch: ['coverLeft(title,intro,actions,photo)', 'modern', 112, 800, 'about', 'list'],
+  cover: ['coverLeft(title,intro,actions,photo)', 'classic', 88, 400, 'services', 'grid'],
+  split: ['row(58,photo,end(pad(title,intro,actions)))', 'classic', 88, 400, 'services', 'list'],
+  type: ['row(60,title,end(intro,actions))', 'modern', 112, 650, 'services', 'list'],
 };
 
 const palettes = {
@@ -63,7 +63,7 @@ export function studioPlan(site, slots, alternate = false, locked = false, repai
   const layout = {
     hero,
     services: wide ? 'stack(title,items)' : 'row(32,top(title),items)',
-    about: alternate ? 'frame(title,story)' : key === 'launch' ? 'stack(title,story)' : 'row(36,title,story)',
+    about: alternate ? 'frame(title,story)' : 'row(32,top(title),story)',
     gallery: alternate ? 'row(30,top(title),content)' : 'stack(title,content)',
     faq: 'row(36,top(title),content)',
     steps: alternate ? 'stack(title,content)' : 'row(32,top(title),content)',
@@ -73,8 +73,8 @@ export function studioPlan(site, slots, alternate = false, locked = false, repai
   };
   return {
     order,
-    heroFit: profile.art === 'drawing' || repair ? 'contain' : 'cover',
-    galleryFit: 'contain',
+    heroFit: profile.art === 'drawing' || ['auralink','fizz'].includes(key) || repair ? 'contain' : 'cover',
+    galleryFit: ['spacex','bistro','essence','stillness'].includes(key) ? 'cover' : 'contain',
     font,
     paper,
     ink,
@@ -85,7 +85,7 @@ export function studioPlan(site, slots, alternate = false, locked = false, repai
     focus: 50,
     horizon: 50,
     photoHeight: repair ? 30 : lead.startsWith('stack') ? 40 : 50,
-    fullWidth: hero.startsWith('cover') || key === 'bistro' ? 'hero' : 'none',
+    fullWidth: hero.startsWith('cover') || ['bistro','fizz','split','essence','crosshaven','hously'].includes(key) ? 'hero' : 'none',
     services: alternate ? (mode === 'grid' ? 'list' : 'grid') : mode,
     sections: Object.fromEntries(
       Object.entries(slots).map(([k, b]) => [
@@ -103,7 +103,15 @@ export function studioPlan(site, slots, alternate = false, locked = false, repai
 export function localComposition(site, slots, alternate, locked, repair) {
   const plan = studioPlan(site, slots, alternate, locked, repair);
   const sections = site.sections.filter((s) => !s.hidden).map((s) => s.type);
-  const spec = composition(plan, slots, sections, contentProfile(site, slots));
+  const profile = contentProfile(site, slots);
+  // The launch opening already frames the rocket and stacks copy over the photo on phones.
+  if (!alternate && !repair && !site.design.catalog && site.design.layout === 'launch' &&
+      slots.hero?.includes('photo') && !site.design.components?.hero && !site.design.direction?.hero) {
+    profile.canRetain = true;
+    plan.sections.hero.layout = 'original';
+  }
+  const spec = composition(plan, slots, sections, profile);
+  if(spec.styles.hero && !site.design.catalog && ['launch','cover'].includes(site.design.layout))spec.styles.hero.cinematic=true;
   return {plan, spec};
 }
 

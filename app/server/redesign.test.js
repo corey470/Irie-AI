@@ -30,6 +30,8 @@ test('local brief changes only the selected visual properties', async()=>{
 
 test('only available components and values can be selected, including model responses', async()=>{
   const site = starterExample('crosshaven');
+  assert.equal(directionOptions(site).services.accordion,'Accordion');
+  delete site.design.serviceDetails;
   assert.equal(directionOptions(site).services.accordion,undefined);
   await assert.rejects(planDirection(site,{brief:'Accordion'}),/unavailable/);
   await assert.rejects(planDirection(site,{brief:'Photo right'}),/unavailable/);

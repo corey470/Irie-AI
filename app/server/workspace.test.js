@@ -22,6 +22,19 @@ test('every catalog choice round-trips through studio, content and export', () =
   assert.equal(normaliseStudio({start:'missing'}).start, 'original');
 });
 
+test('sample galleries omit unrelated media and editors can restore it', () => {
+  for (const [id, order] of [['terra', [0]], ['bistro', [1,2,3,4]]]) {
+    const site = starterExample(id);
+    const gallery = input => input.sections.find(s => s.type === 'gallery');
+    const form = editableSite(site);
+    assert.deepEqual(gallery(form).order, order);
+    const photos = gallery(site).photos;
+    assert.deepEqual(gallery(visibleSite(site)).photos, order.map(i => photos[i]));
+    gallery(form).order = photos.map((_, i) => i);
+    assert.deepEqual(gallery(visibleSite(editSite(site, form))).photos, photos);
+  }
+});
+
 test('a hidden destination is unavailable and its data stays out of preview and export', () => {
   const site = starterExample('stillness');
   const input = editableSite(site);
@@ -101,4 +114,17 @@ test('gallery edits use existing slot indexes, preserve originals and strip omit
     gallery.order = order;
     assert.throws(() => editSite(site,input));
   }
+});
+
+test('new sample artwork stays separate from the original catalog assets', () => {
+  for (const [id, name] of [['fizz', 'pulse'], ['auralink', 'relay']]) {
+    const site = starterExample(id);
+    assert.equal(site.design.business.photo, '/site-images/' + id + '/' + name + '.webp');
+    assert(!visibleSite(site).sections.some(s => s.type === 'gallery'));
+  }
+});
+
+test('the launch sample has a mobile menu for its mission and capabilities', () => {
+  const html = exportSiteHtml(starterExample('launch'));
+  assert.match(html, /<details class="ic-nav">[\s\S]*?#about[\s\S]*?#services/);
 });

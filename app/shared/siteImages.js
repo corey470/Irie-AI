@@ -12,12 +12,12 @@ export const SITE_IMAGES = {
   mono: { hero: '/site-images/mono/hero.webp', gallery: gallery('mono', 5) },
   terra: { hero: '/site-images/terra/hero.webp', gallery: gallery('terra', 3) },
   katachi: { hero: '/site-images/katachi/hero.webp', gallery: gallery('katachi', 5) },
-  fizz: { hero: '/site-images/fizz/hero.webp', gallery: gallery('fizz', 5) },
+  fizz: { hero: '/site-images/fizz/hero.webp', example: '/site-images/fizz/pulse.webp', gallery: gallery('fizz', 5) },
   essence: { hero: '/site-images/essence/hero.webp', gallery: gallery('essence', 5) },
   spacex: { hero: '/site-images/spacex/hero.webp', gallery: gallery('spacex', 5) },
   stillness: { hero: '/site-images/stillness/hero.webp', gallery: gallery('stillness', 5) },
   bistro: { hero: '/site-images/bistro/hero.webp', gallery: gallery('bistro', 5) },
-  auralink: { hero: '/site-images/auralink/hero.webp', gallery: [] },
+  auralink: { hero: '/site-images/auralink/hero.webp', example: '/site-images/auralink/relay.webp', gallery: [] },
   // The agency template is a type-led design; its gallery shows the work
   // itself, so it borrows the showcase posters rather than stock photos.
   optimus: {

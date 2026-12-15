@@ -34,7 +34,7 @@ const profiles = {
   fizz: ['Flavours','tiles','services about gallery'],
   folio: ['Selected work','tiles','gallery services about reviews'],
   hously: ['Services','rows','about gallery services faq'],
-  hugo: ['Membership','tiles','services about reviews faq'],
+  hugo: ['Care services','tiles','services about reviews faq'],
   katachi: ['Featured collection','tiles','gallery services about'],
   mono: ['Models','numbered','gallery services about'],
   nexus: ['Features','tiles','services pricing about'],
@@ -55,6 +55,15 @@ const questions = {
   terra:[['Can I volunteer?', 'Our field team welcomes volunteers for local planting days.']],
 };
 const descriptions = {
+   fizz:['Lime zest and a sharp lemon finish.','Tart and dry with a hint of pink peel.','Rich orange with a berry finish.'],
+   folio:['A new wordmark and packaging for a small bakery.','A photo journal about the changing coastline.','An exhibition campaign built around paper cutouts.'],
+   hugo:['A nose-to-tail exam and time for your questions.','A schedule based on your pet’s age and routine.','Talk through meals, portions and changes in appetite.'],
+   auralink:['Find a decision in a document, even if you forgot its name.','Keep each project’s notes and questions together.','See which passage supports each answer.'],
+   hously:['Compare plans for the rooms you already have.','Choose the lighting, finishes and built-in storage.','Give the builder a plan with dimensions and materials.'],
+   nexus:['Check the status of each service.','See what changed before an incident.','Trace a fix back to its deployment.'],
+   stillpoint:['Shape the plan around natural light.','Make room for movement between spaces.','Compare finishes in the light of the room.'],
+   encore:['An evening of Chopin and Debussy.','Piano trios and a program for cello and piano.','Individual sessions for advanced students.'],
+   crosshaven:['Compare expansion with a sale.','Plan how leadership will change hands.','Assess a potential purchase against your growth plans.'],
    mono:['One compact room opens onto the site.','Two wings shelter a private outdoor room.','A separate workspace for a garden or small lot.'],
    spacex:['Match payload requirements with an available launch window.','Check fit and interfaces before the payload handoff.','Coordinate ground teams through the launch sequence.'],
    katachi:['Lounge chairs and soft sofas','Dining and occasional tables','Low cabinets and shelving'],
@@ -107,14 +116,14 @@ const demoGallery={mono:'Elevation studies',katachi:'The seating edit',spacex:'L
 const demoActions={
   auralink:'Explore features',crosshaven:'See our approach',encore:'View performances',
   essence:'Explore the menu',fizz:'See flavours',folio:'View selected work',hously:'Explore services',
-  hugo:'Explore membership',nexus:'Compare plans',stillpoint:'Explore services',
+  hugo:'Explore care',nexus:'Compare plans',stillpoint:'Explore services',
   mono:'View models',terra:'Explore projects',katachi:'View collection',spacex:'Explore launch services',stillness:'Explore classes',optimus:'How it works',bistro:'Explore the menu'};
 
 export function workspaceExample(starter) {
   const { id, label, design } = starter;
   const [name, headline, intro, list] = examples[id];
   const services = list.split('|');
-  const gallery = siteImagesFor(id)?.gallery;
+  const gallery = id === 'fizz' ? [] : siteImagesFor(id)?.gallery;
   const extras = [];
   if (id === 'stillness') {
     extras.push({type:'steps', heading:'Your first visit', items:[
@@ -132,7 +141,7 @@ export function workspaceExample(starter) {
     {name:'Studio',detail:'$20 per month',annual:'$192 per year'},
     {name:'Team',detail:'$50 per month',annual:'$480 per year'},
   ]});
-  const business = { name, city:'', phone:'', address:'', hours:'', services, photo:siteImagesFor(id)?.hero || '' };
+  const business = { name, city:'', phone:'', address:'', hours:'', services, photo:siteImagesFor(id)?.example || siteImagesFor(id)?.hero || '' };
   return {
     example:true, templateId:id, templateLabel:label, animation:2, brand:{name, city:'', phone:''},
     meta:{title:name, description:intro},
@@ -144,7 +153,7 @@ export function workspaceExample(starter) {
     sections:catalogSections(id, [
       ...extras,
       { type:'services', heading: profiles[id][0] },
-      ...(gallery?.length ? [{ type:'gallery', heading:demoGallery[id] || 'Gallery', photos:gallery }] : []),
+      ...(gallery?.length ? [{ type:'gallery', heading:demoGallery[id] || 'Gallery', photos:gallery, ...(id==='terra'?{order:[0]}:id==='bistro'?{order:[1,2,3,4]}:{}) }] : []),
       { type:'about', heading:'About ' + name, body:demoAbout[id] || intro },
       ...(questions[id] ? [{ type:'faq', heading:id === 'stillness' ? 'Before your first class' : 'Questions',
         items:questions[id].map(([name, detail]) => ({name,detail})) }] : []),

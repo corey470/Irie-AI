@@ -90,6 +90,12 @@ export function starterExample(id) {
     design: {
       ...starter.design, edition: 'studio',
       headline: 'Make room for better dental care.',
+      action: 'Plan your visit',
+      serviceDetails: [
+        {name:'Routine cleaning',detail:'A cleaning and a check of your teeth and gums.'},
+        {name:'Cosmetic consultation',detail:'Talk through the changes you have in mind.'},
+        {name:'Restorative dentistry',detail:'Review repair options for damaged teeth.'},
+      ],
       intro: 'Cleanings, consultations and restorative care in a light-filled Austin practice.',
       business: {
         name: 'Tony’s Dental', city: 'Austin', phone: '', address: '', hours: '',

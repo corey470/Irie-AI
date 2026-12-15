@@ -313,17 +313,19 @@ export async function alternatives(
           (n, r, k) => n + Math.max(0, (r.capture.crop || 0) - (before[k].capture.crop || 0)),
           0
         );
-        const penalty = target.hero && (recent.includes(shape) || original === shape) ? 0.2 : 0;
+        // The same image placement can still be a new composition. Prefer the
+        // tailored plan to a generic alternate when both pass the same checks.
+        const penalty = target.hero && (recent.includes(shape) || (!local && original === shape)) ? 0.2 : 0;
         // Preserve the bespoke opening when it passes, unless the action
         // crowds the viewport edge or this placement was recently proposed.
         const preferred =
-          local?.spec.remix &&
+          local?.spec.keepOpening &&
           !recent.includes(shape) &&
           screens.every((r) => !r.capture.actionBottom || r.capture.actionBottom <= r.height - 32);
         // Moving a visible action a few pixels up should not outweigh a
         // successful original composition. Compact repairs are fallbacks.
         const score = local
-          ? Math.max(0, reach - 0.65) + Math.max(0, cropLoss - 15) / 100 + penalty + (attempt ? 0.25 : 0)
+          ? Math.max(0, reach - 0.78) + Math.max(0, cropLoss - 15) / 100 + penalty + (attempt ? 0.25 : i * 0.08)
           : reach + cropLoss / 100 + penalty;
         candidates.push({candidate, screens, shape, entry, code, score, preferred});
       } else record('Excluded option ' + (i + 1) + ' · ' + problems[0]);

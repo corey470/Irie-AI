@@ -19,7 +19,7 @@ export function withCover(site) {
   }
   const assets = siteImagesFor(design.catalog);
   const photo = design.business.photo;
-  if (!photo || ![assets?.hero,...(assets?.gallery || [])].includes(photo)) return site;
+  if (!photo || ![assets?.hero,assets?.example,...(assets?.gallery || [])].includes(photo)) return site;
   const built = path.join(process.cwd(),'dist',photo);
   const file = fs.existsSync(built) ? built : new URL('../public'+photo,import.meta.url);
   const mime = photo.endsWith('.jpg') ? 'jpeg' : 'webp';

@@ -43,3 +43,14 @@ test('locking any catalog opening preserves its theme and never remixes it', asy
     }
   }
 });
+
+test('launch keeps its authored opening as one of two options', () => {
+  const site = starterExample('launch');
+  const slots = allBindings(site);
+  const lead = localComposition(site, slots, false, false, false);
+  const alternate = localComposition(site, slots, true, false, false);
+  assert(lead.spec.keepOpening);
+  assert(!lead.spec.trees.hero);
+  assert(alternate.spec.trees.hero);
+  assert(!alternate.spec.keepOpening);
+});

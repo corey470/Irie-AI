@@ -192,6 +192,22 @@ export const DESIGNED_PAGE_CSS = `
 .designed-faq p { margin-top:1rem }
 @media(max-width:670px){.designed-gallery {grid-template-columns:repeat(2,minmax(0,1fr))}}
 ${CATALOG_CSS}
+.designed-site[data-template="nexus"] .release-track{display:grid;grid-template-columns:repeat(4,1fr);list-style:none;padding:0;margin:clamp(36px,4vw,68px) auto 0;width:min(100%,60rem);font:500 clamp(12px,1.3vw,18px)/1.3 ui-monospace,monospace}
+.release-track li{text-align:center;position:relative}
+.release-track li::before{display:block;content:"";height:26px;margin-bottom:14px;background:radial-gradient(circle,var(--accent) 5px,#0a1716 6px 10px,var(--accent) 11px 12px,transparent 13px),linear-gradient(var(--accent),var(--accent)) center/100% 2px no-repeat}
+.release-track li:first-child::before{background-size:auto,50% 2px;background-position:center,right}
+.release-track li:last-child::before{background-size:auto,50% 2px;background-position:center,left;filter:drop-shadow(0 0 8px var(--accent))}
+.designed-site[data-template="nexus"] .ic-plans article:nth-child(2){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--paper))}
+.designed-site[data-template="nexus"] .ic-plans article :is(.monthly,.yearly){font-weight:600;font-size:1.22rem}
+.designed-site[data-template="launch"] #services li p{font-size:clamp(16px,1.32vw,20px);line-height:1.5;max-width:54ch}
+.designed-site[data-template="launch"][data-art] #about .designed-chapter-media img{width:100%;height:auto}
+.designed-site[data-template="launch"][data-art] #about .designed-chapter-media p{margin-top:1rem}
+.designed-site[data-art][data-template] .designed-nav{align-items:center}
+.designed-site[data-template] .designed-gallery img:only-child{height:auto;aspect-ratio:auto;grid-column:1/-1;grid-row:auto}
+.designed-site[data-template][data-art] #services .ir-items li p{font-size:clamp(16px,1.22vw,19px);line-height:1.45}
+@media(min-width:761px){.designed-site[data-template][data-art] #services .ir-items li p{max-width:48ch}}
+@media(max-width:760px){.designed-site[data-template][data-art] .ir-actions .ic-actions{justify-content:flex-start}}
+
 `;
 
 export function DesignedPage({ site, includeStyles = true, stylesheet, components }) {
@@ -278,12 +294,12 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
     return h('section',{key,id:key,className:'designed-section designed-wrap','data-variant':key==='services'?servicesLayout:undefined},heading,...children);
   }
   return h('div', {
-    'data-art':design.art?'yes':undefined, 'data-direction':css ? 'custom' : undefined,
+    'data-sample':site.example || undefined, 'data-art':design.art?'yes':undefined, 'data-direction':css ? 'custom' : undefined,
     'data-hero':pieces.hero ? undefined : direction.hero,'data-headings':direction.type,'data-colors':direction.palette,
     'data-services':services && !pieces.services ? direction.services : undefined,
     'data-contrast':design.highContrast, 'data-compact':design.compact,
     'data-opening':customOpening || undefined, 'data-long':customOpening && headline.length>32 || undefined,
-    className: 'designed-site', 'data-level': animation, 'data-type': type, 'data-edition': edition, 'data-template': launch && !design.art ? 'launch' : design.catalog || (css ? 'studio' : undefined),
+    className: 'designed-site', 'data-level': animation, 'data-type': type, 'data-edition': edition, 'data-template': launch && !pieces.hero ? 'launch' : design.catalog || (css ? 'studio' : undefined),
     style: { ...(theme ? { '--face':theme.display, '--weight':theme.displayWeight, '--radius':theme.radius } : {}), '--paper': paper, '--ink': ink, '--accent': accent, '--accent-ink': accentInk, '--line': line },
   },
   includeStyles && h('style', null, DESIGNED_PAGE_CSS),
@@ -291,7 +307,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   css && h('style', null, css),
   h('header', { className: 'designed-nav designed-wrap' },
     h('a', { className: 'designed-brand', href: '#top' }, business.name),
-    nav, (theme || css) && nav && h('details',{className:'ic-nav'},h('summary',null,'Menu'),nav),
+    nav, (theme || css || launch) && nav && h('details',{className:'ic-nav'},h('summary',null,'Menu'),nav),
   ),
   h('main', { id: 'top' },
     customOpening ? opening({design,photo,links,sections,example:site.example,offerings}) :
@@ -299,7 +315,12 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
       piece('hero',{
         title:h('div',{className:'designed-hero-copy',key:'title'},
           design.kicker && h('span',{className:'ic-kicker'},design.kicker),h('h1',null,headline)),
-        intro:h('p',{key:'intro'},intro),actions:links,
+        intro:h('p',{key:'intro'},intro),
+        actions:site.example && design.catalog==='nexus' && pieces.hero.editorial && links
+          ? h('div',{key:'actions'},links,
+            h('ol',{className:'release-track','aria-label':'Example release stages'},
+              ['Build','Test','Preview','Deploy'].map(stage=>h('li',{key:stage},stage))))
+          : links,
         photo:photo && h('figure',{key:'photo',className:'designed-hero-media'},h('img',{src:photo,alt:'',fetchPriority:'high'}))
       })) :
     h('section', { className: 'designed-hero designed-wrap', 'data-brand': business.name, 'data-layout': layout },

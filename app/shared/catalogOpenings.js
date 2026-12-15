@@ -302,17 +302,27 @@ export const OPENING_CSS = `
  &[data-art][data-template="stillness"]{--paper:#f6f4ec!important;--ink:#243f36!important;--accent:#243f36!important;--accent-ink:#fff!important}
  &[data-art] [data-piece] .ir-items summary{font-size:clamp(23px,2.5vw,40px)}
  &[data-art] [data-piece] .ir-items li p{font-size:1rem;line-height:1.5}
+ .remix.katachi .editorial a.designed-cta{background:#402519;color:#fffaf3!important;border:0;padding:14px 24px}
+ &[data-art][data-template="katachi"] [data-piece] .ir-title h2{font:italic 400 clamp(36px,4.6vw,80px)/1 var(--book)}
+ &[data-art][data-template="optimus"] #gallery .ir-plates{max-width:60rem;margin:auto}
+ &[data-art][data-template="stillness"] .designed-section#services{width:var(--page-wrap);max-width:none}
+ &[data-art][data-template="spacex"] #services .ir-title h2{font-size:clamp(22px,2.2vw,40px);letter-spacing:-.02em;text-transform:none}
+ &[data-art] .remix .editorial p{font-size:clamp(17px,1.45vw,22px)}
  /* Alternate compositions keep the artwork and its native controls. */
  @media(min-width:801px){
-  .remix.mono{grid-template-columns:1.25fr 1fr;gap:0 4vw}
-  .remix.mono .sketch{order:-1;min-height:min(46vw,72svh)}
-  .remix.mono .editorial h1{font-size:clamp(58px,5.8vw,120px)}
-  .remix.terra{display:grid;grid-template-columns:44% 56%;padding:2.8vw 4.5vw 4vw}
-  .remix.terra .editorial{display:block;width:auto;padding:3vw 3vw 3vw 0;align-self:center}
-  .remix.terra .editorial h1{font-size:clamp(58px,7vw,140px);line-height:.94;margin:2vw 0}
-  .remix.terra .editorial .ic-actions{margin-top:26px}
-  .remix.terra .scene{height:auto;min-height:min(52vw,76svh);clip-path:none;border-radius:50% 50% 0 0}
-  .remix.terra .field{left:48%;bottom:6vw}
+  .remix.mono{grid-template-columns:1fr 1.18fr;gap:0 3vw}
+  .remix.mono .sketch{min-height:min(54vw,82svh);border-right:0}
+  .remix.mono .scene img{padding:0 0 2rem}
+  .remix.mono .editorial h1{font-size:clamp(62px,7.25vw,140px)}
+  .remix.terra{padding:0;min-height:clamp(580px,80svh,990px);isolation:isolate;color:#fff;background:#142b14}
+  .remix.terra .scene{position:absolute;inset:0;height:100%;clip-path:none;z-index:-1}
+  .remix.terra .scene:after{background:linear-gradient(#0c210f38,#031605b5 56%,#07100969)}
+  .remix.terra .editorial{display:block;text-align:center;width:min(94%,76rem);padding:6vw 2vw 10vw}
+  .remix.terra .editorial h1{font:400 clamp(76px,8vw,150px)/.93 Georgia,serif;max-width:12ch;letter-spacing:-.055em;margin:24px auto}
+  .remix.terra .editorial p{margin:auto;max-width:42ch;font-size:20px}
+  .remix.terra .editorial .ic-actions{justify-content:center;margin-top:26px}
+  .remix.terra .editorial .designed-cta{background:#edffc3;color:#112913!important}
+  .remix.terra .field{bottom:2vw}
   .remix.katachi{grid-template-columns:44% 56%;align-items:center}
   .remix.katachi .room{min-height:min(48vw,70svh)}
   .remix.katachi .editorial{order:-1;padding:0 5vw 0 0}
@@ -322,12 +332,14 @@ export const OPENING_CSS = `
   .remix.spacex .editorial h1{font-size:clamp(60px,6.5vw,130px);max-width:13ch;text-transform:uppercase}
   .remix.spacex .drawing{width:min(44vw,72svh);top:5%;right:4%}
   .remix.spacex .sequence{position:absolute;bottom:0;inset-inline:0}
-  .remix.stillness{display:grid;grid-template-columns:50% 50%;min-height:0}
-  .remix.stillness .editorial{padding:4vw 1.5vw}
-  .remix.stillness .scene{position:relative;height:auto;min-height:min(53vw,78svh);mask-image:none}
-  .remix.stillness .editorial h1{font-size:clamp(56px,5.75vw,122px)}
+  .remix.stillness{min-height:clamp(660px,83svh,1000px)}
+  .remix.stillness .editorial{padding:4vw 0 min(18vw,29svh)}
+  .remix.stillness .scene{height:70%;mask-image:linear-gradient(transparent,#0002 25%,black 85%)}
+  .remix.stillness .editorial h1{font-size:clamp(68px,6.8vw,130px)}
   .remix.optimus{grid-template-columns:44% 52%;gap:4%;padding:3vw 4.5vw 5vw}
   .remix.optimus .sound{order:-1}
+  .remix.optimus .editorial .ic-actions{margin-top:32px}
+  .remix.optimus .editorial a.designed-cta{font-size:17px;min-height:54px;padding:16px 32px}
   .remix.optimus .sound .drawing{border-radius:48% 48% 6% 6%;margin-bottom:2rem}
   .remix.optimus .editorial h1{font-size:clamp(58px,6.4vw,128px)}
  }
@@ -337,11 +349,16 @@ export const OPENING_CSS = `
   .remix.terra .field{top:auto;bottom:24px}
   .remix.terra .scene::after{background:linear-gradient(transparent 44%,#091809bb)}
   .remix.stillness{min-height:0}
-  .remix.stillness .editorial{padding:30px 0 18px}
-  .remix.stillness .scene{position:relative;height:min(60vw,350px);mask-image:none}
+  .remix.stillness .editorial{padding:34px 0 min(63vw,340px)}
+  .remix.stillness .scene{height:56%;mask-image:linear-gradient(transparent,black 72%)}
   .remix.spacex .editorial{padding-top:min(34vw,155px)}
   .remix.spacex .editorial h1{text-transform:uppercase}
-  .remix.mono .sketch{min-height:min(72vw,380px)}
+  .remix.mono .sketch{min-height:min(86vw,405px)}
+  .remix.optimus .sound .drawing{width:min(76vw,320px);height:auto;aspect-ratio:1;margin:0 auto;border-radius:50%}
+  .remix.optimus .sound{padding-bottom:10px}
+  .remix.terra .scene{height:min(74vw,370px)}
+  .remix.terra .editorial{padding:32px 0}
+  .remix.terra .editorial h1{font-size:clamp(48px,13vw,76px);line-height:.96}
  }
 }
 @keyframes irie-wave{from{transform:scaleY(.68)}to{transform:scaleY(1.15)}}
