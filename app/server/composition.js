@@ -1,3 +1,4 @@
+import {useOpening} from '../shared/catalogOpenings.js';
 import {validateTree} from './layoutCompiler.js';
 
 export const object = (properties) => ({
@@ -58,11 +59,12 @@ export function compositionSchema(slots, sections) {
 export const instructions = [
   'Set paper, ink and accent to original #RRGGBB colors. Paper and ink need at least 4.5:1 contrast. Use accent for buttons.',
   'Order must contain every provided body section exactly once. Hero and footer stay at the ends.',
+  'Make an identifiable opening, a clear next action and a second section designed for the visitor task. Choose one visual motif, not a sequence of identically padded boxes. Keep the hero headline larger than all section headings.',
   'For each layout write one nested expression using every listed binding once. No quotes around bindings. No markup or code.',
   'stack(a,b,...) places children vertically. row(38,a,b) gives 38% to a, rest to b. Phones stack columns and move photos last in their group.',
   'Group one or more children with center(...), narrow(...), pad(...), ink(...), accent(...), frame(...), top(...) or end(...). Colored groups include padding. Avoid extra layers.',
   'Only for a hero with a photo, coverLeft(title,intro,actions,photo), coverRight(...) or coverCenter(...) puts a paper panel over a full photograph. Use as the outermost expression. Other hero layouts can be freely nested.',
-  'Example layouts: row(54,pad(title,intro,actions),photo) or stack(title,row(65,photo,ink(intro,actions))). For body sections try asymmetric type scales, whitespace and contrasting bands. Avoid repeated cards.',
+  'Only when photo is bound, example layouts: row(54,pad(title,intro,actions),photo) or stack(title,row(65,photo,ink(intro,actions))). For body sections try asymmetric type scales, whitespace and contrasting bands. Avoid repeated cards.',
   'Set heroFit and galleryFit independently. Choose contain for products and drawings so the viewer sees the whole object. Use cover for immersive scenes. Never obscure the focal point.',
   'Services can use list, equal grid or spotlight. Spotlight gives the first offering more room and type emphasis. Leave room for a wide services section.',
   'Size is headline pixels, photoHeight is viewport width percent, focus and horizon are photo crop center percentages.',
@@ -146,7 +148,47 @@ function luminance(hex) {
     }, 0);
 }
 
-export function composition(plan, slots, sections) {
+// Give the designer the content shape without resending the original business data.
+export function contentProfile(site, slots) {
+  const visible = site.sections.filter((s) => !s.hidden);
+  const offerings = site.design.serviceDetails?.length
+    ? site.design.serviceDetails
+    : site.design.business.services || [];
+  const hasPhoto = slots.hero?.includes('photo');
+  const lineArt = hasPhoto && site.design.catalog === 'mono' && !site.media?.image;
+  const collection = visible.find((s) => s.type === 'gallery')?.photos?.length || 0;
+  const canRetain = useOpening(site, site.media?.image || site.design.business.photo);
+  const signature = {
+    katachi: 'product detail print over a room photograph',
+    optimus: 'illustrated interactive waveform and portfolio link',
+    stillness: 'sunrise mark and landscape fade',
+    mono: 'plan drawing and model index',
+    terra: 'curved landscape, field notes and conservation mark',
+    spacex: 'orbit drawing and launch sequence',
+  };
+  return {
+    opening: canRetain
+      ? 'If the current opening already serves the goal, hero layout may be exactly original. This keeps the original opening and theme, while you compose and reorder everything below it. Consider this after a lost comparison or a lost signature detail. Honor explicit opening changes.'
+      : 'Build the hero with the listed bindings.',
+    canRetain,
+    originalFeature: canRetain ? signature[site.design.catalog] : undefined,
+    headlineLength: site.design.headline?.length || 0,
+    offerings: offerings.length,
+    descriptions: offerings.filter((o) => o.detail?.trim()).length,
+    steps: visible.find((s) => s.type === 'steps')?.items?.length || 0,
+    collection,
+    art: lineArt ? 'drawing' : hasPhoto ? 'photo' : 'type',
+    treatment: !hasPhoto
+      ? 'Design a typographic poster. Do not reference photo. Pair a large title and short introduction with the primary action. Prefer one purposeful band of color.'
+      : lineArt
+        ? 'Keep the complete drawing beside the text, away from any overlay. Use the offering list as an architectural index.'
+        : collection && site.design.catalog === 'katachi'
+          ? 'Treat the room as editorial photography. Keep the focal subject unobstructed. A large gallery with thumbnail navigation will show the individual pieces.'
+          : 'Preserve the focal point. Show the title, introduction and action before tall images on phones.',
+  };
+}
+
+export function composition(plan, slots, sections, profile = {}) {
   if (!conforms(compositionSchema(slots, sections), plan)) fail('Invalid composition fields.');
   if (plan.order.length !== sections.length || new Set(plan.order).size !== sections.length)
     fail('Place every body section exactly once.');
@@ -167,23 +209,34 @@ export function composition(plan, slots, sections) {
   const colors = [plan.paper, plan.ink, plan.accent, accent > 0.179 ? '#000000' : '#ffffff', line];
   const trees = {},
     styles = {};
+  const keepOpening = profile.canRetain === true && plan.sections.hero?.layout === 'original';
   for (const [key, bindings] of Object.entries(slots)) {
+    if (key === 'hero' && keepOpening) continue;
     const {layout, size, weight} = plan.sections[key];
     const {tree, overlay} = parseLayout(layout, key, bindings, plan.gap);
     trees[key] = tree;
+    // Keep the type scale proportional when a model gives equally loud
+    // headings to every block. These are maxima, not fixed font sizes.
+    const display = Math.max(56, plan.sections.hero?.size || 64);
+    const cap = key === 'footer' ? 40 : Math.min(64, Math.round(display * 0.75));
     styles[key] = {
-      size,
+      size: key === 'hero' ? display : Math.min(size, cap),
+      editorial: true,
+      drawing: key === 'hero' && profile.art === 'drawing',
+      simpleIndex: key === 'services' && profile.descriptions === 0,
+      compactSteps: key === 'steps' && profile.steps >= 3,
+      largeGallery: key === 'gallery' && profile.collection > 0,
       weight,
       directed: true,
       overlay,
       bleed: key === 'hero' && plan.fullWidth === 'hero',
       contain:
         (key === 'gallery' && plan.galleryFit === 'contain') ||
-        (key === 'hero' && plan.heroFit === 'contain'),
+        (key === 'hero' && (plan.heroFit === 'contain' || profile.art === 'drawing')),
       photoHeight: plan.photoHeight,
       spotlight: key === 'services' && plan.services === 'spotlight',
       list: key === 'services' && plan.services === 'list',
     };
   }
-  return {trees, styles, colors, order: plan.order};
+  return {trees, styles, colors, order: plan.order, keepOpening};
 }

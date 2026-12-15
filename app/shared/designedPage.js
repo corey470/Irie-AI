@@ -251,10 +251,12 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   const offeringId=i=>design.catalogVersion===3 && ['mono','spacex'].includes(design.catalog)?'offering-'+(i+1):undefined;
   // Where the first block already lists each offering, keep the shortcut
   // links available for readers returning from the bottom of the page.
+  const indexLinks=pieces.services?.editorial && sections[0]?.type==='services';
   const shortcutsAtEnd = pieces.hero?.directed && sections[0]?.type==='services' && sections.length>1;
   const shortcuts = !customOpening && design.catalogVersion===3 && services && offeringId(0) &&
       h('nav',{className:'designed-wrap','aria-label':'Service shortcuts',style:{display:'flex',gap:'1.5rem',flexWrap:'wrap',paddingBlock:'1rem'}},
-        offerings.slice(0,3).map(({name},i)=>h('a',{key:i,href:'#'+offeringId(i)},name+' ↘')));
+        indexLinks && h('strong',null,sections[0].heading),
+        offerings.slice(0,3).map(({name},i)=>h('a',{key:i,href:'#'+offeringId(i),'aria-label':indexLinks?name:undefined},indexLinks?'0'+(i+1)+' ↑':name+' ↘')));
   function sectionPiece(section) {
     const key = section.type;
     const title = h('div',{key:'title'},h('h2',null,section.heading),
@@ -334,7 +336,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
       section.type === 'reviews' && h(Collection,{items:section.items,label:section.heading}),
       section.type === 'services' && servicesLayout !== 'accordion' && h('ul', { className: 'designed-services' }, offerings.map(({ name, detail }, i) => h('li', { key: i,id:offeringId(i) }, name, detail && h('p', null, detail)))),
       section.type === 'gallery' && ['katachi','fizz','folio','mono','optimus'].includes(design.catalog)
-        ? h(Collection,{items:section.photos.map(src => ({src})),label:section.heading})
+        ? h(Collection,{previews:pieces.gallery?.editorial,items:section.photos.map(src => ({src})),label:section.heading})
         : section.type === 'gallery' && h('div', { className:'designed-gallery' }, section.photos.map((src,i) =>
         h('img',{key:i, src, alt:'', loading:'lazy'}))),
       section.type === 'faq' && h('div', { className:'designed-faq' }, section.items.map(({name,detail},i) =>

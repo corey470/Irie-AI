@@ -345,7 +345,10 @@ function manuscript(round = 1) {
 }
 
 async function autonomousTrial({
+  failAt,
+  error,
   draft = manuscript,
+  rating = {},
   decide = () => true,
   refine = 'less image crop',
   check = inspect,
@@ -360,6 +363,7 @@ async function autonomousTrial({
     resolve,
     send: async (_, body) => {
       sent.push(body);
+      if (sent.length === failAt) throw error;
       if (body.model === author.id) return reply(body.model, draft(++round));
       const isFirst = body.image_urls[0].endsWith('/9j/A' + round + '==');
       const choice = decide(round, sent.length) === isFirst ? 'A' : 'B';
@@ -367,9 +371,11 @@ async function autonomousTrial({
         desktop: choice,
         phone: choice,
         section: 'hero',
+        blockedScreen: 'none',
         issue: 'none',
         refine,
         advice: 'Give the drawing more space.',
+        ...(typeof rating === 'function' ? rating(round) : rating),
       });
     },
   });
@@ -454,4 +460,90 @@ test('invalid trees, unsupported fields, low contrast, repeated sections and inc
     /screenshot worker/
   );
   await assert.rejects(autonomousTrial({signal: AbortSignal.abort()}), {name: 'AbortError'});
+});
+
+test('a material issue blocks a preference win and cannot be confused with an optional refinement', async () => {
+  await assert.rejects(
+    autonomousTrial({rating: {issue: 'hierarchy', blockedScreen: 'phone'}}),
+    /No round passed/
+  );
+  await assert.rejects(
+    autonomousTrial({rating: {issue: 'hierarchy', blockedScreen: 'none'}}),
+    /inconsistent/
+  );
+  await assert.rejects(autonomousTrial({rating: {issue: 'none', blockedScreen: 'desktop'}}), /inconsistent/);
+  await assert.rejects(autonomousTrial({rating: {desktop: 'tie', phone: 'tie'}}), /No round passed/);
+});
+
+test('an original opening keeps its bindings and theme, with reordered editable sections below', async () => {
+  const {result, run} = await autonomousTrial({
+    refine: 'none',
+    draft: () => {
+      const plan = manuscript();
+      plan.sections.hero.layout = 'original';
+      return plan;
+    },
+  });
+  assert.equal(run.iterations[0].retainedOpening, true);
+  assert(!result.candidate.design.components.hero);
+  assert(!result.changes.some((c) => c.key === 'hero'));
+  assert.match(reviewHtml(result.candidate), /data-opening="true"/);
+  assert.deepEqual(result.candidate.design.art.order, ['services', 'about', 'gallery']);
+});
+
+test('repair an off-screen action locally and verify it again before voting', async () => {
+  let renders = 0;
+  const check = async (site) => {
+    const rows = await inspect(site);
+    if (++renders === 2) rows[1].capture.actionBottom = 946;
+    return rows;
+  };
+  const {result, run, sent} = await autonomousTrial({refine: 'none', check});
+  assert.equal(renders, 3);
+  assert.equal(run.iterations[0].localRepair, 'action');
+  assert.equal(result.candidate.design.components.hero.size, 56);
+  assert.equal(sent.length, 3);
+  await assert.rejects(
+    autonomousTrial({
+      check: async (s) =>
+        (await inspect(s)).map((r) => ({
+          ...r,
+          capture: {
+            ...r.capture,
+            actionBottom: s.design.components ? 1020 : 300,
+          },
+        })),
+    }),
+    /No round passed/
+  );
+});
+
+test('a fal balance interruption can preserve only a fully reviewed earlier round', async () => {
+  const error = Object.assign(new Error('Check your fal credit balance.'), {
+    code: 'review_failed',
+    falBalance: true,
+  });
+  for (const failAt of [1, 2, 3])
+    await assert.rejects(autonomousTrial({failAt, error}), /fal credit balance/);
+  for (const failAt of [4, 5, 6]) {
+    const {run, result, sent} = await autonomousTrial({failAt, error});
+    assert.equal(sent.length, failAt);
+    assert.equal(run.modelCalls.at(-1).status, 'incomplete');
+    assert.equal(run.selectedPass, 0);
+    assert.equal(run.iterations[0].votes.length, 2);
+    assert.equal(result.comparison.round, 1);
+    assert.match(result.comparison.observation, /fal ran out of credits/);
+  }
+  await assert.rejects(autonomousTrial({failAt: 5, error: new Error('timeout')}), /timeout/);
+});
+
+test('two rejected openings and a repeated plan prompt a fresh comparison with the catalog opening', async () => {
+  const {run, result} = await autonomousTrial({
+    draft: () => manuscript(2),
+    rating: (n) => (n < 3 ? {issue: 'action', blockedScreen: 'both'} : {}),
+  });
+  assert.equal(run.iterations[2].localRepair, 'repeated opening');
+  assert.equal(run.iterations[2].votes.length, 2);
+  assert.equal(result.comparison.round, 3);
+  assert.equal(result.candidate.design.components.hero, undefined);
 });

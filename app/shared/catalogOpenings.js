@@ -274,7 +274,7 @@ export const OPENING_CSS = `
   .terra .field{top:22px;bottom:auto}
   .terra .scene::after{background:linear-gradient(#091809ad,transparent 65%)}
   .terra .editorial{padding-top:28px}
-  .katachi .room{min-height:82vw}
+  .katachi .room{min-height:min(82vw,48svh)}
   .katachi .editorial{padding-block:32px 4px}
   .katachi .sample span{font-size:9px}
   .katachi .sample{right:0;padding:6px}

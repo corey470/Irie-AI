@@ -10,12 +10,17 @@ export function Plans({items}) {
       h('h3',null,name), h('p',{className:'monthly'},detail), h('p',{className:'yearly'},annual)))));
 }
 
-export function Collection({ items, label }) {
-  return h('div',{className:'ic-collection',role:'region','aria-label':label},
+export function Collection({ items, label, previews=false }) {
+  // Limit duplicate data URLs in offline exports. Larger collections retain
+  // the original radio controls without embedding a second set of photos.
+  const thumbs=previews && items.length>1 && items.length<=6 &&
+    items.every(item=>item.src) && items.reduce((n,item)=>n+item.src.length,0)<1400000;
+  return h('div',{className:thumbs?'ic-collection ir-plates':'ic-collection',role:'region','aria-label':label},
     items.map((item,i) => h('label',{key:i},
       h('input',{type:'radio',name:'collection',defaultChecked:!i,'aria-label':'View '+(i+1)}),
       h('figure',null, item.src ? h('img',{src:item.src,alt:'',loading:'lazy'}) : h('blockquote',null,item.quote),
-        h('figcaption',null,item.author || (i+1)+' / '+items.length)))));
+        h('figcaption',null,item.author || (i+1)+' / '+items.length)),
+      thumbs && h('img',{src:item.src,className:'ir-thumb','data-inset':true,alt:'',loading:'lazy'}))));
 }
 
 export function CatalogSteps({ items }) {

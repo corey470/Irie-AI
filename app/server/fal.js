@@ -269,7 +269,13 @@ export async function falCompletion(userId,body,signal) {
     signal?.throwIfAborted();
     throw failReview('The fal request did not finish. Check fal usage before trying again.');
   }
-  throw failReview(response.status===402?'Check your fal credit balance.':
+  // Treat an explicit balance refusal separately from permission failures.
+  // Never forward provider error bodies to a draft or the activity log.
+  if(response.status===402 || (response.status===403 && /\bbalance\b|insufficient credits/i.test(await response.text().catch(()=>'')))) {
+    signal?.throwIfAborted();
+    throw Object.assign(failReview('Check your fal credit balance.'),{falBalance:true});
+  }
+  throw failReview(
     [401,403].includes(response.status)?'Check your fal connection and model access under Keys.':
     'The selected fal route could not complete this request. No alternate provider was used.');
 }

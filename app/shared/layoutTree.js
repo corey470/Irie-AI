@@ -90,6 +90,50 @@ export function layoutCss(key,spec) {
       lines.push('}');
     }
   }
+  if (spec.editorial) {
+    // Keep card and list content subordinate to the section label. Give
+    // body blocks a consistent minimum separation even in dense layouts.
+    if (key!=='hero' && key!=='footer') add('#'+key+'.designed-section','margin-block:clamp(40px,5vw,80px)');
+    add(' .ir-title h2','line-height:1.06;text-wrap:balance');
+    add(' .ir-title h2+p','margin-top:1em');
+    add(' .ir-slot :is(h1,h2,.ir-identity)','font-kerning:normal');
+    add(' .ir-slot .ic-actions a.designed-cta','line-height:1.25;padding:1em 1.6em');
+    if (key==='hero') {
+      add(' .ir-title h1','line-height:1.01;letter-spacing:-.052em');
+      add(' .ir-intro p','max-width:44ch');
+      if (spec.drawing) {
+        add(' .ir-photo','background:#fff;border:1px solid var(--line)');
+        add(' .ir-photo .designed-hero-media img','box-sizing:border-box;padding:clamp(16px,3vw,52px)');
+        add(' .ir-photo::after','content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#1421130a 0 1px,transparent 1px 28px),repeating-linear-gradient(90deg,#1421130a 0 1px,transparent 1px 28px)');
+      }
+      if (!spec.bindings.includes('photo')) {
+        add(' .ir-title h1','font-size:clamp(48px,'+Math.max(6,spec.size/12)+'vw,'+Math.max(80,spec.size)+'px);line-height:.98');
+        add(' > .ir-box','border-block:1px solid var(--line)');
+      }
+    }
+    if (key==='services') {
+      add(' .ir-items li','padding-block:1.1em;line-height:1.16;letter-spacing:-.024em');
+      add(' .ir-items li::before','margin-bottom:1em;letter-spacing:.075em');
+      add(' .ir-items li p','letter-spacing:normal;line-height:1.5;margin-top:.55rem;max-width:42ch');
+      if (spec.simpleIndex || spec.list) {
+        add(' .ir-items ol.ir-items','gap:0');
+        add(' .ir-items li','display:grid;grid-template-columns:2.5rem minmax(0,1fr);gap:.1em;padding-block:.78em;align-items:baseline');
+        add(' .ir-items li::before','margin:0');
+      }
+      if(spec.simpleIndex) add(' .ir-items ol.ir-items','grid-template-columns:1fr');
+    }
+    if (key==='gallery') {
+      add(' .ir-plates','height:clamp(24rem,54vw,46rem);gap:clamp(3px,1vw,12px)');
+      add(' .ir-plates figure','inset:0 0 5rem');
+      add(' .ir-plates figcaption','font:500 12px/1.4 ui-monospace,monospace;letter-spacing:.12em');
+      add(' .ir-plates label','width:min(16%,5rem);height:4rem;min-width:0;border-bottom:2px solid transparent;padding-bottom:5px');
+      add(' .ir-plates label:has(input:checked)','border-color:currentColor');
+      add(' .ir-plates input','position:absolute;opacity:0;width:1px;height:1px');
+      add(' .ir-plates label:has(input:focus-visible)','outline:2px solid currentColor;outline-offset:1px');
+      add(' .ir-plates label img.ir-thumb','width:100%;height:3.25rem;border-radius:0;object-fit:cover;opacity:.65');
+      add(' .ir-plates label:is(:hover,:has(input:checked)) img.ir-thumb','opacity:1');
+    }
+  }
   lines.push('@media(max-width:760px){');
   add(' .ir-box.ir-box','grid-template-columns:minmax(0,1fr);width:100%;gap:min(20px,'+spec.gap+'px)');
   add(' .ir-box .ir-slot.ir-photo','min-height:0;aspect-ratio:1.45;order:2');
@@ -102,6 +146,15 @@ export function layoutCss(key,spec) {
       add(' .ir-slot .ic-steps small','grid-row:span 2;width:2rem');
       add(' .ir-slot .ic-steps h3','margin:0;font-size:1.35rem;line-height:1.3');
     }
+    if(spec.editorial) {
+      add(' .ir-slot .ic-actions','gap:.65rem');
+      add(' .ir-slot .ic-actions a.designed-cta','width:100%');
+      add(' .ir-title h1','font-size:clamp(38px,11.5vw,56px)');
+      add(' .ir-title h2','font-size:clamp(28px,8vw,38px)');
+      add(' .ir-slot .ir-items','grid-template-columns:1fr;gap:0');
+      add(' .ir-items li','padding-block:.85rem');
+      add(' .ir-slot .ir-plates','height:clamp(21rem,90vw,32rem)');
+    }
     add(' .ir-box.ir-box','padding-inline:min(5vw,20px)');
     add(' .ir-box .ir-box.ir-box','padding-inline:min(3vw,12px)');
     add(' .ir-slot.ir-photo','min-height:0');
@@ -112,7 +165,7 @@ export function layoutCss(key,spec) {
 }
 
 export function artCss(art) {
-  if(!art) return '';
+  if(!art || !art.font) return '';
   const root='.designed-site[data-template][data-edition][data-art]';
   const font=art.font==='editorial'?'IrieEditorial,Georgia,serif':art.font==='classic'?'Georgia,serif':'system-ui,sans-serif';
   return [
