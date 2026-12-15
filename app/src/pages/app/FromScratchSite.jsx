@@ -1,3 +1,4 @@
+import {reviewCostLabel} from '../../../shared/reviewCosts.js';
 import {isFalModel} from '../../../shared/studioModels.js';
 import {specialDesign} from '../../../shared/specialDesign.js';
 import {canCompose} from '../../../shared/components.js';
@@ -202,6 +203,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const dirty = Boolean(changes);
   const [coverChoice, setCoverChoice] = useState(null);
   const [activity, setActivity] = useState(project.designRun);
+  const reviewCost = reviewCostLabel(activity);
   const [sourceOpen, setSourceOpen] = useState(false);
   useEffect(() => {
     if (!dirty) return;
@@ -762,7 +764,8 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                 Build from approved details uses the selected layout without a writing model or design brief. Both build options use {buildCost} credits.</p>}
               {activity && <details className="ws-activity" key={activity.id + activity.state} open={activity.state === 'failed' || activity.state === 'running'}>
                 <summary>{activity.operation === 'redesign' ? 'Redesign' : activity.operation === 'check' ? 'Design check' : 'Build'} · {activity.state}
-                  {activity.state === 'completed' ? ' · ' + activity.cost + ' credits' : ''}</summary>
+                  {activity.state === 'completed' ? ' · ' + activity.cost + ' Irie credits' : ''}
+                  {reviewCost && ' · ' + reviewCost}</summary>
                 {activity.steps.map((step,i) => <div key={i}><time>{new Date(step.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}</time>{step.label}</div>)}
                 {activity.modelCalls?.map((call,i)=><p className="ws-usage" key={i}>
                   {call.round?'Round '+call.round+' · ':''}{call.role==='author'?'Design':'Review'} · {call.model} · {call.images} images · {call.usage?.total_tokens!=null?call.usage.total_tokens+' tokens':'Usage pending'} · {call.usage?.cost!=null?'$'+call.usage.cost.toFixed(4):'Cost unknown'}

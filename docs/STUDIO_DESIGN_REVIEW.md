@@ -64,3 +64,7 @@ From the app directory, run `node scripts/check-autonomous.mjs` to check all six
 
 
 Run `node scripts/check-starter-designs.mjs` from the app directory for the whole starter catalog. This exercises the local comparison, source rebuild, text bounds, navigation, primary button and gallery controls at seven widths from 320 to 1440 pixels. Passing these checks establishes layout and interaction coverage. A visual preference still requires separate review.
+
+## Reading review costs
+
+Open the review activity summary to see Irie credits and fal charges separately. The report in `report.json` records the number of fal design calls, the sum of amounts returned in USD and how many costs are unknown under `falDesignCosts`. A missing amount keeps the total incomplete. A local Explore review with no remote calls shows zero fal charges. This covers a single design review. The provider dashboard also includes unrelated activity such as media generation and separate builds.

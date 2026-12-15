@@ -3,6 +3,20 @@
 import {TEMPLATES} from '../shared/templates.js';
 import {contentProfile, composition} from './composition.js';
 
+import guides from './openDesignProfiles.json' with {type:'json'};
+
+const guideByLayout = {
+  auralink:'linear.app', bistro:'nike', crosshaven:'ibm', encore:'oura', folio:'figma',
+  hously:'apple', hugo:'airbnb', stillpoint:'oura', split:'airbnb', type:'figma',
+};
+const photoOpenings = {
+  crosshaven:'coverLeft(title,intro,actions,photo)',
+  hously:'coverCenter(title,intro,actions,photo)',
+  encore:'row(52,photo,pad(title,intro,actions))',
+  hugo:'row(48,pad(title,intro,actions),photo)',
+  stillpoint:'row(46,stack(title,intro,actions),photo)',
+};
+
 const directions = {
   auralink: ['row(45,pad(title,intro,actions),photo)', 'modern', 76, 650, 'services', 'grid'],
   bistro: ['row(45,accent(title,intro,actions),photo)', 'modern', 100, 800, 'services', 'list'],
@@ -24,7 +38,7 @@ const directions = {
   launch: ['coverLeft(title,intro,actions,photo)', 'modern', 112, 800, 'about', 'list'],
   cover: ['coverLeft(title,intro,actions,photo)', 'classic', 88, 400, 'services', 'grid'],
   split: ['row(58,photo,end(pad(title,intro,actions)))', 'classic', 88, 400, 'services', 'list'],
-  type: ['row(62,title,end(intro,actions))', 'modern', 112, 650, 'services', 'list'],
+  type: ['stack(title,intro,actions)', 'modern', 112, 650, 'services', 'list'],
 };
 
 const palettes = {
@@ -40,7 +54,8 @@ export function studioPlan(site, slots, alternate = false, locked = false, repai
   const theme = TEMPLATES.find((t) => t.id === d.catalog)?.theme;
   const photo = slots.hero?.includes('photo');
   const key = theme ? d.catalog : Object.hasOwn(palettes, d.layout) ? d.layout : photo ? 'split' : 'type';
-  const [lead, font, size, weight, first, mode] = directions[key];
+  const [base, font, size, weight, first, mode] = directions[key];
+  const lead = photo && Object.hasOwn(photoOpenings,key) ? photoOpenings[key] : base;
   const [paper, ink, accent] = theme ? [theme.bg, theme.ink, theme.accent] : palettes[key];
   const order = site.sections.filter((s) => !s.hidden).map((s) => s.type);
   const priority = alternate && order.includes(d.destination) ? d.destination : first;
@@ -114,7 +129,19 @@ export function localComposition(site, slots, alternate, locked, repair) {
     plan.sections.hero.layout = 'original';
   }
   const spec = composition(plan, slots, sections, profile);
-  if(spec.styles.hero && !site.design.catalog && ['launch','cover'].includes(site.design.layout))spec.styles.hero.cinematic=true;
+  const key = site.design.catalog || site.design.layout;
+  const guide = guides.profiles[guideByLayout[key]];
+  if (guide) {
+    for (const [region, style] of Object.entries(spec.styles)) {
+      if (region === 'hero') style.rhythm = {...guide};
+      else if (region !== 'footer') style.sectionSpace = guide.section;
+    }
+  }
+  if (spec.styles.hero) {
+    if (['launch','cover','crosshaven','hously'].includes(key)) spec.styles.hero.cinematic = true;
+    if (key === 'type' && site.example && !slots.hero?.includes('photo')) spec.styles.hero.print = true;
+    if (key === 'split') spec.styles.hero.mobilePhoto = true;
+  }
   return {plan, spec};
 }
 

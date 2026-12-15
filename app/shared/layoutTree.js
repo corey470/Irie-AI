@@ -98,7 +98,10 @@ export function layoutCss(key,spec) {
   if (spec.editorial) {
     // Keep card and list content subordinate to the section label. Give
     // body blocks a consistent minimum separation even in dense layouts.
-    if (key!=='hero' && key!=='footer') add('#'+key+'.designed-section','margin-block:clamp(40px,5vw,80px)');
+    if (key!=='hero' && key!=='footer') {
+      const space = Number.isFinite(spec.sectionSpace) ? Math.min(96,Math.max(48,spec.sectionSpace)) : 80;
+      add('#'+key+'.designed-section','margin-block:clamp(40px,'+space/16+'vw,'+space+'px)');
+    }
     add(' .ir-title h2','line-height:1.06;text-wrap:balance');
     add(' .ir-title h2+p','margin-top:1em');
     add(' .ir-slot :is(h1,h2,.ir-identity)','font-kerning:normal');
@@ -112,15 +115,63 @@ export function layoutCss(key,spec) {
       lines.push('.designed-site:is([data-template="fizz"],[data-template="bistro"])[data-edition] [data-piece="hero"] > .ir-box.ir-box{gap:0}');
       lines.push('.designed-site:is([data-template="fizz"],[data-template="bistro"],[data-template="crosshaven"])[data-edition] [data-piece="hero"] .ir-slot.ir-actions .ic-actions a.designed-cta{font-size:18px;min-height:56px}');
       lines.push('.designed-site[data-template="folio"][data-edition] [data-piece="hero"] > .ir-box.ir-box{padding-inline:0}');
+      if (spec.rhythm) {
+        const {radius,inset,lineHeight}=spec.rhythm;
+        if ([radius,inset,lineHeight].every(Number.isFinite)) {
+          add(' .ir-slot.ir-actions .ic-actions a.designed-cta','border-radius:'+radius+'px;padding-inline:'+inset+'px');
+          add(' .ir-slot.ir-title h1','line-height:'+Math.max(.94,Math.min(1.1,lineHeight)));
+        }
+      }
+      const accent=(id,selector,style,sample=false)=>lines.push(root.replace('[data-template]','[data-template="'+id+'"]'+(sample?'[data-sample]':''))+selector+'{'+style+'}');
+      accent('bistro',' .ir-slot.ir-title h1','font-style:italic;text-transform:uppercase;font-weight:950;letter-spacing:-.06em');
+      accent('bistro',' .ir-actions .ic-actions a.designed-cta','box-shadow:4px 5px 0 var(--paper)');
+      if (spec.bindings.includes('photo')) {
+        accent('auralink',' > .ir-box > .ir-box','background:#eaf2f8;color:#152b38;border-radius:24px;padding:clamp(24px,3vw,64px)',true);
+        accent('hugo',' .ir-slot.ir-photo','border-radius:43% 57% 39% 61% / 58% 39% 61% 42%;overflow:hidden');
+        accent('stillpoint',' .ir-slot.ir-photo','border-radius:50% 50% 0 0 / 42% 42% 0 0;overflow:hidden');
+        accent('encore',' .ir-title h1','font-style:italic');
+        accent('encore',' .ir-title::before','content:"";display:block;width:42%;height:21px;margin-bottom:1.6rem;background:repeating-linear-gradient(var(--ink) 0 1px,transparent 1px 5px)');
+      } else {
+        // Keep illustrations in their own grid tracks, even when the text wraps.
+        const poster=(sel,style)=>spec.print ? add(sel,style) : accent('folio',sel,style);
+        const art=spec.print
+          ? 'repeating-radial-gradient(circle at 55% 48%,transparent 0 4px,var(--accent) 4px 7px),repeating-radial-gradient(circle at 45% 52%,transparent 0 4px,var(--accent) 4px 7px)'
+          : 'radial-gradient(circle at 38% 38%,#2548ff 0 35%,transparent 35.2%),radial-gradient(circle at 62% 62%,#ff6048 0 35%,transparent 35.2%),repeating-radial-gradient(circle at center,#161626 0 1px,transparent 1px 6px)';
+        poster(' > .ir-box::after','content:"";display:block;aspect-ratio:1;width:min(100%,36rem);margin:auto;border-radius:50%;background:'+art+';background-blend-mode:multiply');
+        lines.push('@media(min-width:761px){');
+        poster(' > .ir-box.ir-box','grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center');
+        poster(' > .ir-box::after','grid-column:2;grid-row:1/4');
+        poster(' > .ir-box > *','grid-column:1');
+        poster(' .ir-title h1','max-width:11ch');
+        lines.push('}@media(max-width:760px){');
+        poster(' > .ir-box::after','width:min(68vw,20rem)');
+        lines.push('}');
+        if(spec.print) {
+          add(' > .ir-box::after','border-radius:0;aspect-ratio:4/5;max-height:64svh;background-color:var(--paper)');
+          add(' .ir-slot.ir-title h1','text-transform:uppercase;font-weight:900;letter-spacing:-.065em');
+
+          add(' .ir-title h1','color:var(--accent)');
+          add(' .ir-intro p','font-family:ui-monospace,monospace');
+        }
+      }
       if (spec.bleed && !spec.overlay && spec.bindings.includes('photo')) {
         add(' > .ir-box.ir-box', 'gap:0');
         add(' > .ir-box > .ir-box', 'padding-block:clamp(32px,5vw,80px)');
       }
       if(spec.cinematic && spec.overlay) {
         lines.push('@media(min-width:761px){');
+        // Preserve white text contrast while the photo loads or if it fails.
+        add(' > .ir-box.ir-box','background:#0a1422');
         add(' > .ir-box > .ir-box','background:transparent;padding:0;color:white');
         add(' > .ir-box > .ir-photo::before','content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,#090b12d9,#090b1294 52%,#090b1222)');
-        if(spec.overlay==='center')add(' > .ir-box > .ir-photo::before','background:#090b1299');
+        accent('crosshaven',' > .ir-box > .ir-photo::before','background:linear-gradient(90deg,#061429ec,#061429aa 52%,#06142924)');
+        if(spec.overlay==='center')add(' > .ir-box > .ir-photo::before','background:#090b12a8');
+        lines.push('}@media(max-width:760px){');
+        // Keep the building visible beneath the title without cropping to a portrait.
+        accent('hously',' > .ir-box.ir-box','background:#121921;padding:0;gap:0');
+        accent('hously',' > .ir-box > .ir-box.ir-box','background:transparent;color:white;z-index:1;padding:2.5rem 6vw 0');
+        accent('hously',' > .ir-box > .ir-slot.ir-photo','margin-top:-2rem;aspect-ratio:1.32');
+        accent('hously',' > .ir-box > .ir-photo::before','content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(#121921,transparent 50%)');
         lines.push('}');
       }
       if (spec.drawing) {
@@ -218,6 +269,7 @@ export function layoutCss(key,spec) {
     if(spec.editorial) {
       if (key==='hero' && spec.bindings.includes('photo')) {
         add(' > .ir-box.ir-box','padding-inline:0');
+        if (spec.mobilePhoto) add(' .ir-box .ir-slot.ir-photo','aspect-ratio:1.08');
         if (spec.contain) add(' .ir-box .ir-slot.ir-photo','aspect-ratio:1');
       }
       add(' .ir-slot .ic-actions','gap:.65rem');

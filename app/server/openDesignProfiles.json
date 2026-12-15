@@ -1,0 +1,48 @@
+{
+  "source": "VoltAgent/awesome-design-md",
+  "revision": "f263c872e7ca1d41581cfee762df0017ce9018cc",
+  "profiles": {
+    "airbnb": {
+      "section": 64,
+      "inset": 24,
+      "radius": 14,
+      "lineHeight": 1.43
+    },
+    "apple": {
+      "section": 80,
+      "inset": 24,
+      "radius": 11,
+      "lineHeight": 1.07
+    },
+    "figma": {
+      "section": 96,
+      "inset": 24,
+      "radius": 8,
+      "lineHeight": 1
+    },
+    "ibm": {
+      "section": 96,
+      "inset": 24,
+      "radius": 6,
+      "lineHeight": 1.17
+    },
+    "linear.app": {
+      "section": 96,
+      "inset": 24,
+      "radius": 8,
+      "lineHeight": 1.05
+    },
+    "nike": {
+      "section": 48,
+      "inset": 18,
+      "radius": 24,
+      "lineHeight": 0.9
+    },
+    "oura": {
+      "section": 64,
+      "inset": 24,
+      "radius": 12,
+      "lineHeight": 1.05
+    }
+  }
+}

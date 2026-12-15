@@ -17,6 +17,7 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 // account, research records, conversation, provider configuration or build log.
 export function sourceArchive(site, html) {
   const files = { 'index.html':strToU8(html) };
+  files['licenses/awesome-design-md.txt'] = publicAsset('licenses/awesome-design-md.txt');
   const editable = canCompose(site);
   const native=specialDesign(site);
   if(native){

@@ -54,3 +54,15 @@ test('launch keeps its authored opening as one of two options', () => {
   assert(alternate.spec.trees.hero);
   assert(!alternate.spec.keepOpening);
 });
+
+test('new demo photos and offline guide settings survive composition without changing client slots', async () => {
+  for (const id of ['crosshaven','encore','hously','stillpoint','hugo']) {
+    const site=starterExample(id);
+    assert.equal(site.design.business.photo,'/site-images/'+id+'/example.jpg');
+    const {spec}=localComposition(site,allBindings(site),false,false,false);
+    assert.ok(spec.styles.hero.rhythm.inset>0);
+    assert.ok(allBindings(site).hero.includes('photo'));
+    site.design.business.photo='';
+    assert.ok(!allBindings(site).hero.includes('photo'));
+  }
+});

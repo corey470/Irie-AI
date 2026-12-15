@@ -9,6 +9,11 @@
 const gallery = (slug, n) => Array.from({ length: n }, (_, i) => `/site-images/${slug}/${i + 1}.webp`);
 
 export const SITE_IMAGES = {
+  stillpoint: { hero: null, example: '/site-images/stillpoint/example.jpg', gallery: [] },
+  encore: { hero: null, example: '/site-images/encore/example.jpg', gallery: [] },
+  hously: { hero: null, example: '/site-images/hously/example.jpg', gallery: [] },
+  crosshaven: { hero: null, example: '/site-images/crosshaven/example.jpg', gallery: [] },
+  hugo: { hero: null, example: '/site-images/hugo/example.jpg', gallery: [] },
   mono: { hero: '/site-images/mono/hero.webp', gallery: gallery('mono', 5) },
   terra: { hero: '/site-images/terra/hero.webp', gallery: gallery('terra', 3) },
   katachi: { hero: '/site-images/katachi/hero.webp', gallery: gallery('katachi', 5) },

@@ -25,3 +25,21 @@ These commands use the Codex app server and GetDesign’s read-only search and D
 The reusable gallery uses original Irie designs. No paid design files or client briefs enter the catalog. See the [GetDesign terms](https://getdesign.md/terms) and [design file license](https://getdesign.md/license) for usage limits.
 
 Run `node scripts/check-starter-designs.mjs` in the app directory to compare the local agent’s two options, verify the selected gallery version, rebuild the source and test seven screen widths. In the editor, Redesign → Autonomous starts with the local comparison. A paid review requires choosing fal and consenting to screenshot sharing.
+
+## Offline design guides
+
+The local builder reads seven numeric profiles derived from [VoltAgent’s MIT-licensed GitHub collection](https://github.com/VoltAgent/awesome-design-md/tree/f263c872e7ca1d41581cfee762df0017ce9018cc/design-md). The license notice lives at `app/public/licenses/awesome-design-md.txt` and ships with source exports. The builder uses spacing, corner radii and display line heights, with bounds for legibility. It imports no brand fonts or assets.
+
+From `app`, run `node scripts/sync-open-design.mjs` to reproduce `server/openDesignProfiles.json`. Pass a folder containing the pinned files named by slug with a .md extension for offline refresh. Before updating the revision or hashes, review the repository license and each file’s terms. The script reads only the seven approved files and verifies their hashes. Building sites and running reviews use the local snapshot.
+
+The ten layouts that use these settings are Auralink, Bistro, Crosshaven, Encore, Folio, Hously, Hugo, Stillpoint, Split feature and Type-led. The agent keeps the other starters’ existing typography and layout settings. Open Road has separate native CSS.
+
+[Stock photography](https://www.pexels.com/license/) in the five new samples comes from Pexels. The IDs identify each original. These photos stay out of business builds unless the owner keeps the example.
+
+| Starter | Sample | Source |
+| --- | --- | --- |
+| Crosshaven | Skyline in mist | [325185](https://www.pexels.com/photo/325185/) |
+| Encore | Pianist at the keyboard | [1246437](https://www.pexels.com/photo/1246437/) |
+| Hously | Waterfront house | [1732414](https://www.pexels.com/photo/1732414/) |
+| Hugo | Two puppies | [1108099](https://www.pexels.com/photo/1108099/) |
+| Stillpoint | Living room | [1571460](https://www.pexels.com/photo/1571460/) |

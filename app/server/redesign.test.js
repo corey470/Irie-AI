@@ -34,6 +34,7 @@ test('only available components and values can be selected, including model resp
   delete site.design.serviceDetails;
   assert.equal(directionOptions(site).services.accordion,undefined);
   await assert.rejects(planDirection(site,{brief:'Accordion'}),/unavailable/);
+  site.design.business.photo = '';
   await assert.rejects(planDirection(site,{brief:'Photo right'}),/unavailable/);
   const request = {brief:'Make the design warmer',model:'test'};
   for (const data of [{css:'body{}'},{type:'<script>'},{palette:['navy']},{hero:'left'},null,[]]) {

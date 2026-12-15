@@ -1,3 +1,4 @@
+import {reviewCosts} from '../shared/reviewCosts.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -66,7 +67,7 @@ export function saveArtifact(p,item,zip,run) {
       shots[name]=digest(bytes);
     }
   }
-  const report=JSON.stringify({runId:run.id,startedAt:run.startedAt,revision:run.revision,reviewer:run.reviewer,
+  const report=JSON.stringify({runId:run.id,startedAt:run.startedAt,revision:run.revision,reviewer:run.reviewer,falDesignCosts:reviewCosts(run),
     before:run.before,iterations:run.iterations,visionCalls:run.visionCalls,budget:run.budget,modelCalls:run.modelCalls,votes:run.votes,placement:run.placement,checks:item.checks,changes:item.changes,repairs:item.repairs,source:item.source,shots},null,2);
   write('report.json',report);
   item.artifact={id:item.id,createdAt:new Date().toISOString(),files:{'source.zip':digest(zip),'report.json':digest(report),...shots}};
