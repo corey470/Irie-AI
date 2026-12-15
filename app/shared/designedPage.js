@@ -249,6 +249,12 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
     heroLink && h('a', { className:'designed-cta', href:heroLink[0] }, heroLink[1]),
     extra && h('a',{className:'designed-cta ic-second',href:'#'+extra.type},second.label || extra.heading));
   const offeringId=i=>design.catalogVersion===3 && ['mono','spacex'].includes(design.catalog)?'offering-'+(i+1):undefined;
+  // Where the first block already lists each offering, keep the shortcut
+  // links available for readers returning from the bottom of the page.
+  const shortcutsAtEnd = pieces.hero?.directed && sections[0]?.type==='services' && sections.length>1;
+  const shortcuts = !customOpening && design.catalogVersion===3 && services && offeringId(0) &&
+      h('nav',{className:'designed-wrap','aria-label':'Service shortcuts',style:{display:'flex',gap:'1.5rem',flexWrap:'wrap',paddingBlock:'1rem'}},
+        offerings.slice(0,3).map(({name},i)=>h('a',{key:i,href:'#'+offeringId(i)},name+' ↘')));
   function sectionPiece(section) {
     const key = section.type;
     const title = h('div',{key:'title'},h('h2',null,section.heading),
@@ -306,9 +312,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
           'aria-label': 'Hero video', ...(backdrop ? { 'data-hero-background': '', loop: true, ref: playHeroVideo } : {}) })
           : h('img', { src: photo, alt: '', fetchPriority: 'high' })),
     ),
-    !customOpening && design.catalogVersion===3 && services && offeringId(0) &&
-      h('nav',{className:'designed-wrap','aria-label':'Service shortcuts',style:{display:'flex',gap:'1.5rem',flexWrap:'wrap',paddingBlock:'1rem'}},
-        offerings.slice(0,3).map(({name},i)=>h('a',{key:i,href:'#'+offeringId(i)},name+' ↘'))),
+    !shortcutsAtEnd && shortcuts,
     !customOpening && design.catalogVersion===3 && design.catalog==='optimus' && sections.some(s=>s.type==='gallery') &&
       h('div',{className:'designed-wrap'},h('a',{href:'#gallery'},site.example?'Selected work ↘':'Gallery ↘')),
     sections.map((section) => ['services','about'].includes(section.type) && pieces[section.type]
@@ -340,6 +344,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
       ])),
     )),
   ),
+  shortcutsAtEnd && shortcuts,
   includeStyles && h(SiteRiseCalendar, { site }),
   pieces.footer ? h('footer',{className:'designed-foot designed-wrap','data-piece':'footer'},
     piece('footer',{

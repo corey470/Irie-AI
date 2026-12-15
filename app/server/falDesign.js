@@ -11,9 +11,7 @@ export function matchRoutes(models, endpoints) {
     const supported =
       format &&
       (format === 'json_object' || route?.supported_parameters?.includes('structured_outputs')) &&
-      ['response_format', 'max_tokens'].every((k) =>
-        route?.supported_parameters?.includes(k)
-      ) &&
+      ['response_format', 'max_tokens'].every((k) => route?.supported_parameters?.includes(k)) &&
       ['text', 'image'].every((k) => model?.architecture?.input_modalities?.includes(k)) &&
       model?.architecture?.output_modalities?.includes('text');
     return {
@@ -70,9 +68,10 @@ export function requestBody(route, {system, prompt, schema, images = [], maxToke
     images.some((s) => typeof s !== 'string' || s.length > 3000000 || !/^\/9j\/[a-z0-9+/=]+$/i.test(s))
   )
     reject('Invalid screenshot evidence.');
-  const promptSchema = schema && route.format === 'json_object'
-    ? '\nMatch this JSON schema exactly. ' + JSON.stringify(schema)
-    : '';
+  const promptSchema =
+    schema && route.format === 'json_object'
+      ? '\nMatch this JSON schema exactly. ' + JSON.stringify(schema)
+      : '';
   return {
     model: route.id,
     stream: false,
@@ -89,9 +88,10 @@ export function requestBody(route, {system, prompt, schema, images = [], maxToke
       {role: 'user', content: 'Return only a JSON object.\n' + prompt + promptSchema},
     ],
     ...(images.length ? {image_urls: images.map((s) => 'data:image/jpeg;base64,' + s)} : {}),
-    response_format: schema && route.format !== 'json_object'
-      ? {type: 'json_schema', json_schema: {strict: true, name: 'irie_' + role, schema}}
-      : {type: 'json_object'},
+    response_format:
+      schema && route.format !== 'json_object'
+        ? {type: 'json_schema', json_schema: {strict: true, name: 'irie_' + role, schema}}
+        : {type: 'json_object'},
   };
 }
 export function readResult(route, data) {
@@ -144,20 +144,26 @@ export async function designTeam(
   run,
   {resolve = requireFalRoute, send = falCompletion, checkpoint = () => {}} = {}
 ) {
+  const autonomous = input.effort === 'autonomous';
   if (
     input.shareScreens !== true ||
     input.component !== 'page' ||
     input.program !== undefined ||
-    !['explore', 'verify'].includes(input.effort)
+    (autonomous && (input.keepOpening !== false || input.target !== undefined)) ||
+    !['explore', 'verify', 'autonomous'].includes(input.effort)
   )
     reject('Choose an effort and confirm screenshot sharing.');
-  const verify = input.effort === 'verify';
+  const verify = autonomous || input.effort === 'verify';
   const author = await resolve(userId, input.author);
   const judge = verify ? await resolve(userId, input.judge) : null;
   if (judge && judge.family === author.family)
     reject('Choose an independent reviewer from another model family.');
   run.modelCalls = [];
-  run.budget = {calls: verify ? 3 : 1, images: verify ? 10 : 2, outputTokens: verify ? 4800 : 2400};
+  run.budget = autonomous
+    ? {calls: 9, images: 34, outputTokens: 14400}
+    : {calls: verify ? 3 : 1, images: verify ? 10 : 2, outputTokens: verify ? 4800 : 2400};
+  let rounds = 0,
+    votes = 0;
   let closed = false,
     busy = false;
   return async ({role, images, prompt, system, schema, signal}) => {
@@ -166,16 +172,24 @@ export async function designTeam(
     if (
       busy ||
       n >= run.budget.calls ||
-      role !== (n ? 'judge' : 'author') ||
+      (autonomous
+        ? !(role === 'author' ? rounds < 3 : role === 'judge' && rounds && votes < 2)
+        : role !== (n ? 'judge' : 'author')) ||
       images?.length !== (n ? 4 : 2) ||
       !schema
     )
       reject('This review cannot make another model call.');
     signal?.throwIfAborted();
-    const route = n ? judge : author;
-    const maxTokens = n ? 1200 : 2400;
+    const drafting = role === 'author';
+    const route = drafting ? author : judge;
+    const maxTokens = drafting ? 2400 : 1200;
     const body = requestBody(route, {role, images, prompt, system, schema, maxTokens});
+    if (drafting) {
+      rounds++;
+      votes = 0;
+    } else votes++;
     const entry = {
+      ...(autonomous ? {round: rounds} : {}),
       role,
       model: route.id,
       route: route.tag,

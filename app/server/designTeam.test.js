@@ -140,7 +140,11 @@ async function trial(options = {}) {
       if (body.model === other.id) {
         assert.deepEqual(body.response_format, {type: 'json_object'});
         assert.match(body.messages[1].content, /"additionalProperties":false/);
-        const vote = {phone: body.image_urls[0].endsWith(original) ? 'B' : 'A', desktop: 'tie', issue: 'none'};
+        const vote = {
+          phone: body.image_urls[0].endsWith(original) ? 'B' : 'A',
+          desktop: 'tie',
+          issue: 'none',
+        };
         if (options.invalidVote) vote.extra = true;
         return reply(body.model, vote);
       }
@@ -294,11 +298,160 @@ test('Bedrock JSON requires local validation and unavailable fal routes stay dis
     supported_parameters: ['max_tokens', 'response_format'],
   }));
   const eligible = (items) => matchRoutes(models, items).filter((r) => r.eligible);
-  assert.deepEqual(eligible(endpoints).map((r) => r.id), [other.id, 'anthropic/claude-sonnet-5.5']);
+  assert.deepEqual(
+    eligible(endpoints).map((r) => r.id),
+    [other.id, 'anthropic/claude-sonnet-5.5']
+  );
   for (const endpoint of endpoints) endpoint.supported_parameters.push('structured_outputs');
   assert(!eligible(endpoints).some((r) => r.family === 'google' || r.id.includes('fable')));
   const config = {input: {judge: other.id}};
   const {run} = await trial(config);
   assert.equal(run.votes.length, 2);
   await assert.rejects(trial({...config, invalidVote: true}), /comparison was incomplete/);
+});
+
+const auto = {...input, effort: 'autonomous', keepOpening: false};
+function manuscript(round = 1) {
+  return {
+    order: ['services', 'about', 'gallery'],
+    paper: '#f7f6ea',
+    ink: '#161611',
+    accent: '#f05a23',
+    font: 'modern',
+    radius: 0,
+    space: 24,
+    gap: 18,
+    focus: 50,
+    horizon: 50,
+    photoHeight: 40,
+    fullWidth: 'hero',
+    services: 'list',
+    heroFit: 'cover',
+    galleryFit: 'contain',
+    sections: Object.fromEntries(
+      Object.entries({
+        hero: [
+          'coverLeft(title,intro,actions,photo)',
+          'row(42,pad(title,intro,actions),photo)',
+          'stack(title,row(45,photo,ink(intro,actions)))',
+        ][round - 1],
+        services: 'row(35,title,stack(items))',
+        about: 'frame(row(32,title,story))',
+        gallery: 'stack(title,content)',
+        footer: 'ink(row(54,stack(identity,note),stack(action,top)))',
+      }).map(([key, layout]) => [key, {layout, size: key === 'hero' ? 64 : 40, weight: 500}])
+    ),
+  };
+}
+
+async function autonomousTrial({
+  draft = manuscript,
+  decide = () => true,
+  refine = 'less image crop',
+  check = inspect,
+  signal,
+} = {}) {
+  const site = starterExample('mono'),
+    snapshot = structuredClone(site),
+    sent = [],
+    run = {};
+  let round = 0;
+  const vision = await designTeam('test', auto, run, {
+    resolve,
+    send: async (_, body) => {
+      sent.push(body);
+      if (body.model === author.id) return reply(body.model, draft(++round));
+      const isFirst = body.image_urls[0].endsWith('/9j/A' + round + '==');
+      const choice = decide(round, sent.length) === isFirst ? 'A' : 'B';
+      return reply(body.model, {
+        desktop: choice,
+        phone: choice,
+        section: 'hero',
+        issue: 'none',
+        refine,
+        advice: 'Give the drawing more space.',
+      });
+    },
+  });
+  const view = async (s) =>
+    (await check(s, round)).map((row) => {
+      const jpeg = round ? '/9j/A' + round + '==' : original;
+      return {...row, capture: {...row.capture, jpeg, sheet: jpeg}};
+    });
+  try {
+    const result = await improvePage(site, auto, {run, vision, inspect: view, signal});
+    return {result, run, sent, vision};
+  } finally {
+    assert.deepEqual(site, snapshot);
+  }
+}
+test('autonomous mode compares each revision to the best, feeds back critique and enforces its budget', async () => {
+  const {result, run, sent, vision} = await autonomousTrial();
+  assert.equal(run.selectedPass, 2);
+  assert.deepEqual(
+    run.iterations.map((i) => i.baseline),
+    [0, 1, 2]
+  );
+  assert.equal(run.budget.calls, sent.length);
+  assert.equal(
+    run.budget.images,
+    sent.reduce((n, b) => n + b.image_urls.length, 0)
+  );
+  assert.equal(
+    run.budget.outputTokens,
+    sent.reduce((n, b) => n + b.max_tokens, 0)
+  );
+  assert.match(sent[3].messages[1].content, /less image crop/);
+  assert.match(sent[3].messages[1].content, /Give the drawing more space/);
+  assert(!JSON.stringify(run).includes('Give the drawing more space'));
+  assert(result.candidate.design.components.hero.contain);
+  assert.equal(sent[1].image_urls[0], sent[2].image_urls[2]);
+  assert.equal(result.comparison.screens[0].before, original);
+  assert.equal(result.comparison.screens[0].after, '/9j/A3==');
+  assert.deepEqual(result.candidate.design.art.order, ['services', 'about', 'gallery']);
+  assert(!JSON.stringify(run).includes('/9j/'));
+  await assert.rejects(vision({role: 'author', images: Array(4).fill(original), schema: {}}));
+});
+
+test('retain the earlier winner after a failed check and a split review, or stop at consensus', async () => {
+  const check = async (site, n) =>
+    (await inspect(site)).map((row) => ({...row, issues: n === 2 ? ['Missing target'] : []}));
+  const {run, result, sent} = await autonomousTrial({check, decide: (n, count) => n !== 3 || count === 6});
+  assert.equal(result.comparison.round, 1);
+  assert.equal(run.selectedPass, 0);
+  assert.equal(sent.length, 7);
+  assert.match(sent[4].messages[1].content, /Missing target/);
+  assert.match(run.iterations[2].problems[0], /image order/);
+  assert.equal((await autonomousTrial({refine: 'none'})).sent.length, 3);
+  await assert.rejects(autonomousTrial({decide: () => false}), /No round passed/);
+});
+test('invalid trees, unsupported fields, low contrast, repeated sections and incomplete masks fail closed', async () => {
+  for (const change of [
+    (p) => (p.sections.hero.layout = 'stack(title,actions,actions,photo)'),
+    (p) => (p.sections.hero.layout = 'stack(title,intro,actions,photo); run()'),
+    (p) => (p.sections.hero.layout = 'row(99,photo,stack(title,intro,actions))'),
+    (p) => (p.sections.hero.extra = true),
+    (p) => (p.order[1] = 'services'),
+    (p) => (p.paper = '#111111'),
+    (p) => (p.ink = '#000000;}'),
+  ])
+    await assert.rejects(
+      autonomousTrial({
+        draft: (n) => {
+          const p = manuscript(n);
+          change(p);
+          return p;
+        },
+      }),
+      /No round passed/
+    );
+  for (const patch of [{target: 'hero'}, {keepOpening: true}, {judge: author.id}, {shareScreens: false}])
+    await assert.rejects(designTeam('test', {...auto, ...patch}, {}, {resolve}), {code: 'design_input'});
+  await assert.rejects(
+    autonomousTrial({
+      check: async (s) => (await inspect(s)).map((r) => ({...r, capture: {...r.capture, maskVersion: 0}})),
+    }),
+    /screenshot worker/
+  );
+  await assert.rejects(autonomousTrial({signal: AbortSignal.abort()}), {name: 'AbortError'});
 });

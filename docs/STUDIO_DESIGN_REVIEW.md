@@ -45,3 +45,17 @@ npm run build
 ```
 
 Before using private customer material, test the selected account and provider pair with a fictional page. Confirm the actual provider, schema support, image ordering and billed usage. Browser checks cannot establish the visual quality of a hosted model.
+
+## Autonomous redesign
+
+Choose **Redesign → Autonomous** on an editable Studio draft with a composable opening. The designer can rebuild the opening and footer, reorder all visible body sections and arrange each section's existing content. It can set its own palette, spacing, typography, image framing and service layout. Text, destinations, media and functional controls stay bound to the draft. The original stays saved until you apply the proposal. Use **Auto improve** to lock an opening or target a single section. Native or video openings keep their existing review tools.
+
+The designer and reviewer can exchange brief visual suggestions. Irie excludes this free text from saved activity and review reports. The default pairing for this mode is Opus 5.5 with Astra reviewing, subject to model selection and availability. Confirm both models and screenshot sharing before starting. The eight-minute job allows at most three design rounds, nine calls, 34 image inputs and 14,400 requested output tokens. These are usage limits. Actual fal charges vary. Stopping a job cannot undo provider charges for requests already sent.
+
+1. The designer receives the goal, available bindings, measured layout and masked desktop and phone screenshots. Irie parses the returned layout expressions into validated trees without evaluating model text. Each binding must appear once. Unknown fields, invalid colors and repeated sections fail validation.
+2. Chromium renders each valid plan. Irie checks it against the original and the best accepted version. A repeated rendering or a failed check skips paid judging for that round.
+3. A different model family compares the two versions. A loss, two ties or a material issue rules out that version. A potential win requires a second vote with the images reversed and the same outcome for each screen. A tie on one screen is allowed.
+4. The next round receives measurements, screenshots, earlier feedback and the current best plan. Irie stops early on two clean wins across both screens with no further suggestions. A weaker later round cannot replace an earlier winner. A failed provider request or an interrupted job ends the run without changing the draft.
+5. The selected version must pass the source ZIP rebuild. Review notes show each round and the winning round. If nothing wins, the activity log explains why.
+
+From the app directory, run `node scripts/check-autonomous.mjs` for six offline browser and export checks. The server test suite covers consent, spending limits, feedback, selection, cancellation and invalid layouts.

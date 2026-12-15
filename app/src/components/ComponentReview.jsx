@@ -5,7 +5,7 @@ import React, {useState} from 'react';
 import {pageProgram} from '../../shared/pageProgram.js';
 import {componentNames,componentSlots,allBindings} from '../../shared/components.js';
 
-export function RewriteForm({site,model,falDesign,selected,localVision,brief,setBrief,request,back,locked}) {
+export function RewriteForm({autonomous=false,site,model,falDesign,selected,localVision,brief,setBrief,request,back,locked}) {
   const special=specialDesign(site);
   const names=special?specialTargets(site):componentNames;
   const bindings=special?names:allBindings(site);
@@ -19,7 +19,7 @@ export function RewriteForm({site,model,falDesign,selected,localVision,brief,set
 
   const name=target==='page'?'Whole page':names[target];
   const [choice,setChoice]=useState('');
-  const reviewer=edit?'metrics':choice || (localVision?'local':'metrics');
+  const reviewer=autonomous?'fal':edit?'metrics':choice || (localVision?'local':'metrics');
   const [allowed,setAllowed]=useState(false);
   const team=reviewer==='fal';
   const explore=reviewer==='explore';
@@ -29,11 +29,11 @@ export function RewriteForm({site,model,falDesign,selected,localVision,brief,set
   const [authorId,setAuthor]=useState(isFalModel(selected)?selected.slice(4):'auto');
   const [judgeId,setJudge]=useState(defaultJudge);
   const [effort,setEffort]=useState('verify');
-  const recommended=target==='page'?defaultAuthor:'anthropic/claude-opus-5.5';
+  const recommended=!autonomous && target==='page'?defaultAuthor:'anthropic/claude-opus-5.5';
   const author=eligible.find(r=>r.id===(authorId==='auto'?recommended:authorId)) || eligible[0];
   const judges=eligible.filter(r=>r.family!==author?.family);
   const judge=judges.find(r=>r.id===judgeId) || judges[0];
-  const verify=effort==='verify';
+  const verify=autonomous || effort==='verify';
   const remote=reviewer==='connected'||team;
   const blocked=locked || (remote && !allowed) || (edit && !code.trim()) || (team && (!author || (verify && !judge)));
   const change=setter=>e=>{setter(e.target.value);setAllowed(false);};
@@ -41,10 +41,15 @@ export function RewriteForm({site,model,falDesign,selected,localVision,brief,set
     event.preventDefault();
     if(blocked)return;
     request(reviewer==='connected'?model:undefined,{
-      ...((team||explore)&&target==='page'?{keepOpening:keep}:{}),
-      ...(team?{author:author.id,judge:verify?judge.id:undefined,effort}:{}),component:full?'page':target,target:full && target!=='page'?target:undefined,
+      ...((team||explore)&&target==='page'?{keepOpening:!autonomous && keep}:{}),
+      ...(team?{author:author.id,judge:verify?judge.id:undefined,effort:autonomous?'autonomous':effort}:{}),component:full?'page':target,target:full && target!=='page'?target:undefined,
       program:edit?code:undefined,reviewer,shareScreens:remote && allowed});
   }}>
+    {autonomous ? <div className="ws-autonomy">
+      <h3>Rethink the whole page</h3>
+      <p>Give Irie a goal. It can replace the opening, reorder sections, and change type, colors and image framing. Irie keeps your words, links and media.</p>
+      <p>In up to three rounds, the designer uses feedback from desktop and phone reviews to improve the layout. A second model must confirm a win in both viewing orders. You decide whether to apply it.</p>
+    </div> : <>
     <p>Choose what Irie can change. It will compare desktop and phone screenshots before you decide whether to apply the design.</p>
     <fieldset><legend>Design scope</legend>
       {keys.map(key=><button type="button" key={key} aria-pressed={key===target} onClick={()=>{setTarget(key);setAllowed(false);}}>{key==='page'?'Whole page':names[key]}</button>)}
@@ -77,39 +82,40 @@ export function RewriteForm({site,model,falDesign,selected,localVision,brief,set
         {model && <option value="connected">{model} · Connected vision</option>}
       </select>
     </label>}
-    {!edit && !eligible.length && <p>{falDesign?.connected?'No eligible fal routes available.':'Use separate design and review models.'} <Link to="/projects/keys#fal">{falDesign?.connected?'Check fal connection':'Connect fal'}</Link></p>}
-    {!special && (team || explore) && target==='page' && <label className="irie-media-check">
+    </>}
+    {!edit && !eligible.length && <p>{falDesign?.connected?'No eligible fal routes available.':'Connect fal to use separate design and review models.'} <Link to="/projects/keys#fal">{falDesign?.connected?'Check fal connection':'Connect fal'}</Link></p>}
+    {!autonomous && !special && (team || explore) && target==='page' && <label className="irie-media-check">
       <input type="checkbox" checked={keep} onChange={e=>{setKeep(e.target.checked);setAllowed(false)}}/>
       Keep this opening and its theme. Redesign the sections below it.
     </label>}
-    {team && <div className="ws-team">
+    {team && eligible.length>0 && <div className="ws-team">
       <label className="studio-field">Designer
         <select value={authorId==='auto'?'auto':author?.id||''} onChange={change(setAuthor)}>
           <option value="auto">Auto · {eligible.find(r=>r.id===recommended)?.label || eligible[0]?.label}</option>
           {routes.map(r=><option key={r.id} value={r.id} disabled={!r.eligible}>{r.label}{!r.eligible?' · Routing unavailable':''}</option>)}
         </select>
       </label>
-      <fieldset><legend>Review effort</legend>
+      {!autonomous && <fieldset><legend>Review effort</legend>
         <button type="button" aria-pressed={!verify} onClick={()=>{setEffort('explore');setAllowed(false)}}>Explore</button>
         <button type="button" aria-pressed={verify} onClick={()=>{setEffort('verify');setAllowed(false)}}>Verify</button>
-      </fieldset>
+      </fieldset>}
       {verify && <label className="studio-field">Independent reviewer
         <select value={judge?.id||''} onChange={change(setJudge)}>
           {!judges.length && <option value="">No independent reviewer available</option>}
           {judges.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}
         </select>
       </label>}
-      <p>{verify?'Irie checks two designs, then asks the reviewer to compare the strongest one against your draft twice, in opposite orders.':'Irie checks both designs in a browser and shows the strongest passing option for your review.'}</p>
+      {!autonomous && <p>{verify?'Irie checks two designs, then asks the reviewer to compare the strongest one against your draft twice, in opposite orders.':'Irie checks both designs in a browser and shows the strongest passing option for your review.'}</p>}
     </div>}
     {reviewer!=='metrics' && !explore && <label className="studio-field">Design goal (optional)
       <textarea maxLength={600} rows={3} value={brief} onChange={e=>{setBrief(e.target.value);setAllowed(false)}}
         placeholder="Make the next step easier to find on a phone" />
     </label>}
-    {remote ? <label className="irie-media-check"><input type="checkbox" checked={allowed} onChange={e=>setAllowed(e.target.checked)}/>
-      {team?<>Send my goal, measurements and screenshots to {author?.label} ({author?.tag}){verify && judge?' and '+judge.label+' ('+judge.tag+')':''}, via fal and OpenRouter. Screenshots may include private content. Up to {verify?'3 calls and 10 image inputs':'1 call and 2 image inputs'} may use my fal credits. Provider safety retention may apply.</>:<>Send {full?'full-page screenshots':'screenshots of this section'}, measurements and my goal to {model}. Up to three provider calls may incur fees.</>}</label>
+    {remote ? (!team || (author && (!verify || judge))) && <label className="irie-media-check"><input type="checkbox" checked={allowed} onChange={e=>setAllowed(e.target.checked)}/>
+      {team?<>Send my goal, measurements{autonomous?', screenshots and review feedback':' and screenshots'} to {author?.label} ({author?.tag}){verify && judge?' and '+judge.label+' ('+judge.tag+')':''}, via fal and OpenRouter. Screenshots may include private content. Up to {autonomous?'9 calls and 34 image inputs':verify?'3 calls and 10 image inputs':'1 call and 2 image inputs'} may use my fal credits. Provider safety retention may apply.</>:<>Send {full?'full-page screenshots':'screenshots of this section'}, measurements and my goal to {model}. Up to three provider calls may incur fees.</>}</label>
       : explore?<p>Irie builds two options locally and checks the fit on both screens. No model calls or credits.</p>: <p>{reviewer==='local'?'The vision model reviews the screenshots on this host.':'Irie uses spacing, contrast, button positions and image detail. No language model is involved.'} No Irie credits required.</p>}
     <div className="irie-actions">
-      <button className="studio-primary" disabled={blocked}>{edit?'Test layout code':'Improve '+name.toLowerCase()}</button>
+      <button className="studio-primary" disabled={blocked}>{autonomous?'Start autonomous redesign':edit?'Test layout code':'Improve '+name.toLowerCase()}</button>
       <button type="button" className="irie-quiet" onClick={back} disabled={locked}>Cancel</button>
     </div>
   </form>;
@@ -121,7 +127,7 @@ export function ComponentEvidence({project}) {
   const page=comparison.key==='page';
   const root='/api/projects/'+project.id+'/redesign/'+id+'/screens/'+width+'/';
   return <div className="ws-evidence">
-    <h3>{page?'Full page':componentNames[comparison.key]} · {comparison.passes===2?'Revised once':'First pass'}</h3>
+    <h3>{page?'Full page':componentNames[comparison.key]} · {comparison.round?'Round '+comparison.round+' of '+comparison.passes:comparison.passes===2?'Revised once':'First pass'}</h3>
     <p>{comparison.description}</p>
     <div className="ws-compare">
       {[1440,390].map(w=><button key={w} aria-pressed={width===w} onClick={()=>setWidth(w)}>{w===1440?'Desktop capture':'Phone capture'}</button>)}

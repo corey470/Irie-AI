@@ -1,3 +1,4 @@
+import {allBindings} from '../../shared/components.js';
 import {specialDesign} from '../../shared/specialDesign.js';
 import { ComponentEvidence, RewriteForm } from './ComponentReview.jsx';
 import React, {useState} from 'react';
@@ -54,9 +55,10 @@ export default function DesignComparison({project,brief,setBrief,model,localVisi
   return <>
     <div className="ws-compare ws-mode">
       <button aria-pressed={!rewrite} onClick={()=>setRewrite(false)}>Style choices</button>
-      <button aria-pressed={rewrite} onClick={()=>setRewrite(true)}>Auto improve</button>
+      <button aria-pressed={rewrite===true} onClick={()=>setRewrite(true)}>Auto improve</button>
+      {allBindings(project.site).hero && <button aria-pressed={rewrite==='auto'} onClick={()=>setRewrite('auto')}>Autonomous</button>}
     </div>
-    {rewrite ? <RewriteForm falDesign={falDesign} selected={selected} site={project.site} model={model} localVision={localVision} brief={brief} setBrief={setBrief}
+    {rewrite ? <RewriteForm key={String(rewrite)} autonomous={rewrite==='auto'} falDesign={falDesign} selected={selected} site={project.site} model={model} localVision={localVision} brief={brief} setBrief={setBrief}
       request={request} locked={locked} back={back} /> : <form className="ws-proposal"  onSubmit={e=>{e.preventDefault();request(useModel ? model : undefined);}}>
     <p>Keep the words, links and business details. Try a different look in a private preview.</p>
     {!useModel && Object.entries(options).map(([key,values])=>Object.keys(values).length>0 &&

@@ -114,7 +114,7 @@ const metrics = (results) =>
     title: c.title,
   }));
 const signature = (results) => results.map(({capture: c}) => c.placement || 'unknown').join('/');
-function violations(before, after) {
+export function violations(before, after) {
   return after.flatMap(({width, issues, capture: c}, i) => {
     const b = before[i].capture;
     const flags = [...issues];

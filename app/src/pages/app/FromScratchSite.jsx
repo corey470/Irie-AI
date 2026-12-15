@@ -765,7 +765,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                   {activity.state === 'completed' ? ' · ' + activity.cost + ' credits' : ''}</summary>
                 {activity.steps.map((step,i) => <div key={i}><time>{new Date(step.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}</time>{step.label}</div>)}
                 {activity.modelCalls?.map((call,i)=><p className="ws-usage" key={i}>
-                  {call.role==='author'?'Design':'Review'} · {call.model} · {call.images} images · {call.usage?.total_tokens!=null?call.usage.total_tokens+' tokens':'Usage pending'} · {call.usage?.cost!=null?'$'+call.usage.cost.toFixed(4):'Cost unknown'}
+                  {call.round?'Round '+call.round+' · ':''}{call.role==='author'?'Design':'Review'} · {call.model} · {call.images} images · {call.usage?.total_tokens!=null?call.usage.total_tokens+' tokens':'Usage pending'} · {call.usage?.cost!=null?'$'+call.usage.cost.toFixed(4):'Cost unknown'}
                 </p>)}
                 {activity.passes?.length > 0 && <p>Offline layout checks cover anchors, labels, overflow and solid button colors. External media and links need a live review.</p>}
                 {!building && (activity.savedAt || activity.revision) !== project.updatedAt && <p>This result belongs to an earlier revision.</p>}

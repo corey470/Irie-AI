@@ -330,3 +330,8 @@ span.website-builder-frame { display:block }
 .ws-team { padding: 0 14px 14px; margin: 16px 0; border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
 .ws-team select, .ws-rewrite select { width: 100%; min-width: 0; }
 .ws-activity .ws-usage, .ws-rewrite .irie-media-check { overflow-wrap: anywhere; }
+
+.ws-autonomy h3 {margin: 20px 0 8px; letter-spacing: -.02em}
+.ws-mode {flex-wrap:wrap}
+.ws-mode button {padding-inline:6px;white-space:nowrap}
+.ws-proposal dd {min-width:0;overflow-wrap:anywhere}

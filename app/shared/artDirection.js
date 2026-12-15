@@ -29,8 +29,10 @@ export function directionCss(d = {}) {
   const root = '.designed-site[data-template][data-direction]';
   const styles = [];
   const rule = (selector, body) => styles.push(root + selector + ' { ' + body + ' }');
-  if (Object.hasOwn(colors,d.palette)) {
-    const [bg,ink,accent,text,line] = colors[d.palette];
+  const custom = Array.isArray(d.custom) && d.custom.length===5 &&
+    d.custom.every(value=>typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value));
+  if (Object.hasOwn(colors,d.palette) || custom) {
+    const [bg,ink,accent,text,line] = Object.hasOwn(colors,d.palette)?colors[d.palette]:d.custom;
     rule('', '--paper:'+bg+'!important;--ink:'+ink+'!important;--accent:'+accent+'!important;--accent-ink:'+text+'!important;--line:'+line+'!important');
     rule(' .designed-hero:not([data-layout=cover])','background:var(--paper);color:var(--ink)');
     rule(' .designed-services li','background:var(--paper);color:var(--ink)');

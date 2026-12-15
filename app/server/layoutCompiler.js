@@ -4,7 +4,7 @@ const rejectPlan=message=>{throw Object.assign(new Error(message),{code:'design_
 const bounds={split:[22,78],gap:[0,80],padding:[0,100],radius:[0,60],columns:[1,4],width:[45,100],line:[0,4]};
 const enums={align:['left','center','right'],tone:['paper','ink','accent'],vertical:['start','center','end']};
 
-function validateTree(tree,slots) {
+export function validateTree(tree,slots) {
   const left=new Set(slots);
   let count=0;
   function validate(node,depth) {

@@ -1,3 +1,4 @@
+import { rethinkPage } from './rethinkPage.js';
 import { alternatives } from './designAlternatives.js';
 import {specialDesign,specialTargets} from '../shared/specialDesign.js';
 import { pageProgram } from '../shared/pageProgram.js';
@@ -53,7 +54,7 @@ function measuredPlan(site,before,repair) {
     gap:tight?16:24,space:repair?12:26,radius:repair?0:16,focus:50,horizon:50,code};
 }
 
-export async function buildPage(site,plan,signal,only,keepOpening=false) {
+export async function buildPage(site,plan,signal,only,keepOpening=false,composition) {
   if(specialDesign(site)){
     const special={...site.design.special};
     const {font,title,focus,horizon,space,gap,radius}=plan;
@@ -67,20 +68,21 @@ export async function buildPage(site,plan,signal,only,keepOpening=false) {
   if(only && !Object.hasOwn(targets,only)) fail('Choose a visible component.');
   const bindings=only?{[only]:targets[only]}:targets;
   const body='const base=()=>{\n'+pageProgram+'\n};\n'+plan.code;
-  const trees=await compileLayouts(body,bindings,signal);
+  const trees=composition?.trees ?? await compileLayouts(body,bindings,signal);
   const components={...site.design.components};
   for(const [key,tree] of Object.entries(trees)){
     components[key]={tree,bindings:bindings[key],size:key==='hero'?plan.title:Math.min(58,Math.round(plan.title*.7)),
-      gap:plan.gap,surface:key==='footer'?'reverse':'paper',focus:plan.focus,horizon:plan.horizon};
+      gap:plan.gap,surface:key==='footer'?'reverse':'paper',focus:plan.focus,horizon:plan.horizon,
+      ...composition?.styles[key]};
   }
   if(keepOpening){
     const direction={...site.design.direction};
     if(bindings.services)delete direction.services;
     return compose(site,{components,direction});
   }
-  const direction=only?{...site.design.direction}:{palette:plan.palette};
+  const direction=only?{...site.design.direction}:composition?{custom:composition.colors}:{palette:plan.palette};
   if(only) delete direction[only];
-  const order=site.sections.filter(s=>!s.hidden).map(s=>s.type);
+  const order=composition?.order ?? site.sections.filter(s=>!s.hidden).map(s=>s.type);
   if(order.includes(plan.first)) order.unshift(...order.splice(order.indexOf(plan.first),1));
   const art=only?site.design.art:{order,font:plan.font,radius:plan.radius,space:plan.space,gap:plan.gap,
     ...(plan.font==='editorial'?{fontData:'data:font/woff2;base64,'+publicAsset('fonts/instrument-serif/regular.woff2').toString('base64')}:{})};
@@ -119,6 +121,11 @@ export async function improvePage(site,input,{signal,record=()=>{},inspect=rende
   run.before=measurements(before);
   run.iterations=[];
   run.passes=[];
+  if(input.effort==='autonomous'){
+    if(input.reviewer!=='fal' || input.shareScreens!==true || !vision || native || only || input.keepOpening!==false ||
+      !slots.hero || manual!==undefined || input.component!=='page') fail('Choose a full Studio page and allow the opening to change.');
+    return rethinkPage(site,{before,slots,names,brief,inspect,signal,run,record,vision,buildPage,requireEvidence,recent});
+  }
   if(['fal','explore'].includes(input.reviewer)){
     if(manual!==undefined)fail('Remove manual code to compare alternatives.');
     return alternatives(site,input,{before,slots,native,names,only,inspect,signal,run,record,vision,buildPage,requireEvidence,recent});
