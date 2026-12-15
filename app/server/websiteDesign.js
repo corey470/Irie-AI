@@ -1,3 +1,4 @@
+import {isFalModel} from '../shared/studioModels.js';
 import { chatJson } from './llm.js';
 import { normalizeStory } from '../shared/cinematicStory.js';
 import { catalogSections } from '../shared/workspaceTemplates.js';
@@ -251,7 +252,7 @@ export async function designWebsite(userId, approved, { model, animation, direct
       site.generation.direction = designDirection;
       return site;
     } catch (error) {
-      if (signal?.aborted || error.code || attempt === 1 || !/JSON|usable site|useful section/i.test(error.message)) throw error;
+      if (signal?.aborted || isFalModel(model) || error.code || attempt === 1 || !/JSON|usable site|useful section/i.test(error.message)) throw error;
       options.system += '\nReturn a single complete object. Use the exact field names and only the allowed values.';
     }
   }

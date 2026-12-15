@@ -1,0 +1,41 @@
+# Studio design reviews
+
+Open a website draft and select **Redesign → Auto improve**. The form lets you work on one section or the whole page. On new Mono, Terra, Forma, Farline Orbital, Stillness and Studio Wave pages, **Keep this opening** starts checked for the two-option review. Clear it to let the designer replace the opening. The previous catalog revision still uses its original renderer.
+
+## Choose the review effort
+
+| Method | Model calls | How Irie selects the preview |
+| --- | --- | --- |
+| Compare two designs locally | 0 | Irie compiles two layouts and compares browser measurements. |
+| Design with fal, Explore | 1 | An author proposes two options from two screenshots. The browser checks both. |
+| Design with fal, Verify | Up to 3 | An independent model sees the draft and strongest option twice in opposite orders. Both reviews must agree on each screen. |
+
+The fal review requires a separate connection in **Projects → Keys**. The build model menu also offers eligible fal routes for website research and writing. These can use the connected account's credits independently of the Irie build charge. Account access depends on the chosen model. The public catalog can only confirm advertised capabilities and provider policies.
+
+Auto suggests Astra for the whole site and Opus for a selected section when eligible. A previously selected fal build model takes precedence. The form shows the actual model names and routes before consent. Carbon is the preferred reviewer when it comes from another model family. You can change either choice. Model selection is independent of the receptionist and media settings.
+
+## What leaves the app
+
+Only choose fal if you can share the brief and rendered website with fal, OpenRouter and the selected providers. The worker masks form controls, common contact fields, phone numbers and email patterns on the model sheets. Other visible content can remain, including names and information in images. The private comparison retains unmasked captures. The server requests provider retention restrictions and disables fal payload history. These controls do not guarantee end-to-end zero retention.
+
+The browser supplies desktop and phone screenshots. The author returns a validated set of choices. Trusted code compiles the layout using the existing isolated worker. Authored, cinematic, planned and 3D pages keep their existing structure and controls and accept styling changes only. The offline test uses still images for video and 3D.
+
+Irie rejects broken actions, missing sections, excessive photo crop increases and incomplete screen evidence. It can repair each layout once locally. Recent saved reviews from the same account supply placement categories only. The verified path compares both screen sizes, permits a tie on one screen, and keeps the draft if the verdict changes. Every proposal must pass a source ZIP rebuild. Apply updates the private draft. Discard leaves the saved design untouched.
+
+## Operational checks
+
+Release the app and private review worker together. A worker without masked screenshot support cannot run a fal review. Models and provider pins live in `app/shared/studioModels.js`. The server checks the public capabilities and retention lists every five minutes on demand. It does not retry a paid request, switch providers on failure or resume a remote design job after restart.
+
+Explore requests up to 2,400 output tokens. Verify requests up to 4,800 across three calls and ten image inputs. These limits do not set a dollar ceiling. The activity panel shows provider-reported usage and cost when available. If usage is missing, Irie blocks the next call in that review. Check the provider history before retrying an interrupted review.
+
+Run these checks from `app/` with Node 22 and Chromium. They need no paid model.
+
+```sh
+node --test server/*.test.js
+npm run test:studio
+npm run test:catalog
+npm run test:special -- --team
+npm run build
+```
+
+Before using private customer material, test the selected account and provider pair with a fictional page. Confirm the actual provider, schema support, image ordering and billed usage. Browser checks cannot establish the visual quality of a hosted model.

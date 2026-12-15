@@ -9,6 +9,7 @@
     "test:redesign": "node scripts/check-redesign.mjs",
     "test:creative": "node scripts/check-creative.mjs",
     "test:special": "node scripts/check-special.mjs",
+    "test:studio": "node scripts/check-studio-team.mjs",
     "test:page": "node scripts/check-page.mjs",
     "test:catalog": "node scripts/check-catalog.mjs",
     "review:worker": "node server/reviewWorker.js",

@@ -1,3 +1,4 @@
+import { alternatives } from './designAlternatives.js';
 import {specialDesign,specialTargets} from '../shared/specialDesign.js';
 import { pageProgram } from '../shared/pageProgram.js';
 import { componentNames, allBindings } from '../shared/components.js';
@@ -52,7 +53,7 @@ function measuredPlan(site,before,repair) {
     gap:tight?16:24,space:repair?12:26,radius:repair?0:16,focus:50,horizon:50,code};
 }
 
-export async function buildPage(site,plan,signal,only) {
+export async function buildPage(site,plan,signal,only,keepOpening=false) {
   if(specialDesign(site)){
     const special={...site.design.special};
     const {font,title,focus,horizon,space,gap,radius}=plan;
@@ -62,6 +63,7 @@ export async function buildPage(site,plan,signal,only) {
     return compose(site,{special});
   }
   const targets=allBindings(site);
+  if(keepOpening)delete targets.hero;
   if(only && !Object.hasOwn(targets,only)) fail('Choose a visible component.');
   const bindings=only?{[only]:targets[only]}:targets;
   const body='const base=()=>{\n'+pageProgram+'\n};\n'+plan.code;
@@ -70,6 +72,11 @@ export async function buildPage(site,plan,signal,only) {
   for(const [key,tree] of Object.entries(trees)){
     components[key]={tree,bindings:bindings[key],size:key==='hero'?plan.title:Math.min(58,Math.round(plan.title*.7)),
       gap:plan.gap,surface:key==='footer'?'reverse':'paper',focus:plan.focus,horizon:plan.horizon};
+  }
+  if(keepOpening){
+    const direction={...site.design.direction};
+    if(bindings.services)delete direction.services;
+    return compose(site,{components,direction});
   }
   const direction=only?{...site.design.direction}:{palette:plan.palette};
   if(only) delete direction[only];
@@ -92,7 +99,7 @@ function requireEvidence(results){
   }
 }
 
-export async function improvePage(site,input,{signal,record=()=>{},inspect=renderChecks,vision,run={}}={}) {
+export async function improvePage(site,input,{signal,record=()=>{},inspect=renderChecks,vision,run={},recent=[]}={}) {
   const only=input.target || null;
   const native=specialDesign(site);
   const names=native?specialTargets(site):componentNames;
@@ -112,6 +119,10 @@ export async function improvePage(site,input,{signal,record=()=>{},inspect=rende
   run.before=measurements(before);
   run.iterations=[];
   run.passes=[];
+  if(['fal','explore'].includes(input.reviewer)){
+    if(manual!==undefined)fail('Remove manual code to compare alternatives.');
+    return alternatives(site,input,{before,slots,native,names,only,inspect,signal,run,record,vision,buildPage,requireEvidence,recent});
+  }
   const affected=only?[only]:Object.keys(slots);
   const read=async(stage,after,problems,previous)=>{
     const schema=schemaFor(stage);

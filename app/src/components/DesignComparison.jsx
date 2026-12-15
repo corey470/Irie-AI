@@ -3,7 +3,7 @@ import { ComponentEvidence, RewriteForm } from './ComponentReview.jsx';
 import React, {useState} from 'react';
 import {colors, directionOptions, labels, readBrief} from '../../shared/artDirection.js';
 
-export default function DesignComparison({project,brief,setBrief,model,localVision,locked,request,decide,compare,version,back}) {
+export default function DesignComparison({project,brief,setBrief,model,localVision,falDesign,selected,locked,request,decide,compare,version,back}) {
   const [rewrite,setRewrite] = useState(false);
   const [useModel,setUseModel] = useState(false);
   const proposal = project.proposal;
@@ -40,7 +40,7 @@ export default function DesignComparison({project,brief,setBrief,model,localVisi
     <button className="irie-quiet" disabled={locked} onClick={back}>Back to builder</button>
   </div>;
 
-  if(specialDesign(project.site)) return <RewriteForm site={project.site} model={model} localVision={localVision} brief={brief} setBrief={setBrief}
+  if(specialDesign(project.site)) return <RewriteForm falDesign={falDesign} selected={selected} site={project.site} model={model} localVision={localVision} brief={brief} setBrief={setBrief}
     request={request} locked={locked} back={back} />;
   const options = directionOptions(project.site);
   let active = {};
@@ -56,7 +56,7 @@ export default function DesignComparison({project,brief,setBrief,model,localVisi
       <button aria-pressed={!rewrite} onClick={()=>setRewrite(false)}>Style choices</button>
       <button aria-pressed={rewrite} onClick={()=>setRewrite(true)}>Auto improve</button>
     </div>
-    {rewrite ? <RewriteForm site={project.site} model={model} localVision={localVision} brief={brief} setBrief={setBrief}
+    {rewrite ? <RewriteForm falDesign={falDesign} selected={selected} site={project.site} model={model} localVision={localVision} brief={brief} setBrief={setBrief}
       request={request} locked={locked} back={back} /> : <form className="ws-proposal"  onSubmit={e=>{e.preventDefault();request(useModel ? model : undefined);}}>
     <p>Keep the words, links and business details. Try a different look in a private preview.</p>
     {!useModel && Object.entries(options).map(([key,values])=>Object.keys(values).length>0 &&

@@ -1,3 +1,5 @@
+import {isFalModel,studioModels} from '../shared/studioModels.js';
+import {requireFalRoute,falWebsite} from './falDesign.js';
 import { visionMessage } from './vision.js';
 // Real LLM access.
 //
@@ -856,8 +858,14 @@ function websiteModels(config) {
       selected.push({ id, label: `Claude ${family[0].toUpperCase() + family.slice(1)} ${version}` });
     }
   }
-  const sol = config.provider === 'openrouter' ? 'openai/gpt-6.2-sol' : 'gpt-6.2-sol';
-  if (['openrouter', 'openai'].includes(config.provider) && config.models.includes(sol)) selected.push({ id: sol, label: 'GPT-6.2 Sol' });
+  for(const route of studioModels){
+    if(config.provider!=='openrouter' && !(config.provider==='openai' && route.family==='openai'))continue;
+    const id=config.provider==='openai'?route.id.slice(7):route.id;
+    if(config.models.includes(id) && !selected.some(item=>item.id===id))selected.push({id,label:route.label});
+  }
+  // Preserve the earlier default for existing Sol connections.
+  const sol=selected.findIndex(m=>m.id.endsWith('gpt-6.2-sol'));
+  if(sol>0 && !selected[0].id.includes('claude-'))selected.unshift(...selected.splice(sol,1));
   return selected;
 }
 
@@ -908,6 +916,10 @@ export async function connectWebsiteModel(userId, value) {
 }
 
 export async function requireWebsiteModel(userId, model) {
+  if(isFalModel(model)){
+    await requireFalRoute(userId,model.slice(4));
+    return {provider:'fal',providerLabel:'fal'};
+  }
   const config = await resolveConfig(userId);
   const models = websiteModels(config);
   if (!models.length) throw Object.assign(new Error(WEBSITE_MODEL_SETUP), { code: 'llm_not_configured' });
@@ -918,6 +930,7 @@ export async function requireWebsiteModel(userId, model) {
 }
 
 async function chatWebsite(userId, { system, prompt, model, effort, maxTokens, signal, images }) {
+  if(isFalModel(model))return falWebsite(userId,{system,prompt,model,maxTokens,signal,images});
   const config = await requireWebsiteModel(userId, model);
   signal?.throwIfAborted();
   const input = visionMessage(config.provider,`Return a JSON object for this request.\n\n${prompt}`,images);

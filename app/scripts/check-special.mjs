@@ -12,11 +12,11 @@ const scene=starterExample('stillness');
 scene.media={scene:'/api/fal/assets/00000000-0000-0000-0000-000000000000.glb'};
 const examples={'open-road':starterExample('open-road'),'signal-bloom':starterExample('signal-bloom'),planned,film,scene};
 for (const [key,site] of Object.entries(examples)){
-  if(process.argv.length>2 && !process.argv.includes(key))continue;
+  if(process.argv.length>2 && !process.argv.includes('--team') && !process.argv.includes(key))continue;
   const run={};
   try{
     const base=structuredClone(site);
-    const {candidate,comparison}=await improvePage(site,{},{run});
+    const {candidate,comparison}=await improvePage(site,process.argv.includes('--team')?{reviewer:'explore'}:{},{run});
     assert.deepEqual(site,base);
     assert.deepEqual(candidate.sections,site.sections);
     const html=reviewHtml(candidate);

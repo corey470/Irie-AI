@@ -115,6 +115,10 @@ The full graph, the route table and every module's exports are in
 
 ---
 
+## Studio design reviews
+
+[Compare two website layouts locally or with fal](docs/STUDIO_DESIGN_REVIEW.md). The guide covers screenshot sharing, independent visual checks, editable ZIP exports and the private browser worker.
+
 ## The talking-site layer
 
 [Retell, Cal.com and fal integration guide](docs/retell-cal-appointments/README.md)

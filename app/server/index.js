@@ -1,3 +1,4 @@
+import {designTeam,falDesignStatus} from './falDesign.js';
 import {specialDesign} from '../shared/specialDesign.js';
 import {canCompose} from '../shared/components.js';
 import {reviewPage} from './pageCapture.js';
@@ -682,7 +683,7 @@ app.post('/api/projects/:id/redesign', auth, async (req,res) => {
   if (websiteBuilds.has(p.id) || p.updatedAt !== req.body?.updatedAt || currentProposal(p)) {
     return res.status(409).json({error:'Refresh the draft and finish any open proposal first.'});
   }
-  const input=Object.fromEntries(['component','target','program','brief','reviewer','model','shareScreens','updatedAt']
+  const input=Object.fromEntries(['component','target','program','brief','reviewer','model','author','judge','effort','keepOpening','shareScreens','updatedAt']
     .filter(k=>Object.hasOwn(req.body,k)).map(k=>[k,req.body[k]]));
   if (JSON.stringify(input).length>16000) return res.status(400).json({error:'The design request is too large.'});
   if(specialDesign(p.site) && (input.component!=='page' || input.program!==undefined)) return res.status(400).json({error:'Choose a native layout review.'});
@@ -702,8 +703,11 @@ async function redesignProject(p,input,resume) {
     release=await enterQueue(p,input,review,resume);
     if(resume) record('Resuming the local review after restart');
     if (input.component !== undefined) {
-      if (!['metrics','local','connected'].includes(input.reviewer)) throw Object.assign(new Error('Select a reviewer and confirm screenshot sharing for a connected model.'),{code:'design_input'});
+      if (!['metrics','local','connected','fal','explore'].includes(input.reviewer)) throw Object.assign(new Error('Select a reviewer and confirm screenshot sharing for a connected model.'),{code:'design_input'});
       let vision;
+      if(['fal','explore'].includes(input.reviewer) && (input.component!=='page'||input.program!==undefined))
+        throw Object.assign(new Error('Use full-page checks for alternative designs.'),{code:'design_input'});
+      if(input.reviewer==='fal')vision=await designTeam(p.userId,input,run,{checkpoint:persistNow});
       if (input.reviewer==='local') {
         if (!(await hasLocalVision())) throw Object.assign(new Error('Local Gemma vision is unavailable.'),{code:'design_input'});
         vision=localVision;
@@ -717,7 +721,9 @@ async function redesignProject(p,input,resume) {
       }
       run.reviewer=input.reviewer;
       const improve=input.component==='page'?improvePage:improveComponent;
-      ({candidate,comparison,changes}=await improve(structuredClone(p.site),input,{signal,record,run,vision}));
+      const recent=projectsFor(p.userId).filter(other=>other.id!==p.id && other.designRun?.savedAt===other.updatedAt)
+        .map(other=>other.designRun?.placement).filter(Boolean).slice(0,6);
+      ({candidate,comparison,changes}=await improve(structuredClone(p.site),input,{signal,record,run,vision,recent}));
     } else {
       record(input.model ? 'Planning with the connected model' : 'Matching the brief to design options');
       const plan=await planDirection(p.site,input,options=>chatJson(p.userId,{...options,signal}));
@@ -744,7 +750,7 @@ async function redesignProject(p,input,resume) {
     }
     const {highContrast,compact} = design;
     const item = {id:run.id,base,revision:p.updatedAt,changes,repairs:run.repairs,
-      checks:run.passes.at(-1),source,comparison,overrides:{special:design.special,direction:design.direction,components:design.components,art:design.art,highContrast,compact}};
+      checks:run.passes[run.selectedPass] || run.passes.at(-1),source,comparison,overrides:{special:design.special,direction:design.direction,components:design.components,art:design.art,highContrast,compact}};
     saveArtifact(p,item,archive,run);
     p.proposal=item;
     run.steps.push({label:'Private comparison ready',at:new Date().toISOString()});
@@ -1666,8 +1672,8 @@ app.get('/api/llm/models', auth, async (req, res) => {
 
 app.get('/api/llm/status', auth, async (req, res) => {
   if (req.query.purpose === 'website') {
-    const [models,localVision] = await Promise.all([websiteModelStatus(req.user.id),hasLocalVision()]);
-    return ok(res,{...models,localVision});
+    const [models,localVision,falDesign] = await Promise.all([websiteModelStatus(req.user.id),hasLocalVision(),falDesignStatus(req.user.id)]);
+    return ok(res,{...models,localVision,falDesign});
   }
   const config = await resolveConfig(req.user.id);
   if (!config.ok) {

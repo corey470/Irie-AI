@@ -49,7 +49,7 @@ export function canResume(p) {
   const job=p.designJob;
   return !!(job && job.runId===p.designRun?.id && p.designRun.state==='running' &&
     job.revision===p.updatedAt && job.attempt<2 && !job.input.model &&
-    job.input.reviewer!=='connected' && !p.proposal);
+    !['connected','fal'].includes(job.input.reviewer) && !p.proposal);
 }
 
 export function saveArtifact(p,item,zip,run) {
@@ -67,7 +67,7 @@ export function saveArtifact(p,item,zip,run) {
     }
   }
   const report=JSON.stringify({runId:run.id,startedAt:run.startedAt,revision:run.revision,reviewer:run.reviewer,
-    before:run.before,iterations:run.iterations,visionCalls:run.visionCalls,checks:item.checks,changes:item.changes,repairs:item.repairs,source:item.source,shots},null,2);
+    before:run.before,iterations:run.iterations,visionCalls:run.visionCalls,budget:run.budget,modelCalls:run.modelCalls,votes:run.votes,placement:run.placement,checks:item.checks,changes:item.changes,repairs:item.repairs,source:item.source,shots},null,2);
   write('report.json',report);
   item.artifact={id:item.id,createdAt:new Date().toISOString(),files:{'source.zip':digest(zip),'report.json':digest(report),...shots}};
 }

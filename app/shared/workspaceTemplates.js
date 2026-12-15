@@ -1,3 +1,4 @@
+import { editorialTemplates } from './catalogOpenings.js';
 import { TEMPLATES } from './templates.js';
 import { siteImagesFor } from './siteImages.js';
 
@@ -34,14 +35,14 @@ const profiles = {
   folio: ['Selected work','tiles','gallery services about reviews'],
   hously: ['Services','rows','about gallery services faq'],
   hugo: ['Membership','tiles','services about reviews faq'],
-  katachi: ['Featured collection','tiles','services gallery about'],
-  mono: ['Models','numbered','services gallery about'],
+  katachi: ['Featured collection','tiles','gallery services about'],
+  mono: ['Models','numbered','gallery services about'],
   nexus: ['Features','tiles','services pricing about'],
-  optimus: ['How it works','accordion','services about gallery'],
+  optimus: ['How it works','accordion','gallery services about'],
   spacex: ['Launch services','numbered','services gallery about'],
-  stillness: ['Classes','rows','services steps gallery about reviews pricing faq'],
+  stillness: ['Classes','rows','steps services gallery about reviews pricing faq'],
   stillpoint: ['Services','numbered','about services gallery'],
-  terra: ['Conservation projects','accordion','services gallery about faq'],
+  terra: ['Conservation projects','accordion','services about gallery faq'],
 };
 
 const questions = {
@@ -54,6 +55,10 @@ const questions = {
   terra:[['Can I volunteer?', 'Our field team welcomes volunteers for local planting days.']],
 };
 const descriptions = {
+   mono:['One compact room opens onto the site.','Two wings shelter a private outdoor room.','A separate workspace for a garden or small lot.'],
+   spacex:['Match payload requirements with an available launch window.','Check fit and interfaces before the payload handoff.','Coordinate ground teams through the launch sequence.'],
+   katachi:['Lounge chairs and soft sofas','Dining and occasional tables','Low cabinets and shelving'],
+
   stillness:['Settle in together for a guided seated practice. Beginners are welcome.','Practice a slower rhythm with a teacher who guides each exercise.'],
   bistro:['Two thin patties, onions and sharp cheddar on a toasted roll.','Griddled mushrooms, smoked cheese and pickled shallots.','Skin-on potatoes, sea salt and a side of house sauce.'],
   essence:['A walk through the garden, from spring peas to mint ice.','A different glass for each course.','A table for your party in the library.'],
@@ -74,9 +79,21 @@ export function catalogSections(id, sections, { assets = [], reviews = [] } = {}
 
 export const WORKSPACE_TEMPLATES = TEMPLATES.map(({ id, label, tagline, theme }) => ({
   id, label, detail: tagline, hasSampleDraft: true,
-  design: { catalog: id, catalogVersion: 2, layout: examples[id][4], type: /Georgia/.test(theme.display) ? 'serif' : 'sans',
+  design: { catalog: id, catalogVersion: editorialTemplates.includes(id)?3:2, layout: examples[id][4], type: /Georgia/.test(theme.display) ? 'serif' : 'sans',
     servicesLayout: profiles[id][1] },
 }));
+
+const demoAbout={
+   mono:'Start with the site plan. Place the living space toward the view and keep the service wall compact.',
+   spacex:'A single mission team coordinates the payload handoff, integration review and launch countdown.',
+   katachi:'Our collection starts with the way a chair feels at the end of a long day. We pair sculpted upholstery with quiet wood finishes.',
+   optimus:'Bring the questions your callers ask most often. We turn them into a working conversation and test the booking handoff with you.',
+   terra:'Restoration starts at the riverbank. Field teams map habitat, plant native trees and return to track new growth.',
+   stillness:'Take a seat, find a comfortable position and follow your teacher’s voice. You can pause at any time.'
+
+};
+const demoGallery={mono:'Elevation studies',katachi:'The seating edit',spacex:'Launch archive',optimus:'Selected work',terra:'Field journal',stillness:'In practice'};
+const demoActions={mono:'View models',terra:'Explore projects',katachi:'View collection',spacex:'Explore launch services',stillness:'Explore classes',optimus:'How it works',bistro:'Explore the menu'};
 
 export function workspaceExample(starter) {
   const { id, label, design } = starter;
@@ -104,15 +121,16 @@ export function workspaceExample(starter) {
   return {
     example:true, templateId:id, templateLabel:label, animation:2, brand:{name, city:'', phone:''},
     meta:{title:name, description:intro},
-    design: { ...design, edition:'studio', headline, intro, business, action: id === 'bistro' ? 'Explore the menu' : id === 'stillness' ? 'Explore classes' : 'Learn more',
+    design: { ...design, edition:'studio', headline, intro, business, action: demoActions[id] || 'Learn more',
+      ...(id==='katachi'?{destination:'gallery'}:{}),
       ...(id === 'stillness' ? { kicker:'Meditation & breathwork',secondary:{label:'Read the FAQ',destination:'faq'} } : {}),
       ...(id === 'bistro' ? { kicker:'Burgers · Fries · Shakes',secondary:{label:'Our story',destination:'about'} } : {}),
       serviceDetails:services.map((name,i) => ({name, detail:descriptions[id]?.[i] || ''})) },
     sections:catalogSections(id, [
       ...extras,
       { type:'services', heading: profiles[id][0] },
-      ...(gallery?.length ? [{ type:'gallery', heading:id === 'optimus' ? 'Selected work' : 'Gallery', photos:gallery }] : []),
-      { type:'about', heading:'About ' + name, body:intro },
+      ...(gallery?.length ? [{ type:'gallery', heading:demoGallery[id] || 'Gallery', photos:gallery }] : []),
+      { type:'about', heading:'About ' + name, body:demoAbout[id] || intro },
       ...(questions[id] ? [{ type:'faq', heading:id === 'stillness' ? 'Before your first class' : 'Questions',
         items:questions[id].map(([name, detail]) => ({name,detail})) }] : []),
     ]),

@@ -50,11 +50,22 @@ async function measurePage(){
   const bounds=button?.getBoundingClientRect();
   const photo=document.querySelector('.designed-hero-media img');
   let crop;
-  if(photo?.naturalWidth && photo.offsetHeight) {
+  if(photo?.naturalWidth && photo.offsetHeight && getComputedStyle(photo).objectFit==='cover') {
     const factor=(photo.naturalWidth/photo.naturalHeight)/(photo.offsetWidth/photo.offsetHeight);
     crop=Math.round((1-Math.min(factor,1/factor))*100);
   }
   const issues=[];
+  const titleBox=document.querySelector('h1')?.getBoundingClientRect();
+  const art=[...document.querySelectorAll('.designed-hero img,.designed-hero svg')].map(n=>n.getBoundingClientRect())
+    .filter(r=>r.width*r.height>innerWidth*innerHeight*.04).sort((a,b)=>b.width*b.height-a.width*a.height)[0];
+  const placement=!art||!titleBox?'text':art.bottom<=titleBox.top+5?'above':art.top>=titleBox.bottom-5?'below':
+    art.right<=titleBox.left+10?'left':art.left>=titleBox.right-10?'right':'overlap';
+  for(const link of document.querySelectorAll('.designed-hero a[href]')){
+    const box=link.getBoundingClientRect();
+    if(!box.height)continue;
+    const x=box.x+box.width/2,y=box.y+box.height/2;
+    if(y>=0 && y<innerHeight && !link.contains(document.elementFromPoint(x,y)))issues.push('Obstructed hero link');
+  }
   const luma=value=>{
     const rgb=value.match(/[\d.]+/g)?.map(Number);
     return rgb?.length===3?rgb.reduce((sum,n,i)=>{
@@ -94,7 +105,7 @@ async function measurePage(){
   if(document.querySelector('[data-art]') && bounds && (bounds.bottom>innerHeight || bounds.height<44)) issues.push('Hero action position');
   const broken=images.filter(i=>!i.naturalWidth);
   if(broken.some(i=>i.src.startsWith('data:'))) issues.push('Unreadable image');
-  return {height:document.documentElement.scrollHeight,pieces,crop,images:images.length,unavailable:broken.length,
+  return {height:document.documentElement.scrollHeight,pieces,crop,placement,images:images.filter(i=>!i.closest('[data-inset]')).length,unavailable:broken.length,
     actionBottom:bounds?Math.round(bounds.bottom):null,title:Math.round(parseFloat(getComputedStyle(document.querySelector('h1')).fontSize)),
     measured,anchors:links.length,font:fonts.length?'Instrument Serif':'System',issues:[...new Set(issues)]};
 }
@@ -103,6 +114,8 @@ export async function capturePage(page) {
   const info=await page.evaluate(measurePage);
   if(info.height<1 || info.height>15500) throw Error('Page too tall for screenshot review');
   const jpeg=(await page.screenshot({fullPage:true,type:'jpeg',quality:84,animations:'disabled',timeout:8000})).toString('base64');
+  // The private comparison keeps its unmasked JPEG. Only the model contact
+  // sheet masks form controls and common text contact details before downscaling.
   const images=await page.evaluate(async source=>{
     const img=new Image();
     img.src='data:image/jpeg;base64,'+source;
@@ -113,6 +126,28 @@ export async function capturePage(page) {
     canvas.height=Math.ceil(img.height*ratio);
     canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
     const jpeg=canvas.toDataURL('image/jpeg',.83).split(',')[1];
+    const masked=document.createElement('canvas');
+    masked.width=img.width;masked.height=img.height;
+    const paint=masked.getContext('2d');
+    paint.drawImage(img,0,0);
+    paint.fillStyle='#818181';
+    let maskCount=0;
+    const mask=r=>{
+      if(!r.width||!r.height)return;
+      paint.fillRect(Math.floor(r.left+scrollX)-3,Math.floor(r.top+scrollY)-3,Math.ceil(r.width)+6,Math.ceil(r.height)+6);
+      maskCount++;
+    };
+    document.querySelectorAll('input,textarea,select,[contenteditable],a[href^="tel:"],a[href^="mailto:"],.designed-contact dd')
+      .forEach(el=>mask(el.getBoundingClientRect()));
+    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+    for(let node=walker.nextNode();node;node=walker.nextNode()){
+      if(node.parentElement.closest('style,script'))continue;
+      for(const match of node.data.matchAll(/[\w.+-]+@[\w.-]+\.[a-z]{2,}|\+?\d[\d ().-]{5,}\d/gi)){
+        const range=document.createRange();
+        range.setStart(node,match.index);range.setEnd(node,match.index+match[0].length);
+        for(const r of range.getClientRects())mask(r);
+      }
+    }
     // Arrange the whole page in reading order in two or three strips for vision.
     const count=Math.min(4,Math.max(1,Math.round(Math.sqrt(img.height/img.width))));
     const step=Math.ceil(img.height/count);
@@ -121,8 +156,8 @@ export async function capturePage(page) {
     canvas.width=count*(w+6)-6;canvas.height=h;
     const ctx=canvas.getContext('2d');
     ctx.fillStyle='#808080';ctx.fillRect(0,0,canvas.width,h);
-    for(let i=0;i<count;i++) ctx.drawImage(img,0,i*step,img.width,step,i*(w+6),0,w,h);
-    return {jpeg,sheet:canvas.toDataURL('image/jpeg',.79).split(',')[1]};
+    for(let i=0;i<count;i++) ctx.drawImage(masked,0,i*step,img.width,step,i*(w+6),0,w,h);
+    return {jpeg,maskVersion:1,maskCount,sheet:canvas.toDataURL('image/jpeg',.79).split(',')[1]};
   },jpeg);
   return {...info,...images};
 }

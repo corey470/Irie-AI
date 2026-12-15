@@ -1,3 +1,4 @@
+import {opening,useOpening,OPENING_CSS} from './catalogOpenings.js';
 import { artCss } from './layoutTree.js';
 import { componentCss, renderPiece } from './components.js';
 import { directionCss } from './artDirection.js';
@@ -205,6 +206,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   const servicesLayout = ({cards:'tiles',list:'rows',accordion:'accordion'})[direction.services] || design.servicesLayout;
   const [paper, ink, accent, accentInk, line] = theme ? [theme.bg,theme.ink,theme.accent,theme.accentInk,theme.line] : palettes[palette] || palettes.ink;
   const photo = site.media?.image ? heroPhoto(site.media.image) : business.photo;
+  const customOpening=useOpening(site,photo);
   const video = heroVideo(site.media?.video);
   const backdrop = ['cover', 'launch'].includes(layout);
   const number = business.phone.replace(/[^+\d]/g, '');
@@ -244,6 +246,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   const links = (heroLink || extra) && h('div',{className:'ic-actions',key:'actions'},
     heroLink && h('a', { className:'designed-cta', href:heroLink[0] }, heroLink[1]),
     extra && h('a',{className:'designed-cta ic-second',href:'#'+extra.type},second.label || extra.heading));
+  const offeringId=i=>design.catalogVersion===3 && ['mono','spacex'].includes(design.catalog)?'offering-'+(i+1):undefined;
   function sectionPiece(section) {
     const key = section.type;
     const title = h('div',{key:'title'},h('h2',null,section.heading),
@@ -253,7 +256,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
           h('img',{src:business.chapter,alt:'A payload component inside an aerospace hangar',loading:'lazy'}),
           h('p',null,section.body)) : h('p',{key:'story'},section.body)} : {
       title,items:h('ol',{className:'ir-items',key:'items'},offerings.map(({name,detail},i)=>
-        h('li',{key:i},detail && servicesLayout==='accordion'
+        h('li',{key:i,id:offeringId(i)},detail && servicesLayout==='accordion'
           ? h('details',{name:'service',open:i===0},h('summary',null,name),h('p',null,detail))
           : h('div',null,name,detail && h('p',null,detail)))))};
     return h('section',{id:key,key,className:'designed-section designed-wrap','data-piece':key},piece(key,slots));
@@ -269,16 +272,19 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
     'data-hero':pieces.hero ? undefined : direction.hero,'data-headings':direction.type,'data-colors':direction.palette,
     'data-services':services && !pieces.services ? direction.services : undefined,
     'data-contrast':design.highContrast, 'data-compact':design.compact,
+    'data-opening':customOpening || undefined, 'data-long':customOpening && headline.length>32 || undefined,
     className: 'designed-site', 'data-level': animation, 'data-type': type, 'data-edition': edition, 'data-template': launch && !design.art ? 'launch' : design.catalog || (css ? 'studio' : undefined),
     style: { ...(theme ? { '--face':theme.display, '--weight':theme.displayWeight, '--radius':theme.radius } : {}), '--paper': paper, '--ink': ink, '--accent': accent, '--accent-ink': accentInk, '--line': line },
   },
   includeStyles && h('style', null, DESIGNED_PAGE_CSS),
+  customOpening && h('style', null, OPENING_CSS),
   css && h('style', null, css),
   h('header', { className: 'designed-nav designed-wrap' },
     h('a', { className: 'designed-brand', href: '#top' }, business.name),
     nav, (theme || css) && nav && h('details',{className:'ic-nav'},h('summary',null,'Menu'),nav),
   ),
   h('main', { id: 'top' },
+    customOpening ? opening({design,photo,links,sections,example:site.example,offerings}) :
     pieces.hero ? h('section',{className:'designed-hero designed-wrap','data-piece':'hero','data-layout':'custom'},
       piece('hero',{
         title:h('div',{className:'designed-hero-copy',key:'title'},
@@ -298,6 +304,11 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
           'aria-label': 'Hero video', ...(backdrop ? { 'data-hero-background': '', loop: true, ref: playHeroVideo } : {}) })
           : h('img', { src: photo, alt: '', fetchPriority: 'high' })),
     ),
+    !customOpening && design.catalogVersion===3 && services && offeringId(0) &&
+      h('nav',{className:'designed-wrap','aria-label':'Service shortcuts',style:{display:'flex',gap:'1.5rem',flexWrap:'wrap',paddingBlock:'1rem'}},
+        offerings.slice(0,3).map(({name},i)=>h('a',{key:i,href:'#'+offeringId(i)},name+' ↘'))),
+    !customOpening && design.catalogVersion===3 && design.catalog==='optimus' && sections.some(s=>s.type==='gallery') &&
+      h('div',{className:'designed-wrap'},h('a',{href:'#gallery'},site.example?'Selected work ↘':'Gallery ↘')),
     sections.map((section) => ['services','about'].includes(section.type) && pieces[section.type]
       ? sectionPiece(section) : launch && section.type === 'about' && business.chapter
       ? h('section', { key: section.type, id: section.type, className: 'designed-section designed-wrap designed-chapter' },
@@ -310,12 +321,12 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
       section.type === 'about' && h('p', { className: 'designed-copy' }, section.body),
       section.type === 'services' && servicesLayout === 'accordion' && h('div', { className:'designed-faq' },
         offerings.map(({name,detail},i) => detail
-          ? h('details',{ key:i, name:'service', open:i === 0 }, h('summary',null,name),h('p',{className:'designed-copy'},detail))
-          : h('p',{key:i,className:'designed-copy'},name))),
+          ? h('details',{ key:i,id:offeringId(i), name:'service', open:i === 0 }, h('summary',null,name),h('p',{className:'designed-copy'},detail))
+          : h('p',{key:i,id:offeringId(i),className:'designed-copy'},name))),
       section.type === 'steps' && h(CatalogSteps,{items:section.items}),
       section.type === 'pricing' && h(Plans,{items:section.items}),
       section.type === 'reviews' && h(Collection,{items:section.items,label:section.heading}),
-      section.type === 'services' && servicesLayout !== 'accordion' && h('ul', { className: 'designed-services' }, offerings.map(({ name, detail }, i) => h('li', { key: i }, name, detail && h('p', null, detail)))),
+      section.type === 'services' && servicesLayout !== 'accordion' && h('ul', { className: 'designed-services' }, offerings.map(({ name, detail }, i) => h('li', { key: i,id:offeringId(i) }, name, detail && h('p', null, detail)))),
       section.type === 'gallery' && ['katachi','fizz','folio','mono','optimus'].includes(design.catalog)
         ? h(Collection,{items:section.photos.map(src => ({src})),label:section.heading})
         : section.type === 'gallery' && h('div', { className:'designed-gallery' }, section.photos.map((src,i) =>

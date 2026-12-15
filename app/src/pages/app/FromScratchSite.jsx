@@ -1,3 +1,4 @@
+import {isFalModel} from '../../../shared/studioModels.js';
 import {specialDesign} from '../../../shared/specialDesign.js';
 import {canCompose} from '../../../shared/components.js';
 import DesignComparison from '../../components/DesignComparison.jsx';
@@ -217,8 +218,9 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const transcript = useRef(null);
   const composer = useRef(null);
   const resizeStart = useRef(null);
-  const models = provider?.models || [];
-  const model = models.some(({ id }) => id === setup.model) ? setup.model : provider?.model;
+  const routes=provider?.falDesign?.routes || [];
+  const models = [...(provider?.models || []), ...routes.filter(r=>r.eligible).map(r=>({id:'fal:'+r.id,label:r.label+' · fal'}))];
+  const model = models.some(({ id }) => id === setup.model) ? setup.model : isFalModel(setup.model)?null:provider?.model;
   const reading = pending === 'read' || job?.state === 'running';
   const designing = pending === 'redesign' || (project.websiteBuilding && activity?.operation === 'redesign');
   const building = designing || pending === 'build' || pending === 'check' || project.websiteBuilding;
@@ -576,7 +578,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                 </div>
               ) : null}
               {!building && canRedesign && phase==='redesign' && <DesignComparison project={project}
-                brief={brief} setBrief={setBrief} model={provider?.connected ? model : null} locked={locked}
+                brief={brief} setBrief={setBrief} model={provider?.connected && !isFalModel(model) ? model : null} falDesign={provider?.falDesign} selected={model} locked={locked}
                 localVision={provider?.localVision} request={redesign} decide={decide} version={version}
                 compare={value=>{setVersion(value);setSettings(false);setPane('preview');}}
                 back={()=>{setVersion('draft');move(draftStage(project,facts,job,manual));}} />}
@@ -744,7 +746,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                 <div className="irie-connect-inline">
                   <h3>Connect a build model</h3>
                   <WebsiteModelConnection focusKey onCancel={() => setConnectModel(false)} onConnected={(connection) => {
-                    setProvider(connection);
+                    setProvider(old=>({...old,...connection}));
                     update('model', connection.model);
                     setConnectModel(false);
                     const url = typed.trim();
@@ -762,6 +764,9 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                 <summary>{activity.operation === 'redesign' ? 'Redesign' : activity.operation === 'check' ? 'Design check' : 'Build'} · {activity.state}
                   {activity.state === 'completed' ? ' · ' + activity.cost + ' credits' : ''}</summary>
                 {activity.steps.map((step,i) => <div key={i}><time>{new Date(step.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}</time>{step.label}</div>)}
+                {activity.modelCalls?.map((call,i)=><p className="ws-usage" key={i}>
+                  {call.role==='author'?'Design':'Review'} · {call.model} · {call.images} images · {call.usage?.total_tokens!=null?call.usage.total_tokens+' tokens':'Usage pending'} · {call.usage?.cost!=null?'$'+call.usage.cost.toFixed(4):'Cost unknown'}
+                </p>)}
                 {activity.passes?.length > 0 && <p>Offline layout checks cover anchors, labels, overflow and solid button colors. External media and links need a live review.</p>}
                 {!building && (activity.savedAt || activity.revision) !== project.updatedAt && <p>This result belongs to an earlier revision.</p>}
               </details>}
@@ -777,13 +782,15 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
             </div>
             <div className="irie-composer-foot">
               <select aria-label="Build model" value={model || ''} disabled={locked || !models.length} onChange={(event) => update('model', event.target.value)}>
+                {models.length>0 && !model && <option value="">Choose a build model</option>}
                 {!models.length ? <option value="">{provider ? 'Model connection needed' : 'Checking model access…'}</option> : null}
                 {models.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
               </select>
-              {provider && !provider.connected && !connectModel ? (
+              {provider && !models.length && !connectModel ? (
                 <button className="studio-secondary" type="button" onClick={() => setConnectModel(true)}>Connect a model</button>
               ) : null}
             </div>
+            {isFalModel(model) && <p className="studio-note">Website research and writing use your fal credits through OpenRouter. Model access is confirmed on the first call.</p>}
           </form>}
         </section>
         <div className="irie-resize" role="separator" aria-label="Resize builder panel" aria-orientation="vertical" tabIndex={0}

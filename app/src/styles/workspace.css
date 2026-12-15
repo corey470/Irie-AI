@@ -326,3 +326,7 @@ span.website-builder-frame { display:block }
 .ws-captures[data-full=true] img {height:180px;object-position:top center}
 .ws-records>div {padding:12px 0;border-top:1px solid var(--border)}
 .ws-records a {display:inline-flex;padding:6px 10px;border:1px solid var(--border);border-radius:8px;margin:5px 6px 0 0;font-size:12px}
+
+.ws-team { padding: 0 14px 14px; margin: 16px 0; border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
+.ws-team select, .ws-rewrite select { width: 100%; min-width: 0; }
+.ws-activity .ws-usage, .ws-rewrite .irie-media-check { overflow-wrap: anywhere; }

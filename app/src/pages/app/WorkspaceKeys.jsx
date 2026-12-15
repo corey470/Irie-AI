@@ -55,7 +55,8 @@ export default function WorkspaceKeys() {
             {model?.connected && !replaceKey ? <button type="button" className="studio-secondary" onClick={() => setReplaceKey(true)}>Replace API key</button> : null}
           </section>
           <section id="fal">
-            <h2>fal media models</h2>
+            <h2>fal design and media models</h2>
+            <p>Use your account for website writing, screenshot reviews and media generation. Each model request can use fal credits.</p>
             <FalConnection />
           </section>
           <section>
