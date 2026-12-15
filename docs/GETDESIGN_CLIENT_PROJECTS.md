@@ -30,7 +30,7 @@ Run `node scripts/check-starter-designs.mjs` in the app directory to compare the
 
 The local builder reads seven numeric profiles derived from [VoltAgent’s MIT-licensed GitHub collection](https://github.com/VoltAgent/awesome-design-md/tree/f263c872e7ca1d41581cfee762df0017ce9018cc/design-md). The license notice lives at `app/public/licenses/awesome-design-md.txt` and ships with source exports. The builder uses spacing, corner radii and display line heights, with bounds for legibility. It imports no brand fonts or assets.
 
-From `app`, run `node scripts/sync-open-design.mjs` to reproduce `server/openDesignProfiles.json`. Pass a folder containing the pinned files named by slug with a .md extension for offline refresh. Before updating the revision or hashes, review the repository license and each file’s terms. The script reads only the seven approved files and verifies their hashes. Building sites and running reviews use the local snapshot.
+From `app`, run `node scripts/sync-open-design.mjs` to reproduce `shared/openDesignProfiles.json`. Pass a folder containing the pinned files named by slug with a .md extension for offline refresh. Before updating the revision or hashes, review the repository license and each file’s terms. The script reads only the seven approved files and verifies their hashes. Building sites and running reviews use the local snapshot.
 
 The ten layouts that use these settings are Auralink, Bistro, Crosshaven, Encore, Folio, Hously, Hugo, Stillpoint, Split feature and Type-led. The agent keeps the other starters’ existing typography and layout settings. Open Road has separate native CSS.
 

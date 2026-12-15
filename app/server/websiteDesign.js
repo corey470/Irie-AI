@@ -1,3 +1,4 @@
+import {approvedShowcase} from '../shared/showcaseExamples.js';
 import {isFalModel} from '../shared/studioModels.js';
 import { chatJson } from './llm.js';
 import { normalizeStory } from '../shared/cinematicStory.js';
@@ -158,6 +159,10 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
       if (steps.length > 1) sections.push({type:'steps',heading:'Getting started',items:steps});
     }
   }
+  const work=approvedShowcase(start,facts.material,facts.photo);
+  if(work)sections.push(work);
+  const used=new Set(work?.items.map(item=>item.image));
+  const material=work?{...facts.material,assets:facts.material.assets.filter(a=>!used.has(a.url))}:facts.material;
   const secondary = sections.find(s=>s.type === 'faq') || sections.find(s=>s.type === 'about');
   const layout = facts.photo ? (PHOTO_LAYOUTS.includes(data.layout) ? data.layout : 'cover') : 'type';
 
@@ -204,7 +209,7 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
       ...(pagePlan ? { pagePlan, visualReason: copy(data.visualReason, 180) } : {}),
       business: Object.fromEntries(Object.entries(facts).filter(([key]) => key !== 'material')),
     },
-    sections:catalog ? catalogSections(start, sections, facts.material || {}, facts.photo) : sections,
+    sections:catalog ? catalogSections(start, sections, material || {}, facts.photo) : sections,
     generation: { provider, providerLabel, model, createdAt: new Date().toISOString() },
   };
 }

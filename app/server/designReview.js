@@ -80,6 +80,47 @@ function inspectLayout() {
     el.querySelector('input').click();
     return el.querySelector('figure')?.offsetHeight > 0 && !el.previousElementSibling.querySelector('figure')?.offsetHeight;
   });
+  check('#showcase .work', 'Interactive showcase', el => {
+    const inside=node=>{
+      const rect=node.getBoundingClientRect();
+      return rect.width>0 && rect.height>0 && rect.left>=-2 && rect.right<=innerWidth+2;
+    };
+    const options=[...el.querySelectorAll('.work-option input')];
+    if (options.length) {
+      for (const input of options) {
+        input.click();
+        const region=document.getElementById(input.getAttribute('aria-controls'));
+        if (!input.checked || !region || !inside(region) ||
+            [...el.querySelectorAll('.work-view')].filter(node=>node.offsetHeight).length!==1) return false;
+      }
+      options[0].click();
+      return true;
+    }
+    const cards=[...el.querySelectorAll('.work-open')];
+    if (cards.length) return cards.every(button=>{
+      const panel=document.getElementById(button.getAttribute('popovertarget'));
+      button.click();
+      if(!panel || !panel.matches(':popover-open') || !inside(panel))return false;
+      panel.querySelector('.work-close')?.click();
+      return !panel.matches(':popover-open');
+    });
+    const boxes=[...el.querySelectorAll('input[type=checkbox]')];
+    if(boxes.length) {
+      const output=el.querySelector('output');
+      boxes.forEach(box=>box.click());
+      const complete=output && inside(output);
+      boxes.forEach(box=>box.click());
+      return complete && !output.offsetHeight;
+    }
+    const notes=[...el.querySelectorAll('details')];
+    return notes.length>0 && notes.every(entry=>{
+      const summary=entry.querySelector('summary');
+      summary.click();
+      const visible=entry.open && inside(entry.querySelector('.work-copy'));
+      summary.click();
+      return visible && !entry.open;
+    });
+  });
   if (innerWidth < 720) check('.ic-nav', 'Phone menu', el => {
     el.querySelector('summary').click();
     const menu = el.querySelector('nav')?.getBoundingClientRect();

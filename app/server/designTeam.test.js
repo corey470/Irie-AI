@@ -313,7 +313,7 @@ test('Bedrock JSON requires local validation and unavailable fal routes stay dis
 const auto = {...input, effort: 'autonomous', keepOpening: false};
 function manuscript(round = 1) {
   return {
-    order: ['services', 'about', 'gallery'],
+    order: ['services', 'about', 'gallery', 'showcase'],
     paper: '#f7f6ea',
     ink: '#161611',
     accent: '#f05a23',
@@ -338,6 +338,7 @@ function manuscript(round = 1) {
         services: 'row(35,title,stack(items))',
         about: 'frame(row(32,title,story))',
         gallery: 'stack(title,content)',
+        showcase: 'stack(title,content)',
         footer: 'ink(row(54,stack(identity,note),stack(action,top)))',
       }).map(([key, layout]) => [key, {layout, size: key === 'hero' ? 64 : 40, weight: 500}])
     ),
@@ -414,7 +415,7 @@ test('autonomous mode compares each revision to the best, feeds back critique an
   assert.equal(sent[1].image_urls[0], sent[2].image_urls[2]);
   assert.equal(result.comparison.screens[0].before, original);
   assert.equal(result.comparison.screens[0].after, '/9j/A3==');
-  assert.deepEqual(result.candidate.design.art.order, ['services', 'about', 'gallery']);
+  assert.deepEqual(result.candidate.design.art.order, ['services', 'about', 'gallery', 'showcase']);
   assert(!JSON.stringify(run).includes('/9j/'));
   await assert.rejects(vision({role: 'author', images: Array(4).fill(original), schema: {}}));
 });
@@ -488,7 +489,7 @@ test('an original opening keeps its bindings and theme, with reordered editable 
   assert(!result.candidate.design.components.hero);
   assert(!result.changes.some((c) => c.key === 'hero'));
   assert.match(reviewHtml(result.candidate), /data-opening="true"/);
-  assert.deepEqual(result.candidate.design.art.order, ['services', 'about', 'gallery']);
+  assert.deepEqual(result.candidate.design.art.order, ['services', 'about', 'gallery', 'showcase']);
 });
 
 test('repair an off-screen action locally and verify it again before voting', async () => {

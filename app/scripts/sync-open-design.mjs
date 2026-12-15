@@ -31,5 +31,5 @@ for (const [name, checksum] of Object.entries(hashes)) {
   profiles[name] = {section: spacing.section ? pixels(spacing.section) : 2*pixels(spacing.xl),
     inset:pixels(spacing.lg), radius:pixels(rounded.md), lineHeight};
 }
-await writeFile(new URL('../server/openDesignProfiles.json',import.meta.url),
+await writeFile(new URL('../shared/openDesignProfiles.json',import.meta.url),
   JSON.stringify({source:'VoltAgent/awesome-design-md',revision,profiles},null,2)+'\n');

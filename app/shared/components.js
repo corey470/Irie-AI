@@ -2,7 +2,7 @@ import { Layout, layoutCss } from './layoutTree.js';
 import { createElement as h } from 'react';
 
 export const componentNames = {hero:'Hero',services:'Services',about:'About',footer:'Footer',
-  gallery:'Gallery',pricing:'Pricing',steps:'Steps',faq:'FAQ',visit:'Contact',reviews:'Reviews'};
+  showcase:'Showcase',gallery:'Gallery',pricing:'Pricing',steps:'Steps',faq:'FAQ',visit:'Contact',reviews:'Reviews'};
 export function canCompose(site) {
   const d=site?.design;
   return Boolean(d?.edition==='studio' && d.business && !d.sourceTemplate && !d.pagePlan && !d.cinematic && !site.media?.scene);

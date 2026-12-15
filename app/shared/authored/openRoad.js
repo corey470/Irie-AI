@@ -1,3 +1,4 @@
+import {showcaseSection,SHOWCASE_CSS} from './showcaseSection.js';
 import { heroPhoto, heroVideo } from '../heroMedia.js';
 import { fonts } from './open-road/fonts.js';
 
@@ -138,6 +139,7 @@ document.addEventListener('click', (event) => {
 const chapter = (id, heading, content) => `<section id="${id}" tabindex="-1"><header><h2>${escapeHtml(heading)}</h2></header><div class="content">${content}</div></section>`;
 
 export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + file, frame = false } = {}) {
+  const work=showcaseSection(site,assetUrl);
   const { design, animation } = site;
   const { business } = design;
   const sample = site.example === true;
@@ -183,7 +185,14 @@ export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(site.meta?.title || business.name)}</title><meta name="description" content="${escapeHtml(site.meta?.description || design.intro)}">
 <link rel="stylesheet" href="${escapeHtml(assetUrl('paradigm-shift.css'))}">
-<style>${localFonts}\n${styles}</style></head>
+<style>${localFonts}\n${styles}
+${work?SHOWCASE_CSS:''}
+#wrapper #showcase .work{--paper:white;--ink:#102b23;--rule:#a3b5ac;--font:Georgia,serif}
+#wrapper #showcase .work-option input{float:none;z-index:1}
+#wrapper #showcase .work label:before{display:none}
+#wrapper #showcase .work .work-option{padding:12px}
+#wrapper #showcase .work h3{letter-spacing:-.04em;text-transform:none;font:400 clamp(23px,3vw,46px)/1.12 Georgia,serif}
+</style></head>
 <body data-template="open-road" data-motion="${Number(animation) || 1}"><main id="wrapper">
 <section class="intro"><header>
 <p class="brand">${escapeHtml(business.name)}</p>
@@ -195,6 +204,7 @@ ${about ? chapter('about', about.heading, `<p>${escapeHtml(about.body)}</p>${pho
 ${hasServices ? chapter('trips', services?.heading || 'Services', `${services?.body ? `<p>${escapeHtml(services.body)}</p>` : ''}
 <ul class="road-services">${serviceDetails.map(({ name, detail }) =>
   `<li><strong>${escapeHtml(name)}</strong>${detail ? `<span>${escapeHtml(detail)}</span>` : ''}</li>`).join('')}</ul>`) : ''}
+${work ? chapter('showcase',work.heading,'<p>'+escapeHtml(work.body)+'</p>'+work.html) : ''}
 ${hasContact ? chapter('contact', visit?.heading || 'Contact', `${visit?.body ? `<p>${escapeHtml(visit.body)}</p>` : ''}${contact}${address}`) : ''}
 <footer class="copyright">${sample ? 'Fictional template example. ' : ''}Adapted from <a href="https://html5up.net/paradigm-shift"${linkTarget}>Paradigm Shift by HTML5 UP</a> · <a href="https://creativecommons.org/licenses/by/3.0/"${linkTarget}>CC BY 3.0</a></footer>
 </main><script>${interactions}</script></body></html>`;

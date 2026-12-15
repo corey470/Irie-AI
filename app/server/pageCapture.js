@@ -1,3 +1,4 @@
+import {showcaseMedia} from '../shared/showcaseExamples.js';
 import {authoredTemplateFor} from '../shared/authored/index.js';
 import {exportSiteHtml} from '../shared/exportSite.js';
 import {LAUNCH_ART} from '../shared/websiteStudio.js';
@@ -12,7 +13,13 @@ export function publicAsset(relative) {
   return fs.readFileSync(fs.existsSync(built)?built:new URL('../public/'+relative.replace(/^\//,''),import.meta.url));
 }
 export function reviewPage(input) {
-  const site=withCover(visibleSite(input));
+  const base=withCover(visibleSite(input));
+  const embed=src=>showcaseMedia.has(src)
+    ? 'data:image/'+(src.endsWith('.jpg')?'jpeg':'webp')+';base64,'+publicAsset(src).toString('base64')
+    : src;
+  const site={...base,sections:base.sections.map(s=>s.type!=='showcase'?s:{
+    ...s,photo:embed(s.photo),items:s.items.map(item=>({...item,image:embed(item.image)})),
+  })};
   if (!site.design.catalog) {
     const business={...site.design.business};
     for(const [field,asset] of [...Object.entries(LAUNCH_ART),['photo','/showcase/tonys-treatment-room.webp'],['photo','/templates/open-road/north-cabin.webp']]) {

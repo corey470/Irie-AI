@@ -10,7 +10,7 @@ const examples = {
   encore: ['Elena Park', 'At the piano.', 'A new recital program of nocturnes and études.', 'Recitals|Chamber music|Master classes', 'type'],
   essence: ['Linden', 'An evening at Linden.', 'A seasonal tasting menu built around the day’s harvest.', 'Tasting menu|Wine pairings|Private dining', 'cover'],
   fizz: ['Pulse', 'Bright citrus. Cold cans.', 'Sparkling fruit drinks with a sharp finish.', 'Lemon lime|Ruby grapefruit|Blood orange', 'split'],
-  folio: ['Jo Lane', 'Ink, paper & pixels.', 'I’m Jo, an independent designer of books, brands and digital products.', 'Flour Mill Bakery|The Tidal Journal|Cut Paper', 'type'],
+  folio: ['Jo Lane', 'Ink, paper & pixels.', 'I’m Jo, an independent designer of books, brands and digital products.', 'Identity|Editorial design|Art direction', 'type'],
   hously: ['East House', 'New life for old homes.', 'A residential design studio for renovations and small additions.', 'Planning|Interiors|Construction drawings', 'type'],
   hugo: ['Willow Vet', 'Care for your companions.', 'Routine visits and preventive care for cats and dogs.', 'Wellness visits|Vaccinations|Nutrition', 'type'],
   katachi: ['Forma', 'A quieter room.', 'Furniture in natural materials for living and working.', 'Seating|Tables|Storage', 'cover'],
@@ -32,7 +32,7 @@ const profiles = {
   encore: ['Performances','rows','about services gallery'],
   essence: ['An evening at Linden','accordion','about services gallery'],
   fizz: ['Flavours','tiles','services about gallery'],
-  folio: ['Selected work','tiles','gallery services about reviews'],
+  folio: ['Studio services','tiles','gallery services about reviews'],
   hously: ['Services','rows','about gallery services faq'],
   hugo: ['Care services','tiles','services about reviews faq'],
   katachi: ['Featured collection','tiles','gallery services about'],
@@ -64,7 +64,7 @@ const questions = {
 };
 const descriptions = {
    fizz:['Lime zest and a sharp lemon finish.','Tart and dry with a hint of pink peel.','Rich orange with a berry finish.'],
-   folio:['A new wordmark and packaging for a small bakery.','A photo journal about the changing coastline.','An exhibition campaign built around paper cutouts.'],
+   folio:['Wordmarks, packaging and guidelines for using them.','Book covers, page grids and print production.','Visual concepts for campaigns and exhibitions.'],
    hugo:['A nose-to-tail exam and time for your questions.','A schedule based on your pet’s age and routine.','Talk through meals, portions and changes in appetite.'],
    auralink:['Find a decision in a document, even if you forgot its name.','Keep each project’s notes and questions together.','See which passage supports each answer.'],
    hously:['Compare plans for the rooms you already have.','Choose the lighting, finishes and built-in storage.','Give the builder a plan with dimensions and materials.'],
@@ -120,7 +120,13 @@ const demoAbout={
    stillness:'Take a seat, find a comfortable position and follow your teacher’s voice. You can pause at any time.'
 
 };
-const demoGallery={hously:'Selected homes',stillpoint:'Rooms in color',mono:'Elevation studies',katachi:'The seating edit',spacex:'Launch archive',optimus:'Selected work',terra:'Field journal',stillness:'In practice'};
+// Keep the complete collection available in Settings, but avoid repeating the
+// showcase in the gallery immediately below it.
+const galleryDefaults={
+  mono:[2,3],katachi:[2,4],essence:[3,4],stillness:[0,4],spacex:[1,3],
+  terra:[0],optimus:[0],bistro:[3],
+};
+const demoGallery={bistro:'On the terrace',essence:'Behind the pass',hously:'Selected homes',stillpoint:'Rooms in color',mono:'Drawing archive',katachi:'The seating edit',spacex:'Launch archive',optimus:'Featured site',terra:'Field journal',stillness:'In practice'};
 const demoActions={
   auralink:'Explore features',crosshaven:'See our approach',encore:'View performances',
   essence:'Explore the menu',fizz:'See flavours',folio:'View selected work',hously:'Explore services',
@@ -183,7 +189,7 @@ export function workspaceExample(starter) {
       edition:'studio', headline, intro, business, action: demoActions[id] || 'Learn more',
       ...(id==='auralink'?{secondary:{label:'Compare plans',destination:'pricing'}}:{}),
       ...(id==='encore'?{secondary:{label:'Recital program',destination:'steps'}}:{}),
-      ...(id==='hously'?{secondary:{label:'Selected homes',destination:'gallery'}}:{}),
+      ...(id==='hously'?{secondary:{label:'Selected homes',destination:'showcase'}}:{}),
       ...(id==='katachi'?{destination:'gallery'}:id==='nexus'?{destination:'pricing'}:{}),
       ...(id === 'stillness' ? { kicker:'Meditation & breathwork',secondary:{label:'Read the FAQ',destination:'faq'} } : {}),
       ...(id === 'bistro' ? { kicker:'Burgers · Fries · Shakes',secondary:{label:'Our story',destination:'about'} } : {}),
@@ -191,7 +197,8 @@ export function workspaceExample(starter) {
     sections:catalogSections(id, [
       ...extras,
       { type:'services', heading: profiles[id][0] },
-      ...(gallery?.length ? [{ type:'gallery', heading:demoGallery[id] || 'Gallery', photos:gallery, ...(id==='terra'?{order:[0]}:id==='bistro'?{order:[1,2,3,4]}:{}) }] : []),
+      ...(gallery?.length ? [{ type:'gallery', heading:demoGallery[id] || 'Gallery', photos:gallery, ...(galleryDefaults[id]?{order:galleryDefaults[id]}:{}),
+        ...(['hously','stillpoint'].includes(id)?{hidden:true}:{}) }] : []),
       { type:'about', heading:'About ' + name, body:demoAbout[id] || intro },
       ...(questions[id] ? [{ type:'faq', heading:id === 'stillness' ? 'Before your first class' : 'Questions',
         items:questions[id].map(([name, detail]) => ({name,detail})) }] : []),

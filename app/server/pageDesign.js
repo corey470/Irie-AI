@@ -15,7 +15,7 @@ const pick=(...values)=>({type:'string',enum:values});
 const range=(minimum,maximum)=>({type:'integer',minimum,maximum});
 const fields={
   palette:pick(...Object.keys(colors)),font:pick('editorial','classic','modern'),
-  first:pick('original','services','about','gallery','visit','pricing','steps','reviews','faq'),
+  first:pick('original','services','about','gallery','visit','pricing','steps','reviews','faq','showcase'),
   title:range(48,94),gap:range(12,42),space:range(0,60),radius:range(0,36),focus:range(0,100),horizon:range(0,100),
   code:{type:'string',description:"Write one short JavaScript statement. Use exactly the binding names provided. Example: if(key==='about') return row(38,'title','story'); return base();"},
 };

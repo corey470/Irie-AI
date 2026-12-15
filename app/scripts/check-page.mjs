@@ -22,7 +22,7 @@ try {
     site.design.business.phone='2075550124';
     site.booking='https://example.test/classes';
     const keys=Object.keys(allBindings(site));
-    assert.equal(keys.length,10);
+    assert.equal(keys.length,11);
     for(const target of keys) {
       const run={};
       try {

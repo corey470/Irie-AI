@@ -16,4 +16,4 @@ Staging uses an isolated browser worker without a TCP listener. The service runs
 
 ## Checks
 
-From app run node --test --test-concurrency=1 server/*.test.js, npm run test:page, npm run test:special, npm run test:creative, npm run test:redesign and npm run build. The page suite covers 21 examples, 17 client builds and ten component targets. The specialized suite checks two authored layouts, a planned site, a film layout and a viewer shell. It uses a scene placeholder. Each proposed ZIP must regenerate the reviewed HTML byte for byte from a clean folder.
+From app run node --test --test-concurrency=1 server/*.test.js, npm run test:page, npm run test:special, npm run test:creative, npm run test:redesign and npm run build. The page suite covers 21 examples, 17 client builds and eleven component targets. The specialized suite checks two authored layouts, a planned site, a film layout and a viewer shell. It uses a scene placeholder. Each proposed ZIP must regenerate the reviewed HTML byte for byte from a clean folder.

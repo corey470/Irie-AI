@@ -147,7 +147,7 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
               <select value={values.destination} onChange={e => update({destination:e.target.value})}>
                 <option value="auto">Automatic</option>
                 {site.design.business.phone && <option value="call">Call the business</option>}
-                {values.sections.filter(s => ['services','about','faq','gallery','visit','pricing','steps','reviews'].includes(s.type) && !s.hidden).map(s =>
+                {values.sections.filter(s => ['services','about','faq','gallery','visit','pricing','steps','reviews','showcase'].includes(s.type) && !s.hidden).map(s =>
                   <option key={s.type} value={s.type}>Scroll to {s.heading}</option>)}
                 <option value="link">Open a link</option><option value="hide">Hide the button</option>
               </select>
@@ -279,14 +279,16 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
 
 function ItemList({ section, change }) {
   const { items, type } = section;
-  const [title, description] = ({faq:['Question','Answer'],steps:['Step','Description'],pricing:['Plan','Monthly price']})[type] || ['Service','Description'];
+  const [title, description] = ({showcase:['Title','Caption'],faq:['Question','Answer'],steps:['Step','Description'],pricing:['Plan','Monthly price']})[type] || ['Service','Description'];
   const update = (index, values) => change(items.map((row,i) => i === index ? {...row, ...values} : row));
   return <>
     {items.map((row,i) => <fieldset key={i}>
       <label className="studio-field">{title} {i+1}
-        <input value={row.name} maxLength={240} onChange={e => update(i,{name:e.target.value})} /></label>
+        <input value={row.name} maxLength={type==='showcase'?100:240} onChange={e => update(i,{name:e.target.value})} /></label>
       <label className="studio-field">{description} {i+1}
-        <textarea rows="2" value={row.detail} maxLength={1000} onChange={e => update(i,{detail:e.target.value})} /></label>
+        <textarea rows="2" value={row.detail} maxLength={type==='showcase'?180:1000} onChange={e => update(i,{detail:e.target.value})} /></label>
+      {type === 'showcase' && <label className="studio-field">{section.mode==='schedule'?'One row per line (time | event | room)':'Story'} {i+1}
+        <textarea rows="4" value={row.story} maxLength={1200} onChange={e=>update(i,{story:e.target.value})} /></label>}
       {type === 'pricing' && <label className="studio-field">Annual price {i+1}
         <input value={row.annual || ''} maxLength={240} onChange={e=>update(i,{annual:e.target.value})} /></label>}
       <div className="irie-actions">
@@ -298,9 +300,9 @@ function ItemList({ section, change }) {
         <button className="irie-quiet" disabled={items.length < 2} onClick={() => change(items.filter((_,j) => i !== j))}>Remove</button>
       </div>
     </fieldset>)}
-    <button className="studio-secondary" disabled={items.length >= 30} onClick={() => change([...items,{name:'',detail:''}])}>
+    {type!=='showcase' && <button className="studio-secondary" disabled={items.length >= 30} onClick={() => change([...items,{name:'',detail:''}])}>
       Add {title.toLowerCase()}
-    </button>
+    </button>}
   </>;
 }
 

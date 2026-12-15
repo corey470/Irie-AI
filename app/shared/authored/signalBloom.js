@@ -1,3 +1,4 @@
+import {showcaseSection,SHOWCASE_CSS} from './showcaseSection.js';
 import { heroPhoto, heroVideo, heroVideoScript } from '../heroMedia.js';
 import { signalBloom } from './signal-bloom/signal-bloom.js';
 import { fonts } from './signal-bloom/fonts.js';
@@ -34,7 +35,7 @@ export function signalBloomExample() {
       sourceTemplate: SIGNAL_BLOOM_VERSION,
       headline: 'Arrival, not announcement.',
       intro,
-      action: 'Reserve the release',
+      action: 'Explore the release',
       business: { name, city: 'Berlin', phone: '', services: [], photo: defaultAssetUrl(samplePhoto) },
       sample: {
         offer: 'Helioform light-field camera',
@@ -58,6 +59,7 @@ const editorialStyles = '.stage,.film-v{animation:none}';
 
 // The same authored renderer supplies the preview, published site, and download.
 export function renderSignalBloom(site, { assetUrl = defaultAssetUrl, frame = false } = {}) {
+  const work=showcaseSection(site,assetUrl);
   const { design, animation } = site;
   const { business } = design;
   const sample = site.example ? design.sample : null;
@@ -123,6 +125,12 @@ export function renderSignalBloom(site, { assetUrl = defaultAssetUrl, frame = fa
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(site.meta?.title || business.name)}</title>
 <meta name="description" content="${escapeHtml(site.meta?.description || design.intro)}">
-<style>${localFonts}\n${signalBloom.css(context)}\n${stageStyles}\n${animation > 1 ? signalBloom.motionCss : ''}\n${animation === 2 ? editorialStyles : ''}</style>
-</head><body data-template="signal-bloom">${signalBloom.nav(context)}<main>${frameMarkup}</main>${signalBloom.footer(context)}${label}${motion}${playback}${inFrameLinks}</body></html>`;
+<style>${localFonts}\n${signalBloom.css(context)}\n${stageStyles}
+${work?SHOWCASE_CSS:''}
+#showcase{--ink:#fff;--paper:#090909;--rule:#656158;padding-block:clamp(48px,7vw,108px)}
+#showcase>p{margin:1rem 0 2rem}
+#showcase .work{--font:'Bebas Neue',Impact,sans-serif}
+#showcase .work h3{font-size:clamp(42px,6vw,92px);letter-spacing:0}
+\n${animation > 1 ? signalBloom.motionCss : ''}\n${animation === 2 ? editorialStyles : ''}</style>
+</head><body data-template="signal-bloom">${signalBloom.nav(context)}<main>${frameMarkup}${work?'<section id="showcase" class="wrap"><h2>'+escapeHtml(work.heading)+'</h2><p>'+escapeHtml(work.body)+'</p>'+work.html+'</section>':''}</main>${signalBloom.footer(context)}${label}${motion}${playback}${inFrameLinks}</body></html>`;
 }

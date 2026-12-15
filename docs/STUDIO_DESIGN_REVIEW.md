@@ -68,3 +68,13 @@ Run `node scripts/check-starter-designs.mjs` from the app directory for the whol
 ## Reading review costs
 
 Open the review activity summary to see Irie credits and fal charges separately. The report in `report.json` records the number of fal design calls, the sum of amounts returned in USD and how many costs are unknown under `falDesignCosts`. A missing amount keeps the total incomplete. A local Explore review with no remote calls shows zero fal charges. This covers a single design review. The provider dashboard also includes unrelated activity such as media generation and separate builds.
+
+## Interactive showcases
+
+Every starter opens as an editable example. Choose Content → showcase to change the chapter title, introduction, entry titles, captions and stories. Entries keep their images when you reorder them. Use Hide to exclude the whole chapter from the visible page and its export. The two calendar templates use one row per line with a time, event and room separated by vertical bars.
+
+The starter catalog uses the seven local open-source profiles in `shared/openDesignProfiles.json`. The designer can place the showcase alongside its introduction or stack them. Open Road and Signal Bloom keep their authored pages. Portfolio cards open a larger view and a story. The calendar, product, itinerary and release panels switch locally. Checklists reset on reload. Sample answers come from the page itself. None of these controls call a model or send a form.
+
+A new business build discards the fictional entries. Up to six named project images from approved source material can supply a portfolio. The builder skips the hero image, duplicates, non-HTTPS URLs, credentials in URLs and unrelated assets. External client images still need a live connection. Template assets are bundled in the standalone download.
+
+From the app directory, run `node scripts/check-showcases.mjs` to exercise exported controls at 320, 390, 768 and 1440 pixels with scripts and networking disabled. Use `node scripts/check-starter-designs.mjs` for composition, source rebuilds and seven-width layout checks. The private review worker checks each showcase during normal design verification. Deploy it with the application.

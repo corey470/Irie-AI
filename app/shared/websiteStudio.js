@@ -1,3 +1,4 @@
+import {starterShowcase} from './showcaseExamples.js';
 import { WORKSPACE_TEMPLATES, workspaceExample } from './workspaceTemplates.js';
 import { authoredTemplateFor } from './authored/index.js';
 import { OPEN_ROAD_VERSION } from './authored/openRoad.js';
@@ -23,15 +24,15 @@ export const SITE_STARTS = [
     design: { layout: 'launch', palette: 'launch', type: 'sans', servicesLayout: 'numbered' },
   },
   {
-    id: 'cover', label: 'Image-led', detail: 'A full-width photograph, serif headings, and service cards.',
+    id: 'cover', hasSampleDraft: true, label: 'Image-led', detail: 'A full-width photograph, serif headings, and service cards.',
     needsPhoto: true, design: { layout: 'cover', palette: 'midnight', type: 'serif', servicesLayout: 'tiles' },
   },
   {
-    id: 'feature', label: 'Split feature', detail: 'A photograph beside the headline, warm tones, and a service list.',
+    id: 'feature', hasSampleDraft: true, label: 'Split feature', detail: 'A photograph beside the headline, warm tones, and a service list.',
     needsPhoto: true, design: { layout: 'split', palette: 'clay', type: 'serif', servicesLayout: 'rows' },
   },
   {
-    id: 'type', label: 'Type-led', detail: 'A big headline, cool tones, and a featured service.',
+    id: 'type', hasSampleDraft: true, label: 'Type-led', detail: 'A big headline, cool tones, and a featured service.',
     design: { layout: 'type', palette: 'coast', type: 'sans', servicesLayout: 'feature' },
   },
 ];
@@ -45,6 +46,18 @@ export const LAUNCH_ART = {
 };
 
 export function starterExample(id) {
+  const site=baseExample(id);
+  if (!site) return null;
+  site.example=true;
+  site.templateLabel=siteStarter(id).label;
+  const work=starterShowcase(id);
+  // Put the demonstration near the content it explains, before the closing FAQ.
+  const first=['folio','mono','type','optimus','hously','stillpoint','essence','katachi'].includes(id);
+  site.sections.splice(first ? 0 : Math.min(1,site.sections.length),0,work);
+  return site;
+}
+
+function baseExample(id) {
   const starter = siteStarter(id);
   if (!starter) return null;
 

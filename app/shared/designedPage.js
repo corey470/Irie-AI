@@ -1,3 +1,4 @@
+import {Showcase,SHOWCASE_CSS} from './projectShowcase.js';
 import {opening,useOpening,OPENING_CSS} from './catalogOpenings.js';
 import { artCss } from './layoutTree.js';
 import { componentCss, renderPiece } from './components.js';
@@ -192,6 +193,24 @@ export const DESIGNED_PAGE_CSS = `
 .designed-faq p { margin-top:1rem }
 @media(max-width:670px){.designed-gallery {grid-template-columns:repeat(2,minmax(0,1fr))}}
 ${CATALOG_CSS}
+${SHOWCASE_CSS}
+.designed-site .designed-section#showcase{grid-template-columns:1fr}
+.designed-site .designed-section#showcase .ir-title p{max-width:43ch;margin-top:1em}
+.designed-site .designed-section#showcase .work{color:var(--ink);background:var(--paper)}
+.designed-site[data-template=optimus] .work-open .work-frame img{object-fit:contain}
+.designed-site[data-template=optimus] .work-open .work-frame{aspect-ratio:1.6;background:#e7e6e0}
+.designed-site[data-template=terra] #work-view-2 img{object-fit:contain}
+.designed-site[data-template=folio] #showcase .work-frame{background:#efefec}
+.designed-site[data-template=stillpoint] #showcase .work-projects article:nth-child(even){margin-top:clamp(20px,6vw,100px)}
+.designed-site[data-template=stillpoint] #showcase .work-open .work-frame{aspect-ratio:1.1;border-radius:0}
+.designed-site[data-template=stillness] #showcase .work-view .work-frame{border-radius:9rem 9rem 0 0}
+.designed-site[data-template=hugo] #showcase .work-list img{aspect-ratio:1.6;border-radius:100px 0}
+.designed-site[data-template=auralink] #showcase .work-screen{background:#eaf2f8;color:#152b38}
+.designed-site[data-template=nexus] #showcase .work-screen{background:#142321;color:#deffec;border:1px solid #45675a}
+.designed-site[data-template=nexus] #showcase .work-source{color:#97f9ba}
+.designed-site[data-template=nexus] #showcase .work-screen h3{font:550 clamp(24px,2.6vw,42px)/1.2 ui-monospace,monospace}
+
+
 .designed-site[data-template="nexus"] .release-track{display:grid;grid-template-columns:repeat(4,1fr);list-style:none;padding:0;margin:clamp(36px,4vw,68px) auto 0;width:min(100%,60rem);font:500 clamp(12px,1.3vw,18px)/1.3 ui-monospace,monospace}
 .release-track li{text-align:center;position:relative}
 .release-track li::before{display:block;content:"";height:26px;margin-bottom:14px;background:radial-gradient(circle,var(--accent) 5px,#0a1716 6px 10px,var(--accent) 11px 12px,transparent 13px),linear-gradient(var(--accent),var(--accent)) center/100% 2px no-repeat}
@@ -235,9 +254,11 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   const booking = /^https:\/\//i.test(site.booking || '') ? site.booking : null;
   const bookingAction = action || 'Book an appointment';
   const offerings = serviceDetails || business.services.map((name) => ({ name }));
+  const work=sections.find(s=>s.type==='showcase');
   const actions = [
     ...(launch && business.chapter && sections.some(s => s.type === 'about') ? [['#about', 'Mission']] : []),
     ...(services ? [['#services', launch ? 'Capabilities' : site.example && theme ? sections.find(s => s.type === 'services').heading : 'Services']] : []),
+    ...(work ? [['#showcase',work.nav || 'Explore']] : []),
     ...(sections.some(s => s.type === 'gallery') ? [['#gallery','Gallery']] : []),
     ...(sections.some(s => s.type === 'faq') ? [['#faq','FAQ']] : []),
     ...(sections.some(s => s.type === 'pricing') ? [['#pricing','Pricing']] : []),
@@ -250,7 +271,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   const heroLink = target === 'hide' ? null
     : target === 'services' && services ? ['#services', action || 'See services']
     : target === 'about' && sections.some(s => s.type === 'about') ? ['#about', action || 'About us']
-    : ['gallery','faq','visit','steps','pricing','reviews'].includes(target) && sections.some(s => s.type === target) ? ['#' + target, action || 'Learn more']
+    : ['gallery','faq','visit','steps','pricing','reviews','showcase'].includes(target) && sections.some(s => s.type === target) ? ['#' + target, action || 'Learn more']
     : target === 'link' && design.link ? [design.link, action || 'Learn more']
     : target === 'call' && call ? [call, action || 'Call us']
     : booking ? [booking, bookingAction] : call ? [call, action || 'Call us'] : visit ? ['#visit', action || 'Get in touch'] : services ? ['#services', action || 'Explore services'] : null;
@@ -352,6 +373,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
         offerings.map(({name,detail},i) => detail
           ? h('details',{ key:i,id:offeringId(i), name:'service', open:i === 0 }, h('summary',null,name),h('p',{className:'designed-copy'},detail))
           : h('p',{key:i,id:offeringId(i),className:'designed-copy'},name))),
+      section.type === 'showcase' && h(Showcase,{section}),
       section.type === 'steps' && h(CatalogSteps,{items:section.items}),
       section.type === 'pricing' && h(Plans,{items:section.items}),
       section.type === 'reviews' && h(Collection,{items:section.items,label:section.heading}),

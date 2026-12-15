@@ -23,7 +23,7 @@ test('every catalog choice round-trips through studio, content and export', () =
 });
 
 test('sample galleries omit unrelated media and editors can restore it', () => {
-  for (const [id, order] of [['terra', [0]], ['bistro', [1,2,3,4]]]) {
+  for (const [id, order] of [['terra', [0]], ['bistro', [3]]]) {
     const site = starterExample(id);
     const gallery = input => input.sections.find(s => s.type === 'gallery');
     const form = editableSite(site);

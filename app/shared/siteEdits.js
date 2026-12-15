@@ -12,8 +12,9 @@ export function editableSite(site) {
     sections: (site.sections || []).map(s => ({
       ...(standard && s.type === 'services' && design.serviceDetails ? { items:design.serviceDetails.map(({name,detail}) => ({name,detail:detail || ''})) } : {}),
       ...(standard && s.type === 'gallery' && s.photos ? { order:s.order || s.photos.map((_,i) => i) } : {}),
+      ...(s.type==='showcase' ? {mode:s.mode,items:s.items.map(({name,detail,story},source)=>({name,detail,story,source}))} : {}),
       ...(standard && ['steps','pricing','faq'].includes(s.type) ? { items:s.items } : {}),
-      type:s.type, heading:s.heading || '', body:s.body || '', ...(standard ? {hidden:Boolean(s.hidden)} : {}),
+      type:s.type, heading:s.heading || '', body:s.body || '', ...(standard || s.type==='showcase' ? {hidden:Boolean(s.hidden)} : {}),
     })),
   };
 }
@@ -45,22 +46,32 @@ export function editSite(site, changes) {
       if (!Array.isArray(next.items) || !next.items.length || next.items.length > Math.max(30,base.sections[i].items.length)) {
         throw new Error('Keep at least one item and up to 30 per list.');
       }
-      const items = next.items.map(row => ({name:field(row?.name, 240, true), detail:field(row?.detail, 1000),
-        ...(s.type === 'pricing' ? {annual:field(row?.annual,240,true)} : {})}));
+      const used=new Set();
+      const items = next.items.map(row => {
+        if (s.type==='showcase') {
+          // Only allow the existing media for this entry, even if the author reordered it.
+          const source=row?.source;
+          if(!Number.isInteger(source) || !s.items[source] || used.has(source)) throw Error('Reload the project list.');
+          used.add(source);
+          return {...s.items[source],name:field(row.name,100,true),detail:field(row.detail,180,true),story:field(row.story,1200,s.mode!=='portfolio')};
+        }
+        return {name:field(row?.name, 240, true), detail:field(row?.detail, 1000),
+        ...(s.type === 'pricing' ? {annual:field(row?.annual,240,true)} : {})};
+      });
       if (s.type === 'services') {
         design.serviceDetails = items;
         design.business = { ...design.business, services:items.map(item => item.name) };
       } else s = { ...s, items };
     }
     return { ...s, heading:field(next.heading, 180), body:field(next.body, 1600),
-      ...(base.destination ? { hidden:next.hidden === true } : {}) };
+      ...(base.destination || s.type==='showcase' ? { hidden:next.hidden === true } : {}) };
   });
   if (base.destination) {
     design.action = field(changes.action, 80);
     design.destination = changes.destination;
     const allowed = ['auto', 'hide', 'link'];
     if (/^\+?\d{5,}$/.test(design.business.phone?.replace(/[^+\d]/g, '') || '')) allowed.push('call');
-    for (const s of sections) if (!s.hidden && ['services','about','gallery','faq','visit','pricing','steps','reviews'].includes(s.type)) allowed.push(s.type);
+    for (const s of sections) if (!s.hidden && ['services','about','gallery','faq','visit','pricing','steps','reviews','showcase'].includes(s.type)) allowed.push(s.type);
     if (!allowed.includes(design.destination)) throw new Error('Choose an available button destination or use Automatic.');
     if (design.catalog) {
       design.kicker = field(changes.kicker ?? '', 110);

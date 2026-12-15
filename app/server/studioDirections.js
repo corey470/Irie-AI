@@ -3,7 +3,7 @@
 import {TEMPLATES} from '../shared/templates.js';
 import {contentProfile, composition} from './composition.js';
 
-import guides from './openDesignProfiles.json' with {type:'json'};
+import guides from '../shared/openDesignProfiles.json' with {type:'json'};
 
 const guideByLayout = {
   auralink:'linear.app', bistro:'nike', crosshaven:'ibm', encore:'oura', folio:'figma',
@@ -58,7 +58,9 @@ export function studioPlan(site, slots, alternate = false, locked = false, repai
   const lead = photo && Object.hasOwn(photoOpenings,key) ? photoOpenings[key] : base;
   const [paper, ink, accent] = theme ? [theme.bg, theme.ink, theme.accent] : palettes[key];
   const order = site.sections.filter((s) => !s.hidden).map((s) => s.type);
-  const priority = alternate && order.includes(d.destination) ? d.destination : first;
+  const work=site.sections.find(s=>s.type==='showcase' && !s.hidden);
+  const opener=work && ['portfolio','posters','plans','schedule','sequence'].includes(work.mode);
+  const priority = alternate && order.includes(d.destination) ? d.destination : opener ? 'showcase' : first;
   if (order.includes(priority)) order.unshift(...order.splice(order.indexOf(priority), 1));
   let hero = lead;
   if (alternate || photo !== lead.includes('photo')) {
@@ -81,6 +83,8 @@ export function studioPlan(site, slots, alternate = false, locked = false, repai
     services: wide ? 'stack(title,items)' : 'row(32,top(title),items)',
     about: alternate ? 'frame(title,story)' : 'row(32,top(title),story)',
     gallery: alternate || projectIndex ? 'row(28,top(title),content)' : 'stack(title,content)',
+    showcase: !alternate && ['ledger','demo','schedule'].includes(work?.mode)
+      ? 'row(31,top(title),content)' : 'stack(title,content)',
     faq: 'row(36,top(title),content)',
     steps: alternate || ['crosshaven','encore'].includes(key) ? 'stack(title,content)' : 'row(32,top(title),content)',
     footer: alternate
@@ -137,6 +141,10 @@ export function localComposition(site, slots, alternate, locked, repair) {
       else if (region !== 'footer') style.sectionSpace = guide.section;
     }
   }
+  if (spec.styles.showcase) {
+    const work=site.sections.find(s=>s.type==='showcase');
+    spec.styles.showcase.sectionSpace=guides.profiles[work?.guide]?.section || 80;
+  }
   if (spec.styles.hero) {
     if (['launch','cover','crosshaven','hously'].includes(key)) spec.styles.hero.cinematic = true;
     if (key === 'type' && site.example && !slots.hero?.includes('photo')) spec.styles.hero.print = true;
@@ -153,6 +161,9 @@ export function designCriteria(site, profile) {
   const checks = [
     'Look for a deliberate relationship between the headline, the action and the next section on each screen. An earlier button alone is not a win.',
   ];
+  if (sections.has('showcase')) checks.push(
+    'Keep the interactive showcase reachable. Make its choices easy to distinguish, give the selected work enough room and separate it from adjacent lists.'
+  );
   if (profile.canRetain && profile.originalFeature)
     checks.push(
       'Check whether the ' +
