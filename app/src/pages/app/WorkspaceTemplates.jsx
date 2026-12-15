@@ -25,7 +25,7 @@ export default function WorkspaceTemplates() {
       </header>
       <section className="irie-layout-section" aria-labelledby="website-layouts">
         <h2 id="website-layouts">Website layouts</h2>
-        <WebsiteLayouts catalog />
+        <WebsiteLayouts />
       </section>
       <section className="irie-layout-section" aria-labelledby="website-sections">
         <h2 id="website-sections">Website sections</h2>
