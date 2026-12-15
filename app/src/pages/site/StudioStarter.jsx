@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import { api } from '../../lib/api.js';
+import { visibleSite } from '../../../shared/siteEdits.js';
+import React, { useEffect, useState } from 'react';
 import SiteRenderer from '../../components/SiteRenderer.jsx';
 import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
 import { Link, useQuery } from '../../lib/router.jsx';
@@ -7,6 +9,20 @@ import { siteStarter, starterExample } from '../../../shared/websiteStudio.js';
 import NotFound from '../NotFound.jsx';
 import { projectEntry } from '../../lib/projectEntry.js';
 
+function StarterPage({id}) {
+  const [site, setSite] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    api('/api/starters/' + id, {signal: controller.signal})
+      .then(({site}) => setSite(site))
+      .catch(() => {
+        if (!controller.signal.aborted) setSite(visibleSite(starterExample(id)));
+      });
+    return () => controller.abort();
+  }, [id]);
+  return site ? <SiteRenderer site={site} /> : <p role="status">Opening preview…</p>;
+}
+
 export default function StudioStarter({ id }) {
   const { user } = useSession();
   const gallery = useQuery().get('gallery') === '1';
@@ -14,7 +30,7 @@ export default function StudioStarter({ id }) {
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
   if (!starter) return <NotFound />;
 
-  if (!gallery) return <SiteRenderer site={starterExample(id)} />;
+  if (!gallery) return <StarterPage key={id} id={id} />;
 
   return (
     <main className="irie-starter-preview">

@@ -112,6 +112,10 @@ export function layoutCss(key,spec) {
       lines.push('.designed-site:is([data-template="fizz"],[data-template="bistro"])[data-edition] [data-piece="hero"] > .ir-box.ir-box{gap:0}');
       lines.push('.designed-site:is([data-template="fizz"],[data-template="bistro"],[data-template="crosshaven"])[data-edition] [data-piece="hero"] .ir-slot.ir-actions .ic-actions a.designed-cta{font-size:18px;min-height:56px}');
       lines.push('.designed-site[data-template="folio"][data-edition] [data-piece="hero"] > .ir-box.ir-box{padding-inline:0}');
+      if (spec.bleed && !spec.overlay && spec.bindings.includes('photo')) {
+        add(' > .ir-box.ir-box', 'gap:0');
+        add(' > .ir-box > .ir-box', 'padding-block:clamp(32px,5vw,80px)');
+      }
       if(spec.cinematic && spec.overlay) {
         lines.push('@media(min-width:761px){');
         add(' > .ir-box > .ir-box','background:transparent;padding:0;color:white');
@@ -191,7 +195,7 @@ export function layoutCss(key,spec) {
       add(' .ir-plates','height:clamp(24rem,54vw,46rem);gap:clamp(3px,1vw,12px)');
       add(' .ir-plates figure','inset:0 0 5rem');
       add(' .ir-plates figcaption','font:500 12px/1.4 ui-monospace,monospace;letter-spacing:.12em');
-      add(' .ir-plates label','width:min(16%,5rem);height:4rem;min-width:0;border-bottom:2px solid transparent;padding-bottom:5px');
+      add(' .ir-plates label','width:min(16%,7rem);height:4rem;min-width:0;border-bottom:2px solid transparent;padding-bottom:5px');
       add(' .ir-plates label:has(input:checked)','border-color:currentColor');
       add(' .ir-plates input','position:absolute;opacity:0;width:1px;height:1px');
       add(' .ir-plates label:has(input:focus-visible)','outline:2px solid currentColor;outline-offset:1px');

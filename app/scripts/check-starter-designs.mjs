@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {SITE_STARTERS, starterExample} from '../shared/websiteStudio.js';
 import {createReviewBrowser, inspectHtml} from '../server/designReview.js';
+import {curatedStarter} from '../server/curatedStarters.js';
 import {improvePage} from '../server/pageDesign.js';
 import {reviewHtml, reviewPage} from '../server/pageCapture.js';
 import {verifySource} from '../server/verifySource.js';
@@ -24,6 +25,8 @@ async function check(id) {
       {inspect}
     );
     html = reviewHtml(candidate);
+    // Avoid including embedded assets in an assertion failure.
+    assert(html === reviewHtml(curatedStarter(id)), id + ' selected a different option from the gallery');
     await verifySource(reviewPage(candidate), html);
   }
   const page = await browser.newPage({offline: true, javaScriptEnabled: false, reducedMotion: 'reduce'});

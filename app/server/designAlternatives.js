@@ -169,6 +169,13 @@ function localPair(slots, site) {
   };
   return {one, two: {...one, sections: layout(1), width: 54, title: 52, gap: 16, padding: 24, radius: 0}};
 }
+export function nativeOptions() {
+  return {
+    one: {font: 'classic', title: 64, gap: 22, focus: 50, horizon: 35, radius: 12, space: 28},
+    two: {font: 'modern', title: 52, gap: 16, focus: 50, horizon: 50, radius: 0, space: 16},
+  };
+}
+
 export async function alternatives(
   site,
   input,
@@ -231,10 +238,7 @@ export async function alternatives(
           }),
         })
       : native
-        ? {
-            one: {font: 'classic', title: 64, gap: 22, focus: 50, horizon: 35, radius: 12, space: 28},
-            two: {font: 'modern', title: 52, gap: 16, focus: 50, horizon: 50, radius: 0, space: 16},
-          }
+        ? nativeOptions()
         : localPair(target, site);
   signal?.throwIfAborted();
   if (remote && !valid(schema, pair))

@@ -44,7 +44,8 @@ import { businessWebsiteUrl } from './publicSite.js';
 import { AGENT_TEMPLATES, ANIMATION_LEVELS, TEMPLATES } from '../shared/templates.js';
 import { editableSite, editSite, visibleSite } from '../shared/siteEdits.js';
 import { siteImagesFor } from '../shared/siteImages.js';
-import { normaliseStudio, siteStarter, starterExample } from '../shared/websiteStudio.js';
+import {curatedStarter} from './curatedStarters.js';
+import { normaliseStudio, siteStarter } from '../shared/websiteStudio.js';
 import {
   PROVIDER_IDS,
   chat,
@@ -300,6 +301,13 @@ app.patch('/api/user', auth, (req, res) => {
   ok(res, { user: publicUser(req.user) });
 });
 
+app.get('/api/starters/:id', (req, res) => {
+  const site = curatedStarter(req.params.id);
+  if (!site) return res.status(404).json({error: 'Starter not found.'});
+  res.set('Cache-Control', 'public, max-age=0, must-revalidate');
+  res.json({site: visibleSite(site)});
+});
+
 app.get('/api/projects', auth, (req, res) => {
   ok(res, { projects: projectsFor(req.user.id).map(projectPublic) });
 });
@@ -322,7 +330,7 @@ app.post('/api/projects', auth, (req, res) => {
     const starter = siteStarter(project.studio.start);
     if (starter?.hasSampleDraft) {
       project.templateId = starter.design.catalog || null;
-      project.site = withRiseCalendar(starterExample(starter.id), project.studio);
+      project.site = withRiseCalendar(curatedStarter(starter.id), project.studio);
       project.studio.animation = project.site.animation;
       if (!name && !business.name) project.name = `${starter.label} website`;
     }

@@ -85,6 +85,34 @@ export function starterExample(id) {
     };
   }
 
+  if (id === 'cover' || id === 'type') {
+    const lodge = id === 'cover';
+    const name = lodge ? 'North Lake Lodge' : 'Offprint';
+    const headline = lodge ? 'At the end of the trail.' : 'A weekend in print.';
+    const intro = lodge ? 'Stay in a timber cabin above the lake. Walk to the water before breakfast.'
+      : 'A two-day fair for small presses, book artists and independent magazines.';
+    const offerings = lodge ? [
+      ['Ridge cabin', 'A wood stove, a reading loft and a deck facing the water.'],
+      ['Lake walk', 'Follow the marked path from the porch to the boathouse.'],
+      ['Breakfast', 'Pick up fresh bread and local preserves at the lodge.'],
+    ] : [
+      ['Press market', 'Browse new titles and meet the people who made them.'],
+      ['Binding workshop', 'Fold, stitch and trim a pocket book to take home.'],
+      ['Artist talks', 'Three illustrators share their first editions and the sketches behind them.'],
+    ];
+    return {
+      animation: 2, example: true, meta: {title: name, description: intro},
+      design: {
+        ...starter.design, edition: 'studio', headline, intro,
+        action: lodge ? 'Explore the lodge' : 'View the program',
+        serviceDetails: offerings.map(([name, detail]) => ({name, detail})),
+        business: {name, city:'', phone:'', address:'', hours:'', services:offerings.map(([name]) => name),
+          photo: lodge ? '/templates/open-road/north-cabin.webp' : ''},
+      },
+      sections: [{type:'services', heading: lodge ? 'Your stay' : 'On the program'}],
+    };
+  }
+
   return {
     animation: 1,
     design: {

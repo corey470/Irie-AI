@@ -6,6 +6,7 @@
   "main": "server/index.js",
   "scripts": {
     "dev": "vite",
+    "getdesign:client": "node scripts/getdesign-client.mjs",
     "test:redesign": "node scripts/check-redesign.mjs",
     "test:creative": "node scripts/check-creative.mjs",
     "test:special": "node scripts/check-special.mjs",

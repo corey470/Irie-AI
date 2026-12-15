@@ -90,9 +90,7 @@ export default function NewProject() {
         </div>
         {kind !== 'agent' ? <div className="irie-entry-sample">
           {starter ? (
-            <Link to={`/starter/${starter.id}?gallery=1`}>{starter.design.catalog || !starter.hasSampleDraft
-              ? <div className="ws-layout-preview" inert><WebsitePreviewFrame src={'/starter/' + starter.id} mobile={false} /></div>
-              : <img src={`/showcase/irie-layout-${starter.id}.webp`} alt="" />}<span>Preview {starter.label} ↗</span></Link>
+            <Link to={`/starter/${starter.id}?gallery=1`}><div className="ws-layout-preview" inert><WebsitePreviewFrame src={'/starter/' + starter.id} mobile={false} /></div><span>Preview {starter.label} ↗</span></Link>
           ) : (
             <Link to="/demo/tonys-dental"><img src="/showcase/tonys-dental-preview.webp" alt="" /><span>Tony’s Dental example ↗</span></Link>
           )}

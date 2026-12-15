@@ -21,6 +21,15 @@ async function encodeBuild(list) {
   if (!files.length || files.length > 350 || files.reduce((size, file) => size + file.size, 0) > 15 * 1024 * 1024) {
     throw new Error('Choose a built site up to 15 MB with no more than 350 files.');
   }
+  if (!folder && files.length===1 && /\.zip$/i.test(files[0].name)) {
+    const {clientArchive}=await import('../../lib/clientArchive.js');
+    const entries=clientArchive(new Uint8Array(await files[0].arrayBuffer()));
+    return entries.map(({name,bytes})=>{
+      let binary='';
+      for (let i=0;i<bytes.length;i+=16384) binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+      return {name,data:btoa(binary)};
+    });
+  }
   if (!folder && (files.length !== 1 || !/\.html$/i.test(files[0].name))) {
     throw new Error('Choose a built site folder or one self-contained HTML file.');
   }
@@ -167,10 +176,12 @@ function Business({ business, projects, onUpdate }) {
           <label className="studio-field">Built website folder
             <input type="file" webkitdirectory="" onChange={event => setFileList(event.target.files)} />
           </label>
-          <label className="studio-field">Or choose a self-contained HTML file
-            <input type="file" accept=".html,text/html" onChange={event => setFileList(event.target.files)} />
+          <label className="studio-field">Or choose a static ZIP or self-contained HTML file
+            <input type="file" accept=".zip,application/zip,.html,text/html" onChange={event => setFileList(event.target.files)} />
           </label>
-          <p>Use the static build from your GetDesign export, with relative asset paths and an index.html file.</p>
+          <p>Export a static site with index.html and relative assets. ZIPs can contain one enclosing folder. The unpacked limit is 350 files and 15 MB.</p>
+          {fileList?.length>0 && <p role="status">Selected {fileList.length===1?fileList[0].name:fileList.length+' files'}</p>}
+          {business.share && <p>Replacing this build will close the current prospect link.</p>}
           <div className="irie-actions"><button className="studio-secondary" disabled={!fileList?.length || Boolean(busy)}>{busy === 'upload' ? 'Uploading…' : 'Upload website build'}</button>
           {business.build && <small>Build saved · {business.build.fileCount} files</small>}</div>
         </form>

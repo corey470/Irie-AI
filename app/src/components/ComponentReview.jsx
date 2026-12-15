@@ -19,7 +19,7 @@ export function RewriteForm({autonomous=false,site,model,falDesign,selected,loca
 
   const name=target==='page'?'Whole page':names[target];
   const [choice,setChoice]=useState('');
-  const reviewer=autonomous?'fal':edit?'metrics':choice || (localVision?'local':'metrics');
+  const reviewer=autonomous?(choice || 'explore'):edit?'metrics':choice || (localVision?'local':'metrics');
   const [allowed,setAllowed]=useState(false);
   const team=reviewer==='fal';
   const explore=reviewer==='explore';
@@ -47,8 +47,14 @@ export function RewriteForm({autonomous=false,site,model,falDesign,selected,loca
   }}>
     {autonomous ? <div className="ws-autonomy">
       <h3>Rethink the whole page</h3>
-      <p>Give Irie a goal. It can replace the opening, reorder sections, and change type, colors and image framing. Irie keeps your words, links and media.</p>
-      <p>In up to three rounds, the designer uses feedback from desktop and phone reviews to improve the layout. A second model must confirm a win in both viewing orders. You decide whether to apply it.</p>
+      <p>Irie can replace the opening, reorder sections, and change type, colors and image framing. Irie keeps your words, links and media.</p>
+      <label className="studio-field">Design method
+        <select value={reviewer} onChange={change(setChoice)}>
+          <option value="explore">Local agent · No credits</option>
+          {eligible.length>0 && <option value="fal">fal · Paid model review</option>}
+        </select>
+      </label>
+      {team && <p>The designer uses up to three rounds of desktop and phone feedback. A second model must confirm a win in both viewing orders. You decide whether to apply it.</p>}
     </div> : <>
     <p>Choose what Irie can change. It will compare desktop and phone screenshots before you decide whether to apply the design.</p>
     <fieldset><legend>Design scope</legend>
@@ -83,7 +89,7 @@ export function RewriteForm({autonomous=false,site,model,falDesign,selected,loca
       </select>
     </label>}
     </>}
-    {!edit && !eligible.length && <p>{falDesign?.connected?'No eligible fal routes available.':'Connect fal to use separate design and review models.'} <Link to="/projects/keys#fal">{falDesign?.connected?'Check fal connection':'Connect fal'}</Link></p>}
+    {!edit && !explore && !eligible.length && <p>{falDesign?.connected?'No eligible fal routes available.':'Connect fal to use separate design and review models.'} <Link to="/projects/keys#fal">{falDesign?.connected?'Check fal connection':'Connect fal'}</Link></p>}
     {!autonomous && !special && (team || explore) && target==='page' && <label className="irie-media-check">
       <input type="checkbox" checked={keep} onChange={e=>{setKeep(e.target.checked);setAllowed(false)}}/>
       Keep this opening and its theme. Redesign the sections below it.
@@ -115,7 +121,7 @@ export function RewriteForm({autonomous=false,site,model,falDesign,selected,loca
       {team?<>Send my goal, measurements{autonomous?', screenshots and review feedback':' and screenshots'} to {author?.label} ({author?.tag}){verify && judge?' and '+judge.label+' ('+judge.tag+')':''}, via fal and OpenRouter. Screenshots may include private content. Up to {autonomous?'9 calls and 34 image inputs':verify?'3 calls and 10 image inputs':'1 call and 2 image inputs'} may use my fal credits. Provider safety retention may apply.</>:<>Send {full?'full-page screenshots':'screenshots of this section'}, measurements and my goal to {model}. Up to three provider calls may incur fees.</>}</label>
       : explore?<p>Irie builds two options locally and checks the fit on both screens. No model calls or credits.</p>: <p>{reviewer==='local'?'The vision model reviews the screenshots on this host.':'Irie uses spacing, contrast, button positions and image detail. No language model is involved.'} No Irie credits required.</p>}
     <div className="irie-actions">
-      <button className="studio-primary" disabled={blocked}>{autonomous?'Start autonomous redesign':edit?'Test layout code':'Improve '+name.toLowerCase()}</button>
+      <button className="studio-primary" disabled={blocked}>{autonomous?(team?'Start paid redesign':'Compare layouts locally'):edit?'Test layout code':'Improve '+name.toLowerCase()}</button>
       <button type="button" className="irie-quiet" onClick={back} disabled={locked}>Cancel</button>
     </div>
   </form>;

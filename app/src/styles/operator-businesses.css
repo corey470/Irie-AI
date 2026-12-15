@@ -23,3 +23,7 @@
   .operator-list a span:last-child { grid-column: 1/-1; }
   .operator-list a span:last-child:empty { display: none; }
 }
+.client-swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:14px}
+.client-swatches span{display:grid;font-size:.875rem;overflow-wrap:anywhere}
+.client-swatches i{height:42px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px}
+.client-swatches small{font-family:ui-monospace,monospace}

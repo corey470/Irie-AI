@@ -15,7 +15,7 @@ export default function WebsiteLayouts({ catalog = false }) {
         return (
           <article className="irie-layout-card" key={starter.id}>
             <Link to={preview} aria-label={`Preview ${starter.label}`}>
-              {starter.design.catalog || !starter.hasSampleDraft ? <div className="ws-layout-preview" inert><WebsitePreviewFrame src={'/starter/' + starter.id} mobile={false} lazy /></div> : <img src={`/showcase/irie-layout-${starter.id}.webp`} alt="" width="900" height="562" loading="lazy" />}
+              <div className="ws-layout-preview" inert><WebsitePreviewFrame src={'/starter/' + starter.id} mobile={false} lazy /></div>
             </Link>
             <div className="irie-layout-copy">
               <h3>{starter.label}</h3>

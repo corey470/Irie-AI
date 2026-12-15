@@ -24,14 +24,14 @@ const directions = {
   launch: ['coverLeft(title,intro,actions,photo)', 'modern', 112, 800, 'about', 'list'],
   cover: ['coverLeft(title,intro,actions,photo)', 'classic', 88, 400, 'services', 'grid'],
   split: ['row(58,photo,end(pad(title,intro,actions)))', 'classic', 88, 400, 'services', 'list'],
-  type: ['row(60,title,end(intro,actions))', 'modern', 112, 650, 'services', 'list'],
+  type: ['row(62,title,end(intro,actions))', 'modern', 112, 650, 'services', 'list'],
 };
 
 const palettes = {
   launch: ['#071526', '#f5f8fc', '#b9daff'],
-  cover: ['#211c23', '#fbf4ed', '#ffdfc3'],
+  cover: ['#1a241e', '#fff7e9', '#eedbad'],
   split: ['#fcf0df', '#421e17', '#97301c'],
-  type: ['#f1faf8', '#133745', '#006462'],
+  type: ['#fffae9', '#19191b', '#d73419'],
 };
 
 export function studioPlan(site, slots, alternate = false, locked = false, repair = false) {
@@ -60,16 +60,19 @@ export function studioPlan(site, slots, alternate = false, locked = false, repai
   if (locked) hero = 'original';
   const simple = repair || profile.headlineLength > 42;
   const wide = alternate || mode === 'grid';
+  const projectIndex = ['folio', 'mono', 'katachi', 'optimus'].includes(key);
   const layout = {
     hero,
     services: wide ? 'stack(title,items)' : 'row(32,top(title),items)',
     about: alternate ? 'frame(title,story)' : 'row(32,top(title),story)',
-    gallery: alternate ? 'row(30,top(title),content)' : 'stack(title,content)',
+    gallery: alternate || projectIndex ? 'row(28,top(title),content)' : 'stack(title,content)',
     faq: 'row(36,top(title),content)',
     steps: alternate ? 'stack(title,content)' : 'row(32,top(title),content)',
     footer: alternate
       ? 'ink(stack(identity,note),row(60,action,top))'
-      : 'ink(row(58,stack(identity,note),stack(action,top)))',
+      : ['encore', 'essence', 'stillpoint', 'nexus', 'hugo', 'stillness', 'launch'].includes(key)
+        ? 'row(60,stack(identity,note),end(action,top))'
+        : 'ink(row(58,stack(identity,note),stack(action,top)))',
   };
   return {
     order,
@@ -80,8 +83,8 @@ export function studioPlan(site, slots, alternate = false, locked = false, repai
     ink,
     accent,
     radius: ['hugo', 'stillness', 'auralink'].includes(key) ? 24 : 0,
-    space: 24,
-    gap: simple ? 12 : 24,
+    space: ['bistro', 'nexus', 'fizz'].includes(key) ? 12 : ['encore', 'stillpoint', 'essence'].includes(key) ? 40 : 24,
+    gap: simple ? 12 : ['encore', 'hugo', 'stillpoint', 'type'].includes(key) ? 32 : 24,
     focus: 50,
     horizon: 50,
     photoHeight: repair ? 30 : lead.startsWith('stack') ? 40 : 50,
