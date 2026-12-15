@@ -1,3 +1,5 @@
+import {localComposition} from './studioDirections.js';
+import {contentProfile} from './composition.js';
 import {randomInt, createHash} from 'node:crypto';
 
 const object = (properties) => ({
@@ -204,57 +206,69 @@ export async function alternatives(
     'Improve hierarchy, readability and the primary visitor action on both screens.';
   const original = signature(before);
   record('Planning two different compositions');
-  const pair = remote
-    ? await vision({
-        role: 'author',
-        schema,
-        system,
-        signal,
-        images: before.map((r) => r.capture.sheet),
-        prompt: JSON.stringify({
-          goal,
-          task: native
-            ? 'Choose two different typography, spacing and image framing directions. Preserve the authored structure, interactive controls and motion.'
-            : 'Design two distinct structures. Change the opening arrangement, or the selected section if scoped. Preserve the business, media and exact actions. Match the layout to the visitor task. Avoid recent placements where practical. Width is the text percentage. Poster puts the image below the copy. Masthead places a full-width title above the intro and photo. Framed adds a border to a stack.',
-          scope: keepOpening
-            ? 'Only the listed sections below the opening. Preserve the current theme.'
-            : only || 'page',
-          bindings: target,
-          measurements: metrics(before),
-          recentPlacements: recent,
-        }),
-      })
-    : native
-      ? {
-          one: {font: 'classic', title: 64, gap: 22, focus: 50, horizon: 35, radius: 12, space: 28},
-          two: {font: 'modern', title: 52, gap: 16, focus: 50, horizon: 50, radius: 0, space: 16},
-        }
-      : localPair(target, site);
+  const directed =
+    !remote && !native && !only && slots.hero && (!keepOpening || contentProfile(site, slots).canRetain);
+  const pair = directed
+    ? {one: null, two: null}
+    : remote
+      ? await vision({
+          role: 'author',
+          schema,
+          system,
+          signal,
+          images: before.map((r) => r.capture.sheet),
+          prompt: JSON.stringify({
+            goal,
+            task: native
+              ? 'Choose two different typography, spacing and image framing directions. Preserve the authored structure, interactive controls and motion.'
+              : 'Design two distinct structures. Change the opening arrangement, or the selected section if scoped. Preserve the business, media and exact actions. Match the layout to the visitor task. Avoid recent placements where practical. Width is the text percentage. Poster puts the image below the copy. Masthead places a full-width title above the intro and photo. Framed adds a border to a stack.',
+            scope: keepOpening
+              ? 'Only the listed sections below the opening. Preserve the current theme.'
+              : only || 'page',
+            bindings: target,
+            measurements: metrics(before),
+            recentPlacements: recent,
+          }),
+        })
+      : native
+        ? {
+            one: {font: 'classic', title: 64, gap: 22, focus: 50, horizon: 35, radius: 12, space: 28},
+            two: {font: 'modern', title: 52, gap: 16, focus: 50, horizon: 50, radius: 0, space: 16},
+          }
+        : localPair(target, site);
   signal?.throwIfAborted();
-  if (remote && !valid(schema, pair)) fail('The author returned unsupported design choices. Kept your draft.');
+  if (remote && !valid(schema, pair))
+    fail('The author returned unsupported design choices. Kept your draft.');
   const candidates = [],
     corrections = [];
-  const pivot = native
-    ? 'font'
-    : only || (target.hero ? 'hero' : keys.find((key) => key !== 'footer') || keys[0]);
-  const fields = native ? nativeStyle.properties : schema.properties.one.properties.sections.properties;
-  const choices = fields[pivot].enum;
-  const a = native ? pair.one : pair.one.sections,
-    b = native ? pair.two : pair.two.sections;
-  if (a[pivot] === b[pivot]) {
-    b[pivot] = choices[(choices.indexOf(a[pivot]) + 1) % choices.length];
-    corrections.push(
-      native
-        ? 'Varied the typeface in the second option.'
-        : 'Changed the repeated ' + names[pivot].toLowerCase() + ' arrangement in the second option.'
-    );
+  if (!directed) {
+    const pivot = native
+      ? 'font'
+      : only || (target.hero ? 'hero' : keys.find((key) => key !== 'footer') || keys[0]);
+    const fields = native ? nativeStyle.properties : schema.properties.one.properties.sections.properties;
+    const choices = fields[pivot].enum;
+    const a = native ? pair.one : pair.one.sections,
+      b = native ? pair.two : pair.two.sections;
+    if (a[pivot] === b[pivot]) {
+      b[pivot] = choices[(choices.indexOf(a[pivot]) + 1) % choices.length];
+      corrections.push(
+        native
+          ? 'Varied the typeface in the second option.'
+          : 'Changed the repeated ' + names[pivot].toLowerCase() + ' arrangement in the second option.'
+      );
+    }
   }
   for (const [i, plan] of [pair.one, pair.two].entries()) {
     signal?.throwIfAborted();
     for (let attempt = 0; attempt < 2; attempt++) {
-      const code = native ? undefined : program(plan, target);
+      const local = directed
+        ? localComposition(site, slots, Boolean(i), keepOpening, Boolean(attempt))
+        : null;
+      const code = native || local ? undefined : program(plan, target);
       record((attempt ? 'Repairing' : 'Checking') + ' option ' + (i + 1) + ' on desktop and phone');
-      const candidate = await buildPage(site, {...plan, code}, signal, only, keepOpening);
+      const candidate = local
+        ? await buildPage(site, local.plan, signal, null, local.spec.keepOpening, local.spec)
+        : await buildPage(site, {...plan, code}, signal, only, keepOpening);
       const screens = await inspect(candidate, signal, 'page');
       signal?.throwIfAborted();
       requireEvidence(screens);
@@ -273,17 +287,19 @@ export async function alternatives(
         problems,
         measurements: metrics(screens),
         programHash: createHash('sha256')
-          .update(code || JSON.stringify(plan))
+          .update(code || JSON.stringify(local?.plan || plan))
           .digest('hex'),
       };
       run.iterations.push(entry);
       run.passes.push(screens.map(({capture, ...r}) => r));
       if (attempt === 0 && (repeated || problems.length)) {
-        if (!native && target.hero && target.hero.includes('photo'))
-          plan.sections.hero = plan.sections.hero === 'poster' ? 'photoRight' : 'poster';
-        plan.title = 52;
-        plan.padding = 24;
-        plan.gap = 16;
+        if (!directed) {
+          if (!native && target.hero && target.hero.includes('photo'))
+            plan.sections.hero = plan.sections.hero === 'poster' ? 'photoRight' : 'poster';
+          plan.title = 52;
+          plan.padding = 24;
+          plan.gap = 16;
+        }
         corrections.push(
           'Retested option ' + (i + 1) + ' after ' + (problems[0] || 'a repeated opening') + '.'
         );
@@ -298,15 +314,25 @@ export async function alternatives(
           0
         );
         const penalty = target.hero && (recent.includes(shape) || original === shape) ? 0.2 : 0;
-        const score = reach + cropLoss / 100 + penalty;
-        candidates.push({candidate, screens, shape, entry, code, score});
+        // Preserve the bespoke opening when it passes, unless the action
+        // crowds the viewport edge or this placement was recently proposed.
+        const preferred =
+          local?.spec.remix &&
+          !recent.includes(shape) &&
+          screens.every((r) => !r.capture.actionBottom || r.capture.actionBottom <= r.height - 32);
+        // Moving a visible action a few pixels up should not outweigh a
+        // successful original composition. Compact repairs are fallbacks.
+        const score = local
+          ? Math.max(0, reach - 0.65) + Math.max(0, cropLoss - 15) / 100 + penalty + (attempt ? 0.25 : 0)
+          : reach + cropLoss / 100 + penalty;
+        candidates.push({candidate, screens, shape, entry, code, score, preferred});
       } else record('Excluded option ' + (i + 1) + ' · ' + problems[0]);
       break;
     }
   }
   if (!candidates.length)
     fail('Neither design passed. ' + run.iterations.at(-1).problems[0] + '. Kept your draft.');
-  const winner = candidates.sort((a, b) => a.score - b.score)[0];
+  const winner = candidates.find((c) => c.preferred) || candidates.sort((a, b) => a.score - b.score)[0];
   const {screens, candidate, entry, code} = winner;
   if (verify) {
     const order = randomInt(2);
@@ -357,7 +383,11 @@ export async function alternatives(
     corrections,
     description: (keepOpening ? 'Opening preserved · ' : '') + keys.map((k) => names[k]).join(' · '),
     observation:
-      'Option ' + entry.option + ' selected after testing two compositions. ' + candidates.length + ' passed.',
+      'Option ' +
+      entry.option +
+      ' selected after testing two compositions. ' +
+      candidates.length +
+      ' passed.',
     review: verify
       ? 'Both review orders agreed. Desktop ' + run.votes[0].desktop + ' · Phone ' + run.votes[0].phone + '.'
       : 'Browser checks passed. Compare both screen sizes before applying.',

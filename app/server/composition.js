@@ -168,7 +168,7 @@ export function contentProfile(site, slots) {
   };
   return {
     opening: canRetain
-      ? 'If the current opening already serves the goal, hero layout may be exactly original. This keeps the original opening and theme, while you compose and reorder everything below it. Consider this after a lost comparison or a lost signature detail. Honor explicit opening changes.'
+      ? 'Hero layout can also be exactly remix to recompose the existing signature artwork and links, or exactly original to preserve the opening. This keeps the original opening and theme, while you compose and reorder everything below it. Consider this after a lost comparison or a lost signature detail. Honor explicit opening changes.'
       : 'Build the hero with the listed bindings.',
     canRetain,
     originalFeature: canRetain ? signature[site.design.catalog] : undefined,
@@ -209,7 +209,8 @@ export function composition(plan, slots, sections, profile = {}) {
   const colors = [plan.paper, plan.ink, plan.accent, accent > 0.179 ? '#000000' : '#ffffff', line];
   const trees = {},
     styles = {};
-  const keepOpening = profile.canRetain === true && plan.sections.hero?.layout === 'original';
+  const remix = profile.canRetain === true && plan.sections.hero?.layout === 'remix';
+  const keepOpening = remix || (profile.canRetain === true && plan.sections.hero?.layout === 'original');
   for (const [key, bindings] of Object.entries(slots)) {
     if (key === 'hero' && keepOpening) continue;
     const {layout, size, weight} = plan.sections[key];
@@ -238,5 +239,5 @@ export function composition(plan, slots, sections, profile = {}) {
       list: key === 'services' && plan.services === 'list',
     };
   }
-  return {trees, styles, colors, order: plan.order, keepOpening};
+  return {trees, styles, colors, order: plan.order, keepOpening, remix};
 }

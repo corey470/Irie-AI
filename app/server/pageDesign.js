@@ -78,7 +78,7 @@ export async function buildPage(site,plan,signal,only,keepOpening=false,composit
   if(keepOpening){
     const direction={...site.design.direction};
     if(bindings.services)delete direction.services;
-    const retained=composition?{art:{...site.design.art,order:composition.order}}:{};
+    const retained=composition?{art:{...site.design.art,order:composition.order,...(composition.remix?{remix:true}:{})}}:{};
     return compose(site,{components,direction,...retained});
   }
   const direction=only?{...site.design.direction}:composition?{custom:composition.colors}:{palette:plan.palette};

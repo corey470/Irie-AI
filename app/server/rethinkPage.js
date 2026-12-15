@@ -1,3 +1,4 @@
+import {studioPlan, designCriteria} from './studioDirections.js';
 import {createHash, randomInt} from 'node:crypto';
 import {
   composition,
@@ -49,7 +50,11 @@ const fix = pick(
   'stronger visual identity'
 );
 
-async function compare(previous, next, {goal, slots, vision, signal, record, previousFit, nextFit}) {
+async function compare(
+  previous,
+  next,
+  {goal, criteria, slots, vision, signal, record, previousFit, nextFit}
+) {
   const schema = object({
     desktop: vote,
     phone: vote,
@@ -76,9 +81,10 @@ async function compare(previous, next, {goal, slots, vision, signal, record, pre
       images: [...evidence(a), ...evidence(b)],
       prompt: JSON.stringify({
         goal,
+        criteria,
         A: metrics(a, reverse ? nextFit : previousFit),
         B: metrics(b, reverse ? previousFit : nextFit),
-        task: 'A is the first two images, B the last two. Compare real usability, hierarchy, visual identity, photo framing and the complete reading sequence for the goal. Judge desktop and phone separately. Tie if indistinguishable. Image strips continue in the next column. Grey masks hide private data. Do not mistake those seams for a cut-off page. Assess the preferred design for material defects independently of style preferences. Set issue and blockedScreen for visible defects such as a lost action, confusing hierarchy that obscures the next step, unreadable text, cropped subject, overcrowded controls or lost content. A zero crop means the image fits, but still check for overlays. For a defect, advice must identify the visible evidence and suggest a fix. If there is no material defect use none for both fields. Use refine for optional improvements even on a good design. Give a concrete edit in advice, up to 200 characters, no names, text quotes, links or code. Do not invent problems. Use empty advice when finished.',
+        task: 'A is the first two images, B the last two. Compare real usability, hierarchy, visual identity, photo framing and the complete reading sequence for the goal. Judge desktop and phone separately. Tie if indistinguishable. Image strips continue in the next column. Grey masks hide private data. Do not mistake those seams for a cut-off page. Use criteria as guidance only for visible, supplied content. A routine restyle that does not advance the goal deserves a tie. Assess the preferred design for material defects independently of style preferences. Set issue and blockedScreen for visible defects such as a lost action, confusing hierarchy that obscures the next step, unreadable text, cropped subject, overcrowded controls or lost content. A zero crop means the image fits, but still check for overlays. For a defect, advice must identify the visible evidence and suggest a fix. If there is no material defect use none for both fields. Use refine for optional improvements even on a good design. Give a concrete edit in advice, up to 200 characters, no names, text quotes, links or code. Do not invent problems. Use empty advice when finished.',
       }),
     });
     signal?.throwIfAborted();
@@ -109,6 +115,7 @@ export async function rethinkPage(
   const sections = site.sections.filter((s) => !s.hidden).map((s) => s.type);
   const schema = compositionSchema(slots, sections);
   const profile = contentProfile(site, slots);
+  const criteria = designCriteria(site, profile);
   const goal =
     brief.trim() ||
     'Give this specific business a distinctive visual identity and a clear path to the main action on both screens.';
@@ -149,6 +156,15 @@ export async function rethinkPage(
           round,
           bindings: slots,
           profile,
+          criteria,
+          startingPoint:
+            round === 1
+              ? {
+                  guidance:
+                    'Use this template-specific reference for scale and grouping. Invent your own composition to fit the goal and current screenshots. Preserve signature artwork with remix when appropriate.',
+                  plan: studioPlan(site, slots),
+                }
+              : undefined,
           retention:
             profile.canRetain && !best.round && round > 1
               ? 'If the original feature was lost or the opening already worked better, use original for the hero layout and concentrate creative effort on the rest of the page. Keep content and links. Do not repeat a losing opening.'
@@ -208,6 +224,28 @@ export async function rethinkPage(
         entry.localRepair = 'repeated opening';
         record('Two rejected openings. Checking the new body with the original opening.');
       }
+      // A repeated hierarchy defect deserves a different grouping, even if
+      // the author changed only spacing or color. Keep any new tree it wrote.
+      const blocked = feedback?.votes?.find((v) => ['hierarchy', 'crowding'].includes(v.issue));
+      const key = blocked?.section;
+      if (
+        last &&
+        sections.includes(key) &&
+        slots[key]?.length === 2 &&
+        plan.sections[key].layout.replace(/\s/g, '') === last.plan.sections[key].layout.replace(/\s/g, '')
+      ) {
+        const [title, content] = slots[key];
+        const wide = key === 'gallery' || key === 'pricing' || plan.sections[key].layout.includes('row');
+        const group = plan.sections[key].layout.startsWith('stack(') ? 'frame' : 'stack';
+        plan.sections[key].layout = wide
+          ? group + '(' + title + ',' + content + ')'
+          : 'row(34,top(' + title + '),' + content + ')';
+        if (key === 'services') plan.services = wide && profile.offerings <= 3 ? 'grid' : 'list';
+        plan.sections[key].size = 48;
+        spec = composition(plan, slots, sections, profile);
+        entry.regrouped = key;
+        record('Regrouping ' + names[key] + ' after the same layout returned');
+      }
       // Give framing feedback a concrete effect on the next render, even if
       // the designer repeats the same crop. Only validated properties change.
       for (const v of feedback?.votes || []) {
@@ -235,7 +273,9 @@ export async function rethinkPage(
         record('Tightening the steps on smaller screens');
       }
       if (spec.styles.hero?.drawing) plan.heroFit = 'contain';
-      if (spec.keepOpening) record('Retaining the original opening and redesigning the sections below it');
+      if (spec.remix) record('Rearranging the original artwork and controls');
+      else if (spec.keepOpening)
+        record('Retaining the original opening and redesigning the sections below it');
       entry.programHash = hash(JSON.stringify({plan, spec}));
       entry.order = spec.order;
       record('Rendering the new layout on desktop and phone');
@@ -259,7 +299,8 @@ export async function rethinkPage(
         candidate = await buildPage(site, plan, signal, null, false, spec);
         screens = await inspect(candidate, signal, 'page');
       }
-      entry.retainedOpening = spec.keepOpening;
+      entry.retainedOpening = spec.keepOpening && !spec.remix;
+      entry.remixedOpening = spec.remix;
       const heroFit = spec.keepOpening ? undefined : plan.heroFit;
       signal?.throwIfAborted();
       requireEvidence(screens);
@@ -276,6 +317,7 @@ export async function rethinkPage(
       if (!entry.problems.length) {
         const review = await compare(baseline, screens, {
           goal,
+          criteria,
           slots,
           vision,
           signal,
@@ -357,7 +399,11 @@ export async function rethinkPage(
     round: best.round,
     corrections,
     description:
-      (winner.retainedOpening ? 'Opening preserved · ' : '') + order.map((k) => names[k] || k).join(' → '),
+      (winner.retainedOpening
+        ? 'Opening preserved · '
+        : winner.remixedOpening
+          ? 'Artwork rearranged · '
+          : '') + order.map((k) => names[k] || k).join(' → '),
     observation:
       'Selected round ' +
       best.round +
@@ -383,9 +429,11 @@ export async function rethinkPage(
         label: names[key],
         from: site.design.components?.[key] ? 'Custom' : 'Template',
         to:
-          best.candidate.design.components[key].size +
-          ' px · ' +
-          best.plan.sections[key].layout.split('(')[0],
+          key === 'hero' && winner.remixedOpening
+            ? 'Artwork rearranged'
+            : best.candidate.design.components[key].size +
+              ' px · ' +
+              best.plan.sections[key].layout.split('(')[0],
       })),
   };
 }

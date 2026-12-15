@@ -84,6 +84,17 @@ export const WORKSPACE_TEMPLATES = TEMPLATES.map(({ id, label, tagline, theme })
 }));
 
 const demoAbout={
+   auralink:'Ask about a decision and follow the answer back to the project file or meeting note.',
+   bistro:'The first patties hit the griddle at lunch. We cut the potatoes here and cook every burger to order.',
+   crosshaven:'We start with the decision facing your company, then compare the timelines and tradeoffs of each option.',
+   encore:'Elena pairs Chopin nocturnes with études by Debussy for an evening that moves from dusk to daybreak.',
+   essence:'The kitchen builds the evening around one ingredient from the garden. Each course brings out a different side of it.',
+   fizz:'Choose a single flavour or mix a case. Serve cold, straight from the can or over ice.',
+   folio:'I work with small teams on the first pieces people see, from a book cover to a product launch.',
+   hously:'Our first visit begins with a walk through your home. Show us what works, what gets in the way and what you want to keep.',
+   hugo:'Bring your pet’s records and a list of questions. We’ll plan the next visit around their age, routine and health.',
+   nexus:'Trace an alert back to the release that triggered it and see which services changed.',
+   stillpoint:'We study where light falls throughout the day before drawing the first floor plan.',
    mono:'Start with the site plan. Place the living space toward the view and keep the service wall compact.',
    spacex:'A single mission team coordinates the payload handoff, integration review and launch countdown.',
    katachi:'Our collection starts with the way a chair feels at the end of a long day. We pair sculpted upholstery with quiet wood finishes.',
@@ -93,7 +104,11 @@ const demoAbout={
 
 };
 const demoGallery={mono:'Elevation studies',katachi:'The seating edit',spacex:'Launch archive',optimus:'Selected work',terra:'Field journal',stillness:'In practice'};
-const demoActions={mono:'View models',terra:'Explore projects',katachi:'View collection',spacex:'Explore launch services',stillness:'Explore classes',optimus:'How it works',bistro:'Explore the menu'};
+const demoActions={
+  auralink:'Explore features',crosshaven:'See our approach',encore:'View performances',
+  essence:'Explore the menu',fizz:'See flavours',folio:'View selected work',hously:'Explore services',
+  hugo:'Explore membership',nexus:'Compare plans',stillpoint:'Explore services',
+  mono:'View models',terra:'Explore projects',katachi:'View collection',spacex:'Explore launch services',stillness:'Explore classes',optimus:'How it works',bistro:'Explore the menu'};
 
 export function workspaceExample(starter) {
   const { id, label, design } = starter;
@@ -122,7 +137,7 @@ export function workspaceExample(starter) {
     example:true, templateId:id, templateLabel:label, animation:2, brand:{name, city:'', phone:''},
     meta:{title:name, description:intro},
     design: { ...design, edition:'studio', headline, intro, business, action: demoActions[id] || 'Learn more',
-      ...(id==='katachi'?{destination:'gallery'}:{}),
+      ...(id==='katachi'?{destination:'gallery'}:id==='nexus'?{destination:'pricing'}:{}),
       ...(id === 'stillness' ? { kicker:'Meditation & breathwork',secondary:{label:'Read the FAQ',destination:'faq'} } : {}),
       ...(id === 'bistro' ? { kicker:'Burgers · Fries · Shakes',secondary:{label:'Our story',destination:'about'} } : {}),
       serviceDetails:services.map((name,i) => ({name, detail:descriptions[id]?.[i] || ''})) },

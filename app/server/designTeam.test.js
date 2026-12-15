@@ -547,3 +547,38 @@ test('two rejected openings and a repeated plan prompt a fresh comparison with t
   assert.equal(result.comparison.round, 3);
   assert.equal(result.candidate.design.components.hero, undefined);
 });
+
+test('the author can recompose existing artwork and still requires both votes', async () => {
+  const {result, run, sent} = await autonomousTrial({
+    refine: 'none',
+    draft: () => {
+      const plan = manuscript();
+      plan.sections.hero.layout = 'remix';
+      return plan;
+    },
+  });
+  assert.match(sent[0].messages[1].content, /startingPoint/);
+  const payloads = sent.map((s) => JSON.parse(s.messages[1].content.split('\n')[1]));
+  assert.deepEqual(payloads[0].criteria, payloads[1].criteria);
+  assert.deepEqual(payloads[1].criteria, payloads[2].criteria);
+  assert.match(payloads[1].criteria.join(' '), /full plan legible/);
+  assert(!payloads[1].startingPoint);
+  assert.equal(run.iterations[0].votes.length, 2);
+  assert.equal(run.iterations[0].remixedOpening, true);
+  assert.equal(result.candidate.design.art.remix, true);
+  assert.match(reviewHtml(result.candidate), /concept mono remix/);
+  assert.equal(result.changes.find((c) => c.key === 'hero').to, 'Artwork rearranged');
+});
+
+test('a repeated weak section is regrouped before the next independent review', async () => {
+  const {result, run} = await autonomousTrial({
+    refine: 'none',
+    draft: () => manuscript(1),
+    rating: (n) => (n === 1 ? {issue: 'hierarchy', section: 'services', blockedScreen: 'phone'} : {}),
+  });
+  assert.equal(run.iterations[1].regrouped, 'services');
+  assert.equal(run.iterations[1].votes.length, 2);
+  assert.equal(result.comparison.round, 2);
+  assert.equal(result.candidate.design.components.services.tree.style.split, undefined);
+  assert.match(result.changes.find((c) => c.key === 'services').to, /stack/);
+});

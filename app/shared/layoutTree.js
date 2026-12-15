@@ -51,6 +51,11 @@ export function layoutCss(key,spec) {
       'border-radius:'+(s.radius||0)+'px','margin-inline:auto','width:'+(s.width||100)+'%'];
     if(s.line) body.push('border:'+s.line+'px solid var(--line)');
     if(s.tone) body.push(paint(s.tone));
+    // A call to action must separate from its panel as well as its text.
+    if (spec.editorial && key==='hero' && s.tone) {
+      const [fill,text]=s.tone==='accent'?['accent-ink','accent']:s.tone==='ink'?['paper','ink']:['accent','accent-ink'];
+      body.push('--ir-fill:var(--'+fill+');--ir-text:var(--'+text+')');
+    }
     if(s.align) body.push('text-align:'+s.align,'--action-side:'+s.align);
     add(' .'+id,body.join(';'));
     if(s.align==='center') add(' .'+id+' .ir-slot p','margin-inline:auto');
@@ -99,6 +104,8 @@ export function layoutCss(key,spec) {
     add(' .ir-slot :is(h1,h2,.ir-identity)','font-kerning:normal');
     add(' .ir-slot .ic-actions a.designed-cta','line-height:1.25;padding:1em 1.6em');
     if (key==='hero') {
+      add(' .ir-actions .ic-actions a.designed-cta:first-child','background:var(--ir-fill,var(--accent))!important;color:var(--ir-text,var(--accent-ink))!important;border:1px solid currentColor');
+      add(' .ir-actions .ic-actions a.designed-cta.ic-second','background:transparent!important;color:inherit!important;border:1px solid currentColor');
       add(' .ir-title h1','line-height:1.01;letter-spacing:-.052em');
       add(' .ir-intro p','max-width:44ch');
       if (spec.drawing) {
@@ -107,6 +114,18 @@ export function layoutCss(key,spec) {
         add(' .ir-photo::after','content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#1421130a 0 1px,transparent 1px 28px),repeating-linear-gradient(90deg,#1421130a 0 1px,transparent 1px 28px)');
       }
       if (!spec.bindings.includes('photo')) {
+        // CSS-only ornaments belong to the catalog, never to model output.
+        const hero='.designed-site[data-template][data-edition] [data-piece="hero"]';
+        const motif=(template,selector,styles)=>lines.push(hero.replace('[data-template]','[data-template="'+template+'"]')+selector+'{'+styles+'}');
+        motif('nexus',' > .ir-box','background:radial-gradient(ellipse at 50% 125%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 66%),radial-gradient(var(--line) .8px,transparent .9px) 0 0/19px 19px');
+        motif('encore',' .ir-title::before','content:"";display:block;width:9rem;height:25px;margin:0 auto 1.75rem;background:repeating-linear-gradient(to bottom,var(--accent) 0 1px,transparent 1px 6px)');
+        motif('folio',' .ir-title h1::after','content:"";display:inline-block;width:.65em;height:.65em;border-radius:100%;background:var(--accent);margin-left:.22em');
+        motif('stillpoint',' > .ir-box','border-block:0');
+        motif('stillpoint',' .ir-title::before','content:"";display:block;width:62px;height:88px;margin:0 auto 24px;border:1px solid currentColor;border-radius:32px 32px 0 0;background:linear-gradient(135deg,transparent 52%,var(--line) 52%)');
+        motif('hously',' .ir-title','border-left:4px solid var(--accent);padding-left:5%');
+        motif('hugo',' .ir-title h1','max-width:14ch;margin-inline:auto');
+        motif('crosshaven',' .ir-title h1','font-style:italic');
+
         add(' .ir-title h1','font-size:clamp(48px,'+Math.max(6,spec.size/12)+'vw,'+Math.max(80,spec.size)+'px);line-height:.98');
         add(' > .ir-box','border-block:1px solid var(--line)');
       }
@@ -115,12 +134,15 @@ export function layoutCss(key,spec) {
       add(' .ir-items li','padding-block:1.1em;line-height:1.16;letter-spacing:-.024em');
       add(' .ir-items li::before','margin-bottom:1em;letter-spacing:.075em');
       add(' .ir-items li p','letter-spacing:normal;line-height:1.5;margin-top:.55rem;max-width:42ch');
-      if (spec.simpleIndex || spec.list) {
+      if (spec.list) {
         add(' .ir-items ol.ir-items','gap:0');
         add(' .ir-items li','display:grid;grid-template-columns:2.5rem minmax(0,1fr);gap:.1em;padding-block:.78em;align-items:baseline');
         add(' .ir-items li::before','margin:0');
       }
-      if(spec.simpleIndex) add(' .ir-items ol.ir-items','grid-template-columns:1fr');
+      if(spec.simpleIndex && !spec.list) {
+        add(' .ir-items li','display:flex;align-items:baseline;gap:1rem;padding-block:1em');
+        add(' .ir-items li::before','margin:0');
+      }
     }
     if (key==='gallery') {
       add(' .ir-plates','height:clamp(24rem,54vw,46rem);gap:clamp(3px,1vw,12px)');

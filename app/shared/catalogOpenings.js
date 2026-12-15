@@ -38,7 +38,7 @@ export function opening({design, photo, links, sections, example, offerings}) {
   const graphic = (viewBox, ...items) =>
     h('svg', {viewBox, 'aria-hidden': 'true', className: 'drawing'}, ...items);
   const frame = (...children) =>
-    h('section', {className: 'designed-hero concept ' + id, 'data-layout': 'editorial'}, ...children);
+    h('section', {className: 'designed-hero concept ' + id + (design.art?.remix ? ' remix' : ''), 'data-layout': 'editorial'}, ...children);
   if (id === 'mono')
     return frame(
       group(caption('Modular homes  /  Design studies'), title, body, links),
@@ -294,6 +294,54 @@ export const OPENING_CSS = `
   .optimus .editorial{padding:22px 0 32px}
   &[data-template] :is(#services,#gallery,#steps){grid-template-columns:1fr}
   &[data-template="stillness"] .ic-steps{grid-template-columns:1fr}
+ }
+ /* Carry the opening palette through the rebuilt sections. */
+ &[data-art][data-template="terra"]{--paper:#f2efde!important;--ink:#192f1d!important;--accent:#223c21!important;--accent-ink:#fff!important}
+ &[data-art][data-template="optimus"]{--paper:#e4ddff!important;--ink:#180d39!important;--accent:#4211ad!important;--accent-ink:#fff!important}
+ &[data-art][data-template="katachi"]{--paper:#eee6d9!important;--ink:#442619!important}
+ &[data-art][data-template="stillness"]{--paper:#f6f4ec!important;--ink:#243f36!important;--accent:#243f36!important;--accent-ink:#fff!important}
+ &[data-art] [data-piece] .ir-items summary{font-size:clamp(23px,2.5vw,40px)}
+ &[data-art] [data-piece] .ir-items li p{font-size:1rem;line-height:1.5}
+ /* Alternate compositions keep the artwork and its native controls. */
+ @media(min-width:801px){
+  .remix.mono{grid-template-columns:1.25fr 1fr;gap:0 4vw}
+  .remix.mono .sketch{order:-1;min-height:min(46vw,72svh)}
+  .remix.mono .editorial h1{font-size:clamp(58px,5.8vw,120px)}
+  .remix.terra{display:grid;grid-template-columns:44% 56%;padding:2.8vw 4.5vw 4vw}
+  .remix.terra .editorial{display:block;width:auto;padding:3vw 3vw 3vw 0;align-self:center}
+  .remix.terra .editorial h1{font-size:clamp(58px,7vw,140px);line-height:.94;margin:2vw 0}
+  .remix.terra .editorial .ic-actions{margin-top:26px}
+  .remix.terra .scene{height:auto;min-height:min(52vw,76svh);clip-path:none;border-radius:50% 50% 0 0}
+  .remix.terra .field{left:48%;bottom:6vw}
+  .remix.katachi{grid-template-columns:44% 56%;align-items:center}
+  .remix.katachi .room{min-height:min(48vw,70svh)}
+  .remix.katachi .editorial{order:-1;padding:0 5vw 0 0}
+  .remix.katachi .sample{left:-6%;right:auto;transform:rotate(5deg)}
+  .remix.spacex{min-height:clamp(560px,76svh,940px);align-content:center}
+  .remix.spacex .editorial{padding:4vw 4.5vw 7vw}
+  .remix.spacex .editorial h1{font-size:clamp(60px,6.5vw,130px);max-width:13ch;text-transform:uppercase}
+  .remix.spacex .drawing{width:min(44vw,72svh);top:5%;right:4%}
+  .remix.spacex .sequence{position:absolute;bottom:0;inset-inline:0}
+  .remix.stillness{display:grid;grid-template-columns:50% 50%;min-height:0}
+  .remix.stillness .editorial{padding:4vw 1.5vw}
+  .remix.stillness .scene{position:relative;height:auto;min-height:min(53vw,78svh);mask-image:none}
+  .remix.stillness .editorial h1{font-size:clamp(56px,5.75vw,122px)}
+  .remix.optimus{grid-template-columns:44% 52%;gap:4%;padding:3vw 4.5vw 5vw}
+  .remix.optimus .sound{order:-1}
+  .remix.optimus .sound .drawing{border-radius:48% 48% 6% 6%;margin-bottom:2rem}
+  .remix.optimus .editorial h1{font-size:clamp(58px,6.4vw,128px)}
+ }
+ @media(max-width:800px){
+  .remix.katachi .editorial,.remix.optimus .editorial{order:-2;padding:30px 0}
+  .remix.terra .scene{order:0;clip-path:none;border-radius:45% 45% 0 0}
+  .remix.terra .field{top:auto;bottom:24px}
+  .remix.terra .scene::after{background:linear-gradient(transparent 44%,#091809bb)}
+  .remix.stillness{min-height:0}
+  .remix.stillness .editorial{padding:30px 0 18px}
+  .remix.stillness .scene{position:relative;height:min(60vw,350px);mask-image:none}
+  .remix.spacex .editorial{padding-top:min(34vw,155px)}
+  .remix.spacex .editorial h1{text-transform:uppercase}
+  .remix.mono .sketch{min-height:min(72vw,380px)}
  }
 }
 @keyframes irie-wave{from{transform:scaleY(.68)}to{transform:scaleY(1.15)}}
