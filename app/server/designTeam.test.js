@@ -7,7 +7,8 @@ import {starterExample} from '../shared/websiteStudio.js';
 import {reviewHtml} from './pageCapture.js';
 import {canResume} from './designJobs.js';
 
-const [author, other, judge] = studioModels;
+const [author, other] = studioModels;
+const judge = studioModels.find((m) => m.id === 'anthropic/claude-opus-4.6');
 const input = {
   reviewer: 'fal',
   component: 'page',
@@ -136,6 +137,13 @@ async function trial(options = {}) {
     send: async (user, body) => {
       assert.equal(user, 'test');
       sent.push(body);
+      if (body.model === other.id) {
+        assert.deepEqual(body.response_format, {type: 'json_object'});
+        assert.match(body.messages[1].content, /"additionalProperties":false/);
+        const vote = {phone: body.image_urls[0].endsWith(original) ? 'B' : 'A', desktop: 'tie', issue: 'none'};
+        if (options.invalidVote) vote.extra = true;
+        return reply(body.model, vote);
+      }
       const {name, schema, strict} = body.response_format.json_schema;
       assert(strict);
       if (name === 'irie_author') {
@@ -272,4 +280,25 @@ test('retaining a template opening excludes hero and theme from the model schema
   assert(!spec.sections.properties.hero && !spec.palette && !spec.font);
   assert(!result.candidate.design.components.hero);
   assert.match(reviewHtml(result.candidate), /data-opening="true"/);
+});
+
+test('Bedrock JSON requires local validation and unavailable fal routes stay disabled', async () => {
+  const models = studioModels.map(({id}) => ({
+    id,
+    architecture: {input_modalities: ['text', 'image'], output_modalities: ['text']},
+  }));
+  const endpoints = studioModels.map(({id, tag}) => ({
+    model_id: id,
+    tag,
+    status: 0,
+    supported_parameters: ['max_tokens', 'response_format'],
+  }));
+  const eligible = (items) => matchRoutes(models, items).filter((r) => r.eligible);
+  assert.deepEqual(eligible(endpoints).map((r) => r.id), [other.id, 'anthropic/claude-sonnet-5.5']);
+  for (const endpoint of endpoints) endpoint.supported_parameters.push('structured_outputs');
+  assert(!eligible(endpoints).some((r) => r.family === 'google' || r.id.includes('fable')));
+  const config = {input: {judge: other.id}};
+  const {run} = await trial(config);
+  assert.equal(run.votes.length, 2);
+  await assert.rejects(trial({...config, invalidVote: true}), /comparison was incomplete/);
 });

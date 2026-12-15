@@ -5,11 +5,13 @@ function reject(message) {
   throw Object.assign(new Error(message), {code: 'design_input'});
 }
 export function matchRoutes(models, endpoints) {
-  return studioModels.map(({id, label, tag, family}) => {
+  return studioModels.map(({id, label, tag, family, format}) => {
     const model = models.find((m) => m.id === id);
     const route = endpoints.find((e) => e.model_id === id && e.tag === tag && e.status === 0);
     const supported =
-      ['response_format', 'structured_outputs', 'max_tokens'].every((k) =>
+      format &&
+      (format === 'json_object' || route?.supported_parameters?.includes('structured_outputs')) &&
+      ['response_format', 'max_tokens'].every((k) =>
         route?.supported_parameters?.includes(k)
       ) &&
       ['text', 'image'].every((k) => model?.architecture?.input_modalities?.includes(k)) &&
@@ -19,6 +21,7 @@ export function matchRoutes(models, endpoints) {
       label,
       family,
       tag,
+      format,
       eligible: Boolean(supported),
       safetyRetention: route?.safety_retention ?? null,
     };
@@ -67,6 +70,9 @@ export function requestBody(route, {system, prompt, schema, images = [], maxToke
     images.some((s) => typeof s !== 'string' || s.length > 3000000 || !/^\/9j\/[a-z0-9+/=]+$/i.test(s))
   )
     reject('Invalid screenshot evidence.');
+  const promptSchema = schema && route.format === 'json_object'
+    ? '\nMatch this JSON schema exactly. ' + JSON.stringify(schema)
+    : '';
   return {
     model: route.id,
     stream: false,
@@ -80,10 +86,10 @@ export function requestBody(route, {system, prompt, schema, images = [], maxToke
     },
     messages: [
       {role: 'system', content: system},
-      {role: 'user', content: 'Return only a JSON object.\n' + prompt},
+      {role: 'user', content: 'Return only a JSON object.\n' + prompt + promptSchema},
     ],
     ...(images.length ? {image_urls: images.map((s) => 'data:image/jpeg;base64,' + s)} : {}),
-    response_format: schema
+    response_format: schema && route.format !== 'json_object'
       ? {type: 'json_schema', json_schema: {strict: true, name: 'irie_' + role, schema}}
       : {type: 'json_object'},
   };

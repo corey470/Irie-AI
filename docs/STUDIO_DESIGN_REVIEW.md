@@ -12,7 +12,7 @@ Open a website draft and select **Redesign → Auto improve**. The form lets you
 
 The fal review requires a separate connection in **Projects → Keys**. The build model menu also offers eligible fal routes for website research and writing. These can use the connected account's credits independently of the Irie build charge. Account access depends on the chosen model. The public catalog can only confirm advertised capabilities and provider policies.
 
-Auto suggests Astra for the whole site and Opus for a selected section when eligible. A previously selected fal build model takes precedence. The form shows the actual model names and routes before consent. Carbon is the preferred reviewer when it comes from another model family. You can change either choice. Model selection is independent of the receptionist and media settings.
+Auto suggests Astra for the whole site and Opus for a selected section when eligible. A previously selected fal build model takes precedence. The form shows the actual model names and routes before consent. Opus 5.5 reviews Astra designs by default. For Claude designs, Irie suggests Astra. You can change either choice. Model selection is independent of the receptionist and media settings.
 
 ## What leaves the app
 
@@ -21,6 +21,12 @@ Only choose fal if you can share the brief and rendered website with fal, OpenRo
 The browser supplies desktop and phone screenshots. The author returns a validated set of choices. Trusted code compiles the layout using the existing isolated worker. Authored, cinematic, planned and 3D pages keep their existing structure and controls and accept styling changes only. The offline test uses still images for video and 3D.
 
 Irie rejects broken actions, missing sections, excessive photo crop increases and incomplete screen evidence. It can repair each layout once locally. Recent saved reviews from the same account supply placement categories only. The verified path compares both screen sizes, permits a tie on one screen, and keeps the draft if the verdict changes. Every proposal must pass a source ZIP rebuild. Apply updates the private draft. Discard leaves the saved design untouched.
+
+## Model compatibility
+
+The fal routes for Claude Opus 5.5 and Sonnet 5.5 use Amazon Bedrock JSON mode. Irie sends the allowed choices in the prompt. Astra, Sol, Luna and Claude Opus 4.6 use strict structured outputs. Irie validates the returned choices and votes on both paths. Unknown fields invalidate a review.
+
+The fal selector leaves Gemini Carbon, Gemini Neon and Claude Fable unavailable pending a verified route that meets the retention requirements. This restriction only applies to fal.
 
 ## Operational checks
 
