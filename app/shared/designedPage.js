@@ -141,8 +141,10 @@ export const DESIGNED_PAGE_CSS = `
 .designed-section[data-variant="numbered"]{grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr)}
 .designed-section[data-variant="numbered"] .designed-services{counter-reset:capability}
 .designed-section[data-variant="numbered"] .designed-services li{display:grid;grid-template-columns:2.55rem minmax(0,1fr);gap:.35rem .8rem;padding:1.55rem .2rem;counter-increment:capability;font-weight:650;font-size:clamp(1.2rem,3vw,1.75rem)}
-.designed-section[data-variant="numbered"] .designed-services li::before{grid-row:1/3;content:counter(capability,decimal-leading-zero);color:var(--accent-ink);font:500 .78rem/2.25 ui-monospace,monospace;letter-spacing:.08em}
-.designed-section[data-variant="numbered"] .designed-services p{grid-column:2;margin:0;color:#c3d1de}
+.designed-section[data-variant="numbered"] .designed-services li::before{grid-row:1/3;content:counter(capability,decimal-leading-zero);color:inherit;font:500 .78rem/2.25 ui-monospace,monospace;letter-spacing:.08em}
+.designed-section[data-variant="numbered"] .designed-services p{grid-column:2;margin:0;color:inherit}
+.designed-site[data-template="launch"]:not([data-direction]) .designed-section[data-variant="numbered"] .designed-services li::before{color:var(--accent-ink)}
+.designed-site[data-template="launch"]:not([data-direction]) .designed-section[data-variant="numbered"] .designed-services p{color:#c3d1de}
 .designed-site[data-template="launch"] .designed-foot{color:#d0dae4}
 @media(max-width:45rem){
   .designed-site[data-template="launch"]{--page-wrap:calc(100% - 2rem)}

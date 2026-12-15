@@ -43,6 +43,16 @@ try {
     console.log('PASS', id, run.placement, 'and preserved opening');
   }
   assert.equal(shapes.size, 6);
+  const mono = await browser.newPage({viewport: {width: 390, height: 844}});
+  await mono.route('**/*', (route) => route.abort());
+  await mono.setContent(reviewHtml(starterExample('mono')));
+  const colors = await mono.locator('.designed-services li').first().evaluate((item) => [
+    getComputedStyle(item).color,
+    getComputedStyle(item, '::before').color,
+    getComputedStyle(item.querySelector('p')).color,
+  ]);
+  assert.equal(new Set(colors).size, 1, 'Mono numbers and descriptions should use the model name color');
+  await mono.close();
   const contact = starterExample('stillness');
   contact.design.intro = 'Email hello@example.test or call 212-555-0123.';
   const captures = await inspect(contact);
