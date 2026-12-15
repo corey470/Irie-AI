@@ -133,7 +133,7 @@ function Business({ business, projects, onUpdate }) {
     {notice && <p role="status">{notice}</p>}
     <section className="getdesign-panel irie-stack">
       <h2>Talking website</h2>
-      {!business.project ? <>
+      {!business.project && !business.jackiePractice ? <>
         <p>Import details from the website, then pick a design and review what Mia should know.</p>
         <div className="irie-actions">
           <button type="button" className="studio-secondary" disabled={Boolean(busy)}
@@ -154,8 +154,10 @@ function Business({ business, projects, onUpdate }) {
         </details>}
       </> : <>
         <div className="irie-actions">
-          <Link className="studio-secondary" to={projectPath({ ...business.project, getDesign: true })}>Edit design and Mia</Link>
-          <Link className="studio-secondary" to={miaCallHistoryPath(business.project.id)}>Call history</Link>
+          {business.jackiePractice ? <p>Jackie takes practice pickup orders for this preview.</p> : <>
+            <Link className="studio-secondary" to={projectPath({ ...business.project, getDesign: true })}>Edit design and Mia</Link>
+            <Link className="studio-secondary" to={miaCallHistoryPath(business.project.id)}>Call history</Link>
+          </>}
           {business.build && <a className="studio-secondary" href={'/client-preview/' + business.id} target="_blank" rel="noreferrer">Open private preview ↗</a>}
         </div>
         <form className="irie-stack" onSubmit={event => {
@@ -174,11 +176,11 @@ function Business({ business, projects, onUpdate }) {
         </form>
       </>}
     </section>
-    {business.project && <section className="getdesign-panel irie-stack">
+    {(business.project || business.jackiePractice) && <section className="getdesign-panel irie-stack">
       <h2>Prospect preview</h2>
       {previewLink ? <>
         <label className="studio-field">Seven-day preview link<input readOnly value={previewLink} onFocus={event => event.target.select()} /></label>
-        <p>Expires {new Date(business.share.expiresAt).toLocaleDateString()}. Mia uses this business’s test calendar.</p>
+        <p>Expires {new Date(business.share.expiresAt).toLocaleDateString()}. {business.jackiePractice ? 'Jackie takes practice orders.' : 'Mia uses this business’s test calendar.'}</p>
         <div className="irie-actions">
           <button type="button" className="studio-primary" disabled={Boolean(busy)} onClick={() => run('copy', () => navigator.clipboard.writeText(previewLink), 'Preview link copied.')}>Copy preview link</button>
           <a className="studio-secondary" href={previewLink} target="_blank" rel="noreferrer">Open prospect preview ↗</a>
@@ -186,12 +188,13 @@ function Business({ business, projects, onUpdate }) {
           <button type="button" className="studio-secondary" disabled={Boolean(busy)} onClick={() => run('revoke', () => del(url + '/share'), 'Preview link turned off.')}>Turn off link</button>
         </div>
       </> : <>
-        <p>{business.build && business.miaReady ? 'Give the owner a link they can open without signing in.' : 'Upload the website and set up Mia with the reviewed business hours to share a preview.'}</p>
-        <div><button type="button" className="studio-primary" disabled={!business.build || !business.miaReady || Boolean(busy)}
+        <p>{business.build && (business.miaReady || business.jackiePractice) ? 'Give the owner a link they can open without signing in.' :
+          business.jackiePractice ? 'Upload the website to share a practice preview.' : 'Upload the website and set up Mia with the reviewed business hours to share a preview.'}</p>
+        <div><button type="button" className="studio-primary" disabled={!business.build || (!business.miaReady && !business.jackiePractice) || Boolean(busy)}
           onClick={() => run('share', () => post(url + '/share', {}), 'Preview link ready to send.')}>Create seven-day preview</button></div>
       </>}
     </section>}
-    {business.build && <section className="getdesign-panel irie-stack">
+    {business.build && !business.jackiePractice && <section className="getdesign-panel irie-stack">
       <h2>Client website</h2>
       {business.live && <div className="irie-actions">
         <a className="studio-secondary" href={business.live.path} target="_blank" rel="noreferrer">Open live website ↗</a>

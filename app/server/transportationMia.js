@@ -474,7 +474,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     const operatorVisitor = (req, res, next) => {
       res.set('Cache-Control', 'private, no-store');
       const access = activeOperatorShare(req.params.token);
-      if (!access) return res.status(404).json({ error: 'This preview link is unavailable or expired.' });
+      if (!access?.mia) return res.status(404).json({ error: 'This preview link is unavailable or expired.' });
       req.params.projectId = access.project.id;
       req.mia = access.mia;
       req.operatorShare = req.params.token;

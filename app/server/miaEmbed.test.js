@@ -687,4 +687,28 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   await http(record + '/live', 'DELETE', null, a);
   assert.equal((await http(live.site)).status, 404);
 
+  const jackie = (await http(operator, 'POST', {
+    name: 'Corner Bistro', website: 'https://meetjackie-ai-production.up.railway.app/', notes: 'Private restaurant notes',
+  }, a)).data.business;
+  const restaurant = operator + '/' + jackie.id;
+  assert.equal(jackie.jackiePractice, true);
+  assert.equal(jackie.project, null);
+  assert.equal((await http(restaurant + '/build', 'PUT', build, b)).status, 404);
+  assert.equal((await http(restaurant + '/build', 'PUT', build, a)).status, 200);
+  assert.equal((await http('/api/operator/preview/' + jackie.id)).status, 401);
+  const issuedAt = Date.now();
+  const restaurantShare = (await http(restaurant + '/share', 'POST', {}, a)).data.business.share;
+  const expiresAt = Date.parse(restaurantShare.expiresAt);
+  assert.ok(expiresAt >= issuedAt + 7 * 86400000 && expiresAt <= Date.now() + 7 * 86400000);
+  const restaurantPreview = '/api/operator/preview/' + restaurantShare.path.split('/').at(-1);
+  const restaurantPage = (await http(restaurantPreview)).data;
+  assert.equal(restaurantPage.jackie, 'https://meetjackie-ai-production.up.railway.app/book-demo/');
+  assert.equal(Object.hasOwn(restaurantPage, 'notes'), false);
+  assert.equal(Object.hasOwn(restaurantPage, 'mia'), false);
+  assert.equal((await http(restaurantPage.site)).status, 200);
+  assert.equal((await http(restaurantPreview + '/mia/call', 'POST', {})).status, 404);
+  assert.equal((await http(restaurant + '/live', 'POST', {}, a)).status, 409);
+  await http(restaurant + '/share', 'DELETE', null, a);
+  assert.equal((await http(restaurantPreview)).status, 404);
+  assert.equal((await http(restaurantPage.site)).status, 404);
 });

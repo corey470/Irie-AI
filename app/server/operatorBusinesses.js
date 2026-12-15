@@ -13,6 +13,7 @@ const tokenPattern = /^[\w-]{43}$/;
 const stages = ['prospect', 'draft-ready', 'demo-sent', 'client-live'];
 const extensions = new Set('html css js mjs json webp png jpg jpeg svg gif ico avif woff woff2 ttf mp4 webm mp3 wav txt'.split(' '));
 const maxBytes = 15 * 1024 * 1024;
+const jackieOrigin = 'https://meetjackie-ai-production.up.railway.app';
 const noStore = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' };
 const sandboxPolicy = [
   'sandbox allow-scripts', "default-src 'none'", "script-src 'self' 'unsafe-inline' blob:",
@@ -57,6 +58,20 @@ function linkedProject(business) {
   const project = projectById(business.projectId);
   return project?.userId === business.userId && project.getDesign ? project : null;
 }
+
+function jackiePracticeLink(business) {
+  return business.website === jackieOrigin + '/' ? jackieOrigin + '/book-demo/' : '';
+}
+
+function prospectVoice(business) {
+  const jackie = jackiePracticeLink(business);
+  if (jackie) return { jackie, revision: 'jackie-practice' };
+  const project = linkedProject(business);
+  const mia = project && miaEmbedConfig(project.id);
+  return mia?.ownerOnly && !mia.liveEnabled && mia.businessHours
+    ? { project, mia, revision: mia.revision }
+    : null;
+}
 export function ownedOperatorBusiness(userId, businessId) {
   return records().find(business => business.id === businessId && business.userId === userId) || null;
 }
@@ -67,11 +82,9 @@ export function activeOperatorShare(token) {
   if (!tokenPattern.test(token || '')) return null;
   const business = records().find(item => item.share?.token === token);
   if (!business || business.share.expires <= Date.now() || !business.build) return null;
-  const project = linkedProject(business);
-  const mia = project && miaEmbedConfig(project.id);
-  if (!mia?.ownerOnly || mia.liveEnabled || !mia.businessHours ||
-      business.share.miaRevision !== mia.revision || business.share.buildId !== business.build.id) return null;
-  return { business, project, mia };
+  const voice = prospectVoice(business);
+  if (!voice || business.share.miaRevision !== voice.revision || business.share.buildId !== business.build.id) return null;
+  return { business, ...voice };
 }
 
 export function activeOperatorLive(slug) {
@@ -96,6 +109,7 @@ function profile(business) {
     share: active && { path: '/client-preview/' + business.share.token, expiresAt: new Date(business.share.expires).toISOString() },
     research: business.research?.website === business.website ? business.research : null,
     miaReady: Boolean(project && miaEmbedConfig(project.id)?.businessHours),
+    jackiePractice: Boolean(jackiePracticeLink(business)),
   };
 }
 
@@ -222,7 +236,9 @@ export function addOperatorBusinessRoutes(app, auth) {
 
   app.put(api + '/:id/build', auth, edit, async (req, res) => {
     const business = req.operatorBusiness;
-    if (!linkedProject(business)) return res.status(409).json({ error: 'Set up the business’s GetDesign project first.' });
+    if (!linkedProject(business) && !jackiePracticeLink(business)) {
+      return res.status(409).json({ error: 'Set up the business’s GetDesign project first.' });
+    }
     if (uploading.has(business.id)) return res.status(409).json({ error: 'Wait for the current upload to finish.' });
     let files;
     try { files = bundle(req.body?.files); }
@@ -251,14 +267,13 @@ export function addOperatorBusinessRoutes(app, auth) {
 
   app.post(api + '/:id/share', auth, edit, (req, res) => {
     const business = req.operatorBusiness;
-    const project = linkedProject(business);
-    const mia = project && miaEmbedConfig(project.id);
-    if (!business.build || !mia?.ownerOnly || mia.liveEnabled || !mia.businessHours) {
+    const voice = prospectVoice(business);
+    if (!business.build || !voice) {
       return res.status(409).json({ error: 'Upload the site and set up Mia with reviewed business hours first.' });
     }
     if (!activeOperatorShare(business.share?.token)) {
       business.share = { token: randomBytes(32).toString('base64url'), expires: Date.now() + 7 * 86400000,
-        buildId: business.build.id, miaRevision: mia.revision };
+        buildId: business.build.id, miaRevision: voice.revision };
       persist();
     }
     return res.json({ business: profile(business) });
@@ -273,6 +288,7 @@ export function addOperatorBusinessRoutes(app, auth) {
 
   app.post(api + '/:id/live', auth, edit, async (req, res) => {
     const business = req.operatorBusiness;
+    if (jackiePracticeLink(business)) return res.status(409).json({ error: 'Jackie’s practice site is preview-only.' });
     const project = linkedProject(business);
     const build = business.build;
     const previousLive = business.live;
@@ -343,19 +359,26 @@ export function addOperatorBusinessRoutes(app, auth) {
   app.get('/api/operator/preview/:key', (req, res, next) => {
     res.set(noStore);
     const access = activeOperatorShare(req.params.key);
-    if (access) return res.json({ name: access.project.name, site: '/api/operator/site/' + req.params.key + '/',
-      mia: '/api/operator/preview/' + req.params.key + '/mia' });
+    if (access) return res.json({
+      name: access.project?.name || access.business.name,
+      site: '/api/operator/site/' + req.params.key + '/',
+      ...(access.jackie ? { jackie: access.jackie } : { mia: '/api/operator/preview/' + req.params.key + '/mia' }),
+    });
     if (!businessPattern.test(req.params.key)) return res.status(404).json({ error: 'This preview link is unavailable or expired.' });
     return auth(req, res, next);
   }, (req, res) => {
     const business = ownedOperatorBusiness(req.user.id, req.params.key);
     const project = business && linkedProject(business);
-    if (!project || !business.build) return res.status(404).json({ error: 'This preview is unavailable.' });
+    const jackie = business && jackiePracticeLink(business);
+    if (!business?.build || (!project && !jackie)) return res.status(404).json({ error: 'This preview is unavailable.' });
     const now = Date.now();
     for (const [token, ticket] of draftTickets) if (ticket.expires <= now) draftTickets.delete(token);
     const ticket = randomBytes(32).toString('base64url');
     draftTickets.set(ticket, { expires: now + 15 * 60000, userId: req.user.id, businessId: business.id, buildId: business.build.id });
-    res.json({ name: project.name, site: '/api/operator/draft/' + ticket + '/',
-      mia: miaEmbedConfig(project.id) ? '/api/mia/private/' + project.id : '' });
+    res.json({
+      name: project?.name || business.name,
+      site: '/api/operator/draft/' + ticket + '/',
+      ...(jackie ? { jackie } : { mia: miaEmbedConfig(project.id) ? '/api/mia/private/' + project.id : '' }),
+    });
   });
 }

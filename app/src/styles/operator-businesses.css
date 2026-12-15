@@ -10,6 +10,7 @@
 .operator-list small { display: block; opacity: .8; overflow-wrap: anywhere; }
 .operator-preview { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; background: #faf8f4; color: #251d25; }
 .operator-preview > header { padding: 10px 16px; font-size: .875rem; text-align: center; }
+.operator-voice-link { display: inline-block; margin-inline-start: 12px; text-decoration: underline; }
 .operator-preview > iframe { display: block; width: 100%; min-height: 75dvh; border: 0; }
 .getdesign-carousel { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(190px, 27vw, 265px); gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding-block: 3px 9px; }
 .getdesign-carousel label { display: block; border: 1px solid var(--border); border-radius: 10px; padding: 12px; scroll-snap-align: start; }
