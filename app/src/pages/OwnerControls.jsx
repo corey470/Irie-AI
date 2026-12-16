@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {StripePanel,stripeLabels} from './StripePanel.jsx';
 import {post} from '../lib/api.js';
 
 const date=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
@@ -64,8 +65,9 @@ export function Confirm({pending,close,done,expired}) {
 
 export function History({items}) {
   return items.length?<div className="adm-history">{items.map((item,i)=><article key={i}>
-    <div><b>{commands[item.action]?.[0] || item.action}{item.days?' · '+item.days+' days':''}{item.credits?' · '+item.credits:''}</b>
+    <div><b>{commands[item.action]?.[0] || stripeLabels[item.action] || item.action}{item.days?' · '+item.days+' days':''}{item.credits?' · '+item.credits:''}</b>
     <small>{stamp(item.at)}</small></div>
+    {item.stripeMode && <p>{item.stripeMode} · {item.outcome}{item.amount?' · '+money(item.amount,'usd'):''}{item.newDate?' · '+new Date(item.newDate).toISOString().slice(0,10)+' UTC':''}</p>}
     <p>{item.target} · {item.reason}</p>
     <small>By {item.actor}{item.until?' · Through '+stamp(item.until):''}{item.sessions!=null?' · Sessions ended '+item.sessions:''}{item.links!=null?' · Links revoked '+item.links:''}</small>
   </article>)}</div>:<p className="adm-note">No owner changes recorded yet.</p>;
@@ -90,7 +92,7 @@ export function Rules({system:s}){
     ['New accounts',s.signupPaused?'Paused':'Open','New members start with 50 build credits.'],
     ['Website builds',s.buildsPaused?'Paused':'Credit balance','Motion settings set the cost. A first build uses 6, 10 or 18 credits. A rebuild uses 3, 5 or 9.'],
     ['Editing & previews','Included','Members can edit drafts. You can disable sharing or block new builds per member.'],
-    ['Checkout & renewals',s.freeBeta?'Checkout locked':'Stripe', 'Only verified Stripe updates change payment status. Owner actions never cancel or postpone a Stripe charge.'],
+    ['Checkout & renewals',s.freeBeta?'Checkout locked':'Stripe', 'Only verified Stripe updates change payment status. Billing changes require separate Stripe controls.'],
     ['Publishing',s.freeBeta?'Locked':'Membership required','Starter allows 1 live site, Plus allows 5, and Pro has no site cap.'],
     ['Paid AI',s.freeBeta?'Locked':'Paid plan & budget','Free credits and membership extensions cannot activate paid generation.'],
     ['Extensions','Owner only','Extend a previously paid plan by 7, 30 or 90 days. Time runs from the latest access date or today. The beta hold takes priority.']
@@ -98,7 +100,7 @@ export function Rules({system:s}){
   return <section className="adm-card adm-rules">{rules.map(([name,state,description])=><div key={name}><b>{name}</b><span>{state}</span><p>{description}</p></div>)}</section>;
 }
 
-export function Member({row:r,system:s,onAction,close}) {
+export function Member({row:r,system:s,onAction,close,reload,expired}) {
   const ref=useRef();
   useEffect(()=>{const d=ref.current;d.showModal();return ()=>d.close();},[]);
   const a=r.access,b=a.billing,i=b.invoice;
@@ -115,7 +117,7 @@ export function Member({row:r,system:s,onAction,close}) {
     <section>
       <h3>Payment &amp; membership <span className={a.issue?'warn':''}>{a.payment}</span></h3>
       {facts([['Stripe subscription',b.status?title(b.status):b.paidUntil?'Recorded':'None recorded'],['Plan',[title(b.plan),b.interval].filter(Boolean).join(' · ')],
-        ['Paid through',stamp(b.paidUntil)],['Extension through',stamp(a.extension?.until)],
+        ['Paid through',stamp(b.paidUntil)],['Extension through',stamp(a.extension?.until)],...(b.deferredUntil?[['Deferred until',stamp(b.deferredUntil)]]:[]),
         ...(i?[['Latest invoice',title(i.status)],['Paid / outstanding',money(i.paid,i.currency)+' / '+money(i.due,i.currency)],['Payment date',stamp(i.paidAt)]]:[]),
         ...(b.synced?[['Last Stripe update',stamp(b.synced)]]:[])])}
       {r.invoices.length>0 && <details><summary>Recent invoices</summary>{r.invoices.map((item,j)=><p key={j}>{stamp(item.at)} · {title(item.status)} · {money(item.paid,item.currency)} paid · {money(item.due,item.currency)} due</p>)}</details>}
@@ -124,6 +126,7 @@ export function Member({row:r,system:s,onAction,close}) {
       <p>{s.freeBeta?'Checkout, publishing and paid AI are on hold. ':''}{a.extendPlan?'Extensions affect site access only. Stripe billing stays unchanged.':'Membership extensions require a previously paid plan.'}</p>
       {buttons(a.extendPlan && !a.suspended && 'extend',a.extension && 'endExtension')}
     </section>
+    <StripePanel key={r.id} row={r} mode={s.stripeMode} reload={reload} expired={expired}/>
     <section><h3>Websites &amp; activity</h3>
       {r.sites.map((p,j)=><p key={j}>{p.name} · {p.status}</p>)}
       {facts([['Signed up',stamp(r.joined)],['Last visit',stamp(r.lastVisit)],['First website build',stamp(r.firstBuild)],['Latest build',stamp(r.lastBuild)],['First return after 24h',r.firstReturn?stamp(r.firstReturn):r.returned?'Date unavailable':'—'],['Workspace days',r.visitDays],['Signup path',r.quick?'Start free':'Other'],['Saved websites',r.drafts]])}

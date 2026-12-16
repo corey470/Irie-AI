@@ -31,7 +31,7 @@ export function memberState(user,now) {
   const paid=!!(b?.subscription && b.paidUntil>now && isPlan(b.plan));
   const issue=['past_due','unpaid','incomplete','paused'].includes(b?.status) ||
     (!!b?.subscription && !paid && !['trialing','canceled'].includes(b.status));
-  const payment=issue?'Needs review':paid?'Paid':b?.status==='trialing'?'Trial':b?.ended?'Ended':
+  const payment=b?.deferredUntil>now?'Deferred':issue?'Needs review':paid?'Paid':b?.status==='trialing'?'Trial':b?.ended?'Ended':
     b?.checkout?'Checkout started':user.billing && !b?'Other environment':'No payment due';
   // Preview the same monthly reset the customer's next request would receive.
   const copy={...user};
@@ -40,7 +40,7 @@ export function memberState(user,now) {
     suspended:!!a.suspended,flagged:!!a.flagged,sharesBlocked:!!a.sharesBlocked,buildsBlocked:!!a.buildsBlocked,
     plan:activePlan(user,now),credits:copy.credits || 0,payment,issue,extension,
     extendPlan:isPlan(lastPlan)?lastPlan:null,
-    billing:{paidUntil:b?.paidUntil || null,plan:b?.reportedPlan || lastPlan || null,
+    billing:{linked:!!b?.customer,deferredUntil:b?.deferredUntil || null,paidUntil:b?.paidUntil || null,plan:b?.reportedPlan || lastPlan || null,
       interval:b?.reportedInterval || b?.interval || null,status:b?.status || null,
       cancelAtEnd:!!b?.cancelAtEnd,invoice:b?.invoice || null,synced:b?.synced || null}
   };
@@ -49,8 +49,9 @@ export function memberState(user,now) {
 
 export function ownerReport(db,report,query) {
   const audit=db.ownerAudit || [];
+  const publicEntry=({operation,charge,subscription,reference,...details})=>details;
   const page=Math.max(1,Math.min(Number.isSafeInteger(query.logPage)?query.logPage:1,Math.ceil(audit.length/25)));
-  const history=audit.slice(Math.max(0,audit.length-page*25),audit.length-(page-1)*25).reverse();
+  const history=audit.slice(Math.max(0,audit.length-page*25),audit.length-(page-1)*25).reverse().map(publicEntry);
   for (const row of report.rows) {
     const user=db.users.find(u=>u.id===row.id);
     const billing=user.billing?.live===live()?user.billing:null;
@@ -63,7 +64,7 @@ export function ownerReport(db,report,query) {
     }));
     row.history=[];
     for(let i=audit.length-1;i>=0 && row.history.length<5;i--)
-      if(audit[i].member===row.id)row.history.push(audit[i]);
+      if(audit[i].member===row.id)row.history.push(publicEntry(audit[i]));
   }
   return {...report,system:systemState(db),history,logPage:page,logPages:Math.max(1,Math.ceil(audit.length/25))};
 }

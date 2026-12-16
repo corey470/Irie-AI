@@ -190,7 +190,7 @@ export default function Admin() {
           <p>Visits include signup, sign-in, opening the workspace, starting a project, saving content and finishing a site. Visits are recorded to the minute. Public preview views don’t count. A dash means there is no recorded activity. Earlier visits may lack timestamps.</p>
         </details>
         </>}
-        {member && <Member row={member} system={data.system} onAction={action=>act(action,member)} close={()=>select(null)}/>}
+        {member && <Member reload={reload} expired={lock} row={member} system={data.system} onAction={action=>act(action,member)} close={()=>select(null)}/>}
         {pending && <Confirm pending={pending} close={()=>confirm(null)} done={message=>{confirm(null);select(null);setSaved(message);reload();}} expired={()=>{setError('Your session expired. Sign in again.');lock();}}/>}
       </>}
     </>}

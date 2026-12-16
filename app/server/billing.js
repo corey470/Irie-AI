@@ -72,14 +72,22 @@ export function applySubscription(user, subscription) {
   const cancellation = Number.isSafeInteger(subscription.cancel_at) && subscription.cancel_at > 0
     ? subscription.cancel_at : null;
   const paidUntil = paid ? Math.min(item.current_period_end, cancellation ?? Infinity) * 1000 : 0;
+  // Moving the renewal starts a zero-dollar Stripe trial immediately.
+  // Retain only the previously verified plan for that same subscription.
+  const deferred=match && b.subscription===subscription.id && b.plan===match.plan &&
+    (b.paidUntil>Date.now() || b.deferredUntil>Date.now()) && subscription.status==='trialing' &&
+    !subscription.pause_collection && subscription.items.data.length===1 && item.quantity===1 &&
+    subscription.trial_end===Number(subscription.metadata?.irieDeferredUntil) &&
+    subscription.trial_end===item.current_period_end && subscription.trial_end*1000<=b.paidUntil+90*86400000;
   const previous = b.plan;
   user.billing = {
     ...snapshot,
     lastPaidPlan:paid?match.plan:(b.lastPaidPlan || (b.paidUntil && b.subscription?b.plan:null)),
     orders:b.orders, creditCheckout:b.creditCheckout, customer:b.customer, live:b.live, subscription:ended ? null : subscription.id,
-    ended:ended ? subscription.id : b.ended, plan:paid ? match.plan : 'free',
+    ended:ended ? subscription.id : b.ended, plan:paid || deferred ? match.plan : 'free',
+    deferredUntil:deferred?Math.min(subscription.trial_end,cancellation ?? Infinity)*1000:0,
     interval:paid ? match.interval : null, periodStart:paid ? item.current_period_start*1000 : 0,
-    paidUntil, cancelAtEnd:Boolean(!ended && (subscription.cancel_at_period_end || cancellation)) };
+    paidUntil:deferred?Math.min(b.paidUntil,(cancellation ?? Infinity)*1000):paidUntil, cancelAtEnd:Boolean(!ended && (subscription.cancel_at_period_end || cancellation)) };
   user.plan = activePlan(user);
   accrue(user,addEvent);
   if (previous !== user.plan) addEvent(user.id,'plan',{plan:user.plan});
@@ -286,7 +294,16 @@ export function billingRoutes(app, auth, testClient) {
         const result=await client.checkout.sessions.list({payment_intent:obj.payment_intent,limit:1});
         const session=result.data[0];
         const owner=session?.customer && db_().users.find(u=>u.billing?.customer===session.customer && u.billing.live===live);
-        if (owner) recordCreditRefund(owner,session,obj);
+        if (owner) recordCreditRefund(owner,session,{livemode:event.livemode,...obj});
+        const entry=db_().ownerAudit?.find(a=>a.action==='refund' && a.charge===obj.charge &&
+          (a.reference===obj.id || (a.operation && a.operation===obj.metadata?.irieOperation)) &&
+          a.stripeMode===(live?'Live':'Sandbox'));
+        if(entry && ['pending','unknown','requires_action'].includes(entry.outcome) &&
+           ['succeeded','canceled','failed'].includes(obj.status) && obj.amount===entry.amount){
+          entry.reference=obj.id;
+          entry.outcome=obj.status;
+          persistNow();
+        }
         return res.sendStatus(200);
       } catch {return res.sendStatus(503);}
     }

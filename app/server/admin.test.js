@@ -8,7 +8,7 @@ import {adminRoutes} from './admin.js';
 
 const origin='https://admin.example.invalid';
 const owner='owner@example.invalid';
-async function fixture(t,configured=true) {
+async function fixture(t,configured=true,beta=true) {
   process.env.IRIE_ADMIN_EMAIL=configured?owner:'';
   process.env.IRIE_PUBLIC_ORIGIN=origin;
   process.env.IRIE_RECOVERY_FROM='noreply@example.invalid';
@@ -16,7 +16,7 @@ async function fixture(t,configured=true) {
   let time=Date.now();
   const deliveries=[];
   const app=express();
-  installBeta(app);
+  if(beta)installBeta(app);
   app.use(cookieParser(),express.json());
   const db={users:[],events:[],projects:[]};
   adminRoutes(app,{clock:()=>time,store:()=>db,save:()=>{},send:async(email,code)=>{deliveries.push({email,code});}});
@@ -58,6 +58,8 @@ test('dashboard requires separate, same-origin, single-use, browser-bound proof 
   const report=await call('report',{},cookie);
   assert.equal(report.status,200);
   assert.match(report.headers.get('cache-control'),/no-store/);
+  assert.equal((await call('stripe',{action:'refund'},'irie_session=ordinary')).status,503);
+  assert.equal((await call('stripe',{action:'refund'},cookie)).status,503);
   const toggle={action:'pauseSignup',member:null,revision:0,reason:'Spam prevention'};
   assert.equal((await call('change',toggle,'irie_session=ordinary')).status,401);
   assert.equal((await call('change',toggle,cookie,'https://evil.invalid')).status,403);
@@ -85,4 +87,17 @@ test('codes, attempts and sessions are bounded',async t=>{
   for(let i=0;i<8;i++)await start();
   assert.equal(deliveries.length,7);
   assert.equal((await call('request',{email:owner})).status,429);
+});
+
+test('owner Stripe route rejects ordinary sessions, cross-origin writes and use without a dedicated key',async t=>{
+  delete process.env.IRIE_OWNER_STRIPE_KEY;
+  const {call,deliveries}=await fixture(t,true,false);
+  const input={member:'id',action:'refund',amount:100};
+  assert.equal((await call('stripe',input,'irie_session=ordinary')).status,401);
+  const request=await call('request',{email:owner});
+  const cookie=session(await call('verify',{code:deliveries[0].code},challenge(request)));
+  assert.equal((await call('stripe',input,cookie,'https://other.invalid')).status,403);
+  assert.equal((await call('stripe',input,cookie)).status,403);
+  await call('logout',{},cookie);
+  assert.equal((await call('stripe',input,cookie)).status,401);
 });

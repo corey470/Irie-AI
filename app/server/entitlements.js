@@ -18,6 +18,9 @@ export function paidPlan(user, now = Date.now()) {
 export function activePlan(user,now=Date.now()) {
   const paid=paidPlan(user,now);
   if(freeBeta || paid!=='free')return paid;
+  const b=user?.billing;
+  if(b?.deferredUntil>now && b.subscription && b.live===(process.env.IRIE_STRIPE_LIVE==='1') &&
+     Object.hasOwn(plans,b.plan))return b.plan;
   const grant=user?.access?.extension;
   return grant?.until>now && grant.live===(process.env.IRIE_STRIPE_LIVE==='1') &&
     Object.hasOwn(plans,grant.plan)?grant.plan:'free';

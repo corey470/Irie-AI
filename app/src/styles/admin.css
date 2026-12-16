@@ -184,3 +184,11 @@ body:has(.adm dialog[open]){overflow:hidden}
  .adm-member header,.adm-member section{padding:18px}
  .adm-history article>div{flex-wrap:wrap}
 }
+.adm-stripe h4{font-weight:580;margin:15px 0 6px}
+.adm-member .adm-stripe p{margin:9px 0}
+.adm-charge{border-top:1px solid var(--hair);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 0}
+.adm-charge small,.adm-stripe label{display:block}
+.adm-stripe form{padding:16px;border:1px solid var(--hair);background:#faf4f0;border-radius:12px}
+.adm-stripe label{margin:12px 0;font-size:13px}
+.adm-stripe input{display:block;width:100%;margin-top:5px;font-size:16px}
+.adm-stripe input:disabled{color:inherit}

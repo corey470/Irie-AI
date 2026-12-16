@@ -32,7 +32,7 @@ test('signed subscription reconciliation and refunds survive retries and out-of-
     latest_invoice:{id:'inv1',currency:'usd',status:'paid',amount_paid:19200,automatic_tax:{status:'complete'}}};
   const session={id:'pack',mode:'payment',currency:'usd',amount_total:871,amount_subtotal:800,customer:'cus',
     metadata:{...metadata,credits:'100'},livemode:false,payment_intent:'pi',payment_status:'paid',automatic_tax:{status:'complete'}};
-  const refund={object:'refund',id:'re_1',payment_intent:'pi',status:'succeeded',amount:871,currency:'usd',livemode:false};
+  const refund={object:'refund',id:'re_1',payment_intent:'pi',status:'succeeded',amount:871,currency:'usd'};
   const client=new Stripe('fixture');
   const app=express();
   app.use(express.raw({type:'application/json'}));

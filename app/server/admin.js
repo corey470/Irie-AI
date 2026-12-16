@@ -1,4 +1,5 @@
 import {createHash,randomBytes,randomInt,timingSafeEqual} from 'node:crypto';
+import {ownerStripe} from './ownerStripe.js';
 import {publicOrigin} from './billing.js';
 import {changeAccess,ownerReport} from './ownerControls.js';
 import {db_,persistNow} from './store.js';
@@ -24,9 +25,10 @@ async function deliver(email,code) {
   if (!response.ok) throw Error('Delivery failed');
 }
 
-export function adminRoutes(app,{send=deliver,clock=Date.now,store=db_,save=persistNow}={}) {
+export function adminRoutes(app,{send=deliver,clock=Date.now,store=db_,save=persistNow,stripeClient}={}) {
   const email=process.env.IRIE_ADMIN_EMAIL?.trim().toLowerCase();
   const origin=publicOrigin();
+  const stripe=ownerStripe({store,save,clock,actor:email,client:stripeClient});
   const pending=new Map(),sessions=new Map(),attempts=new Map();
   const clearExpired=now=>{
     for (const map of [pending,sessions,attempts])
@@ -83,6 +85,12 @@ export function adminRoutes(app,{send=deliver,clock=Date.now,store=db_,save=pers
     res.cookie(session,token,{...cookie,maxAge:lifetime});
     res.json({ok:true});
   });
+  app.post('/api/admin/stripe',async(req,res)=>{
+    if (!sessions.has(hash(req.cookies[session]||'').toString('hex'))) return expired(res);
+    if(!allowed('owner-stripe',100,clock()))return limited(res);
+    const result=await stripe.handle(req.body || {});
+    res.status(result.error?result.status:200).json(result);
+  });
   app.post(['/api/admin/report','/api/admin/change'],(req,res)=>{
     if (!sessions.has(hash(req.cookies[session]||'').toString('hex'))) return expired(res);
     const db=store(),now=clock(),input=req.body || {};
@@ -91,7 +99,9 @@ export function adminRoutes(app,{send=deliver,clock=Date.now,store=db_,save=pers
       const result=changeAccess(db,input,email,now,save);
       return res.status(result.status || 200).json(result);
     }
-    res.json(ownerReport(db,activityReport(db,input,now),input));
+    const report=ownerReport(db,activityReport(db,input,now),input);
+    report.system.stripeMode=stripe.mode;
+    res.json(report);
   });
   app.post('/api/admin/logout',(req,res)=>{
     sessions.delete(hash(req.cookies[session]||'').toString('hex'));
