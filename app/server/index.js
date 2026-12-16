@@ -111,6 +111,19 @@ import {
 } from './tts.js';
 
 const app = express();
+// Allow a production origin to receive Stripe deliveries before admitting customers.
+if (process.env.IRIE_LAUNCH_HOLD === '1') {
+  app.use((req,res,next)=>{
+    res.set({'X-Robots-Tag':'noindex, nofollow','Cache-Control':'no-store'});
+    if (req.method==='POST' && req.path==='/api/billing/webhook') return next();
+    if (req.method==='GET' || req.method==='HEAD') {
+      if (req.path==='/api/health') return next();
+      if (req.path==='/irie-icon.svg') return res.sendFile(path.resolve('dist/irie-icon.svg'));
+      if (req.path==='/') return res.sendFile(path.join(import.meta.dirname,'launch.html'));
+    }
+    return res.status(503).send('IRiE AI is preparing to open.');
+  });
+}
 const PORT = process.env.PORT || 4310;
 const BUILD_COST = 10;
 const websiteBuilds = new Map();

@@ -1,3 +1,4 @@
+import {liveClient,verifyCatalog} from './productionBilling.js';
 import Stripe from 'stripe';
 import { randomInt } from 'node:crypto';
 import { plans, accrue, activePlan, publishedWithinLimit } from './entitlements.js';
@@ -103,20 +104,32 @@ export function billingRoutes(app, auth) {
   const key = sandboxKey || process.env.STRIPE_SECRET_KEY || '';
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   const origin = publicOrigin();
-  const prefix = live ? /^(sk|rk)_live_/ : /^(sk|rk)_test_/;
-  const client = (prefix.test(key) || (sandboxKey && !key.includes('_live_'))) && secret && origin ? new Stripe(key,{timeout:10000,maxNetworkRetries:1}) : null;
+  const sandboxReady = !live && secret && origin &&
+    (/^(sk|rk)_test_/.test(key) || (sandboxKey && !key.includes('_live_')));
+  const client = live ? liveClient(process.env) : sandboxReady ? new Stripe(key,{timeout:10000,maxNetworkRetries:1}) : null;
+  // Coalesce reads but retry on a later request if Stripe cannot verify configuration.
+  let validUntil=0, checking;
+  async function ready() {
+    if (!client || !live) return Boolean(client);
+    if (Date.now()<validUntil) return true;
+    checking ??= verifyCatalog(client,process.env)
+      .then(()=>{ validUntil=Date.now()+60000; return true; })
+      .catch(()=>false).finally(()=>{ checking=undefined; });
+    return checking;
+  }
   const inFlight = new Set();
   const pending = new Map();
 
-  app.get('/api/billing',auth,(req,res)=>{
+  app.get('/api/billing',auth,async(req,res)=>{
+    const enabled=await ready();
     const b = req.user.billing;
-    res.json({enabled:Boolean(client),live,managed:Boolean(b?.subscription),cancelAtEnd:b?.cancelAtEnd,
-      prices:Object.fromEntries(Object.keys(plans).map(plan=>[plan,['monthly','yearly'].filter(i=>client && priceId(plan,i))]))});
+    res.json({enabled,live,managed:Boolean(b?.subscription),cancelAtEnd:b?.cancelAtEnd,
+      prices:Object.fromEntries(Object.keys(plans).map(plan=>[plan,['monthly','yearly'].filter(i=>enabled && priceId(plan,i))]))});
   });
   app.post('/api/plan',auth,async(req,res)=>{
     const user=req.user;
     const {plan,interval='monthly'}=req.body || {};
-    if (!client) return res.status(503).json({error:'Billing is unavailable. Your plan has not changed.'});
+    if (!await ready()) return res.status(503).json({error:'Billing is unavailable. Your plan has not changed.'});
     if (inFlight.has(user.id)) return res.status(409).json({error:'A billing request is already in progress.'});
     inFlight.add(user.id);
     try {
