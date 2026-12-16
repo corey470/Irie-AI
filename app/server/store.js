@@ -129,7 +129,7 @@ export function addEvent(userId, kind, detail = {}) {
 export function publicUser(u) {
   if (!u) return null;
   accrue(u,addEvent);
-  const {password,billing,aiBudget,included,purchases,returnedToProjects,resetToken,resetHash,resetExpires,...rest} = u;
+  const {password,billing,aiBudget,included,purchases,returnedToProjects,workspaceActivity,resetToken,resetHash,resetExpires,...rest} = u;
   return {...rest,plan:activePlan(u)};
 }
 

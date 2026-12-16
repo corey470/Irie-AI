@@ -1,6 +1,7 @@
 import {freeBeta, installBeta, paused} from './freeBeta.js';
 import { aiRoutes, requireAI, reserveAI } from './aiBudget.js';
-import { recordReturn } from './freePreview.js';
+import { recordVisit } from './betaActivity.js';
+import { adminRoutes } from './admin.js';
 import {billingRoutes} from './billing.js';
 import {recoveryRoutes} from './recovery.js';
 import {activePlan, limitFor, accrue} from './entitlements.js';
@@ -209,7 +210,14 @@ if (hostedPreview) {
     return next();
   });
 }
+app.get('/admin',(_req,res,next)=>{
+  res.set({'Cache-Control':'private, no-store','X-Frame-Options':'DENY','X-Robots-Tag':'noindex, nofollow',
+    'Content-Security-Policy':"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
+    'Referrer-Policy':'no-referrer'});
+  next();
+});
 app.use(cookieParser());
+app.use('/api/admin',express.json({limit:'4kb'}));
 app.use('/api/billing/webhook',express.raw({type:'application/json',limit:'1mb'}));
 addMiaTranscriptRoutes(app, auth);
 addMiaCallHistoryRoutes(app, auth);
@@ -218,6 +226,7 @@ app.use(express.json({ limit: '2mb' }));
 
 const COOKIE = 'irie_session';
 billingRoutes(app,auth);
+adminRoutes(app);
 
 function auth(req, res, next) {
   const user = sessionUser(req.cookies[COOKIE]);
@@ -244,6 +253,7 @@ app.post('/api/auth/signup', (req, res) => {
   if (!password || String(password).length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters.' });
   if (findUserByEmail(email)) return res.status(409).json({ error: 'That email already has an account.' });
   const user = createUser({ email, password, name });
+  recordVisit(user,persist);
   const token = createSession(user.id);
   res.cookie(COOKIE, token, { httpOnly: true, secure: req.secure, sameSite: 'lax', maxAge: sessionLifetime });
   addEvent(user.id, 'signup', { entry: req.body.entry === 'quick' ? 'quick' : 'other' });
@@ -254,6 +264,7 @@ app.post('/api/auth/login', (req, res) => {
   const { email, password } = req.body || {};
   const user = findUserByEmail(email || '');
   if (!user || !verifyPassword(password || '', user.password)) return res.status(401).json({ error: 'Wrong email or password.' });
+  recordVisit(user,persist);
   const token = createSession(user.id);
   res.cookie(COOKIE, token, { httpOnly: true, secure: req.secure, sameSite: 'lax', maxAge: sessionLifetime });
   ok(res, { user: publicUser(user) });
@@ -298,7 +309,7 @@ app.get('/api/starters/:id', (req, res) => {
 });
 
 app.get('/api/projects', auth, (req, res) => {
-  recordReturn(req.user,persist);
+  recordVisit(req.user,persist);
   ok(res, { projects: projectsFor(req.user.id).map(projectPublic) });
 });
 
@@ -338,6 +349,7 @@ app.post('/api/projects', auth, (req, res) => {
     project.step = 'business';
   }
   project.chat = greeting(project);
+  recordVisit(req.user,persist);
   persist();
   ok(res, { project: projectPublic(project) });
 });
@@ -378,6 +390,7 @@ app.patch('/api/projects/:id/content', auth, (req, res) => {
   const saved = { id:id('rev'), at:p.updatedAt, ...contentRevision(p.site,next) };
   p.contentHistory = [saved, ...(p.contentHistory || [])].slice(0, 10);
   p.site = next;
+  recordVisit(req.user,persist);
   syncWebsiteAgent(p);
   p.updatedAt = new Date().toISOString();
   persist();
@@ -904,6 +917,7 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
     p.step = 'built';
     p.updatedAt = new Date().toISOString();
     if (p.status !== 'published') p.name = approved.name;
+    recordVisit(req.user,persist);
     addEvent(req.user.id, 'build', { project: p.id, kind: p.kind, mode: 'from-scratch', model: site.generation.model, animation });
     persist();
     record('Saved the new draft');

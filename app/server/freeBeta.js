@@ -2,7 +2,7 @@
 // the previous image restores the original holding page.
 export const freeBeta = process.env.IRIE_FREE_BETA === '1';
 
-const publicApi = /^\/(?:health|session|usage|auth\/(?:signup|login|logout|forgot|reset)|starters\/[\w-]+|preview\/[\w-]+|templates|projects)\/?$/;
+const publicApi = /^\/(?:health|session|usage|admin\/(?:request|verify|report|logout)|auth\/(?:signup|login|logout|forgot|reset)|starters\/[\w-]+|preview\/[\w-]+|templates|projects)\/?$/;
 const draftApi = /^\/projects\/prj_[\w-]{12}(?:\/(?:draft|content|studio|facts|story|share|export|duplicate|appointment-test|design-activity|design-site(?:\/stop)?|check-design|redesign(?:\/[\w-]+(?:\/screens\/\d+\/[\w-]+)?)?|reviews\/[\w-]+\/[\w.-]+|design-history\/[\w-]+\/copy))?\/?$/;
 
 export function paused(res) {
@@ -26,7 +26,7 @@ export function installBeta(app) {
     return paused(res);
   });
   app.use((req,res,next)=>{
-    if (/^\/(?:preview|draft|projects|reset-password|signup|login)(?:\/|$)/i.test(req.path))
+    if (/^\/(?:admin|preview|draft|projects|reset-password|signup|login)(?:\/|$)/i.test(req.path))
       res.set({'X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'});
     next();
   });

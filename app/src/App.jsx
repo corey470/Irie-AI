@@ -172,7 +172,12 @@ function Shell() {
   return <Routes path={clean} />;
 }
 
+const Admin = React.lazy(()=>import('./pages/Admin.jsx'));
+
 export default function App() {
+  if (/^\/admin\/?$/.test(window.location.pathname)) {
+    return <React.Suspense fallback={<main>Loading dashboard…</main>}><Admin /></React.Suspense>;
+  }
   return (
     <SessionProvider>
       <RouterProvider>
