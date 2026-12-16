@@ -1,9 +1,10 @@
-import {approvedShowcase} from '../shared/showcaseExamples.js';
+import {composeStarter} from './curatedStarters.js';
+import {approvedShowcase,visitorGuide} from '../shared/showcaseExamples.js';
 import {isFalModel} from '../shared/studioModels.js';
 import { chatJson } from './llm.js';
 import { normalizeStory } from '../shared/cinematicStory.js';
 import { catalogSections } from '../shared/workspaceTemplates.js';
-import { siteStarter } from '../shared/websiteStudio.js';
+import { siteStarter, templateCover } from '../shared/websiteStudio.js';
 import { curatePeople } from '../shared/websiteCuration.js';
 import { selectVisualDirection, visualDirections } from './designDirections.js';
 
@@ -102,6 +103,13 @@ function planFromDesign(input, facts, sections, { chosenDirection, booking }) {
   };
 }
 
+function offerLabel(facts) {
+  const text=[facts.name,facts.description,facts.industry,...facts.services].join(' ');
+  if (/(?:café|\b(?:cafe|restaurant|bistro|bakery|diner|breakfast|brunch|lunch)\b)/i.test(text)) return 'Menu';
+  if (/\b(?:classes|yoga|meditation|workshops|pilates)\b/i.test(text)) return 'Classes';
+  return 'Services';
+}
+
 function siteFromDesign(facts, result, { animation, start, booking }) {
   const { data, providerLabel, provider, model } = result;
   const supplied = JSON.stringify({ ...facts, source: '', photo: null });
@@ -141,6 +149,9 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
   const serviceDetails = facts.services.map((name) => ({ name, detail: serviceCopy.get(name) || '' }));
   const starter = siteStarter(start);
   const catalog = starter?.design.catalog;
+  const category=offerLabel(facts);
+  const offerings=sections.find(s=>s.type==='services');
+  if (offerings?.heading==='Services') offerings.heading=category;
   if (catalog) {
     const faq = [];
     if (facts.address || facts.city) faq.push({name:'Where are you located?',detail:facts.address || facts.city});
@@ -159,10 +170,14 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
       if (steps.length > 1) sections.push({type:'steps',heading:'Getting started',items:steps});
     }
   }
-  const work=approvedShowcase(start,facts.material,facts.photo);
-  if(work)sections.push(work);
+  const work=approvedShowcase(start,facts.material,facts.photo) || visitorGuide(start,facts,sections.some(s=>s.type==='faq'));
+  if(work) {
+    const visit = sections.findIndex(s=>s.type==='visit');
+    sections.splice(visit<0 ? sections.length : visit,0,work);
+
+  }
   const used=new Set(work?.items.map(item=>item.image));
-  const material=work?{...facts.material,assets:facts.material.assets.filter(a=>!used.has(a.url))}:facts.material;
+  const material=work && facts.material?{...facts.material,assets:facts.material.assets.filter(a=>!used.has(a.url))}:facts.material;
   const secondary = sections.find(s=>s.type === 'faq') || sections.find(s=>s.type === 'about');
   const layout = facts.photo ? (PHOTO_LAYOUTS.includes(data.layout) ? data.layout : 'cover') : 'type';
 
@@ -198,7 +213,7 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
       servicesLayout: SERVICE_LAYOUTS.includes(data.servicesLayout) ? data.servicesLayout : 'rows',
       ...starter?.design,
       ...(catalog && facts.services.length && !booking && ['stillness','bistro'].includes(catalog)
-        ? { destination:'services',action:catalog === 'bistro' ? 'Explore the menu' : 'Explore classes' } : {}),
+        ? { destination:'services',action:category==='Menu' ? 'Explore the menu' : 'Explore '+category.toLowerCase() } : {}),
       ...(catalog && secondary ? { secondary:{label:secondary.type === 'faq' ? 'Read the FAQ' : 'About us',destination:secondary.type} } : {}),
       ...(catalog && facts.city ? {kicker:facts.city.slice(0,110)} : {}),
       ...(starter?.design.catalog && !facts.photo ? { layout: 'type' } : {}),
@@ -214,8 +229,9 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
   };
 }
 
-export async function designWebsite(userId, approved, { model, animation, direction, start = 'original', booking = '', signal }) {
+export async function designWebsite(userId, approved, { model, animation, direction, start = 'original', booking = '', signal, useTemplatePhoto=false }) {
   const facts = reviewedBusiness(approved);
+  if (!facts.photo && useTemplatePhoto) facts.photo=templateCover(start) || null;
   const { photo, material, ...textFacts } = facts;
   booking ||= material?.links?.find(link => link.action === 'booking')?.url || '';
   const starter = siteStarter(start);
@@ -224,20 +240,20 @@ export async function designWebsite(userId, approved, { model, animation, direct
   );
   const designDirection = clean(direction, 450);
   if (model === 'irie-template') {
-    if (!starter?.design.catalog) throw Object.assign(new Error('Choose a catalog template first.'),{code:'template_input'});
+    if (!starter?.hasSampleDraft) throw Object.assign(new Error('Choose a website template first.'),{code:'template_input'});
     if (!facts.description && !facts.services.length) throw Object.assign(
       new Error('Add a description or at least one service for a template build.'),{code:'template_input'});
     const data = {
       headline:facts.name.slice(0,110),
       intro:facts.description || facts.services.join(' · ').slice(0,280),
       sections:[
-        ...(facts.services.length ? [{kind:'services',heading:start === 'bistro' ? 'Menu' : start === 'stillness' ? 'Classes' : 'Services'}] : []),
+        ...(facts.services.length ? [{kind:'services',heading:offerLabel(facts)}] : []),
         ...(!facts.services.length && facts.description ? [{kind:'about',heading:'About us',body:facts.description}] : []),
       ],
     };
     const page = siteFromDesign(facts,{data,provider:'irie',providerLabel:'Irie',model:'Template layout'}, {animation,start,booking});
     page.generation.direction = '';
-    return page;
+    return composeStarter(page);
   }
   const prompt = JSON.stringify({
     business: textFacts, approvedPhoto: Boolean(photo), hasBooking: Boolean(booking),
@@ -255,7 +271,7 @@ export async function designWebsite(userId, approved, { model, animation, direct
     try {
       const site = siteFromDesign(facts, await chatJson(userId, options), { animation, start, booking });
       site.generation.direction = designDirection;
-      return site;
+      return starter ? composeStarter(site) : site;
     } catch (error) {
       if (signal?.aborted || isFalModel(model) || error.code || attempt === 1 || !/JSON|usable site|useful section/i.test(error.message)) throw error;
       options.system += '\nReturn a single complete object. Use the exact field names and only the allowed values.';

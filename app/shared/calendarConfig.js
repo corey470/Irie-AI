@@ -126,7 +126,7 @@ export function allowedTools({ capabilities = [], connected = false, liveApprove
   for (const [id, tool] of Object.entries(CALENDAR_TOOLS)) {
     if (!capabilities.includes(tool.capability)) continue;
     if (tool.risk === 'writes' && !(connected && liveApproved)) continue;
-    if (!tool.risk && !connected) continue;
+    if (!connected) continue;
     tools.push({
       type: 'function',
       function: {

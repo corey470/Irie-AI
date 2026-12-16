@@ -113,7 +113,7 @@ export function editSite(site, changes) {
           used.add(source);
           return {...s.items[source],
             ...(row.replacement && usesEntryImages(s.mode) ? {image:uploadedPhoto(row.replacement)} : {}),
-            name:field(row.name,100,true),detail:field(row.detail,180,true),story:field(row.story,1200,s.mode!=='portfolio')};
+            name:field(row.name,100,true),detail:field(row.detail,180,true),story:field(row.story,1200,!s.linkedServices && s.nav!=='Projects' && s.mode!=='portfolio')};
         }
         return {name:field(row?.name, 240, true), detail:field(row?.detail, 1000),
         ...(s.type === 'pricing' ? {annual:field(row?.annual,240,true)} : {})};
@@ -126,6 +126,16 @@ export function editSite(site, changes) {
     return { ...s, heading:field(next.heading, 180), body:field(next.body, 1600),
       ...(base.destination || s.type==='showcase' ? { hidden:next.hidden === true } : {}) };
   });
+  const serviceBlock=sections.find(s=>s.type==='services');
+  for (const block of sections) {
+    if (block.linkedServices && serviceBlock) {
+      if (serviceBlock.hidden) block.hidden=true;
+      const updated = design.business.services;
+      if (JSON.stringify(updated)!==JSON.stringify(site.design.business.services)) {
+        block.items=updated.map((name,i)=>({name,detail:'Option '+String(i+1).padStart(2,'0'),story:''}));
+      }
+    }
+  }
   if (base.destination) {
     design.action = field(changes.action, 80);
     design.destination = changes.destination;

@@ -2,7 +2,18 @@ import { createElement as h, Fragment } from 'react';
 
 const number = i => String(i+1).padStart(2,'0');
 const photo = (src,alt) => src && h('img',{src,alt,loading:'lazy'});
-const media = item => item.image ? photo(item.image,item.name) :
+function guideIllustration(type) {
+  const paths = {
+    Hours:'M60 16a44 44 0 1 0 .01 0 M60 24v6 M96 60h-6 M60 96v-6 M24 60h6 M60 38v22l20 12',
+    Location:'M47 80H24L9 105h102L96 80H73 M60 91S32 57 32 39a28 28 0 1 1 56 0c0 18-28 52-28 52 M60 29a10 10 0 1 0 .01 0',
+    Phone:'M21 18l17-3 10 27-13 9q9 23 34 34l9-13 27 10-3 17q-4 8-17 6Q25 94 15 35q-1-12 6-17 M66 15q34 4 39 39 M66 31q20 3 23 23',
+    Options:'M20 30h12 M46 30h54 M20 60h12 M46 60h54 M20 90h12 M46 90h54',
+  };
+  return h('span',{className:'work-symbol','aria-hidden':true},
+    h('svg',{viewBox:'0 0 120 120',fill:'none',stroke:'currentColor',strokeWidth:3,strokeLinecap:'round',strokeLinejoin:'round'},
+      h('path',{d:paths[type]})));
+}
+const media = item => item.image ? photo(item.image,item.name) : item.illustration ? guideIllustration(item.illustration) :
   h('span',{className:'work-art','data-print':item.mark,'aria-hidden':true},h('b',null,item.name));
 const story = item => h('div',{className:'work-copy'},
   h('span',{className:'work-kicker'},item.detail),item.story && h('p',null,item.story));
@@ -78,6 +89,11 @@ export const SHOWCASE_CSS = `
 .work .work-copy p,.work .work-screen p{font:400 clamp(16px,1.32vw,21px)/1.55 system-ui;margin:.65rem 0 0;max-width:52ch;color:inherit}
 .work .work-frame{display:block;overflow:hidden;background:var(--paper);border-radius:var(--work-radius);position:relative}
 .work .work-frame img,.work .work-art{width:100%;height:100%;object-fit:cover;display:block;margin:0;border-radius:0;transition:transform .45s ease}
+.work .work-symbol{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,var(--paper));transition:transform .3s ease}
+.work .work-symbol svg{width:min(44%,230px);max-height:76%;height:auto}
+.work article:nth-child(even) .work-symbol{background:var(--ink);color:var(--paper)}
+.work .work-open .work-frame:has(.work-symbol){aspect-ratio:1.8}
+.work .work-dialog .work-frame:has(.work-symbol){aspect-ratio:2}
 .work .work-projects{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:calc(1.6 * var(--work-gap)) var(--work-gap)}
 .work button.work-open{display:block;width:100%}
 .work .work-open .work-frame{aspect-ratio:1.3}
@@ -149,6 +165,7 @@ export const SHOWCASE_CSS = `
 .work[data-mode=ledger] details[open] summary:after{content:"−"}
 .work[data-mode=ledger] .work-copy{padding:0 0 2.5rem 7%;max-width:54rem}
 .work .work-list{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(28px,5vw,72px)}
+.work .work-list:not(:has(img)){grid-template-columns:1fr}
 .work .work-list img{width:100%;aspect-ratio:1.18;object-fit:cover;border-radius:var(--work-radius)}
 .work .work-list label{display:flex;gap:1em;padding:1.4em 0;align-items:baseline;border-top:1px solid var(--rule)}
 .work .work-list input{appearance:auto;accent-color:var(--accent);height:22px;width:22px;flex:none;cursor:pointer;margin:0;align-self:flex-start}

@@ -8,7 +8,10 @@ import {nativeOptions} from './designAlternatives.js';
 // Replay the approved local option. Rendering a gallery card never starts a
 // review, opens a browser, or contacts a model. Existing projects are not read.
 async function prepare(id) {
-  const site = starterExample(id);
+  return composeStarter(starterExample(id));
+}
+
+export async function composeStarter(site) {
   if (specialDesign(site)) return buildPage(site, nativeOptions().one);
   const {plan, spec} = localComposition(site, allBindings(site), false, false, false);
   return buildPage(site, plan, undefined, null, spec.keepOpening, spec);

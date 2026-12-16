@@ -22,7 +22,7 @@ export function reviewPage(input) {
   })};
   if (!site.design.catalog) {
     const business={...site.design.business};
-    for(const [field,asset] of [...Object.entries(LAUNCH_ART),['photo','/showcase/tonys-treatment-room.webp'],['photo','/templates/open-road/north-cabin.webp']]) {
+    for(const [field,asset] of [...Object.entries(LAUNCH_ART),['photo','/templates/open-road/open-road.webp'],['photo','/showcase/tonys-treatment-room.webp'],['photo','/templates/open-road/north-cabin.webp']]) {
       if(business[field]===asset) business[field]='data:image/webp;base64,'+publicAsset(asset).toString('base64');
     }
     return {...site,design:{...site.design,business}};

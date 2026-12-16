@@ -1,3 +1,6 @@
+import {billingRoutes} from './billing.js';
+import {recoveryRoutes} from './recovery.js';
+import {activePlan, limitFor, accrue} from './entitlements.js';
 import {designTeam,falDesignStatus} from './falDesign.js';
 import {specialDesign} from '../shared/specialDesign.js';
 import {canCompose} from '../shared/components.js';
@@ -16,11 +19,12 @@ import crypto from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import {
   addEvent, createProject, createSession, createUser, db_, deleteUserTemplate, destroySession,
-  findUserByEmail, hashPassword, id, persist, projectById, projectsFor, publicUser, saveUserTemplate,
+  findUserByEmail, id, persist, projectById, projectsFor, publicUser, saveUserTemplate,
   sessionUser, siteBySlug, spendCredits, templateById as userTemplateById, templatesFor,
   uniqueSlug, verifyPassword,
 } from './store.js';
 import { advance, greeting } from './chat.js';
+import {freezePublication, publishedView, syncWebsiteAgent} from './publication.js';
 import { agentContext } from './agent-context.js';
 import { buildAgent, buildSite, detectIndustry, slugify } from '../shared/generate.js';
 import { reviewDesign } from './designReview.js';
@@ -44,7 +48,6 @@ import { businessWebsiteUrl } from './publicSite.js';
 import { AGENT_TEMPLATES, ANIMATION_LEVELS, TEMPLATES } from '../shared/templates.js';
 import { contentRevision, restoreContent } from './contentHistory.js';
 import { editSite, visibleSite } from '../shared/siteEdits.js';
-import { siteImagesFor } from '../shared/siteImages.js';
 import {curatedStarter} from './curatedStarters.js';
 import { normaliseStudio, siteStarter } from '../shared/websiteStudio.js';
 import {
@@ -186,16 +189,19 @@ if (hostedPreview) {
   });
 }
 app.use(cookieParser());
+app.use('/api/billing/webhook',express.raw({type:'application/json',limit:'1mb'}));
 addMiaTranscriptRoutes(app, auth);
 addMiaCallHistoryRoutes(app, auth);
 app.use('/api/operator/businesses/:id/build', auth, express.json({ limit: '21mb' }));
 app.use(express.json({ limit: '2mb' }));
 
 const COOKIE = 'irie_session';
+billingRoutes(app,auth);
 
 function auth(req, res, next) {
   const user = sessionUser(req.cookies[COOKIE]);
   if (!user) return res.status(401).json({ error: 'unauthenticated' });
+  accrue(user,addEvent);
   req.user = user;
   next();
 }
@@ -235,49 +241,7 @@ app.post('/api/auth/logout', (req, res) => {
   ok(res, { ok: true });
 });
 
-/**
- * Password reset without an email provider.
- *
- * The response is always the same so it cannot be used to discover which
- * addresses have accounts. In this self-hosted build the reset link is
- * written to the server log for the operator to pass on; a deployment with
- * an email provider sends the same link instead.
- */
-app.post('/api/auth/forgot', (req, res) => {
-  if (hostedPreview) return res.status(503).json({ error: 'Password recovery is unavailable during the preview.' });
-  const email = String(req.body?.email || '').trim().toLowerCase();
-  const user = findUserByEmail(email);
-  let link = null;
-  if (email && user) {
-    const token = crypto.randomBytes(24).toString('base64url');
-    user.resetToken = token;
-    user.resetExpires = Date.now() + 60 * 60 * 1000;
-    persist();
-    const origin = `${req.protocol}://${req.get('host')}`;
-    link = `${origin}/reset-password?token=${token}`;
-    console.log(`[password reset] ${user.email}: ${link}`);
-  }
-  ok(res, { sent: true });
-});
-
-app.post('/api/auth/reset', (req, res) => {
-  const { token, password } = req.body || {};
-  if (!token || !String(token).trim()) return res.status(400).json({ error: 'That reset link is missing its token.' });
-  if (!password || String(password).length < 8) {
-    return res.status(400).json({ error: 'Use at least 8 characters.' });
-  }
-  const user = db_().users.find((u) => u.resetToken && u.resetToken === token);
-  if (!user || !user.resetExpires || user.resetExpires < Date.now()) {
-    return res.status(400).json({ error: 'That reset link has expired. Request a new one.' });
-  }
-  user.password = hashPassword(password);
-  delete user.resetToken;
-  delete user.resetExpires;
-  db_().sessions = db_().sessions.filter((s) => s.userId !== user.id);
-  persist();
-  addEvent(user.id, 'reset-password', {});
-  ok(res, { ok: true });
-});
+recoveryRoutes(app);
 
 app.get('/api/session', (req, res) => {
   const user = sessionUser(req.cookies[COOKIE]);
@@ -388,6 +352,7 @@ app.patch('/api/projects/:id/content', auth, (req, res) => {
   const saved = { id:id('rev'), at:p.updatedAt, ...contentRevision(p.site,next) };
   p.contentHistory = [saved, ...(p.contentHistory || [])].slice(0, 10);
   p.site = next;
+  syncWebsiteAgent(p);
   p.updatedAt = new Date().toISOString();
   persist();
   ok(res, { project: projectPublic(p) });
@@ -421,17 +386,9 @@ app.post('/api/projects/:id/web-agent', auth, (req, res) => {
 });
 
 function attachWebsiteAgent(p, facts) {
-  const business = structuredClone(facts);
-  delete business.photo;
-  const industry = business.industry || detectIndustry(business.name);
-  if (!p.agent) {
-    const settings = p.agentSetup || {};
-    const agent = buildAgent({ business, industry, voice:settings.voice, model:settings.model, agent:settings });
-    if (!business.phone) agent.functions.transfer = { ...agent.functions.transfer, number:'', enabled:false };
-    p.agent = { ...agent, greeting:agent.introduction, faqs:[], activation:{ ...agent.activation, factsApproved:true } };
-  }
-  p.facts = business;
-  p.business = { ...p.business, name:business.name, industry };
+  p.facts = structuredClone(facts);
+  delete p.facts.photo;
+  syncWebsiteAgent(p);
 }
 
 app.put('/api/projects/:id/studio', auth, (req, res) => {
@@ -880,30 +837,24 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
   if (req.user.credits < cost) return res.status(402).json({ error: 'You don’t have enough build credits.', code: 'credits' });
 
   if (req.body.updatedAt && req.body.updatedAt !== p.updatedAt) return res.status(409).json({error:'Reload this draft before building.'});
-  const catalog = siteStarter(p.studio?.start)?.design.catalog;
+  const template = siteStarter(p.studio?.start);
   const {run,controller,record,finish,verify} = beginReview(p,'build',cost);
   const input = structuredClone(approved);
   try {
     record(model === 'irie-template' ? 'Composing the selected template from approved details' : 'Generating the design from approved details');
-    let site = await designWebsite(req.user.id, input, { model, animation, direction, start: p.studio?.start, booking: p.studio?.booking, signal: controller.signal });
-    if (catalog && req.body.templatePhoto === true && !site.design.business.photo && !p.siteMedia?.image && !p.siteMedia?.video) {
-      const hero = siteImagesFor(catalog)?.hero;
-      if (hero) {
-        site.design.business.photo = hero;
-        site.design.layout = siteStarter(catalog).design.layout;
-        record('Applied the selected template cover');
-      }
-    }
+    const useTemplatePhoto = req.body.templatePhoto === true && !p.siteMedia?.image && !p.siteMedia?.video;
+    let site = await designWebsite(req.user.id, input, { model, animation, direction, start:p.studio?.start,
+      booking:p.studio?.booking, signal:controller.signal, useTemplatePhoto });
     site = withRiseCalendar(site, p.studio);
     if (p.siteMedia) site.media = p.siteMedia;
-    if (catalog) site = await verify(site,true);
+    if (template) site = await verify(site,true);
     controller.signal.throwIfAborted();
     if (projectById(p.id) !== p) { finish('stopped'); return res.status(404).json({ error:'Website project not found.' }); }
     if (run.revision !== p.updatedAt || JSON.stringify(p[factsKey]) !== JSON.stringify(input) || p[jobKey]?.state === 'running') {
       finish('stale');
       return res.status(409).json({ error: 'The draft changed during the build. Review it and try again.' });
     }
-    const assistant = p.kind === 'both' ? {...p} : null;
+    const assistant = p.kind === 'both' ? {...p,site} : null;
     if (assistant) attachWebsiteAgent(assistant, input);
     if (!spendCredits(req.user, cost, `build:${p.id}`, 'Website builds',run.id)) {
       finish('failed');
@@ -954,23 +905,32 @@ function integrationName(idOrName) {
   return map[idOrName] || idOrName;
 }
 
-app.post('/api/projects/:id/publish', auth, (req, res) => {
+app.post('/api/projects/:id/publish', auth, async (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
   if (p.getDesign) return res.status(409).json({ error: 'GetDesign setups are private.' });
   if (p.agent?.example) return res.status(409).json({ error:'Build the agent with your business details before publishing.' });
   if (p.site?.example) return res.status(409).json({ error: 'Build the template with your business details before publishing.' });
   if (!p.site && !p.agent) return res.status(400).json({ error: 'Build it first.' });
-  if (req.user.plan === 'free') {
+  if (!limitFor(req.user)) {
     return res.status(402).json({ error: 'Publishing needs a plan. Plans start at $20 a month.', code: 'plan' });
   }
+  const revision = p.updatedAt;
+  if (p.kind==='both' && !p.agent) return res.status(409).json({error:'Build the receptionist before publishing.'});
+  if (p.agent && !(await resolveConfig(req.user.id)).ok)
+    return res.status(409).json({code:'agent_offline',error:'Connect a working model in Settings before publishing a receptionist.'});
+  if (projectById(p.id)!==p || revision!==p.updatedAt || websiteBuilds.has(p.id))
+    return res.status(409).json({error:'The draft changed. Review it before publishing.'});
+  const others = projectsFor(req.user.id).filter(item=>item.id!==p.id && item.status==='published');
+  if (others.length >= limitFor(req.user))
+    return res.status(409).json({code:'project_limit',error:'Your plan has no open publishing slots. Unpublish another project or change your plan.'});
   p.slug = p.slug || uniqueSlug(slugify(p.business.name || p.name));
+  freezePublication(p);
   p.status = 'published';
-  if (p.site?.generation || p.publishedSite !== undefined) p.publishedSite = p.site;
   p.publishedAt = new Date().toISOString();
   p.updatedAt = p.publishedAt;
   addEvent(req.user.id, 'publish', { project: p.id, slug: p.slug });
-  persist();
+  persistNow();
   // The URL a site is actually reachable at. There is no made-up domain:
   // it is the origin the request came in on.
   const origin = `${req.protocol}://${req.get('host')}`;
@@ -1054,28 +1014,12 @@ app.post('/api/projects/:id/duplicate', auth, (req, res) => {
   ok(res, { project: projectPublic(copy) });
 });
 
-app.post('/api/plan', auth, (req, res) => {
-  const { plan } = req.body || {};
-  req.user.plan = ['free', 'starter', 'plus', 'pro'].includes(plan) ? plan : 'free';
-  // Included credits are granted once per plan on this local build. Real
-  // billing renews them from a Stripe webhook; without a provider, granting
-  // on every switch would let anyone farm credits by toggling plans.
-  const grants = { starter: 400, plus: 1000, pro: 3000 };
-  if (grants[plan] && !req.user[`granted_${plan}`]) {
-    req.user.credits += grants[plan];
-    req.user[`granted_${plan}`] = new Date().toISOString();
-  }
-  addEvent(req.user.id, 'plan', { plan: req.user.plan });
-  persist();
-  ok(res, { user: publicUser(req.user) });
-});
-
 app.get('/api/usage', auth, (req, res) => {
   const events = db_().events.filter((e) => e.userId === req.user.id);
   const projects = projectsFor(req.user.id);
   ok(res, {
     credits: req.user.credits,
-    plan: req.user.plan,
+    plan: activePlan(req.user),
     totals: {
       projects: projects.length,
       published: projects.filter((p) => p.status === 'published').length,
@@ -1091,7 +1035,7 @@ app.get('/api/usage', auth, (req, res) => {
 
 function prepareExport(input) {
   let site = visibleSite(input);
-  if (canCompose(site) || site.design?.catalog) {
+  if (canCompose(site) || site.design?.catalog || site.design?.sourceTemplate) {
     // Resolve the same template media as the reviewer. Project media is
     // embedded separately below, including videos and 3D models.
     const {design,sections}=reviewPage({...site,media:undefined});
@@ -1153,9 +1097,10 @@ app.get('/api/projects/:id/export', auth, (req, res) => {
 app.get('/api/templates', (req, res) => ok(res, { templates: TEMPLATES }));
 
 app.get('/api/sites/:slug', (req, res) => {
-  const p = siteBySlug(req.params.slug);
+  const p = publishedView(siteBySlug(req.params.slug));
   if (!p) return res.status(404).json({ error: 'not found' });
-  const site = p.publishedSite === undefined ? p.site : p.publishedSite;
+  const site = p.site;
+  res.setHeader("Cache-Control","no-store");
   if (!site && !p.agent) return res.status(404).json({ error: 'not a site' });
   ok(res, {
     site: visibleSite(site) || null,
@@ -1415,30 +1360,19 @@ app.patch('/api/projects/:id/agent', auth, (req, res) => {
   ok(res, { project: projectPublic(p), gate });
 });
 
-/** Mark a visitor's invitation as dismissed, so it is not shown again. */
-app.post('/api/projects/:id/agent/dismiss', (req, res) => {
-  const p = projectById(req.params.id);
-  if (!p || !p.agent) return res.status(404).json({ error: 'not found' });
-  p.agent.invitation = {
-    ...(p.agent.invitation || {}),
-    dismissed: true,
-  };
-  p.updatedAt = new Date().toISOString();
-  persist();
-  ok(res, { dismissed: true });
-});
-
-/** The invitation prompt shown to a visitor. */
+// Public prompts reference the same release as the visitor's conversation.
 app.get('/api/projects/:id/invitation', (req, res) => {
-  const p = projectById(req.params.id);
-  if (!p || !p.agent) return res.status(404).json({ error: 'not found' });
+  const project = projectById(req.params.id);
+  const p = project?.slug && publishedView(siteBySlug(project.slug));
+  if (!p?.agent || p.id!==project.id) return res.status(404).json({error:'not found'});
+  res.setHeader('Cache-Control','no-store');
   const cfg = agentConfigFor(p.agent);
   const gate = activationGate(cfg, p.facts);
   const invitation = cfg.invitation || {};
   ok(res, {
     enabled: Boolean(invitation.enabled) && !invitation.dismissed && gate.allowed,
     dismissed: Boolean(invitation.dismissed),
-    name: cfg.name,
+    name: cfg.persona || cfg.name,
     outcome: cfg.outcome,
     promptsShown: invitation.promptsShown || 0,
     schedule: (INVITATION_FREQUENCIES.find((f) => f.id === cfg.invitation?.frequency) || INVITATION_FREQUENCIES[1]),
@@ -1452,18 +1386,6 @@ app.get('/api/projects/:id/invitation', (req, res) => {
     },
   });
 });
-
-/** Record that an invitation was shown, so the schedule can be respected. */
-app.post('/api/projects/:id/invitation/shown', (req, res) => {
-  const p = projectById(req.params.id);
-  if (!p || !p.agent) return res.status(404).json({ error: 'not found' });
-  const cfg = agentConfigFor(p.agent);
-  cfg.invitation.promptsShown = (cfg.invitation.promptsShown || 0) + 1;
-  p.agent = { ...p.agent, ...cfg };
-  persist();
-  ok(res, { promptsShown: cfg.invitation.promptsShown });
-});
-
 
 /* ---------------------------------------------------------------- */
 /* Calendar                                                           */
@@ -1847,7 +1769,7 @@ function talkAllowed(key, limit = 20, windowMs = 60_000) {
  * owner's credits.
  */
 app.post('/api/sites/:slug/talk', async (req, res) => {
-  const p = siteBySlug(req.params.slug);
+  const p = publishedView(siteBySlug(req.params.slug));
   if (!p || !p.agent) return res.status(404).json({ error: 'not found' });
 
   const ip = req.ip || req.socket?.remoteAddress || 'unknown';
@@ -1868,8 +1790,8 @@ app.post('/api/sites/:slug/talk', async (req, res) => {
   const cal = calendarStatus(p.userId);
   const tools = allowedTools({
     capabilities: agentCfg.capabilities,
-    connected: cal.connected,
-    liveApproved: cal.canWrite,
+    connected: cal.connected && cal.live,
+    liveApproved: cal.canWrite && agentCfg.activation.liveActionsApproved,
   });
 
   const { system, turns } = agentContext(p, history, { hasCalendar: tools.length > 0 });
@@ -1910,6 +1832,8 @@ app.post('/api/sites/:slug/talk', async (req, res) => {
       round += 1;
       const toolMessages = [...turns];
       for (const call of result.toolCalls) {
+        if (!tools.some(t=>t.function.name===call.name) || siteBySlug(p.slug)?.publishedSite !== p.site)
+          throw Error('The requested action is unavailable.');
         const outcome = await runCalendarTool(p.userId, call);
         usedTools.push({ name: call.name, ok: outcome.ok, error: outcome.error || null });
         send('tool', {
@@ -2029,8 +1953,8 @@ app.post('/api/projects/:id/talk', auth, async (req, res) => {
   if (websitePreview === true) {
     if (p.kind !== 'both' || !p.site) return res.status(404).json({ error: 'Talking website draft not found.' });
     const { turns } = agentContext(p, Array.isArray(history) ? history : [], { draftPreview: true });
-    const reviewed = p.websiteFacts || p.facts || {};
-    const facts = Object.fromEntries(['name', 'description', 'city', 'hoursText', 'services'].map((field) => [field, reviewed[field]]));
+    const reviewed = p.site?.design?.business ? p.business : p.facts || {};
+    const facts = Object.fromEntries(['name', 'description', 'city', 'address', 'phone', 'hoursText', 'services'].map((field) => [field, reviewed[field]]));
     try {
       const status = await websiteModelStatus(req.user.id);
       const preferred = status.models.find(({ id }) => id === p.site.generation?.model)?.id || status.model;
@@ -2080,7 +2004,7 @@ app.post('/api/projects/:id/talk', auth, async (req, res) => {
       const tools = allowedTools({
         capabilities: agentCfg.capabilities,
         connected: cal.connected,
-        liveApproved: cal.canWrite,
+        liveApproved: cal.canWrite && agentCfg.activation.liveActionsApproved,
       });
 
       let result = await chatStream(req.user.id, {

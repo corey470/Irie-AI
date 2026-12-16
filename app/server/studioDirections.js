@@ -59,6 +59,7 @@ export function studioPlan(site, slots, alternate = false, locked = false, repai
   const [paper, ink, accent] = theme ? [theme.bg, theme.ink, theme.accent] : palettes[key];
   const order = site.sections.filter((s) => !s.hidden).map((s) => s.type);
   const work=site.sections.find(s=>s.type==='showcase' && !s.hidden);
+  if (!site.example && order.includes('visit')) order.push(...order.splice(order.indexOf('visit'),1));
   const opener=work && ['portfolio','posters','plans','schedule','sequence'].includes(work.mode);
   const priority = alternate && order.includes(d.destination) ? d.destination : opener ? 'showcase' : first;
   if (order.includes(priority)) order.unshift(...order.splice(order.indexOf(priority), 1));
@@ -83,7 +84,7 @@ export function studioPlan(site, slots, alternate = false, locked = false, repai
     services: wide ? 'stack(title,items)' : 'row(32,top(title),items)',
     about: alternate ? 'frame(title,story)' : 'row(32,top(title),story)',
     gallery: alternate || projectIndex ? 'row(28,top(title),content)' : 'stack(title,content)',
-    showcase: !alternate && ['ledger','demo','schedule'].includes(work?.mode)
+    showcase: !alternate && (['ledger','demo','schedule'].includes(work?.mode) || work?.linkedServices)
       ? 'row(31,top(title),content)' : 'stack(title,content)',
     faq: 'row(36,top(title),content)',
     steps: alternate || ['crosshaven','encore'].includes(key) ? 'stack(title,content)' : 'row(32,top(title),content)',

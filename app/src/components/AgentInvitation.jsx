@@ -40,10 +40,7 @@ export default function AgentInvitation({ projectId, active, onOpen }) {
       timers.current.push(
         setTimeout(() => {
           setVisible(true);
-          fetch(`/api/projects/${projectId}/invitation/shown`, {
-            method: 'POST',
-            credentials: 'same-origin',
-          }).catch(() => {});
+          try {sessionStorage.setItem('irie:shown:'+projectId,String(shown+1));} catch {}
         }, firstDelayMs)
       );
     },
@@ -63,6 +60,10 @@ export default function AgentInvitation({ projectId, active, onOpen }) {
       .then((r) => r.json())
       .then((config) => {
         if (!alive) return;
+        try {
+          config.dismissed ||= sessionStorage.getItem('irie:dismissed:'+projectId)==='1';
+          config.promptsShown=Number(sessionStorage.getItem('irie:shown:'+projectId) || 0);
+        } catch {}
         setState(config);
         setDismissed(Boolean(config.dismissed));
         schedule(config);
@@ -79,16 +80,7 @@ export default function AgentInvitation({ projectId, active, onOpen }) {
     setVisible(false);
     setDismissed(true);
     clearTimers();
-    try {
-      await fetch(`/api/projects/${projectId}/agent/dismiss`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: '{}',
-      });
-    } catch {
-      /* the invitation stays hidden either way */
-    }
+    try {sessionStorage.setItem('irie:dismissed:'+projectId,'1');} catch {}
   };
 
   if (!state || active || state.blocked || dismissed || !state.enabled) return null;

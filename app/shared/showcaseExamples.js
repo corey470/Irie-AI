@@ -151,7 +151,34 @@ export function approvedShowcase(id, material, hero) {
     if(items.length===6)break;
   }
   if(!items.length)return null;
-  const guide=editions[id][1];
-  return {type:'showcase',mode:'portfolio',guide,rhythm:{...guides.profiles[guide]},items,
-    nav:'Projects',heading:'Selected work',body:'Open a project for a closer look.'};
+  const [style,guide]=editions[id];
+  const mode=items.length>1 && ['spread','sequence','route','lens','plans','timeline','flavours'].includes(style) ? style : 'portfolio';
+  return {type:'showcase',mode,guide,rhythm:{...guides.profiles[guide]},items,
+    nav:'Projects',heading:'Selected work',body:mode==='portfolio' || mode==='spread' ? 'Open a project for a closer look.' : 'Choose a project to explore.'};
+}
+
+// Sparse briefs still get an interactive chapter. Show only practical details
+// from the reviewed page. Project photographs always take precedence.
+export function visitorGuide(id, facts, hasFaq) {
+  if (!Object.hasOwn(editions,id)) return null;
+  const [style,guide] = editions[id];
+  const items = [];
+  const add = (name,detail,story) => {
+    if (story) items.push({name,detail,story,illustration:name});
+  };
+  if (hasFaq) {
+    if (facts.services.length<2) return null;
+    return {type:'showcase',guide,mode:'checklist',nav:'Shortlist',rhythm:{...guides.profiles[guide]},
+      heading:'Make a shortlist',body:'Mark the options you want to ask about. Your choices stay on this page.',
+      items:facts.services.map((name,i)=>({name,detail:'Option '+String(i+1).padStart(2,'0'),story:''})),linkedServices:true};
+  }
+  add('Hours','Opening hours',facts.hours);
+  add('Location','Where to find us',facts.address || facts.city);
+  add('Phone','Call '+facts.name,facts.phone);
+  if (items.length<2 && facts.services.length) add('Options','What we offer',facts.services.join(' · '));
+  if (items.length<2) return null;
+  const mode = ['schedule','lens'].includes(style) ? 'demo' : style;
+  return {type:'showcase',guide,mode,items,nav:'Guide',rhythm:{...guides.profiles[guide]},
+    heading:['bistro','hugo','essence','stillness','encore'].includes(id) ? 'Plan your visit' : facts.name+' at a glance',
+    body:mode==='checklist'?'Check off the details you need.':''};
 }

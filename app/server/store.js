@@ -1,3 +1,4 @@
+import {activePlan, accrue, publishedWithinLimit} from './entitlements.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -131,8 +132,9 @@ export function addEvent(userId, kind, detail = {}) {
 
 export function publicUser(u) {
   if (!u) return null;
-  const { password, ...rest } = u;
-  return rest;
+  accrue(u,addEvent);
+  const {password,billing,included,purchases,resetToken,resetHash,resetExpires,...rest} = u;
+  return {...rest,plan:activePlan(u)};
 }
 
 export function spendCredits(user, amount, reason, category, operationId) {
@@ -140,7 +142,13 @@ export function spendCredits(user, amount, reason, category, operationId) {
     const debit=db.events.find(e=>e.userId===user.id && e.kind==='credits' && e.detail?.operationId===operationId);
     if (debit) return debit.detail.reason===reason && debit.detail.amount===-amount;
   }
+  accrue(user,addEvent);
   if (user.credits < amount) return false;
+  if (user.included) {
+    const included = Math.min(user.included.remaining,amount);
+    user.included.remaining-=included;
+    user.included.used+=included;
+  }
   user.credits -= amount;
   addEvent(user.id, 'credits', { amount: -amount, reason, category, ...(operationId?{operationId}:{}) });
   persist();
@@ -180,7 +188,9 @@ export function createProject(userId, data) {
 }
 
 export function siteBySlug(slug) {
-  return db.projects.find((p) => p.slug === slug && p.status === 'published') || null;
+  const project=db.projects.find(p=>p.slug===slug && p.status==='published');
+  const user=project && findUser(project.userId);
+  return user && publishedWithinLimit(user,db.projects).includes(project) ? project : null;
 }
 
 export function uniqueSlug(base) {

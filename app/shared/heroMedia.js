@@ -4,6 +4,8 @@ const videoAsset = /^\/api\/fal\/assets\/[0-9a-f-]{36}\.(mp4|webm)$/;
 
 export function heroPhoto(value) {
   if (typeof value !== 'string') return '';
+  if (['/templates/open-road/open-road.webp','/templates/open-road/north-cabin.webp',
+    '/showcase/farline-launch-hero.webp','/showcase/tonys-treatment-room.webp'].includes(value)) return value;
   if (imageAsset.test(value) || /^data:image\/(jpeg|png|webp|gif|avif);base64,[a-z0-9+/]+=*$/i.test(value)) return value;
   try {
     const url = new URL(value);

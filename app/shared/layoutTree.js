@@ -23,6 +23,7 @@ export function layoutCss(key,spec) {
   add('','display:block;position:relative;isolation:isolate;width:var(--page-wrap);max-width:none;min-height:0;margin:0 auto;padding:0;border:0;box-shadow:none;border-radius:0;'+paint(spec.surface));
   add('::before','display:none');
   if(key!=='hero' && key!=='footer') add('#'+key+'.designed-section','width:var(--page-wrap);max-width:none;display:block;padding:0');
+  if(key==='visit') add('#visit.designed-section','padding:clamp(24px,4vw,64px)');
   if(key==='footer') add(' .ir-slot.ir-action a.designed-cta','background:var(--paper)!important;color:var(--ink)!important;border:1px solid currentColor');
   add(' :is(.ir-slot,.ir-box)','min-width:0;max-width:100%;overflow-wrap:anywhere');
   add(' .ir-slot>*','margin:0;min-width:0;max-width:100%');

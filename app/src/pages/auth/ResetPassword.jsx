@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Link, useQuery, useRouter } from '../../lib/router.jsx';
+import { Link, useRouter } from '../../lib/router.jsx';
 import { post } from '../../lib/api.js';
 import { Logo } from '../../components/Ui.jsx';
 
 export default function ResetPassword() {
-  const query = useQuery();
   const { navigate } = useRouter();
-  const token = query.get('token') || '';
+  const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token') || '');
+  React.useEffect(() => { window.history.replaceState(null,'',window.location.pathname); }, []);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
@@ -48,7 +48,7 @@ export default function ResetPassword() {
         <div className="w-full max-w-md">
           <h1 className="text-3xl font-semibold tracking-tight">Choose a new password</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Signing in again everywhere is a good idea after a reset.
+            Resetting your password signs you out on all devices.
           </p>
           {!token ? (
             <div className="mt-8 rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">

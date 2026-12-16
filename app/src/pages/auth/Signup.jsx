@@ -35,7 +35,7 @@ export default function Signup() {
       // A plan chosen on the pricing page is confirmed in Billing, never
       // silently charged: this build has no payment provider.
       if (plan && ['starter', 'plus', 'pro'].includes(plan)) {
-        navigate('/settings#billing');
+        navigate('/settings?plan='+plan+'&interval='+(query.get('interval')==='yearly'?'yearly':'monthly')+'#billing');
         return;
       }
       navigate(`/projects/new${entry}`);

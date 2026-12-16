@@ -1,3 +1,4 @@
+import {siteImagesFor} from './siteImages.js';
 import {starterShowcase} from './showcaseExamples.js';
 import { WORKSPACE_TEMPLATES, workspaceExample } from './workspaceTemplates.js';
 import { authoredTemplateFor } from './authored/index.js';
@@ -44,6 +45,12 @@ export const LAUNCH_ART = {
   photo: '/showcase/farline-launch-hero.webp',
   chapter: '/showcase/farline-payload-hangar.webp',
 };
+
+export function templateCover(id) {
+  const starter=siteStarter(id);
+  if (starter?.design.catalog) return siteImagesFor(id)?.hero;
+  return starter?.needsPhoto ? baseExample(id)?.design.business?.photo : null;
+}
 
 export function starterExample(id) {
   const site=baseExample(id);

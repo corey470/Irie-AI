@@ -12,7 +12,7 @@ import WebsiteSettings, { ShareWebsite, TemplatePicker } from '../../components/
 import WebsiteMedia from '../../components/WebsiteMedia.jsx';
 import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
 import MiaEmbedSettings from '../../components/MiaEmbedSettings.jsx';
-import { siteImagesFor } from '../../../shared/siteImages.js';
+import { templateCover } from '../../../shared/websiteStudio.js';
 import { ANIMATION_LEVELS } from '../../../shared/templates.js';
 import { SITE_MOTION, SITE_STARTS, normaliseStudio, siteStarter } from '../../../shared/websiteStudio.js';
 import '../../styles/website-builder.css';
@@ -58,7 +58,7 @@ function draftStage(project, facts, job, manual) {
   if (project.site?.design && !project.site.example) return 'done';
   if (facts?.reviewedForWebsite) {
     const starter = siteStarter(project.studio?.start);
-    return starter && (!starter.needsPhoto || (facts.photo && facts.photoApproved)) ? 'motion' : 'start';
+    return starter && (!starter.needsPhoto || templateCover(starter.id) || (facts.photo && facts.photoApproved)) ? 'motion' : 'start';
   }
   return facts || manual ? 'facts' : 'source';
 }
@@ -236,8 +236,9 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
     (ANIMATION_LEVELS.find(item=>item.level === setup.animation)?.credits || 1)));
   const hasApprovedPhoto = Boolean(facts?.photo && facts?.photoApproved);
   const cover = !hasApprovedPhoto && !project.site?.media?.image && !project.site?.media?.video &&
-    siteImagesFor(layout.design?.catalog)?.hero;
+    templateCover(layout.id);
 
+  const missingCover = layout.needsPhoto && !hasApprovedPhoto && !(cover && coverChoice===setup.start);
   useEffect(() => {
     let active = true;
     api('/api/llm/status?purpose=website')
@@ -439,7 +440,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
       const approved = current[factsKey];
       record(questions.facts, `Use the details for ${approved.name}.`);
       const starter = siteStarter(setup.start);
-      const needsPhoto = starter?.needsPhoto && !(approved.photo && approved.photoApproved);
+      const needsPhoto = starter?.needsPhoto && !templateCover(starter.id) && !(approved.photo && approved.photoApproved);
       move(starter && !needsPhoto ? 'motion' : 'start');
       if (needsPhoto) setStatus(`${starter.label} needs an approved photo. Choose Type-led or review the photo.`);
     });
@@ -677,16 +678,17 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
               {!reading && !building && phase === 'build' ? (
                 <>
                   <p>{layout.label} · Level {setup.animation} {motion.label} · {buildCost} credits</p>
-                  {layout.design?.catalog && <p>Desktop and phone checks run before saving. A failed check keeps the last draft and uses no Irie build credits.</p>}
+                  {layout.hasSampleDraft && <p>Desktop and phone checks run before saving. A failed check keeps the last draft and uses no Irie build credits.</p>}
                   {cover && <label className="ws-cover"><img alt="" src={cover} />
                     <span>Use the template cover photo<small>Confirm you can use it before publishing.</small></span>
                     <input type="checkbox" checked={coverChoice === setup.start} onChange={e=>setCoverChoice(e.target.checked ? setup.start : null)} />
                   </label>}
+                  {missingCover && <p role="status">Choose the template cover or approve a business photo to use this layout.</p>}
                   {setup.direction ? <p className="irie-brief">{setup.direction}</p> : null}
                   <div className="irie-actions">
-                    {reviewed ? <button type="button" className="studio-primary" disabled={locked || !model} onClick={() => build()}>Generate website</button>
+                    {reviewed ? <button type="button" className="studio-primary" disabled={locked || !model || missingCover} onClick={() => build()}>Generate website</button>
                       : <button type="button" className="studio-primary" onClick={() => move(facts ? 'facts' : 'source')}>Review business details</button>}
-                    {reviewed && layout.design?.catalog && <button className="studio-secondary" disabled={locked}
+                    {reviewed && layout.hasSampleDraft && <button className="studio-secondary" disabled={locked || missingCover}
                       onClick={() => build(true)}>Build from approved details</button>}
                     <button type="button" className="studio-secondary" onClick={() => move('booking')}>{setup.booking ? 'Edit booking link' : 'Add booking link'}</button>
                   </div>
@@ -771,7 +773,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                   }} />
                 </div>
               ) : null}
-              {phase === 'build' && !building && reviewed && layout.design?.catalog && <p className="studio-note">
+              {phase === 'build' && !building && reviewed && layout.hasSampleDraft && <p className="studio-note">
                 Build from approved details uses the selected layout without a writing model or design brief. Both build options use {buildCost} credits.</p>}
               {activity && <details className="ws-activity" key={activity.id + activity.state} open={activity.state === 'failed' || activity.state === 'running'}>
                 <summary>{activity.operation === 'redesign' ? 'Redesign' : activity.operation === 'check' ? 'Design check' : 'Build'} · {activity.state}

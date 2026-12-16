@@ -42,10 +42,9 @@ export default function ForgotPassword() {
           </p>
           {sent ? (
             <div className="mt-8 rounded-2xl border border-border bg-card p-5">
-              <p className="text-sm font-medium">Check the reset link.</p>
+              <p className="text-sm font-medium">Check your inbox.</p>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                On this self-hosted build the link is written to the server log, not emailed. Open it
-                from there — it is the only way in, and it stops working after one use or an hour.
+                If the address matches an account, we’ll send a link that works once and expires in an hour. Check your spam folder if it doesn’t arrive.
               </p>
               <Link
                 to="/login"
@@ -74,7 +73,7 @@ export default function ForgotPassword() {
                 disabled={busy}
                 className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
-                {busy ? 'Creating the link…' : 'Create a reset link'}
+                {busy ? 'Sending…' : 'Email me a reset link'}
               </button>
             </form>
           )}

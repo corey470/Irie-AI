@@ -14,7 +14,7 @@ export function menuLinks(site, sections) {
   const services = visible('services');
   const defaults = [
     ['about',launch && design.business.chapter && 'Mission'],
-    ['services',launch ? 'Capabilities' : site.example && design.catalog ? services?.heading : 'Services'],
+    ['services',launch ? 'Capabilities' : services?.heading?.length<=22 ? services.heading : 'Services'],
     ['showcase', visible('showcase')?.nav || 'Explore'],
     ['gallery','Gallery'],['faq','FAQ'],['pricing','Pricing'],['visit','Contact'],
   ];

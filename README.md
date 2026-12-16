@@ -315,30 +315,15 @@ does not change when you press Share again.
 
 ## Plans and billing
 
-Plans are real account state — `free`, `starter`, `plus`, `pro` — and
-publishing is genuinely gated on them (the API returns `402` and a `plan`
-code on Free). The billing panel is in **Settings → Plan and billing**, and
-it is also where "Upgrade plan" and the pricing page land.
+Open **Settings → Plan and billing**. Free accounts can build, export and share private drafts. Starter supports one published project, Plus supports five, and Pro has no published project limit. A downgrade keeps the oldest publications within the new limit. Other projects return to drafts.
 
-**No payment provider is connected in this build.** Switching a plan changes
-the account immediately and charges nothing; included credits are granted
-once per plan so the control cannot be used to farm credits. A deployment
-that takes money puts Stripe Checkout in front of that control and renews the
-grant from the webhook — the gating and credit logic behind it is already
-real, and the UI says plainly that nothing was charged.
+Stripe Checkout starts a subscription or sells extra credits. The Stripe customer portal manages existing subscriptions. The server requires a signed event and a paid, active subscription before enabling publication. Old preview plan switches do not confer paid access. Included credits reset on the first of each UTC month. Irie uses those first and carries extra credits forward.
 
 ## Accounts and password reset
 
-Email and password only, hashed with scrypt, sessions in an httpOnly cookie.
-`/forgot-password` creates a one-time reset link that expires in an hour and
-invalidates every session for that account when used.
+A reset request emails a one-time link via Resend. It expires after one hour. A newer request invalidates the earlier link. A successful reset revokes all sessions. With no configured provider, the app reports recovery as unavailable.
 
-There is no email provider in this build, so the link is written to the
-server log (`[password reset] email: link`) and the page says so. That is
-deliberate: a reset flow that pretends to send an email would be worse than
-one that tells you where the link is. A deployment with SMTP sends the same
-link instead. **Google sign-in is not implemented** — it needs OAuth
-credentials this build does not have.
+See [launch configuration and checks](docs/LAUNCH_CHECKS.md) for environment settings, webhook events and isolated test commands.
 
 ---
 
@@ -481,9 +466,7 @@ workspace that only *looks* multi-page is the thing this avoids.
 the published slug, and stops working the moment sharing is revoked. Sending
 a client a link should never mean handing them a session.
 
-**Plans move; money does not (yet).** Plan state, publish gating and credits
-are real code paths. The billing panel changes them without charging and
-says so, because a fake checkout would be worse than an honest local mode.
+**Billing follows payment confirmation.** Checkout redirects the customer back to Settings. Only server-side reconciliation updates the plan.
 
 **Silence is better than a wrong answer.** A provider that fails reports its
 own error. A calendar that is unreachable is reported as unreachable. A
@@ -515,10 +498,7 @@ Stated plainly, so nobody has to guess:
   recorded.
 - **Google sign-in is absent.** It needs OAuth credentials. Email and password
   work, including reset.
-- **No email delivery.** The password-reset link is written to the server log
-  for the operator, and the page says so.
-- **No Stripe checkout.** Plan state, gating and credits are real; charging is
-  not connected, and the billing panel says so before anything changes.
+- **Provider setup.** Each deployment needs Stripe and Resend configuration. Verify delivery and payment reconciliation before onboarding paying customers.
 - **The demo media needs a licence for production.** The showcase posters,
   hover loops and recorded agent calls under `public/showcase`,
   `public/audio/hero` and `public/site-images` came from the reference

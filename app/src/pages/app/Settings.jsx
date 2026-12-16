@@ -119,28 +119,39 @@ function UsageSection() {
 }
 
 function BillingSection() {
-  const { user, setUser } = useSession();
-  const [busy, setBusy] = useState(null);
-  const [error, setError] = useState('');
-  const [note, setNote] = useState('');
-
-  const change = async (plan) => {
+  const { user, refresh } = useSession();
+  const [busy,setBusy] = useState(null);
+  const [error,setError] = useState('');
+  const [status,setStatus] = useState(null);
+  const query = new URLSearchParams(window.location.search);
+  const [credits,setCredits] = useState(100);
+  const [interval,setIntervalChoice] = useState(query.get('interval') === 'yearly' ? 'yearly' : 'monthly');
+  const returning = query.get('checkout') === 'success';
+  useEffect(() => {
+    let active=true;
+    let id;
+    async function load(attempt=0) {
+      try {
+        const data=await api('/api/billing');
+        if (!active) return;
+        setStatus(data);
+        if (returning) {
+          if (data.managed) await refresh();
+          else if (attempt<10) id=setTimeout(()=>load(attempt+1),2000);
+        }
+      } catch (e) {if (active) setError(e.message);}
+    }
+    load();
+    if (window.location.hash==='#billing') document.getElementById('billing')?.scrollIntoView();
+    return ()=>{active=false; clearTimeout(id);};
+  },[returning,refresh]);
+  const change=async plan=>{
     setBusy(plan);
     setError('');
-    setNote('');
     try {
-      const data = await post('/api/plan', { plan });
-      setUser(data.user);
-      setNote(
-        plan === 'free'
-          ? 'Switched to Free. Published projects go offline until a plan is active again.'
-          : `Switched to ${plan[0].toUpperCase()}${plan.slice(1)}. ${data.user.credits} credits on the account.`
-      );
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(null);
-    }
+      const data=await post('/api/plan',{plan,interval,credits});
+      window.location.assign(data.url);
+    } catch (e) {setError(e.message);setBusy(null);}
   };
 
   const current = user?.plan || 'free';
@@ -159,50 +170,46 @@ function BillingSection() {
         </Badge>
       </div>
 
-      <div className="mt-5 grid gap-2 sm:grid-cols-3">
-        {PLANS.map((p) => {
-          const active = current === p.id;
-          return (
-            <div
-              key={p.id}
-              className={`rounded-xl border p-4 ${active ? 'border-foreground' : 'border-border'}`}
-            >
-              <p className="text-sm font-medium">{p.name}</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums">${p.price}</p>
-              <p className="text-xs text-muted-foreground">per month · {p.credits.toLocaleString()} credits</p>
-              <button
-                type="button"
-                disabled={active || busy === p.id}
-                onClick={() => change(p.id)}
-                className="mt-3 inline-flex h-8 w-full items-center justify-center rounded-lg border border-border text-xs font-medium transition-colors hover:bg-secondary disabled:opacity-50"
-              >
-                {active ? 'Current plan' : busy === p.id ? 'Switching…' : `Switch to ${p.name}`}
-              </button>
-            </div>
-          );
-        })}
-      </div>
-
-      {current !== 'free' ? (
-        <button
-          type="button"
-          disabled={busy === 'free'}
-          onClick={() => change('free')}
-          className="mt-4 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground disabled:opacity-50"
-        >
-          {busy === 'free' ? 'Switching…' : 'Cancel and move to Free'}
+      {status && !status.enabled && <p role="status" className="mt-4 text-sm">Billing is unavailable. You can keep editing drafts and sharing private previews.</p>}
+      {status?.enabled && !status.live && <p className="mt-4 text-sm">Stripe test mode. No real payments.</p>}
+      {returning && status && !status.managed && <p role="status">Waiting for Stripe to confirm your subscription. Refresh if your plan hasn’t updated.</p>}
+      {query.get('checkout')==='cancel' && <p role="status">Checkout closed. Your plan is unchanged.</p>}
+      {query.get('checkout')==='credits' && <p role="status">Purchased credits appear once Stripe confirms payment. Refresh to check your balance.</p>}
+      {status?.managed ? <>
+        {status.cancelAtEnd && <p className="mt-4 text-sm">Your subscription ends at the close of this billing period.</p>}
+        <button type="button" className="mt-4 rounded-lg border border-border px-4 py-2 text-sm"
+          disabled={!!busy || !status.enabled} onClick={()=>change('portal')}>Manage subscription in Stripe</button>
+      </> : <>
+        <label className="mt-4 block text-sm">Billing period
+          <select className="ml-3 rounded-lg border border-border bg-card p-2" value={interval} onChange={e=>setIntervalChoice(e.target.value)}>
+            <option value="monthly">Monthly</option><option value="yearly">Yearly</option>
+          </select>
+        </label>
+        <div className="mt-5 grid gap-2 sm:grid-cols-3">
+          {PLANS.map(p=><div key={p.id} className={'rounded-xl border p-4 '+(query.get('plan')===p.id?'border-foreground':'border-border')}>
+            <p className="text-sm font-medium">{p.name}</p>
+            <p className="mt-1 text-xl font-semibold">${interval==='yearly'?p.price*12*0.8:p.price} / {interval==='yearly'?'year':'month'}</p>
+            <p className="text-xs text-muted-foreground">{p.credits.toLocaleString()} credits per month</p>
+            <button type="button" className="mt-3 w-full rounded-lg border border-border px-2 py-2 text-xs hover:bg-secondary disabled:opacity-50"
+              disabled={!!busy || !status?.prices[p.id]?.includes(interval)} onClick={()=>change(p.id)}>
+              {busy===p.id?'Opening Stripe…':'Choose '+p.name}
+            </button>
+          </div>)}
+        </div>
+      </>}
+      {current!=='free' && status?.enabled && <div className="mt-5 border-t border-border pt-4">
+        <label className="block text-sm">Extra credits
+          <input className="ml-3 rounded border border-border bg-card p-2" type="number" min="50" max="10000"
+            value={credits || ''} onChange={e=>setCredits(Number(e.target.value))}/>
+        </label>
+        <p className="mt-2 text-xs text-muted-foreground">50 to 10,000 credits. Each costs 8¢, or 5¢ for orders of at least 1,000. Extra credits carry over.</p>
+        <button type="button" className="mt-3 rounded-lg border border-border p-2 text-sm"
+          disabled={!!busy || !Number.isInteger(credits) || credits<50 || credits>10000} onClick={()=>change('credits')}>
+          Buy credits for ${(credits*(credits>=1000?0.05:0.08)).toFixed(2)}
         </button>
-      ) : null}
-
-      {error ? <p className="mt-4 text-xs text-destructive">{error}</p> : null}
-      {note ? <p className="mt-4 text-xs text-muted-foreground">{note}</p> : null}
-
-      <p className="mt-5 border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
-        <strong className="font-medium text-foreground">This build has no payment provider connected.</strong>{' '}
-        Switching a plan changes the account immediately and charges nothing. Included credits are
-        granted once per plan here; a real deployment renews them from Stripe and puts Checkout in front
-        of this control — the plan gating and credits logic behind it is already real.
-      </p>
+      </div>}
+      {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
+      <p className="mt-4 text-xs text-muted-foreground">When a plan ends, published projects go offline. If you switch to a smaller plan, the oldest publications stay live up to the new limit. You keep every draft.</p>
     </section>
   );
 }

@@ -1,0 +1,38 @@
+# Irie AI launch checks
+
+## Deployment configuration
+
+Use a separate Stripe sandbox, test database and HTTPS origin for staging. Keep the application and review worker on matching revisions. Back up the data volume before a rollout. Run one server process per data volume.
+
+- Set `IRIE_PUBLIC_ORIGIN` to the externally reachable HTTPS origin. Account recovery and Checkout return links use this value.
+- Configure `RESEND_API_KEY` and `IRIE_RECOVERY_FROM` on the server with a verified sender. Turn off email link tracking for password recovery. The reset token travels in the URL fragment and the database stores its hash.
+- Configure a restricted Stripe credential in `STRIPE_SECRET_KEY` and the endpoint secret in `STRIPE_WEBHOOK_SECRET`. Allow reading prices and subscriptions, creating customers and portal sessions, and creating, reading and expiring Checkout sessions. An isolated temporary CLI sandbox can use `IRIE_STRIPE_SANDBOX_KEY`. Keep that variable unset elsewhere. Live operation requires explicit `IRIE_STRIPE_LIVE=1` and a live key.
+- Configure the customer portal for the same six prices. Enable subscription updates and cancellation at period end. Verify proration, tax configuration and payment failure behavior in the sandbox. Automatic tax collection is off in this implementation.
+- Add a signed endpoint at `/api/billing/webhook` with Stripe API version `2026-11-18.endive`. Subscribe to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `invoice.payment_failed`, `invoice.payment_action_required` and customer subscription created, updated, paused, resumed and deleted events.
+- Configure a model for public conversation. Use a dedicated test calendar. A live calendar write also needs business approval and the published agent's live-action approval.
+
+| Plan | Monthly USD | Yearly USD | Monthly credits | Published projects |
+|---|---:|---:|---:|---:|
+| Starter | 20 | 192 | 400 | 1 |
+| Plus | 40 | 384 | 1,000 | 5 |
+| Pro | 100 | 960 | 3,000 | Unlimited |
+
+Use a recurring USD price ID in each of `STRIPE_PRICE_STARTER_MONTHLY`, `STRIPE_PRICE_STARTER_YEARLY`, `STRIPE_PRICE_PLUS_MONTHLY`, `STRIPE_PRICE_PLUS_YEARLY`, `STRIPE_PRICE_PRO_MONTHLY` and `STRIPE_PRICE_PRO_YEARLY`. The server checks currency, interval and amount. Extra credits use one-time Checkout payments at 8 cents each below 1,000 and 5 cents each at or above 1,000. Orders range from 50 to 10,000 credits.
+
+## Rehearsal
+
+From `app` with Node 22, dependencies installed and Chrome available, run the following commands.
+
+```sh
+npm run build
+node --test --test-concurrency=1 server/*.test.js
+node scripts/check-client-templates.mjs
+node scripts/check-launch.mjs
+node scripts/check-launch.mjs --ollama
+```
+
+The last command uses the installed local Gemma 3 4B model. The journey creates a temporary database, binds to loopback, simulates subscription events and intercepts reset email locally. It exercises the same public endpoints as the browser. The template check uses a fictional café and synthetic project photo references. It checks rendered desktop and phone interactions for the café and verifies that approved media survives page editing and export. It does not contact fal.
+
+Before a paid launch, complete the hosted checkout and portal from the staging app, test a renewal and cancellation through the signed endpoint, and confirm a real reset email in a controlled inbox. Recheck a private voice conversation, test calendar booking and cancellation, and verify that the reopened slot is available. Clear the remaining reference media listed in the README for commercial use or replace it. A passing local test does not establish hosted provider readiness.
+
+Provider references include [Stripe subscription events](https://docs.stripe.com/billing/subscriptions/webhooks), [signature verification](https://docs.stripe.com/webhooks/signature), [Resend email delivery](https://resend.com/docs/api-reference/emails/send-email) and [OWASP password recovery guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
