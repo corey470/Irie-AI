@@ -15,7 +15,7 @@ export default function CheckoutReview({order,busy,onConfirm,onBack}) {
   }
   return <form className="mt-5 space-y-4 border-t border-border pt-5 text-sm" onSubmit={submit}>
     <h3 className="text-base font-semibold">{topUp?credits+' extra credits':name+' · '+interval}</h3>
-    <p>{purchaseArea} Stripe shows the final total before you pay.</p>
+    <p>{purchaseArea} Use a payment method with a U.S. billing address. Stripe shows the final total before you pay.</p>
     <fieldset disabled={busy} className="grid min-w-0 gap-3 sm:grid-cols-2">
       <legend className="mb-2 font-medium">U.S. billing and service address</legend>
       <label className="sm:col-span-2">Street and unit<input autoFocus required name="street" autoComplete="billing address-line1" minLength={3} maxLength={150} className={input}/></label>

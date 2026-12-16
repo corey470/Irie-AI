@@ -41,6 +41,7 @@ test('all six live prices must match the exact three portal products and approve
   for(const mutate of [x=>x.prices[0].unit_amount++,x=>x.prices[5].livemode=false,
     x=>x.prices[1].recurring.interval='month',x=>x.prices[2].active=false,
     x=>x.portal.default_return_url='https://stage-irie-ai.coreysteward.com/settings#billing',
+    x=>x.portal.features.customer_update={enabled:true,allowed_updates:['address']},
     x=>x.portal.features.subscription_cancel.mode='immediately',x=>x.products[1].prices.pop(),
     x=>x.products[2]=x.products[1],x=>x.products[0].prices[1]=x.products[0].prices[0]]) {
     const x=fixture();mutate(x);

@@ -1,7 +1,9 @@
 import Stripe from 'stripe';
 import {plans} from './entitlements.js';
 
+export const refundEvents = ['refund.created','refund.updated','refund.failed'];
 export const events = [
+  ...refundEvents,
   'checkout.session.completed','checkout.session.async_payment_succeeded',
   'invoice.paid','invoice.payment_failed','invoice.payment_action_required',
   ...['created','updated','paused','resumed','deleted'].map(s=>'customer.subscription.'+s),
@@ -60,6 +62,7 @@ export async function verifyCatalog(client,env) {
   const f=portal.features, update=f.subscription_update;
   requireCheck(portal.active && portal.livemode && portal.id===env.STRIPE_PORTAL_CONFIGURATION &&
     portal.default_return_url===env.IRIE_PUBLIC_ORIGIN+'/settings#billing' &&
+    (!f.customer_update?.enabled || !f.customer_update.allowed_updates?.some(k=>k==='address'||k==='shipping')) &&
     f.subscription_cancel?.enabled && f.subscription_cancel.mode==='at_period_end' &&
     f.invoice_history?.enabled && f.payment_method_update?.enabled &&
     update?.enabled && update.proration_behavior==='always_invoice' &&

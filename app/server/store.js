@@ -140,10 +140,22 @@ export function spendCredits(user, amount, reason, category, operationId) {
   }
   accrue(user,addEvent);
   if (user.credits < amount) return false;
+  let extra=amount;
   if (user.included) {
     const included = Math.min(user.included.remaining,amount);
     user.included.remaining-=included;
     user.included.used+=included;
+    extra-=included;
+  }
+  // Consume paid packs in order after the monthly allowance. Preserve unrelated balances on refunds.
+  if (extra && user.billing?.orders) {
+    for (const order of Object.values(user.billing.orders)) {
+      if (!extra) break;
+      if (order.plan!=='credits' || !order.remaining) continue;
+      const used=Math.min(order.remaining,extra);
+      order.remaining-=used;
+      extra-=used;
+    }
   }
   user.credits -= amount;
   addEvent(user.id, 'credits', { amount: -amount, reason, category, ...(operationId?{operationId}:{}) });

@@ -1,6 +1,6 @@
 import {checkoutVersion} from '../shared/checkout.js';
 import {acceptedOrder,eligibleCustomer,sandboxTax,serviceAddress} from './usCheckout.js';
-import {liveClient,verifyCatalog} from './productionBilling.js';
+import {liveClient,verifyCatalog,refundEvents} from './productionBilling.js';
 import Stripe from 'stripe';
 import { randomInt } from 'node:crypto';
 import { plans, accrue, activePlan, publishedWithinLimit } from './entitlements.js';
@@ -54,7 +54,7 @@ export function applySubscription(user, subscription) {
     ? subscription.cancel_at : null;
   const paidUntil = paid ? Math.min(item.current_period_end, cancellation ?? Infinity) * 1000 : 0;
   const previous = b.plan;
-  user.billing = { orders:b.orders, customer:b.customer, live:b.live, subscription:ended ? null : subscription.id,
+  user.billing = { orders:b.orders, creditCheckout:b.creditCheckout, customer:b.customer, live:b.live, subscription:ended ? null : subscription.id,
     ended:ended ? subscription.id : b.ended, plan:paid ? match.plan : 'free',
     interval:paid ? match.interval : null, periodStart:paid ? item.current_period_start*1000 : 0,
     paidUntil, cancelAtEnd:Boolean(!ended && (subscription.cancel_at_period_end || cancellation)) };
@@ -90,8 +90,45 @@ export function settleCredits(user,session) {
     session.currency!=='usd' || session.amount_subtotal!==cost || session.amount_total<cost) return;
   user.purchases ||= {};
   user.purchases[session.id]=count;
+  if (order) order.remaining=count;
   user.credits+=count;
   addEvent(user.id,'credits',{amount:count,category:'Credit purchase'});
+  if (order) reconcileCreditBalance(user,order,session.amount_total);
+  persistNow();
+}
+
+// Multiple refunds can arrive before the paid event, out of order, or more than once.
+// Reverse whole unused credits from this purchase only, including tax in both totals.
+function reconcileCreditBalance(user,order,total) {
+  if (!Number.isInteger(order.remaining)) return;
+  const refunded=Object.values(order.refunds || {}).reduce((sum,r)=>sum+r.amount,0);
+  const target=Math.floor(order.credits*Math.min(total,refunded)/total);
+  const previous=order.reversed || 0;
+  const change=Math.min(order.remaining,target-previous);
+  if (!change) return;
+  order.remaining-=change;
+  order.reversed=previous+change;
+  user.credits-=change;
+  addEvent(user.id,'credits',{amount:-change,category:change>0?'Credit refund':'Failed refund restored'});
+}
+
+export function recordCreditRefund(user,session,refund) {
+  const b=user.billing;
+  const order=b?.orders?.[session.id];
+  if (!order || order.plan!=='credits' || session.mode!=='payment' || session.customer!==b.customer ||
+      session.livemode!==b.live || refund.livemode!==b.live || session.metadata?.irieUser!==user.id ||
+      session.metadata.policy!==order.policy || Number(session.metadata.credits)!==order.credits ||
+      !refund.payment_intent || session.payment_intent!==refund.payment_intent ||
+      session.currency!=='usd' || refund.currency!=='usd' || session.amount_subtotal!==creditCost(order.credits) ||
+      !Number.isSafeInteger(session.amount_total) || session.amount_total<session.amount_subtotal ||
+      !Number.isSafeInteger(refund.amount) || refund.amount<=0 || refund.amount>session.amount_total ||
+      !/^re_[a-zA-Z0-9]+$/.test(refund.id) || !['succeeded','failed','canceled'].includes(refund.status)) return;
+  order.refunds ||= {};
+  const prior=order.refunds[refund.id];
+  // Failure or cancellation is terminal even if a stale success arrives later.
+  if (prior && (prior.status!=='succeeded' || refund.status===prior.status)) return;
+  order.refunds[refund.id]={status:refund.status,amount:refund.status==='succeeded'?refund.amount:0};
+  reconcileCreditBalance(user,order,session.amount_total);
   persistNow();
 }
 
@@ -103,7 +140,7 @@ export function portalOptions(customer, origin, configuration) {
   };
 }
 
-export function billingRoutes(app, auth) {
+export function billingRoutes(app, auth, testClient) {
   const live = process.env.IRIE_STRIPE_LIVE === '1';
   const sandboxKey = !live && process.env.IRIE_STRIPE_SANDBOX_KEY;
   const key = sandboxKey || process.env.STRIPE_SECRET_KEY || '';
@@ -111,7 +148,7 @@ export function billingRoutes(app, auth) {
   const origin = publicOrigin();
   const sandboxReady = !live && secret && origin &&
     (/^(sk|rk)_test_/.test(key) || (sandboxKey && !key.includes('_live_')));
-  const client = live ? liveClient(process.env) : sandboxReady ? new Stripe(key,{timeout:10000,maxNetworkRetries:1}) : null;
+  const client = live ? liveClient(process.env) : sandboxReady ? testClient ?? new Stripe(key,{timeout:10000,maxNetworkRetries:1}) : null;
   // Coalesce reads but retry on a later request if Stripe cannot verify configuration.
   let validUntil=0, checking;
   async function ready() {
@@ -221,6 +258,16 @@ export function billingRoutes(app, auth) {
     catch {return res.sendStatus(400);}
     if (event.livemode!==live) return res.sendStatus(400);
     const obj=event.data.object;
+    if (refundEvents.includes(event.type)) {
+      if (!obj.payment_intent || obj.object!=='refund') return res.sendStatus(200);
+      try {
+        const result=await client.checkout.sessions.list({payment_intent:obj.payment_intent,limit:1});
+        const session=result.data[0];
+        const owner=session?.customer && db_().users.find(u=>u.billing?.customer===session.customer && u.billing.live===live);
+        if (owner) recordCreditRefund(owner,session,obj);
+        return res.sendStatus(200);
+      } catch {return res.sendStatus(503);}
+    }
     let id;
     if (['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type) && obj.payment_status==='paid') id=obj.subscription;
     if (['invoice.paid','invoice.payment_failed','invoice.payment_action_required'].includes(event.type))

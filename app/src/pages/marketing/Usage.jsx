@@ -32,6 +32,7 @@ export default function Usage() {
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Refunds</h2>
           <p>We correct billing errors and provide any refunds required by law. Otherwise, subscription fees and credit purchases are final. Cancelling stops future renewals. We do not prorate refunds for unused time.</p>
+          <p>We use plan credits first, then purchased packs in order. If we refund a pack, we remove its unused credits. For a partial refund, we remove the corresponding share of whole credits, up to the unused balance of that pack.</p>
           <p>If a charge went through by mistake, for example a renewal after you cancelled, email <a href={supportLink} className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">{supportEmail}</a>. We review billing mistakes.</p>
           <p>Retell and the other services you connect bill you on their own. An Irie AI refund does not cover those charges.</p>
         </section>
