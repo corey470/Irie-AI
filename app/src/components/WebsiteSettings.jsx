@@ -1,3 +1,4 @@
+import { freeBeta } from '../lib/beta.js';
 import PageOutline, { GalleryPhotos } from './PageOutline.jsx';
 import React, { useEffect, useState } from 'react';
 import { Link, useRouter } from '../lib/router.jsx';
@@ -135,7 +136,7 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
     });
   }
   return <section className="ws-settings irie-canvas" aria-label="Website settings">
-    <nav>{['Content','Look','Business','Agent','Site'].map(t =>
+    <nav>{['Content','Look','Business','Agent','Site'].filter(t=>!freeBeta || t!=='Agent').map(t =>
       <button key={t} disabled={pending || businessDirty && tab!==t} aria-pressed={tab === t} onClick={() => selectTab(t)}><Icon name={t}/>{t}</button>)}</nav>
     <div className="ws-settings-body" key={tab}>
       <h2>{tab}</h2>
@@ -189,7 +190,7 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
             : cover && <img className="ws-look-cover" src={cover} alt="Current cover"/>}
           {cover && !site?.media?.video && !site?.media?.scene && (values?.frame || site?.design?.sourceTemplate) &&
             <p>To replace this photo, open Top of page in Content.</p>}
-          <button className="studio-secondary" disabled={dirty || busy} onClick={() => quickActions('media')}>Create visuals with fal</button>
+          {!freeBeta && <button className="studio-secondary" disabled={dirty || busy} onClick={() => quickActions('media')}>Create visuals with fal</button>}
         </details>
       </>}
       {tab === 'Business' && <>
@@ -222,7 +223,7 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
       {tab === 'Site' && <>
         <h3>Website address</h3>
         {project.slug && project.status === 'published' ? <a href={'/s/'+project.slug} target="_blank" rel="noreferrer">{location.origin}/s/{project.slug} ↗</a>
-          : <p>This website is unpublished. Publish to get its public address.</p>}
+          : <p>{freeBeta ? 'Your site is a draft. Use Share to create a preview link.' : 'This website is unpublished. Publish to get its public address.'}</p>}
         {values && <><h3>On Google</h3>{field('title','Google title',180)}{field('description','Google description',500,3)}</>}
         {project.slug && project.status === 'published' && <a href={'/s/' + project.slug} target="_blank" rel="noreferrer">Open published site ↗</a>}
         <div className="irie-actions">

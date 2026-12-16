@@ -1,3 +1,4 @@
+import { freeBeta } from '../lib/beta.js';
 import React, { useEffect, useRef, useState } from 'react';
 
 const paths = {
@@ -49,7 +50,8 @@ export function NewMenu({ onCreate, compact = false, busy }) {
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
   }, [open]);
-  return <div ref={root} className="ws-new" onKeyDown={e => {
+  if (freeBeta) return <a className={compact ? 'ws-icon' : 'ws-primary'} aria-label="New project" href="/projects/new?quick=1"><Icon name="plus" />{!compact && 'New project'}</a>;
+  return <div ref={root} className="ws-new"  onKeyDown={e => {
     if (e.key === 'Escape') { setOpen(false); root.current.querySelector('button').focus(); }
   }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
     <button type="button" className={compact ? 'ws-icon' : 'ws-primary'} disabled={busy} aria-label="New project" aria-expanded={open} onClick={() => setOpen(!open)}>

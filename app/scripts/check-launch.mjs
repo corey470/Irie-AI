@@ -12,6 +12,7 @@ import {once} from 'node:events';
 const run=mkdtempSync(join(tmpdir(),'irie-journey-'));
 const original=process.cwd();
 const dist=resolve(process.env.IRIE_TEST_DIST || 'dist');
+const beta=process.argv.includes('--beta');
 const useModel=process.argv.includes('--ollama');
 for (const key of Object.keys(process.env)) {
   if (/^(?:IRIE_|STRIPE_|LLM_|FAL_|RESEND_|OPENAI_|ANTHROPIC_)/.test(key)) delete process.env[key];
@@ -19,6 +20,10 @@ for (const key of Object.keys(process.env)) {
 Object.assign(process.env,{IRIE_DATA_KEY:randomBytes(32).toString('base64'),IRIE_AI_BIND_HOST:'127.0.0.1',PORT:'0',IRIE_HOSTED_PREVIEW:'1',
   IRIE_PUBLIC_ORIGIN:'https://example.invalid',IRIE_RECOVERY_FROM:'noreply@example.invalid',RESEND_API_KEY:randomUUID(),
   STRIPE_PRICE_STARTER_MONTHLY:'fixture'});
+if (beta) {
+  assert(!useModel);
+  Object.assign(process.env,{IRIE_LAUNCH_HOLD:'1',IRIE_FREE_BETA:'1',IRIE_TRUST_PROXY:'1'});
+}
 if (useModel) Object.assign(process.env,{LLM_PROVIDER:'ollama',LLM_MODEL:'gemma3:4b',LLM_BASE_URL:'http://127.0.0.1:11434'});
 const http=fetch;
 let email,server,browser;
@@ -28,6 +33,7 @@ globalThis.fetch=async (url,init)=>{
     return {ok:true};
   }
   if (useModel && new URL(url).origin==='http://127.0.0.1:11434') return http(url,init);
+  if (beta) process.exitCode=1;
   throw Error('Unexpected provider during launch check');
 };
 const listen=net.Server.prototype.listen;
@@ -63,14 +69,31 @@ try {
   const {project}=await call('projects',{kind:useModel?'both':'website',studio:{start:'bistro'}});
   const path='projects/'+project.id;
   const limits={daily:2,monthly:4,falPerCall:25,falMonthly:75};
-  assert.equal((await call('ai-budget',limits,'PUT')).status,402);
+  if (beta) {
+    const canonical=await http(origin+'/signup',{headers:{'x-forwarded-host':'irie-ai.coreysteward.com'},redirect:'manual'});
+    assert.equal(canonical.headers.get('location'),'https://ai.irielaunch.com/signup');
+    const {requireAI}=await import('../server/aiBudget.js');
+    user.billing={plan:'pro',subscription:'fixture',live:false,paidUntil:Date.now()+60000};
+    user.aiBudget={limits};
+    assert.throws(()=>requireAI(user.id),{code:'ai_plan'});
+    for (const plan of ['starter','credits','portal']) assert.equal((await call('plan',{plan})).status,503);
+    for (const route of ['billing','fal/models','keys/saved','retell/status']) assert.equal((await call(route)).status,503);
+    assert.equal((await call('fal/connection',{},'PUT')).status,503);
+    assert.equal((await call('ai-budget',limits,'PUT')).status,503);
+    assert.equal((await call(path+'/mia/share-demo',{})).status,503);
+    assert.equal((await call('projects',{kind:'agent'})).status,503);
+    assert.equal((await call(path+'/deploy',{})).status,503);
+    assert.equal((await call('session')).user.plan,'free');
+    delete user.billing;
+    delete user.aiBudget;
+  } else assert.equal((await call('ai-budget',limits,'PUT')).status,402);
   for(const endpoint of ['llm/test','templates/design','tts/speak',path+'/media',path+'/research',path+'/talk',
     path+'/design-site',path+'/redesign','operator/businesses/example/research']) {
     const result=await call(endpoint,{model:'fal:fixture',component:'page',reviewer:'fal'});
-    assert.equal(result.code,'ai_plan',endpoint);
-    assert.equal(result.status,402);
+    assert.equal(result.code,beta?'free_beta':'ai_plan',endpoint);
+    assert.equal(result.status,beta?503:402);
   }
-  assert.equal((await call('ai-budget')).usage.requests,0);
+  if (!beta) assert.equal((await call('ai-budget')).usage.requests,0);
   async function build(name,services,hoursText){
     await call(path+'/facts',{name,mode:'from-scratch',services,description:'A neighborhood cafe.',city:'Austin',hoursText},'PATCH');
     const result=await call(path+'/design-site',{model:'irie-template',animation:1,templatePhoto:true});
@@ -93,57 +116,59 @@ try {
   const start=(await slots())[0];
   assert.equal((await call(path+'/appointment-test',{start})).status,200);
   assert(!(await slots()).includes(start));
-  assert.equal((await call(path+'/publish',{})).status,402);
+  assert.equal((await call(path+'/publish',{})).status,beta?503:402);
   console.log('Passed signup, build, edits, sharing, ZIP, sandbox booking and free plan checks');
 
-  user.billing={customer:'customer',live:false};
-  const sub={id:'subscription',customer:'customer',livemode:false,status:'active',latest_invoice:{status:'paid',amount_paid:2000},
-    items:{data:[{price:{id:'fixture',currency:'usd',unit_amount:2000,recurring:{interval:'month',interval_count:1}},
-      quantity:1,current_period_start:Math.floor(Date.now()/1000)-10,current_period_end:Math.floor(Date.now()/1000)+600}]}};
-  applySubscription(user,sub);
-  applySubscription(user,sub);
-  assert.equal(user.credits,444);
-  assert.equal((await call('llm/test',{})).code,'ai_off');
-  assert.equal((await call('ai-budget',{...limits,daily:11},'PUT')).status,400);
-  assert.deepEqual((await call('ai-budget',limits,'PUT')).limits,limits);
-  if(useModel) {
-    const {setUserSettings}=await import('../server/llm.js');
-    setUserSettings(user.id,{provider:'ollama',baseUrl:'http://127.0.0.1:11434',model:'gemma3:4b',enabled:true});
-  }
-  const live=await call(path+'/publish',{});
-  assert.equal(live.status,200);
-  const slug='sites/'+live.project.slug;
-  const read=()=>call(slug,null,'GET',true);
-  const copy=(await call(path+'/duplicate',{})).project;
-  assert.equal((await call('projects/'+copy.id+'/publish',{})).status,409);
-  const second=await build('Cedar Counter',['Poppy rolls','Salads'],'Friday 9 am to 2 pm');
-  assert.equal(second.credits,441);
-  assert.equal((await read()).site.design.headline,changes.headline);
-  const answer=async()=>call(slug+'/talk',{message:'Which days are you open and what food do you serve?'},'POST',true);
-  if (useModel) {
-    assert.match(agentContext(publishedView(store.siteBySlug(live.project.slug))).system,/Lemon pancakes/);
-    assert.match(second.project.agent.greeting,/Cedar Counter/);
-    const before=await answer();
-    console.log('Published answer before republish',before.slice(0,190));
-    assert.match(before,/monday/i);
-    assert.match(before,/bread|pancake/i);
-    assert.doesNotMatch(before,/salad|friday/i);
-  }
-  assert.equal((await call(path+'/publish',{})).status,200);
-  assert.equal((await read()).site.design.headline,'Cedar Counter');
-  if (useModel) {
-    const after=await answer();
-    console.log('Published answer after republish',after.slice(0,190));
-    assert.match(after,/friday/i);
-    assert.match(after,/poppy|salad/i);
-    assert.doesNotMatch(after,/bread|monday/i);
-  }
-  applySubscription(user,{...sub,status:'canceled'});
-  applySubscription(user,sub);
-  assert.equal((await read()).status,404);
-  assert.equal((await call(slug+'/talk',{message:'hello'},'POST',true)).status,404);
-  console.log('Passed subscription fixture, publish, limit, republish and cancellation checks');
+  if (!beta) {
+    user.billing={customer:'customer',live:false};
+    const sub={id:'subscription',customer:'customer',livemode:false,status:'active',latest_invoice:{status:'paid',amount_paid:2000},
+      items:{data:[{price:{id:'fixture',currency:'usd',unit_amount:2000,recurring:{interval:'month',interval_count:1}},
+        quantity:1,current_period_start:Math.floor(Date.now()/1000)-10,current_period_end:Math.floor(Date.now()/1000)+600}]}};
+    applySubscription(user,sub);
+    applySubscription(user,sub);
+    assert.equal(user.credits,444);
+    assert.equal((await call('llm/test',{})).code,'ai_off');
+    assert.equal((await call('ai-budget',{...limits,daily:11},'PUT')).status,400);
+    assert.deepEqual((await call('ai-budget',limits,'PUT')).limits,limits);
+    if(useModel) {
+      const {setUserSettings}=await import('../server/llm.js');
+      setUserSettings(user.id,{provider:'ollama',baseUrl:'http://127.0.0.1:11434',model:'gemma3:4b',enabled:true});
+    }
+    const live=await call(path+'/publish',{});
+    assert.equal(live.status,200);
+    const slug='sites/'+live.project.slug;
+    const read=()=>call(slug,null,'GET',true);
+    const copy=(await call(path+'/duplicate',{})).project;
+    assert.equal((await call('projects/'+copy.id+'/publish',{})).status,409);
+    const second=await build('Cedar Counter',['Poppy rolls','Salads'],'Friday 9 am to 2 pm');
+    assert.equal(second.credits,441);
+    assert.equal((await read()).site.design.headline,changes.headline);
+    const answer=async()=>call(slug+'/talk',{message:'Which days are you open and what food do you serve?'},'POST',true);
+    if (useModel) {
+      assert.match(agentContext(publishedView(store.siteBySlug(live.project.slug))).system,/Lemon pancakes/);
+      assert.match(second.project.agent.greeting,/Cedar Counter/);
+      const before=await answer();
+      console.log('Published answer before republish',before.slice(0,190));
+      assert.match(before,/monday/i);
+      assert.match(before,/bread|pancake/i);
+      assert.doesNotMatch(before,/salad|friday/i);
+    }
+    assert.equal((await call(path+'/publish',{})).status,200);
+    assert.equal((await read()).site.design.headline,'Cedar Counter');
+    if (useModel) {
+      const after=await answer();
+      console.log('Published answer after republish',after.slice(0,190));
+      assert.match(after,/friday/i);
+      assert.match(after,/poppy|salad/i);
+      assert.doesNotMatch(after,/bread|monday/i);
+    }
+    applySubscription(user,{...sub,status:'canceled'});
+    applySubscription(user,sub);
+    assert.equal((await read()).status,404);
+    assert.equal((await call(slug+'/talk',{message:'hello'},'POST',true)).status,404);
+    console.log('Passed subscription fixture, publish, limit, republish and cancellation checks');
 
+  }
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
   const context=await browser.newContext({viewport:{width:390,height:844}});
   await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
@@ -209,6 +234,26 @@ try {
     assert(!owner.billing);
     assert.equal(store.db_().projects.filter(x=>x.userId===owner.id).length,1);
     assert(!external.some(host=>/fal\.|stripe\./.test(host)));
+    if (beta) {
+      assert.equal(project.kind,'website');
+      assert.equal(await visit.getByText('Publish',{exact:true}).count(),0);
+      await visit.locator('.ws-open-settings').click();
+      await visit.getByText('Content',{exact:true}).first().waitFor();
+      await visit.goto(origin+'/projects');
+      await visit.locator('.ws-home').getByText('Juniper Grill',{exact:false}).first().waitFor();
+      await shot('projects');
+      await visit.goto(origin+'/pricing');
+      await visit.getByText('What you can build for free').waitFor();
+      assert.equal(await visit.getByText('Get Starter').count(),0);
+      await visit.goto(origin+'/templates');
+      await visit.locator('.irie-layout-card').first().waitFor();
+      assert.equal(await visit.locator('.irie-layout-card').count(),23);
+      await visit.locator('.irie-layout-card a.studio-primary').first().click();
+      await visit.getByLabel('Website layout').waitFor();
+      await fresh.close();
+      console.log('Passed beta signup, template, editor, saved projects and gallery at',width);
+      continue;
+    }
     await visit.goto(origin+'/settings#ai-budget');
     const budget=visit.locator('#ai-budget');
     await budget.getByText('Choose a paid plan').waitFor();
@@ -232,91 +277,93 @@ try {
     await fresh.close();
     console.log('Passed first free signup, template, draft and reload at',width);
   }
-  // Hold the first session check until we know all three plans are safe.
-  let releaseSession;
-  const sessionReady=new Promise(resolve=>{releaseSession=resolve;});
-  await page.route('**/api/session',async route=>{
-    await sessionReady;
-    await route.continue();
-  });
-  try {
-    await page.goto(origin+'/pricing');
-    await page.getByText('Yearly',{exact:false}).first().click();
-    for (const plan of ['Starter','Plus','Pro']) {
-      const choice=page.getByText('Get '+plan,{exact:true});
-      assert(await choice.isDisabled());
-      assert.equal(await choice.getAttribute('href'),null);
-    }
-  } finally {releaseSession();}
-  await page.getByRole('link',{name:'Get Starter'}).waitFor();
-  await page.getByText('Get Starter',{exact:true}).click();
-  await page.waitForURL('**/settings?plan=starter&interval=yearly#billing');
-  await page.locator('#billing').getByText(/Billing is unavailable/).waitFor();
-  assert.equal(await page.locator('#billing select').inputValue(),'yearly');
-  // Exercise the real checkout form with a stubbed destination. Never send a customer to Stripe here.
-  await page.route('**/api/billing',route=>route.fulfill({json:{enabled:true,live:false,prices:{starter:['yearly'],plus:[],pro:[]}}}));
-  let submitted;
-  await page.route('**/api/plan',route=>{
-    submitted=route.request().postDataJSON();
-    return route.fulfill({status:400,json:{error:'Review test'}});
-  });
-  await page.reload();
-  await page.getByRole('button',{name:'Choose Starter'}).click();
-  const form=page.locator('#billing form');
-  assert((await form.innerText()).includes('$192.00 per year'));
-  await form.locator('[name=street]').fill('400 S Orange Ave');
-  await form.locator('[name=city]').fill('Orlando');
-  await form.locator('[name=state]').selectOption('FL');
-  await form.locator('[name=zip]').fill('32801');
-  await form.locator('[name=location]').check();
-  await form.getByText('Continue to Stripe').click();
-  assert.equal(submitted,undefined);
-  await form.locator('[name=consent]').check();
-  await form.getByText('Continue to Stripe').click();
-  await page.getByText('Review test',{exact:true}).waitFor();
-  assert.equal(submitted.amount,19200);
-  assert.equal(submitted.address.country,'US');
-  assert.equal(submitted.interval,'yearly');
-  assert(submitted.consent && submitted.confirmLocation);
-  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  console.log('Passed mobile yearly checkout, amount, location and unchecked consent checks');
-  for (const width of [390,1440]) {
-    await page.setViewportSize({width,height:900});
-    for (const path of ['privacy','terms','usage','integrations','pricing']) {
-      await page.goto(origin+'/'+path);
-      await page.locator('h1').first().waitFor();
-      const body=await page.locator('body').innerText();
-      assert(!/Google Sheets|Firecrawl|Vercel Analytics|referral credits|15\+ instant/i.test(body));
-      if (['terms','privacy'].includes(path)) assert(body.includes('Corey Steward') && !body.includes('Nassau County'));
-      if (['terms','usage','pricing'].includes(path)) assert(body.includes('50 U.S. states') && body.includes('Manage subscription in Stripe'));
-      if (path==='privacy') {
-        for (const text of ['Retell','Cal.com','OpenRouter','20 per project','seven days','encrypted recovery backups','irieai@irielaunch.com']) assert(body.includes(text));
-        assert(await page.locator('article a[href="mailto:irieai@irielaunch.com"]').count());
+  if (!beta) {
+    // Hold the first session check until we know all three plans are safe.
+    let releaseSession;
+    const sessionReady=new Promise(resolve=>{releaseSession=resolve;});
+    await page.route('**/api/session',async route=>{
+      await sessionReady;
+      await route.continue();
+    });
+    try {
+      await page.goto(origin+'/pricing');
+      await page.getByText('Yearly',{exact:false}).first().click();
+      for (const plan of ['Starter','Plus','Pro']) {
+        const choice=page.getByText('Get '+plan,{exact:true});
+        assert(await choice.isDisabled());
+        assert.equal(await choice.getAttribute('href'),null);
       }
-      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),path+' overflow '+width);
+    } finally {releaseSession();}
+    await page.getByRole('link',{name:'Get Starter'}).waitFor();
+    await page.getByText('Get Starter',{exact:true}).click();
+    await page.waitForURL('**/settings?plan=starter&interval=yearly#billing');
+    await page.locator('#billing').getByText(/Billing is unavailable/).waitFor();
+    assert.equal(await page.locator('#billing select').inputValue(),'yearly');
+    // Exercise the real checkout form with a stubbed destination. Never send a customer to Stripe here.
+    await page.route('**/api/billing',route=>route.fulfill({json:{enabled:true,live:false,prices:{starter:['yearly'],plus:[],pro:[]}}}));
+    let submitted;
+    await page.route('**/api/plan',route=>{
+      submitted=route.request().postDataJSON();
+      return route.fulfill({status:400,json:{error:'Review test'}});
+    });
+    await page.reload();
+    await page.getByRole('button',{name:'Choose Starter'}).click();
+    const form=page.locator('#billing form');
+    assert((await form.innerText()).includes('$192.00 per year'));
+    await form.locator('[name=street]').fill('400 S Orange Ave');
+    await form.locator('[name=city]').fill('Orlando');
+    await form.locator('[name=state]').selectOption('FL');
+    await form.locator('[name=zip]').fill('32801');
+    await form.locator('[name=location]').check();
+    await form.getByText('Continue to Stripe').click();
+    assert.equal(submitted,undefined);
+    await form.locator('[name=consent]').check();
+    await form.getByText('Continue to Stripe').click();
+    await page.getByText('Review test',{exact:true}).waitFor();
+    assert.equal(submitted.amount,19200);
+    assert.equal(submitted.address.country,'US');
+    assert.equal(submitted.interval,'yearly');
+    assert(submitted.consent && submitted.confirmLocation);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    console.log('Passed mobile yearly checkout, amount, location and unchecked consent checks');
+    for (const width of [390,1440]) {
+      await page.setViewportSize({width,height:900});
+      for (const path of ['privacy','terms','usage','integrations','pricing']) {
+        await page.goto(origin+'/'+path);
+        await page.locator('h1').first().waitFor();
+        const body=await page.locator('body').innerText();
+        assert(!/Google Sheets|Firecrawl|Vercel Analytics|referral credits|15\+ instant/i.test(body));
+        if (['terms','privacy'].includes(path)) assert(body.includes('Corey Steward') && !body.includes('Nassau County'));
+        if (['terms','usage','pricing'].includes(path)) assert(body.includes('50 U.S. states') && body.includes('Manage subscription in Stripe'));
+        if (path==='privacy') {
+          for (const text of ['Retell','Cal.com','OpenRouter','20 per project','seven days','encrypted recovery backups','irieai@irielaunch.com']) assert(body.includes(text));
+          assert(await page.locator('article a[href="mailto:irieai@irielaunch.com"]').count());
+        }
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),path+' overflow '+width);
+      }
     }
+    console.log('Passed phone and desktop privacy, terms, usage, integrations and pricing checks');
+    await page.setViewportSize({width:390,height:844});
+    const marker=randomUUID();
+    const {writeProtected}=await import('../server/protectedData.js');
+    for (const [id,provider] of [['llm','openai'],['retell','retell'],['tts','elevenlabs'],['calendar','calcom']]) {
+      writeProtected('data/'+id+'-settings.json',{[user.id]:{provider,apiKey:marker,enabled:false}});
+    }
+    writeProtected('data/fal-connections/'+user.id+'.json',{apiKey:marker});
+    assert.equal((await call('keys/saved',null,'GET',true)).status,401);
+    const flags=await call('keys/saved');
+    assert.deepEqual(flags,{llm:true,retell:true,tts:true,calendar:true,status:200});
+    page.on('dialog',d=>d.accept());
+    await page.goto(origin+'/projects/keys');
+    for(const name of ['Remove model key','Remove Retell key','Remove speech key','Remove Cal.com key','Disconnect fal']) {
+      const button=page.getByRole('button',{name,exact:true});
+      await button.click();
+      await button.waitFor({state:'detached'});
+    }
+    assert.deepEqual(await call('keys/saved'),{llm:false,retell:false,tts:false,calendar:false,status:200});
+    assert.equal((await call('fal/connection')).connected,false);
+    console.log('Passed removal of all five synthetic provider keys from the phone workspace');
   }
-  console.log('Passed phone and desktop privacy, terms, usage, integrations and pricing checks');
-  await page.setViewportSize({width:390,height:844});
-  const marker=randomUUID();
-  const {writeProtected}=await import('../server/protectedData.js');
-  for (const [id,provider] of [['llm','openai'],['retell','retell'],['tts','elevenlabs'],['calendar','calcom']]) {
-    writeProtected('data/'+id+'-settings.json',{[user.id]:{provider,apiKey:marker,enabled:false}});
-  }
-  writeProtected('data/fal-connections/'+user.id+'.json',{apiKey:marker});
-  assert.equal((await call('keys/saved',null,'GET',true)).status,401);
-  const flags=await call('keys/saved');
-  assert.deepEqual(flags,{llm:true,retell:true,tts:true,calendar:true,status:200});
-  page.on('dialog',d=>d.accept());
-  await page.goto(origin+'/projects/keys');
-  for(const name of ['Remove model key','Remove Retell key','Remove speech key','Remove Cal.com key','Disconnect fal']) {
-    const button=page.getByRole('button',{name,exact:true});
-    await button.click();
-    await button.waitFor({state:'detached'});
-  }
-  assert.deepEqual(await call('keys/saved'),{llm:false,retell:false,tts:false,calendar:false,status:200});
-  assert.equal((await call('fal/connection')).connected,false);
-  console.log('Passed removal of all five synthetic provider keys from the phone workspace');
   await page.goto(origin+'/forgot-password');
   await page.locator('input[type=email]').fill(address);
   await page.locator('button[type=submit]').click();
@@ -333,7 +380,7 @@ try {
   assert(!(await call('session')).user);
   assert.equal((await call('auth/login',{email:address,password})).status,200);
   assert.equal(errors.length,0);
-  console.log('Passed phone pricing, recovery form, session revocation and login checks');
+  console.log('Passed recovery form, session revocation and login checks');
 } finally {
   net.Server.prototype.listen=listen;
   if(browser) await browser.close();

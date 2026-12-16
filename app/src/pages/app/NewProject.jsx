@@ -1,3 +1,4 @@
+import { freeBeta } from '../../lib/beta.js';
 import React, { useEffect, useState } from 'react';
 import { Link, useQuery, useRouter } from '../../lib/router.jsx';
 import { post } from '../../lib/api.js';
@@ -58,7 +59,7 @@ export default function NewProject() {
   }
 
   if (!user) return null;
-  if (query.get('quick') === '1') return <FirstSite starter={starter} />;
+  if (freeBeta || query.get('quick') === '1') return <FirstSite starter={starter} />;
   return (
     <Workspace active="editor" studio>
       <section className="irie-entry">

@@ -1,3 +1,4 @@
+import { freeBeta } from '../../lib/beta.js';
 import React, { useRef, useState } from 'react';
 import { Link, useRouter } from '../../lib/router.jsx';
 import { patch, post } from '../../lib/api.js';
@@ -32,7 +33,7 @@ export default function FirstSite({ starter }) {
     try {
       setStage('Saving your details…');
       const project = draft || (await post('/api/projects', {
-        name, kind:'both', studio:{start:layout.id,manual:true}
+        name, kind:freeBeta ? 'website' : 'both', studio:{start:layout.id,manual:true}
       })).project;
       setDraft(project);
       const saved = await patch('/api/projects/'+project.id+'/facts', {
@@ -58,7 +59,7 @@ export default function FirstSite({ starter }) {
       <form onSubmit={build}>
         <p className="first-kicker">Your private draft</p>
         <h1>Make it yours.</h1>
-        <p>Choose a layout and add your details. You can replace sample photos and set up Mia next.</p>
+        <p>Choose a layout and add your details. {freeBeta ? 'You can edit the page and share a preview next.' : 'You can replace sample photos and set up Mia next.'}</p>
         <fieldset disabled={!!stage}>
           <label>Business name<input name="business" maxLength={100} required placeholder="Juniper Grill" /></label>
           <label>What do you offer?<textarea name="services" required rows={2} placeholder="Smash burgers, hand-cut fries, shakes" /></label>

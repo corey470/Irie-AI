@@ -1,3 +1,4 @@
+import { freeBeta } from '../../lib/beta.js';
 import {reviewCostLabel} from '../../../shared/reviewCosts.js';
 import {isFalModel} from '../../../shared/studioModels.js';
 import {specialDesign} from '../../../shared/specialDesign.js';
@@ -185,7 +186,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const [budget,setBudget] = useState(null);
   const paid = user && user.plan !== 'free';
   const ai = paid && budget?.limits.daily && budget?.limits.monthly;
-  const aiLink = <Link className="irie-quiet" to={paid ? '/settings#ai-budget' : '/settings#billing'}>
+  const aiLink = freeBeta ? <Link className="irie-quiet" to="/usage">Free beta</Link> : <Link className="irie-quiet" to={paid ? '/settings#ai-budget' : '/settings#billing'}>
     {paid ? 'Set AI spending limits' : 'Upgrade for AI generation'}
   </Link>;
   const [provider, setProvider] = useState(null);
@@ -610,9 +611,9 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
         </div>
         <div className="irie-editor-actions">
           <button className="ws-icon" aria-label="Share" title="Share" disabled={!project.site || dirty || locked} onClick={() => setSharing(true)}><Icon name="share" /></button>
-          <button type="button" className="studio-primary" onClick={onPublish} disabled={publishing || dirty || locked || !project.site || project.site.example}>
+          {!freeBeta && <button type="button" className="studio-primary" onClick={onPublish} disabled={publishing || dirty || locked || !project.site || project.site.example}>
             {publishing ? 'Publishing…' : 'Publish'}
-          </button>
+          </button>}
         </div>
       </header>
       {sharing && <ShareWebsite project={project} close={() => setSharing(false)} />}
@@ -629,7 +630,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
               {canRedesign && <button className="irie-quiet" disabled={locked || dirty} aria-pressed={phase==='redesign'}
                 onClick={()=>quickActions('redesign')}>{project.proposal?'Compare':'Redesign'}</button>}
               {project.site?.design && <button className="irie-quiet" disabled={locked || dirty} onClick={checkDraft}>Check design</button>}
-              <button type="button" className="irie-quiet" aria-pressed={phase === 'media'} onClick={() => quickActions('media')}>fal visuals</button>
+              {!freeBeta && <button type="button" className="irie-quiet" aria-pressed={phase === 'media'} onClick={() => quickActions('media')}>fal visuals</button>}
               <button type="button" className="irie-quiet" aria-pressed={phase === 'booking'} onClick={() => quickActions('booking')}>Appointments</button>
               {talking && reviewed ? <button type="button" className="irie-quiet" aria-expanded={showMiaEmbed}
                 onClick={() => setShowMiaEmbed((visible) => !visible)}>Voice embed</button> : null}
@@ -662,7 +663,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                   ) : <p>{project.site?.example ? 'Keep this demo as a draft or use your client’s business details.' : 'Enter your business details to customize a template.'}</p>}
                   {project.site?.example && !sourceOpen && !job ? <div className="irie-actions">
                     <button type="button" className="studio-secondary" onClick={() => setSourceOpen(true)}>Make it my client’s</button>
-                    {!talking && <button type="button" className="studio-secondary" onClick={() => { setAgentTab(true); setSettings(true); setPane('preview'); }}>Add the web agent</button>}
+                    {!freeBeta && !talking && <button type="button" className="studio-secondary" onClick={() => { setAgentTab(true); setSettings(true); setPane('preview'); }}>Add the web agent</button>}
                   </div> : <div className="irie-actions">
                     {Boolean(ai) && <button type="button" className="studio-secondary" onClick={() => { setSourceOpen(true); composer.current?.focus(); }}>Enter business URL</button>}
                     <button type="button" className="studio-secondary" onClick={() => enterDetails()}>Type business details</button>
@@ -724,7 +725,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                   <div className="irie-actions">
                     <button type="button" className="studio-secondary" onClick={() => move('facts')}>Business details</button>
                     <button type="button" className="studio-secondary" onClick={() => move('start')}>Design and motion</button>
-                    <button type="button" className="studio-secondary" onClick={() => move('media')}>Create visuals with fal</button>
+                    {!freeBeta && <button type="button" className="studio-secondary" onClick={() => move('media')}>Create visuals with fal</button>}
                     <button type="button" className="studio-secondary" onClick={() => move('booking')}>Appointments</button>
                     {talking && (!project.miaPreview || project.voiceDemo) && !talkingPreview ? (
                       <button type="button" className="studio-secondary" onClick={shareTalkingPreview} disabled={locked}>
@@ -769,7 +770,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                       <a className="studio-primary" href={`/draft/${project.id}`} target="_blank" rel="noreferrer">Open Mia preview ↗</a>
                     </>
                   ) : <AppointmentTest path={`${projectPath}/appointment-test`} />}
-                  <Link className="irie-quiet irie-connection-link" to="/projects/keys#calendar">Calendar connections ↗</Link>
+                  {!freeBeta && <Link className="irie-quiet irie-connection-link" to="/projects/keys#calendar">Calendar connections ↗</Link>}
                 </>
               ) : null}
               {talking && reviewed && showMiaEmbed ? <MiaEmbedSettings key={`${project.id}:${facts.approvedAt}`} projectId={project.id} /> : null}
@@ -790,7 +791,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                 </div>
               ) : null}
               {phase === 'build' && !building && reviewed && layout.hasSampleDraft && <p className="studio-note">
-                Build from template uses the selected layout without a writing model or design brief. Both build options use {buildCost} credits.</p>}
+                {freeBeta ? 'Build from template uses' : 'Both build options use'} {buildCost} credits.</p>}
               {activity && <details className="ws-activity" key={activity.id + activity.state} open={activity.state === 'failed' || activity.state === 'running'}>
                 <summary>{activity.operation === 'redesign' ? 'Redesign' : activity.operation === 'check' ? 'Design check' : 'Build'} · {activity.state}
                   {activity.state === 'completed' ? ' · ' + activity.cost + ' Irie credits' : ''}

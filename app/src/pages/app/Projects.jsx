@@ -1,3 +1,4 @@
+import { freeBeta } from '../../lib/beta.js';
 import React, { useEffect, useState } from 'react';
 import { Link, useQuery, useRouter } from '../../lib/router.jsx';
 import { api, del, patch, post } from '../../lib/api.js';
@@ -177,7 +178,7 @@ export default function Projects() {
         <section className="ws-section" aria-labelledby="home-projects">
           <header className="ws-filters">
             <h2 id="home-projects">Projects</h2>
-            {FILTERS.map(f => <button key={f.id} aria-pressed={filter === f.id} onClick={() => {
+            {FILTERS.filter(f=>!freeBeta || f.id!=='agent').map(f => <button key={f.id} aria-pressed={filter === f.id} onClick={() => {
               setFilter(f.id);
               if (query.has('show')) navigate('/projects?show=' + f.id + '#home-projects', {replace:true, scroll:false});
             }}>{f.label}</button>)}
@@ -216,9 +217,9 @@ export default function Projects() {
                     {p.status === 'published' && p.slug && <a href={'/s/' + p.slug} target="_blank" rel="noreferrer">View live site</a>}
                     {!p.getDesign && <>
                       <button onClick={() => { setMenuFor(null); setShareFor(p); }} disabled={!p.site && !p.agent}>Share</button>
-                      <button onClick={() => togglePublish(p)} disabled={p.status !== 'published' && (p.site?.example || p.agent?.example || (!p.site && !p.agent))}>
+                      {!freeBeta && <button onClick={() => togglePublish(p)} disabled={p.status !== 'published' && (p.site?.example || p.agent?.example || (!p.site && !p.agent))}>
                         {p.status === 'published' ? 'Unpublish' : 'Publish'}
-                      </button>
+                      </button>}
                     </>}
                     <button onClick={() => beginRename(p)}>Rename</button>
                     <button onClick={() => duplicate(p)}>Duplicate</button>

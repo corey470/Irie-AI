@@ -1,3 +1,4 @@
+import { freeBeta } from '../lib/beta.js';
 import { supportLink } from '../lib/support.js';
 import React, { useEffect, useState } from 'react';
 import { Link, useRouter } from '../lib/router.jsx';
@@ -117,13 +118,13 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
           <button className="ws-icon" aria-label="Close menu" onClick={toggleRail}><Icon name="panel" size={18} /></button>
         </div>
         <nav aria-label="Workspace">
-          {NAV.map(n => <Link key={n.id} to={n.to} className="ws-link" aria-current={active === n.id ? 'page' : undefined}>
+          {NAV.filter(n=>!freeBeta || n.id!=='keys').map(n => <Link key={n.id} to={n.to} className="ws-link" aria-current={active === n.id ? 'page' : undefined}>
             <Icon name={n.id} />{n.label}
           </Link>)}
         </nav>
         <nav className="ws-project-nav" aria-label="Projects">
           <header><Link onClick={() => setDrawerOpen(false)} to="/projects#home-projects">Projects</Link><NewMenu compact onCreate={start} busy={starting} /></header>
-          {groups.map(g => <div key={g.id}>
+          {groups.filter(g=>!freeBeta || g.id==='website').map(g => <div key={g.id}>
             <button className="ws-link" aria-expanded={!folded[g.id]} onClick={() => setFolded({...folded, [g.id]:!folded[g.id]})}>
               <Icon name="folder" />{g.label}
             </button>
@@ -136,7 +137,7 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
           </div>)}
         </nav>
         <div className="ws-bottom">
-          <details open={['businesses','templates','call-history','getdesign'].includes(active)}>
+          {freeBeta ? <Link to="/templates" className="ws-link">Templates</Link> : <><details open={['businesses','templates','call-history','getdesign'].includes(active)}>
             <summary>Irie tools</summary>
             <Link className="ws-link" to="/businesses">Businesses</Link>
             <Link className="ws-link" to="/projects/templates">Templates</Link>
@@ -144,7 +145,7 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
             <Link className="ws-link" to={GETDESIGN_SETUP_PATH}>GetDesign template</Link>
             <button className="ws-link" onClick={() => start('both')}>New talking website</button>
           </details>
-          <Link to="/settings#billing" className="ws-upgrade">Upgrade plan</Link>
+          <Link to="/settings#billing" className="ws-upgrade">Upgrade plan</Link></>}
           <div className="rail-account">
             <button className="ws-account" aria-label="Account menu" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>
               <span className="rail-avatar">{initials(user?.name || user?.email)}</span>
@@ -152,7 +153,7 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
               <span aria-hidden="true">⌃</span>
             </button>
             {accountOpen && <div className="ws-dropdown">
-              <Link to="/settings">Settings</Link><Link to="/settings#billing">Billing</Link>
+              {freeBeta ? <Link to="/usage">Free beta</Link> : <><Link to="/settings">Settings</Link><Link to="/settings#billing">Billing</Link></>}
               <a href={supportLink}>Help</a>
               <button onClick={() => {
                 localStorage.setItem('irie.theme', light ? 'dark' : 'light');

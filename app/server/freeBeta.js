@@ -1,0 +1,33 @@
+// Keep the full hold set during the beta. Removing the beta flag or deploying
+// the previous image restores the original holding page.
+export const freeBeta = process.env.IRIE_FREE_BETA === '1';
+
+const publicApi = /^\/(?:health|session|usage|auth\/(?:signup|login|logout|forgot|reset)|starters\/[\w-]+|preview\/[\w-]+|templates|projects)\/?$/;
+const draftApi = /^\/projects\/prj_[\w-]{12}(?:\/(?:draft|content|studio|facts|story|share|export|duplicate|appointment-test|design-activity|design-site(?:\/stop)?|check-design|redesign(?:\/[\w-]+(?:\/screens\/\d+\/[\w-]+)?)?|reviews\/[\w-]+\/[\w.-]+|design-history\/[\w-]+\/copy))?\/?$/;
+
+export function paused(res) {
+  return res.status(503).json({code:'free_beta',error:'The free beta includes templates, editing and private previews. Billing, publishing and paid AI are paused.'});
+}
+
+export function installBeta(app) {
+  // Keep sign-in cookies and private links on the canonical origin. Stripe
+  // deliveries and infrastructure health checks still reach their handlers.
+  app.use((req,res,next)=>{
+    if (req.hostname !== 'irie-ai.coreysteward.com' || req.path==='/api/health' || req.path==='/api/billing/webhook') return next();
+    if (req.method!=='GET' && req.method!=='HEAD') return paused(res);
+    return res.redirect(302,'https://ai.irielaunch.com'+req.originalUrl);
+  });
+  app.use('/api',(req,res,next)=>{
+    res.set('Cache-Control','private, no-store');
+    // Preserve signature verification for Stripe deliveries. No checkout,
+    // portal, provider setup, generation or live voice endpoints are exposed.
+    if (req.method==='POST' && req.path==='/billing/webhook') return next();
+    if (publicApi.test(req.path) || draftApi.test(req.path)) return next();
+    return paused(res);
+  });
+  app.use((req,res,next)=>{
+    if (/^\/(?:preview|draft|projects|reset-password|signup|login)(?:\/|$)/i.test(req.path))
+      res.set({'X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'});
+    next();
+  });
+}

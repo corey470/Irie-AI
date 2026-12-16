@@ -1,3 +1,4 @@
+import { freeBeta } from '../lib/beta.js';
 import { supportLink } from '../lib/support.js';
 import React, { useState } from 'react';
 import MiaAppointmentDemo from '../components/MiaAppointmentDemo.jsx';
@@ -17,7 +18,7 @@ function Arrow({ diagonal = false }) {
   );
 }
 
-function Brand() {
+export function Brand() {
   return (
     <Link to="/" className="home-brand" aria-label="Irie AI home">
       <img src="/irie-icon.svg" alt="" width="29" height="29" />
@@ -26,7 +27,7 @@ function Brand() {
   );
 }
 
-function BuildLink({ to, children = 'Add a business' }) {
+export function BuildLink({ to, children = 'Add a business' }) {
   return <Link className="home-cta" to={to}>{children}<Arrow /></Link>;
 }
 
@@ -86,7 +87,7 @@ export default function Home() {
           <nav className="home-nav" aria-label="Main navigation">
             <a href="#demo">Try the demo</a>
             <Link to="/templates">Templates</Link>
-            <Link to="/pricing">Pricing</Link>
+            <Link to={freeBeta ? '/usage' : '/pricing'}>{freeBeta ? 'Free beta' : 'Pricing'}</Link>
           </nav>
           <div className="home-account">
             <Link to={user ? '/projects' : '/login'}>{user ? 'My projects' : 'Sign in'}</Link>
@@ -98,14 +99,14 @@ export default function Home() {
       <main id="main">
         <section className="home-wrap home-hero" aria-labelledby="home-title">
           <div className="home-hero-copy">
-            <p className="home-label">Websites for local businesses</p>
-            <h1 id="home-title">Build a website<br /><em>that talks.</em></h1>
-            <p className="home-description">Start with a template and your business details. Add Mia to answer visitors’ questions and help them book appointments.</p>
+            <p className="home-label">{freeBeta ? 'Free beta · 23 website templates' : 'Websites for local businesses'}</p>
+            <h1 id="home-title">Build a website<br /><em>{freeBeta ? 'for your business.' : 'that talks.'}</em></h1>
+            <p className="home-description">{freeBeta ? 'Pick a layout, add your details and see your first draft. Edit the page, share a preview link or download your site.' : 'Start with a template and your business details. Add Mia to answer visitors’ questions and help them book appointments.'}</p>
             <div className="home-actions">
               <BuildLink to={start}>{user ? 'Build a new site' : 'Start free'}</BuildLink>
-              <a className="home-text-link" href="#demo">Try Mia <Arrow /></a>
+              {freeBeta ? <Link className="home-text-link" to="/templates">View templates <Arrow /></Link> : <a className="home-text-link" href="#demo">Try Mia <Arrow /></a>}
             </div>
-            <p className="home-free-note">{user ? 'Build a private preview with your credits.' : 'Free beta · 50 template credits. No card needed.'} AI generation and publishing require a paid plan.</p>
+            <p className="home-free-note">{freeBeta ? '50 free credits. No card needed. Paid AI and publishing are paused.' : <>{user ? 'Build a private preview with your credits.' : 'Free beta · 50 template credits. No card needed.'} AI generation and publishing require a paid plan.</>}</p>
           </div>
           <div className="home-feature">
             <div className="home-feature-media">
@@ -119,14 +120,14 @@ export default function Home() {
           </div>
         </section>
 
-        <HomeProjectStart user={user} />
+        {!freeBeta && <HomeProjectStart user={user} />}
 
         <section id="demo" className="home-demo-band" aria-labelledby="home-demo-title">
           <div className="home-wrap home-demo">
             <div className="home-demo-copy">
               <p className="home-label">Try a guided appointment</p>
               <h2 id="home-demo-title">Meet Mia at<br className="home-desktop-break" /> the front desk.</h2>
-              <p className="home-description">Ask about whitening, choose an opening, and confirm a sample visit. This is what booking can feel like on your site.</p>
+              <p className="home-description">Ask about whitening, choose an opening, and confirm a sample visit. {freeBeta ? 'This guided demo uses sample data. Live agents are paused.' : 'This is what booking can feel like on your site.'}</p>
               <Link to={CLINIC} className="home-text-link">Visit the full clinic demo <Arrow diagonal /></Link>
             </div>
             <div className="home-appointment">
@@ -135,7 +136,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="how-it-works" className="home-wrap home-how" aria-labelledby="home-how-title">
+        {!freeBeta && <section id="how-it-works" className="home-wrap home-how" aria-labelledby="home-how-title">
           <div className="home-how-copy">
             <h2 id="home-how-title">From prospect to client.</h2>
             <ol className="home-steps">
@@ -152,12 +153,12 @@ export default function Home() {
               <Link to={CLINIC} className="home-text-link">Open example <Arrow diagonal /></Link>
             </figcaption>
           </figure>
-        </section>
+        </section>}
 
         <section className="home-close" aria-labelledby="home-close-title">
           <div className="home-wrap home-close-inner">
-            <h2 id="home-close-title">Build a demo for your next prospect.</h2>
-            <BuildLink to={operatorEntry(user)} />
+            <h2 id="home-close-title">{freeBeta ? 'Ready to see your first draft?' : 'Build a demo for your next prospect.'}</h2>
+            {freeBeta ? <BuildLink to={start}>{user ? 'New site' : 'Start free'}</BuildLink> : <BuildLink to={operatorEntry(user)} />}
           </div>
         </section>
       </main>
@@ -165,10 +166,10 @@ export default function Home() {
       <footer className="home-wrap home-footer">
         <Brand />
         <nav aria-label="Footer">
-          <Link to="/pricing">Pricing</Link>
+          <Link to={freeBeta ? '/usage' : '/pricing'}>{freeBeta ? 'Free beta' : 'Pricing'}</Link>
           <Link to="/templates">Templates</Link>
-          <Link to="/integrations">Integrations</Link>
-          <Link to="/ai-receptionist-builder">Phone agents</Link>
+          {!freeBeta && <Link to="/integrations">Integrations</Link>}
+          {!freeBeta && <Link to="/ai-receptionist-builder">Phone agents</Link>}
           <a href={supportLink}>Support</a>
           <Link to="/privacy">Privacy</Link>
           <Link to="/terms">Terms</Link>

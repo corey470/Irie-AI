@@ -1,3 +1,5 @@
+import {freeBeta} from './freeBeta.js';
+
 export const plans = {
   starter: {limit:1, credits:400, monthly:2000, yearly:19200},
   plus: {limit:5, credits:1000, monthly:4000, yearly:38400},
@@ -6,6 +8,7 @@ export const plans = {
 
 // Ignore legacy simulator grants. A return URL never proves payment.
 export function activePlan(user, now = Date.now()) {
+  if (freeBeta) return 'free';
   const b = user?.billing;
   return b?.paidUntil > now && b.subscription && Object.hasOwn(plans,b.plan) &&
     b.live === (process.env.IRIE_STRIPE_LIVE === '1') ? b.plan : 'free';

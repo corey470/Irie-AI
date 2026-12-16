@@ -1,3 +1,4 @@
+import { freeBeta, paused } from './freeBeta.js';
 import { activePlan } from './entitlements.js';
 import { findUser, persistNow } from './store.js';
 
@@ -121,6 +122,7 @@ export function aiRoutes(app, auth) {
     try { res.json(setBudget(req.user, req.body)); } catch(error) { respond(res,error); }
   });
   const guard = (fal=false) => (req,res,next) => {
+    if (freeBeta) return paused(res);
     try { requireAI(req.user.id,fal ? 1 : 0); } catch(error) { return respond(res,error); }
     next();
   };

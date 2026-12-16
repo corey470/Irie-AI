@@ -1,3 +1,4 @@
+import { freeBeta } from '../../lib/beta.js';
 import { purchaseArea, cancellation } from '../../../shared/checkout.js';
 import { supportEmail, supportLink, planChangeNotice } from '../../lib/support.js';
 export default function Terms() {
@@ -8,6 +9,7 @@ export default function Terms() {
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Terms of Service</h1>
           <p className="text-sm text-muted-foreground">Updated December 16, 2026</p>
         </header>
+        {freeBeta && <p className="rounded-xl border border-border p-4">During the free beta, you can build and share template previews. Billing, publishing, live agents and paid AI are paused. Sections about those features apply only if you choose them when available.</p>}
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Agreement</h2>
           <p>Corey Steward, an individual based in Florida, operates IRiE AI. These terms govern your agreement with Corey Steward. Creating an account or using Irie AI means you agree to them, and to the <a className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/usage">usage and refunds</a> page, which is part of this agreement.</p>

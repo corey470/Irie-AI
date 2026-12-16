@@ -1,3 +1,4 @@
+import { freeBeta } from '../../lib/beta.js';
 import React, { useState } from 'react';
 import { Link, useRouter, useQuery } from '../../lib/router.jsx';
 import { post } from '../../lib/api.js';
@@ -16,17 +17,17 @@ export default function Signup() {
   const [busy, setBusy] = useState(false);
 
   const entry = projectQuery(query);
-  const operator = query.get('operator') === '1';
+  const operator = !freeBeta && query.get('operator') === '1';
   const operatorSource = { source: query.get('source'), business: query.get('business') };
   const operatorDestination = operatorEntry(true, operatorSource);
-  const plan = query.get('plan');
+  const plan = !freeBeta && query.get('plan');
 
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError('');
     try {
-      await post('/api/auth/signup', { email, password, name, entry:query.get('quick')==='1'?'quick':'other' });
+      await post('/api/auth/signup', { email, password, name, entry:freeBeta || query.get('quick')==='1'?'quick':'other' });
       await refresh();
       if (operator) {
         navigate(operatorDestination);
@@ -59,7 +60,7 @@ export default function Signup() {
         <div className="w-full max-w-md">
           <h1 className="text-3xl font-semibold tracking-tight">Create your account</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {operator ? 'Create an operator workspace for your prospects, talking websites, and clients.' : 'Get 50 free credits. Your first template preview uses 6. No card needed. Publishing starts at $20 a month.'}
+            {freeBeta ? 'Get 50 free credits. Your first template preview uses 6. No card or subscription needed.' : operator ? 'Create an operator workspace for your prospects, talking websites, and clients.' : 'Get 50 free credits. Your first template preview uses 6. No card needed. Publishing starts at $20 a month.'}
           </p>
           <form onSubmit={submit} className="mt-8 space-y-4">
             <label className="flex w-full flex-col gap-1.5">

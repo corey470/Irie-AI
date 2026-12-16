@@ -1,3 +1,4 @@
+import { freeBeta } from '../lib/beta.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { AGENT_TEMPLATES } from '../../shared/templates.js';
 import WebsitePreviewFrame from './WebsitePreviewFrame.jsx';
@@ -60,7 +61,7 @@ export default function ProjectGalleries({ create, busy, error }) {
 
 
   return <>
-    <Shelf title="Agent Templates" agents>
+    {!freeBeta && <Shelf title="Agent Templates" agents>
       {presets.map(([id, label, tag, icons], i) => {
         const preset = AGENT_TEMPLATES.find(item => item.id === id);
         return <article key={id} className="ws-agent">
@@ -76,13 +77,13 @@ export default function ProjectGalleries({ create, busy, error }) {
           </footer>
         </article>;
       })}
-    </Shelf>
+    </Shelf>}
     <audio ref={player} onEnded={() => setPlaying('')} />
     {audioError && <p role="alert">Couldn’t play this recording. Try again.</p>}
     {['website','both'].map(kind => {
-      const talking = kind === 'both';
-      const layouts = talking ? talkingSites : websites;
-      return <Shelf key={kind} title={talking ? 'AI Talking Website Templates' : 'Website Templates'}>
+      const talking = !freeBeta && kind === 'both';
+      const layouts = kind === 'both' ? talkingSites : websites;
+      return <Shelf key={kind} title={freeBeta && kind==='both' ? 'More layouts' : talking ? 'AI Talking Website Templates' : 'Website Templates'}>
         {layouts.map(([id, title], i) => {
           const color = (i + (talking ? 4 : 1)) % 6;
           return <button className="ws-template" key={id} aria-label={title} onClick={() => {

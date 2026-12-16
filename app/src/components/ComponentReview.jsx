@@ -1,3 +1,4 @@
+import { freeBeta } from '../lib/beta.js';
 import {defaultAuthor,defaultJudge,isFalModel} from '../../shared/studioModels.js';
 import {Link} from '../lib/router.jsx';
 import {specialDesign,specialTargets} from '../../shared/specialDesign.js';
@@ -89,7 +90,7 @@ export function RewriteForm({autonomous=false,site,model,falDesign,selected,loca
       </select>
     </label>}
     </>}
-    {!edit && !explore && !eligible.length && <p>{falDesign?.connected?'No eligible fal routes available.':'Connect fal to use separate design and review models.'} <Link to="/projects/keys#fal">{falDesign?.connected?'Check fal connection':'Connect fal'}</Link></p>}
+    {!freeBeta && !edit && !explore && !eligible.length && <p>{falDesign?.connected?'No eligible fal routes available.':'Connect fal to use separate design and review models.'} <Link to="/projects/keys#fal">{falDesign?.connected?'Check fal connection':'Connect fal'}</Link></p>}
     {!autonomous && !special && (team || explore) && target==='page' && <label className="irie-media-check">
       <input type="checkbox" checked={keep} onChange={e=>{setKeep(e.target.checked);setAllowed(false)}}/>
       Keep this opening and its theme. Redesign the sections below it.

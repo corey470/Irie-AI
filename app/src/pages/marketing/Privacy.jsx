@@ -1,3 +1,4 @@
+import { freeBeta } from '../../lib/beta.js';
 import { supportEmail, supportLink } from '../../lib/support.js';
 
 function Contact() {
@@ -13,6 +14,7 @@ export default function Privacy() {
           <p className="text-sm text-muted-foreground">Updated December 16, 2026</p>
           <p>Corey Steward, an individual based in Florida, operates IRiE AI. This policy covers the hosted IRiE AI builder, the websites we host and conversations with Mia. If you use Mia on a business’s website, that business chooses what to ask and which services receive your information. Contact the business about its use of your information or email us at <Contact />.</p>
         </header>
+        {freeBeta && <p className="rounded-xl border border-border p-4">During the free beta, you can build and share template previews. Billing, publishing, live agents and paid AI are paused. Sections about those features apply only if you choose them when available.</p>}
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Your account and browser</h2>
           <p>We store your name, email, salted password hash, preferences, sign-in sessions, subscription status and credit activity. We use these records to provide access, apply plan limits and answer support requests. We count which signup path you used, whether you built a site, whether you have a preview link and whether you returned to your workspace at least a day later. These counts help us improve the first steps.</p>

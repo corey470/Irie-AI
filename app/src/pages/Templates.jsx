@@ -1,3 +1,4 @@
+import { freeBeta } from '../lib/beta.js';
 import React from 'react';
 import WebsiteLayouts from '../components/WebsiteLayouts.jsx';
 import { Link } from '../lib/router.jsx';
@@ -7,7 +8,7 @@ export default function Templates() {
     <div className="irie-public-layouts">
       <header className="irie-layout-heading">
         <h1>Website layouts</h1>
-        <p>Try each template at desktop and phone widths. Pick one to start a website or a talking website in Irie AI.</p>
+        <p>Try each template at desktop and phone widths. {freeBeta ? 'Pick a layout to start a private draft.' : 'Pick one to start a website or a talking website in Irie AI.'}</p>
       </header>
       <WebsiteLayouts />
       <section className="irie-layout-example">

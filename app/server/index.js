@@ -1,3 +1,4 @@
+import {freeBeta, installBeta, paused} from './freeBeta.js';
 import { aiRoutes, requireAI, reserveAI } from './aiBudget.js';
 import { recordReturn } from './freePreview.js';
 import {billingRoutes} from './billing.js';
@@ -118,7 +119,8 @@ import {
 checkStorage();
 const app = express();
 // Allow a production origin to receive Stripe deliveries before admitting customers.
-if (process.env.IRIE_LAUNCH_HOLD === '1') {
+if (freeBeta) installBeta(app);
+else if (process.env.IRIE_LAUNCH_HOLD === '1') {
   app.use((req,res,next)=>{
     res.set({'X-Robots-Tag':'noindex, nofollow','Cache-Control':'no-store'});
     if (req.method==='POST' && req.path==='/api/billing/webhook') return next();
@@ -236,6 +238,8 @@ addOperatorBusinessRoutes(app, auth);
 
 app.post('/api/auth/signup', (req, res) => {
   const { email, password, name } = req.body || {};
+  if (typeof email!=='string' || email.length>254 || typeof password!=='string' || password.length>1024 ||
+      (name!==undefined && (typeof name!=='string' || name.length>150))) return res.status(400).json({error:'Check your name, email and password.'});
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Enter a valid email.' });
   if (!password || String(password).length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters.' });
   if (findUserByEmail(email)) return res.status(409).json({ error: 'That email already has an account.' });
@@ -300,6 +304,7 @@ app.get('/api/projects', auth, (req, res) => {
 
 app.post('/api/projects', auth, (req, res) => {
   const { kind = 'agent', templateId = null, business = {}, industry = null, name, studio } = req.body || {};
+  if (freeBeta && (kind!=='website' || !siteStarter(studio?.start)?.hasSampleDraft || studio.source)) return paused(res);
   const websiteStudio = studio && ['website', 'both'].includes(kind);
   let source;
   if (websiteStudio && typeof studio.source === 'string' && studio.source.trim()) {
@@ -2137,6 +2142,17 @@ function projectPublic(p) {
 }
 
 const dist = path.join(process.cwd(), 'dist');
+const betaIndex = freeBeta && fs.existsSync(path.join(dist,'index.html'))
+  ? fs.readFileSync(path.join(dist,'index.html'),'utf8')
+      .replace('<html ', '<html data-free-beta ')
+      .replaceAll('Irie AI — Websites with a receptionist','IRiE AI | Free website template beta')
+      .replace(/content="Build a business website[^"]*"/g,'content="Choose from 23 website templates, edit your content and share a private preview. Free beta, no card required."')
+  : null;
+function sendBeta(_req,res) {
+  if (!betaIndex) return res.sendStatus(503);
+  res.set('Cache-Control','no-store').type('html').send(betaIndex);
+}
+if (freeBeta) app.get('/index.html',sendBeta);
 app.use(express.static(dist, {
   index: false,
   setHeaders(res, file) {
@@ -2145,6 +2161,7 @@ app.use(express.static(dist, {
     }
   },
 }));
+if (freeBeta) app.get(/.*/,sendBeta);
 app.get('/client-preview/:key', (_req, res, next) => {
   res.set({ 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' });
   next();

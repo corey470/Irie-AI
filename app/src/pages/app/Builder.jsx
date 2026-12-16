@@ -1,3 +1,4 @@
+import { freeBeta } from '../../lib/beta.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useRouter, useQuery } from '../../lib/router.jsx';
 import { api, post } from '../../lib/api.js';
@@ -230,7 +231,7 @@ export default function Builder({ id }) {
   }, [user, load]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || freeBeta) return;
     api('/api/retell/status')
       .then(setRetell)
       .catch(() => setRetell({ connected: false, reason: 'Could not reach the server.' }));

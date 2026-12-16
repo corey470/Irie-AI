@@ -1,3 +1,5 @@
+import { freeBeta } from './lib/beta.js';
+import { BetaInfo, BetaPage } from './pages/Beta.jsx';
 import React from 'react';
 import { RouterProvider, useRouter } from './lib/router.jsx';
 import { SessionProvider } from './lib/session.jsx';
@@ -46,6 +48,7 @@ import PublishedSite from './pages/site/PublishedSite.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 function Marketing({ children }) {
+  if (freeBeta) return <BetaPage>{children}</BetaPage>;
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <Header />
@@ -126,6 +129,12 @@ function Shell() {
   const { path } = useRouter();
   // Strip the query and hash — routing is by pathname only.
   const clean = path.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+  if (freeBeta) {
+    if (clean === '/projects/templates') return <BetaPage><Templates /></BetaPage>;
+    if (!['/','/signup','/login','/forgot-password','/reset-password','/templates','/privacy','/terms',
+      '/projects','/projects/new','/projects/usage','/demo/tonys-dental'].includes(clean) &&
+      !/^\/(?:starter|draft|preview)\/[\w-]+$/.test(clean) && !/^\/projects\/prj_[\w-]{12}$/.test(clean)) return <BetaInfo />;
+  }
   const clientSite = clean.match(/^\/client-site\/(live_[\w-]{12})$/);
   if (clientSite) return <OperatorPreview key={clean} previewKey={clientSite[1]} live />;
   const operatorPreview = clean.match(/^\/client-preview\/([\w-]{43}|biz_[\w-]{12})$/);
