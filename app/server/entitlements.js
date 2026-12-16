@@ -7,11 +7,20 @@ export const plans = {
 };
 
 // Ignore legacy simulator grants. A return URL never proves payment.
-export function activePlan(user, now = Date.now()) {
+export function paidPlan(user, now = Date.now()) {
   if (freeBeta) return 'free';
   const b = user?.billing;
   return b?.paidUntil > now && b.subscription && Object.hasOwn(plans,b.plan) &&
     b.live === (process.env.IRIE_STRIPE_LIVE === '1') ? b.plan : 'free';
+}
+
+// Owner extensions grant site access without changing Stripe or enabling paid AI.
+export function activePlan(user,now=Date.now()) {
+  const paid=paidPlan(user,now);
+  if(freeBeta || paid!=='free')return paid;
+  const grant=user?.access?.extension;
+  return grant?.until>now && grant.live===(process.env.IRIE_STRIPE_LIVE==='1') &&
+    Object.hasOwn(plans,grant.plan)?grant.plan:'free';
 }
 
 export function limitFor(user) {

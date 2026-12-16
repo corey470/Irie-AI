@@ -238,6 +238,11 @@ function auth(req, res, next) {
 
 const ok = (res, data) => res.json(data);
 
+app.post(['/api/projects/:id/build','/api/projects/:id/design-site'],auth,(req,res,next)=>{
+  if(db_().ownerSettings?.buildsPaused || req.user.access?.buildsBlocked)
+    return res.status(403).json({error:'Website builds are paused. You can still edit saved drafts.'});
+  next();
+});
 aiRoutes(app, auth);
 addFalRoutes(app, auth, projectPublic);
 addTransportationMiaRoutes(app, auth);
@@ -246,6 +251,7 @@ addGetDesignProjectRoutes(app, auth, projectPublic);
 addOperatorBusinessRoutes(app, auth);
 
 app.post('/api/auth/signup', (req, res) => {
+  if(db_().ownerSettings?.signupPaused)return res.status(503).json({error:'New signups are temporarily paused. Please check back later.'});
   const { email, password, name } = req.body || {};
   if (typeof email!=='string' || email.length>254 || typeof password!=='string' || password.length>1024 ||
       (name!==undefined && (typeof name!=='string' || name.length>150))) return res.status(400).json({error:'Check your name, email and password.'});
@@ -264,6 +270,7 @@ app.post('/api/auth/login', (req, res) => {
   const { email, password } = req.body || {};
   const user = findUserByEmail(email || '');
   if (!user || !verifyPassword(password || '', user.password)) return res.status(401).json({ error: 'Wrong email or password.' });
+  if(user.access?.suspended)return res.status(403).json({error:'Access is suspended. Contact irieai@irielaunch.com.'});
   recordVisit(user,persist);
   const token = createSession(user.id);
   res.cookie(COOKIE, token, { httpOnly: true, secure: req.secure, sameSite: 'lax', maxAge: sessionLifetime });
@@ -999,6 +1006,7 @@ app.get('/api/projects/:id/share', auth, (req, res) => {
  * calling it again reuses the same link so a sent link never changes.
  */
 app.post('/api/projects/:id/share', auth, (req, res) => {
+  if(req.user.access?.sharesBlocked)return res.status(403).json({error:'Preview sharing is disabled for this account.'});
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
   if (p.getDesign) return res.status(409).json({ error: 'GetDesign setups are private.' });
@@ -1166,7 +1174,8 @@ app.get('/api/sites/:slug', (req, res) => {
  */
 app.get('/api/preview/:token', (req, res) => {
   const p = db_().projects.find((x) => x.shareToken && x.shareToken === req.params.token);
-  if (!p) return res.status(404).json({ error: 'This preview link is no longer active.' });
+  const owner=p && db_().users.find(u=>u.id===p.userId);
+  if (!owner || owner.access?.suspended || owner.access?.sharesBlocked) return res.status(404).json({ error: 'This preview link is no longer active.' });
   if (!p.site && !p.agent) return res.status(404).json({ error: 'This project has not been built yet.' });
   ok(res, {
     site: visibleSite(withReviewedPortraits(p.site, p)) || null,

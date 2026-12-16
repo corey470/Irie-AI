@@ -1,5 +1,5 @@
 import { freeBeta, paused } from './freeBeta.js';
-import { activePlan } from './entitlements.js';
+import { paidPlan } from './entitlements.js';
 import { findUser, persistNow } from './store.js';
 
 const off = { daily:0, monthly:0, falPerCall:0, falMonthly:0 };
@@ -13,7 +13,7 @@ const fields = Object.keys(off);
 const denied = (status, code, message) => Object.assign(new Error(message), {status, code});
 
 export function budget(user, now=Date.now()) {
-  const plan = activePlan(user, now);
+  const plan = paidPlan(user, now);
   const max = ceilings[plan];
   const day = new Date(now).toISOString().slice(0,10);
   const month = day.slice(0,7);

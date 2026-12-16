@@ -71,6 +71,11 @@ test('isolated subscription lifecycle, limits and single-use email recovery',asy
   const sub={id:'s1',customer:'c1',livemode:false,status:'active',latest_invoice:{status:'paid',amount_paid:4000},
     items:{data:[{price:{id:'p2',currency:'usd',unit_amount:4000,recurring:{interval:'month',interval_count:1}},
       quantity:1,current_period_start:Math.floor(Date.now()/1000)-100,current_period_end:Math.floor(Date.now()/1000)+600}]}};
+  user.billing.checkout='pending';
+  applySubscription(user,{...sub,status:'incomplete',latest_invoice:{id:'pending',status:'open',amount_remaining:4000}});
+  assert.equal(user.billing.status,'incomplete');
+  assert.equal(user.billing.invoice.due,4000);
+  assert(!user.billing.subscription);
   applySubscription(user,{...sub,customer:'other'});
   assert.equal(limitFor(user),0);
   applySubscription(user,sub);

@@ -1,14 +1,14 @@
 import React, {useEffect, useState} from 'react';
 import {api,post} from '../lib/api.js';
+import {Confirm,History,Member,Rules,SystemBar} from './OwnerControls.jsx';
 import '../styles/admin.css';
 
 const tz='America/New_York';
 const dates=new Intl.DateTimeFormat('en-US',{timeZone:tz,month:'short',day:'numeric',year:'numeric'});
 const times=new Intl.DateTimeFormat('en-US',{timeZone:tz,hour:'numeric',minute:'2-digit'});
-const stamp=ms=>ms ? dates.format(ms)+' · '+times.format(ms) : '—';
 const pct=(n,total)=>total?Math.round(n*100/total)+'%':'—';
 const defaultView={days:0,filter:'all',sort:'new',page:1,search:''};
-const groups=[['all','Everyone'],['waiting','No builds'],['built','Built'],['returned','Returned']];
+const groups=[['all','Everyone'],['review','Needs review'],['suspended','Suspended'],['waiting','No builds'],['built','Built'],['returned','Returned']];
 
 function Header({exit}) {
   return <header className="adm-head">
@@ -70,31 +70,21 @@ function DateCell({at,label}) {
   return <div className="adm-date" data-label={label}>{at?<time dateTime={new Date(at).toISOString()}>{dates.format(at)}<small>{times.format(at)}</small></time>:'—'}</div>;
 }
 
-function Person({row:r}) {
-  const [open,setOpen]=useState(false);
+function Person({row:r,open,beta}) {
+  const a=r.access;
   const initials=(r.name || r.email).split('@')[0].split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
   const status=r.returned?'Returned':r.eligible?'No return yet':'Under 24h';
   return <li className="adm-person">
-    <button className="adm-line" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
+    <button className="adm-line" aria-haspopup="dialog" onClick={open}>
       <span className="adm-who"><span className="adm-avatar" aria-hidden="true">{initials}</span>
         <span><b>{r.name || r.email}</b><small>{r.email}</small></span></span>
-      <DateCell at={r.joined} label="Signed up"/>
+      <span data-label="Access"><b className={a.suspended || a.flagged?'warn':''}>{a.suspended?'Suspended':a.flagged?'Flagged':beta?'Free beta':a.plan}</b><small>{a.buildsBlocked?'Builds blocked':a.sharesBlocked?'Sharing off':a.credits+' credits'}</small></span>
+      <span data-label="Payment" className={a.issue?'warn':''}>{a.payment}{a.extension && <small>Extended</small>}</span>
       <span className="adm-built" data-label="Websites">{r.websites ? <span><b>{r.websites} {r.websites===1?'site':'sites'}</b><small>{r.builds} {r.builds===1?'build':'builds'}</small></span> : r.drafts?'Draft only':'No builds'}</span>
       <DateCell at={r.lastVisit} label="Last visit"/>
       <span className="adm-return" data-label="Return"><span className={r.returned?'yes':r.eligible?'no':'early'}>{status}</span></span>
-      <span className="adm-more" aria-hidden="true">{open?'−':'+'}</span>
+      <span className="adm-more">Manage ›</span>
     </button>
-    {open && <dl className="adm-details">
-      <div><dt>Signup path</dt><dd>{r.quick?'Start free':'Other'}</dd></div>
-      <div><dt>Account email</dt><dd>{r.email}</dd></div>
-      <div><dt>Customer name</dt><dd>{r.name || '—'}</dd></div>
-      <div><dt>First website build</dt><dd>{stamp(r.firstBuild)}</dd></div>
-      <div><dt>Latest build</dt><dd>{stamp(r.lastBuild)}</dd></div>
-      <div><dt>First return after 24h</dt><dd>{r.firstReturn?stamp(r.firstReturn):r.returned?'Date unavailable':'—'}</dd></div>
-      <div><dt>Workspace days</dt><dd>{r.visitDays || '—'}</dd></div>
-      <div><dt>Saved projects</dt><dd>{r.drafts}</dd></div>
-      <div><dt>Active preview links</dt><dd>{r.shares}</dd></div>
-    </dl>}
   </li>;
 }
 
@@ -106,13 +96,19 @@ export default function Admin() {
   const [revision,refresh]=useState(0);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
+  const [tab,setTab]=useState('Members');
+  const [selected,select]=useState(null);
+  const [pending,confirm]=useState(null);
+  const [saved,setSaved]=useState('');
+  const member=data?.rows.find(r=>r.id===selected);
+  const act=(action,row=null)=>{setSaved('');confirm({action,row,revision:(row?.access || data.system).revision,asOf:data.asOf});};
   const change=patch=>setView(v=>({...v,page:1,...patch}));
   const reload=()=>refresh(i=>i+1);
-  const lock=()=>{setAuth('locked');setData(null);setView(defaultView);setTerm('');};
+  const lock=()=>{select(null);confirm(null);setSaved('');setTab('Members');setAuth('locked');setData(null);setView(defaultView);setTerm('');};
   useEffect(()=>{
     document.title='Owner dashboard · IRiE AI';
     const timer=setInterval(()=>{if(!document.hidden) reload();},60000);
-    const hide=()=>setData(null);
+    const hide=()=>{setData(null);select(null);confirm(null);setSaved('');};
     const restore=()=>{if (!document.hidden) reload();};
     window.addEventListener('pagehide',hide);
     document.addEventListener('visibilitychange',restore);
@@ -129,6 +125,7 @@ export default function Admin() {
     setBusy(true);
     api('/api/admin/report',{method:'POST',body:view,signal:controller.signal}).then(result=>{
       if (controller.signal.aborted) return;
+      if(selected && !result.rows.some(row=>row.id===selected))select(null);
       setData(result);setError('');setAuth('open');
     }).catch(e=>{
       if (controller.signal.aborted) return;
@@ -146,30 +143,43 @@ export default function Admin() {
     {auth==='locked'?<Gate notice={error} open={()=>{setError('');setAuth('loading');}}/>:<>
       <Header exit={auth==='open'?signOut:null}/>
       {!data ? <div className="adm-gate" role="status">{error || 'Loading activity…'}{error && <button onClick={reload}>Retry</button>}</div> : <>
-        <div className="adm-title"><div><div className="adm-kicker">Free beta</div><h1>Customer activity</h1></div>
+        <div className="adm-title"><div><div className="adm-kicker">{data.system.freeBeta?'Free beta':'Owner'}</div><h1>Member management</h1></div>
           <div className="adm-actions">
-            <select aria-label="Signup period" value={view.days} onChange={e=>change({days:Number(e.target.value)})}>
+            {tab==='Members' && <select aria-label="Signup period"  value={view.days} onChange={e=>change({days:Number(e.target.value)})}>
               <option value={0}>All signups</option><option value={7}>Joined in last 7 days</option><option value={30}>Joined in last 30 days</option>
-            </select>
+            </select>}
             <button onClick={reload} disabled={busy}>{busy?'Updating…':'Refresh'}</button>
           </div>
         </div>
+        <SystemBar system={data.system} onAction={act} showRules={()=>setTab('Paywall')}/>
+        <nav className="adm-tabs">{['Members','Paywall','Audit log'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</nav>
+        {saved && <div role="status" className="adm-saved">Saved · {saved}<button onClick={()=>setSaved('')}>Dismiss</button></div>}
+        {tab==='Paywall'?<Rules system={data.system}/>:tab==='Audit log'?<section className="adm-card adm-log">
+          <History items={data.history}/>
+          {data.logPages>1 && <div className="adm-bottom">
+            <button disabled={data.logPage===1} onClick={()=>change({logPage:data.logPage-1})}>Newer</button>
+            {data.logPage} / {data.logPages}
+            <button disabled={data.logPage===data.logPages} onClick={()=>change({logPage:data.logPage+1})}>Older</button></div>}
+        </section>:<>
         <Summary totals={data.totals} filter={view.filter} select={filter=>change({filter})}/>
-        <div className="adm-meta"><span>Returns count from 24 hours after signup. Test addresses ending in .invalid are excluded.</span><span>Updated {times.format(data.asOf)} ET · Every minute</span></div>
+        <div className="adm-meta"><span>{view.filter==='test'?'Test accounts only · Excluded from normal signup totals':'Returns count from 24 hours after signup. Test accounts are excluded.'}</span><span>Updated {times.format(data.asOf)} ET · Every minute</span></div>
         <section aria-label="Customer list" className="adm-card adm-list" aria-busy={busy}>
           <div className="adm-toolbar">
             <div className="adm-filters">{groups.map(([key,label])=><button key={key} aria-pressed={view.filter===key} onClick={()=>change({filter:key})}>{label}</button>)}</div>
             <div className="adm-actions">
+              <select aria-label="More filters" value={groups.some(([key])=>key===view.filter)?'':view.filter} onChange={e=>change({filter:e.target.value || 'all'})}>
+                <option value="">More filters</option><option value="payment">Payment issues</option><option value="extended">Extensions</option><option value="test">Test accounts</option>
+              </select>
               <input type="search" aria-label="Find a customer" placeholder="Search name or email" maxLength={254} value={term} onChange={e=>setTerm(e.target.value)}/>
               <select aria-label="Sort customers" value={view.sort} onChange={e=>change({sort:e.target.value})}>
                 <option value="new">Newest first</option><option value="active">Recent activity</option><option value="websites">Most websites</option>
               </select>
             </div>
           </div>
-          <div className="adm-line adm-labels" aria-hidden="true"><span>Customer</span><span>Signed up</span><span>Websites</span><span>Last visit</span><span>Return</span></div>
-          {data.count ? <ul>{data.rows.map(r=><Person key={r.email} row={r}/>)}</ul>:
-            <div className="adm-empty">{data.totals.accounts || view.days ? <><h2>No matching customers</h2><button onClick={()=>{setTerm('');setView(defaultView);}}>Show all signups</button></>:
-              <><h2>No signups yet</h2><p>Your first customer will appear here after signup.</p><a href="/signup?quick=1">View signup page ↗</a></>}</div>}
+          <div className="adm-line adm-labels" aria-hidden="true"><span>Customer</span><span>Access</span><span>Payment</span><span>Websites</span><span>Last visit</span><span>Return</span></div>
+          {data.count ? <ul>{data.rows.map(r=><Person key={r.id} row={r} open={()=>{setSaved('');select(r.id);}} beta={data.system.freeBeta}/>)}</ul>:
+            <div className="adm-empty">{data.totals.accounts || view.days || view.filter==='test' ? <><h2>No matching customers</h2><button onClick={()=>{setTerm('');setView(defaultView);}}>Show all signups</button></>:
+              <><h2>No signups yet</h2><p>Select a member to manage access, preview links and build credits.</p><a href="/signup?quick=1">View signup page ↗</a></>}</div>}
           <div className="adm-bottom"><span role="status">{data.count} {data.count===1?'customer':'customers'} · Times in Eastern</span>
             {data.pages>1 && <div><button disabled={data.page<=1} onClick={()=>change({page:data.page-1})}>Previous</button>
               {data.page} / {data.pages}<button disabled={data.page>=data.pages} onClick={()=>change({page:data.page+1})}>Next</button></div>}
@@ -179,6 +189,9 @@ export default function Admin() {
           <p>Choose a signup period to follow those accounts through today. Only completed builds count. Rebuilds count toward builds only. Deleting a project keeps its build history. Template samples and unfinished drafts do not count.</p>
           <p>Visits include signup, sign-in, opening the workspace, starting a project, saving content and finishing a site. Visits are recorded to the minute. Public preview views don’t count. A dash means there is no recorded activity. Earlier visits may lack timestamps.</p>
         </details>
+        </>}
+        {member && <Member row={member} system={data.system} onAction={action=>act(action,member)} close={()=>select(null)}/>}
+        {pending && <Confirm pending={pending} close={()=>confirm(null)} done={message=>{confirm(null);select(null);setSaved(message);reload();}} expired={()=>{setError('Your session expired. Sign in again.');lock();}}/>}
       </>}
     </>}
   </div></main>;

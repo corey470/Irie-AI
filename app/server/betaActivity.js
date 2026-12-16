@@ -1,3 +1,4 @@
+import {memberState} from './ownerControls.js';
 import {recordReturn} from './freePreview.js';
 
 const dayMs=86400000;
@@ -28,9 +29,9 @@ export function activityReport({users,events,projects}, query={}, now=Date.now()
   const records=new Map();
   for (const u of users) {
     const joined=Date.parse(u.createdAt);
-    if (!Number.isFinite(joined) || joined>now || day(joined)<start || !u.email || /\.invalid$/i.test(u.email)) continue;
+    if (!Number.isFinite(joined) || joined>now || day(joined)<start || !u.email || /\.invalid$/i.test(u.email)!==(query.filter==='test')) continue;
     const activity=u.workspaceActivity;
-    records.set(u.id,{
+    records.set(u.id,{id:u.id,access:memberState(u,now),
       name:typeof u.name==='string'?u.name.slice(0,150):'',
       email:u.email, joined, eligible:now-joined>=dayMs, returned:!!u.returnedToProjects,
       firstReturn:activity?.firstReturnAt || null, lastVisit:activity?.lastAt || null,
@@ -71,6 +72,10 @@ export function activityReport({users,events,projects}, query={}, now=Date.now()
   const matches=rows.filter(row=>{
     if (search && !(row.name+' '+row.email).toLowerCase().includes(search)) return false;
     switch(query.filter) {
+      case 'review': return row.access.flagged || row.access.issue;
+      case 'suspended': return row.access.suspended;
+      case 'payment': return row.access.issue;
+      case 'extended': return !!row.access.extension;
       case 'built': return row.websites>0;
       case 'waiting': return !row.websites;
       case 'returned': return row.returned && row.eligible;

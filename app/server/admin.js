@@ -1,6 +1,7 @@
 import {createHash,randomBytes,randomInt,timingSafeEqual} from 'node:crypto';
 import {publicOrigin} from './billing.js';
-import {db_} from './store.js';
+import {changeAccess,ownerReport} from './ownerControls.js';
+import {db_,persistNow} from './store.js';
 import {activityReport} from './betaActivity.js';
 
 const hash=value=>createHash('sha256').update(value).digest();
@@ -23,7 +24,7 @@ async function deliver(email,code) {
   if (!response.ok) throw Error('Delivery failed');
 }
 
-export function adminRoutes(app,{send=deliver,clock=Date.now,store=db_}={}) {
+export function adminRoutes(app,{send=deliver,clock=Date.now,store=db_,save=persistNow}={}) {
   const email=process.env.IRIE_ADMIN_EMAIL?.trim().toLowerCase();
   const origin=publicOrigin();
   const pending=new Map(),sessions=new Map(),attempts=new Map();
@@ -82,9 +83,15 @@ export function adminRoutes(app,{send=deliver,clock=Date.now,store=db_}={}) {
     res.cookie(session,token,{...cookie,maxAge:lifetime});
     res.json({ok:true});
   });
-  app.post('/api/admin/report',(req,res)=>{
+  app.post(['/api/admin/report','/api/admin/change'],(req,res)=>{
     if (!sessions.has(hash(req.cookies[session]||'').toString('hex'))) return expired(res);
-    res.json(activityReport(store(),req.body || {},clock()));
+    const db=store(),now=clock(),input=req.body || {};
+    if(req.path.replace(/\/$/,'')==='/api/admin/change'){
+      if(!allowed('owner-writes',120,now))return limited(res);
+      const result=changeAccess(db,input,email,now,save);
+      return res.status(result.status || 200).json(result);
+    }
+    res.json(ownerReport(db,activityReport(db,input,now),input));
   });
   app.post('/api/admin/logout',(req,res)=>{
     sessions.delete(hash(req.cookies[session]||'').toString('hex'));

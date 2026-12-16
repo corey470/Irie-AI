@@ -29,7 +29,7 @@ test('signed subscription reconciliation and refunds survive retries and out-of-
   const item={quantity:1,current_period_start:now,current_period_end:now+31536000,
     price:{id:'annual',currency:'usd',unit_amount:19200,recurring:{interval:'year',interval_count:1}}};
   const sub={id:'sub',metadata,livemode:false,customer:'cus',status:'active',items:{data:[item]},
-    latest_invoice:{status:'paid',amount_paid:19200,automatic_tax:{status:'complete'}}};
+    latest_invoice:{id:'inv1',currency:'usd',status:'paid',amount_paid:19200,automatic_tax:{status:'complete'}}};
   const session={id:'pack',mode:'payment',currency:'usd',amount_total:871,amount_subtotal:800,customer:'cus',
     metadata:{...metadata,credits:'100'},livemode:false,payment_intent:'pi',payment_status:'paid',automatic_tax:{status:'complete'}};
   const refund={object:'refund',id:'re_1',payment_intent:'pi',status:'succeeded',amount:871,currency:'usd',livemode:false};
@@ -68,6 +68,10 @@ test('signed subscription reconciliation and refunds survive retries and out-of-
   assert.equal(user.credits,1050);
   sub.status='past_due';
   await send('invoice.payment_failed',invoice);
+  assert.equal(user.billing.status,'past_due');
+  assert.equal(user.billing.lastPaidPlan,'plus');
+  assert.equal(user.billing.invoice.status,'paid');
+  assert.equal(user.billing.recentInvoices.length,1);
   assert.equal(user.plan,'free');
   assert.equal(user.credits,50);
   sub.status='active';

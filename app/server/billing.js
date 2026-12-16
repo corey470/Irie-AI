@@ -3,7 +3,7 @@ import {acceptedOrder,eligibleCustomer,sandboxTax,serviceAddress} from './usChec
 import {liveClient,verifyCatalog,refundEvents} from './productionBilling.js';
 import Stripe from 'stripe';
 import { randomInt } from 'node:crypto';
-import { plans, accrue, activePlan, publishedWithinLimit } from './entitlements.js';
+import { plans, accrue, activePlan, paidPlan, publishedWithinLimit } from './entitlements.js';
 import { db_, persistNow, addEvent } from './store.js';
 
 export function publicOrigin() {
@@ -35,15 +35,34 @@ export function applySubscription(user, subscription) {
   const item = subscription.items?.data?.[0];
   const match = matchPrice(item?.price);
   const ended = ['canceled','incomplete_expired'].includes(subscription.status);
-  if (!b.subscription && (ended || subscription.id === b.ended)) return;
+  if (!b.subscription && subscription.id===b.ended) return;
+  if (!b.subscription && ended && b.pendingSubscription!==subscription.id) return;
   const paid = match && subscription.items.data.length === 1 && item.quantity === 1 &&
     subscription.status === 'active' && !subscription.pause_collection && invoice?.status === 'paid' &&
     invoice.amount_paid > 0 && item.current_period_end > item.current_period_start;
+  // Keep payment evidence independently from the entitlement. A failed first
+  // invoice needs attention even when there is no paid subscription to grant.
+  const synced=Date.now();
+  const snapshot={
+    status:subscription.status,synced,reportedPlan:match?.plan,reportedInterval:match?.interval,
+    invoice:invoice && typeof invoice==='object'?{
+      status:invoice.status,currency:invoice.currency,paid:invoice.amount_paid,
+      due:invoice.amount_remaining,paidAt:invoice.status_transitions?.paid_at*1000 || null,
+    }:null,
+  };
+  if(snapshot.invoice && invoice.id){
+    const recent=(b.recentInvoices || []).filter(item=>item.id!==invoice.id);
+    snapshot.recentInvoices=[{id:invoice.id,at:invoice.created*1000 || synced,...snapshot.invoice},...recent].slice(0,6);
+  } else snapshot.recentInvoices=b.recentInvoices;
   // A pending checkout does not reserve the account forever.
   if (!b.subscription && !paid) {
-    if (ended && b.checkout) {
-      delete b.checkout;
-      delete b.selection;
+    if (b.checkout) {
+      Object.assign(b,snapshot);
+      if(ended){
+        delete b.checkout;
+        delete b.pendingSubscription;
+        b.ended=subscription.id;
+      } else b.pendingSubscription=subscription.id;
       persistNow();
     }
     return;
@@ -54,7 +73,10 @@ export function applySubscription(user, subscription) {
     ? subscription.cancel_at : null;
   const paidUntil = paid ? Math.min(item.current_period_end, cancellation ?? Infinity) * 1000 : 0;
   const previous = b.plan;
-  user.billing = { orders:b.orders, creditCheckout:b.creditCheckout, customer:b.customer, live:b.live, subscription:ended ? null : subscription.id,
+  user.billing = {
+    ...snapshot,
+    lastPaidPlan:paid?match.plan:(b.lastPaidPlan || (b.paidUntil && b.subscription?b.plan:null)),
+    orders:b.orders, creditCheckout:b.creditCheckout, customer:b.customer, live:b.live, subscription:ended ? null : subscription.id,
     ended:ended ? subscription.id : b.ended, plan:paid ? match.plan : 'free',
     interval:paid ? match.interval : null, periodStart:paid ? item.current_period_start*1000 : 0,
     paidUntil, cancelAtEnd:Boolean(!ended && (subscription.cancel_at_period_end || cancellation)) };
@@ -186,7 +208,7 @@ export function billingRoutes(app, auth, testClient) {
       }
       const credits=req.body?.credits;
       if (topUp) {
-        if (!creditCost(credits) || activePlan(user)==='free')
+        if (!creditCost(credits) || paidPlan(user)==='free')
           return res.status(400).json({error:'A paid plan is required for purchases of 50 to 10,000 credits.'});
       } else if (user.billing?.subscription || !Object.hasOwn(plans,plan) ||
           !['monthly','yearly'].includes(interval) || !priceId(plan,interval)) {

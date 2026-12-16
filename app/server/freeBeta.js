@@ -2,7 +2,7 @@
 // the previous image restores the original holding page.
 export const freeBeta = process.env.IRIE_FREE_BETA === '1';
 
-const publicApi = /^\/(?:health|session|usage|admin\/(?:request|verify|report|logout)|auth\/(?:signup|login|logout|forgot|reset)|starters\/[\w-]+|preview\/[\w-]+|templates|projects)\/?$/;
+const publicApi = /^\/(?:health|session|usage|admin\/(?:request|verify|report|change|logout)|auth\/(?:signup|login|logout|forgot|reset)|starters\/[\w-]+|preview\/[\w-]+|templates|projects)\/?$/;
 const draftApi = /^\/projects\/prj_[\w-]{12}(?:\/(?:draft|content|studio|facts|story|share|export|duplicate|appointment-test|design-activity|design-site(?:\/stop)?|check-design|redesign(?:\/[\w-]+(?:\/screens\/\d+\/[\w-]+)?)?|reviews\/[\w-]+\/[\w.-]+|design-history\/[\w-]+\/copy))?\/?$/;
 
 export function paused(res) {

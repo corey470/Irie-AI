@@ -18,7 +18,8 @@ async function fixture(t,configured=true) {
   const app=express();
   installBeta(app);
   app.use(cookieParser(),express.json());
-  adminRoutes(app,{clock:()=>time,store:()=>({users:[],events:[],projects:[]}),send:async(email,code)=>{deliveries.push({email,code});}});
+  const db={users:[],events:[],projects:[]};
+  adminRoutes(app,{clock:()=>time,store:()=>db,save:()=>{},send:async(email,code)=>{deliveries.push({email,code});}});
   const server=app.listen(0,'127.0.0.1');
   await once(server,'listening');
   t.after(()=>server.close());
@@ -57,7 +58,14 @@ test('dashboard requires separate, same-origin, single-use, browser-bound proof 
   const report=await call('report',{},cookie);
   assert.equal(report.status,200);
   assert.match(report.headers.get('cache-control'),/no-store/);
+  const toggle={action:'pauseSignup',member:null,revision:0,reason:'Spam prevention'};
+  assert.equal((await call('change',toggle,'irie_session=ordinary')).status,401);
+  assert.equal((await call('change',toggle,cookie,'https://evil.invalid')).status,403);
+  assert.equal((await call('change',toggle,cookie)).status,200);
+  assert.equal((await (await call('report',{},cookie)).json()).system.signupPaused,true);
+  assert.equal((await call('change',toggle,cookie)).status,409);
   assert.equal((await call('logout',{},cookie)).status,200);
+  assert.equal((await call('change',toggle,cookie)).status,401);
   assert.equal((await call('report',{},cookie)).status,401);
 });
 test('codes, attempts and sessions are bounded',async t=>{

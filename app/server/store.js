@@ -81,7 +81,8 @@ export function sessionUser(token) {
   if (!token) return null;
   const s = db.sessions.find((x) => x.token === token);
   if (!s || !(s.createdAt > Date.now() - sessionLifetime)) return null;
-  return findUser(s.userId);
+  const user=findUser(s.userId);
+  return user?.access?.suspended?null:user;
 }
 
 export function destroySession(token) {
@@ -129,11 +130,12 @@ export function addEvent(userId, kind, detail = {}) {
 export function publicUser(u) {
   if (!u) return null;
   accrue(u,addEvent);
-  const {password,billing,aiBudget,included,purchases,returnedToProjects,workspaceActivity,resetToken,resetHash,resetExpires,...rest} = u;
+  const {access,password,billing,aiBudget,included,purchases,returnedToProjects,workspaceActivity,resetToken,resetHash,resetExpires,...rest} = u;
   return {...rest,plan:activePlan(u)};
 }
 
 export function spendCredits(user, amount, reason, category, operationId) {
+  if (user.access?.suspended) return false;
   if (operationId) {
     const debit=db.events.find(e=>e.userId===user.id && e.kind==='credits' && e.detail?.operationId===operationId);
     if (debit) return debit.detail.reason===reason && debit.detail.amount===-amount;
@@ -198,7 +200,7 @@ export function createProject(userId, data) {
 export function siteBySlug(slug) {
   const project=db.projects.find(p=>p.slug===slug && p.status==='published');
   const user=project && findUser(project.userId);
-  return user && publishedWithinLimit(user,db.projects).includes(project) ? project : null;
+  return user && !user.access?.suspended && publishedWithinLimit(user,db.projects).includes(project) ? project : null;
 }
 
 export function uniqueSlug(base) {
