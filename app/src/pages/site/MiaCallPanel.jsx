@@ -25,6 +25,7 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
   const [proposed, setProposed] = useState(null);
   const [bookingBusy, setBookingBusy] = useState(false);
   const [bookingError, setBookingError] = useState('');
+  const [voiceConsent,setVoiceConsent]=useState(false);
   const [saveTranscript, setSaveTranscript] = useState(false);
   const [transcriptCallId, setTranscriptCallId] = useState('');
   const client = useRef(null);
@@ -58,6 +59,8 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
   }, [endpoint, callId, busy, useVoiceBooking]);
 
   async function start() {
+    if (!voiceConsent) return;
+    setVoiceConsent(false);
     const current = ++attempt.current;
     const transcriptRequested = settings.testTranscripts && saveTranscript && !useLive;
     setError('');
@@ -140,6 +143,8 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
   }
 
   function close() {
+    setVoiceConsent(false);
+    setSaveTranscript(false);
     if (busy) stop();
     setOpen(false);
   }
@@ -208,12 +213,16 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
             setError('Your browser is blocking playback. Try opening this link directly in Safari or Chrome.');
           });
         }}>Enable audio</button> : null}
-        {settings.testTranscripts && !busy ? <label className="mia-check">
+        {!busy && <label className="mia-check">
+          <input type="checkbox" checked={voiceConsent} onChange={event=>setVoiceConsent(event.target.checked)} />
+          I agree to let Retell process my microphone audio for this call with Mia, an AI assistant. IRiE AI asks Retell to keep only basic call details. Close this panel to decline.
+        </label>}
+        {settings.testTranscripts && !useLive && !busy ? <label className="mia-check">
           <input type="checkbox" checked={saveTranscript} onChange={(event) => setSaveTranscript(event.target.checked)} />
           Save a text transcript of this test call for seven days
         </label> : null}
         {busy ? <button type="button" className="mia-secondary" onClick={stop}>{state === 'starting' ? 'Cancel call' : 'End call'}</button>
-          : <button type="button" className="mia-primary" disabled={calendarBusy || bookingBusy} onClick={start}>Start voice call</button>}
+          : <button type="button" className="mia-primary" disabled={!voiceConsent || calendarBusy || bookingBusy} onClick={start}>Start voice call</button>}
         {settings.testTranscripts ? <MiaTestTranscripts endpoint={endpoint}
           finishedCallId={state === 'ended' ? transcriptCallId : ''} /> : null}
       </div>

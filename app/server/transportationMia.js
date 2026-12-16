@@ -395,7 +395,13 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
       const result = await retellCall('/v3/create-web-call', {
         method: 'POST', apiKey, timeout: 10_000,
         body: { agent_id: req.mia.agentId, agent_version: 'latest',
-          ...(transcriptProject ? { agent_override: miaTranscriptOverride(req.mia) } : {}),
+          // Existing agents may predate the AI greeting. Override only this web call.
+          agent_override: transcriptProject ? miaTranscriptOverride(req.mia) : {
+            agent: { data_storage_setting: 'basic_attributes_only' },
+            retell_llm: { begin_message: req.mia.businessName
+              ? `Hi, I’m Mia, the AI receptionist for ${req.mia.businessName}. How can I help?`
+              : 'Hi, I’m Mia, an AI receptionist. How can I help?' },
+          },
           retell_llm_dynamic_variables: {
             irie_today: miaToday(timeZone), irie_calendar_mode: calendarUrl ? 'live' : 'test', irie_test_tool_token: token,
           } },

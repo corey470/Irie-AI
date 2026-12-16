@@ -157,6 +157,33 @@ try {
   await page.waitForURL('**/settings?plan=starter&interval=yearly#billing');
   await page.locator('#billing').getByText(/Billing is unavailable/).waitFor();
   assert.equal(await page.locator('#billing select').inputValue(),'yearly');
+  // Exercise the real checkout form with a stubbed destination. Never send a customer to Stripe here.
+  await page.route('**/api/billing',route=>route.fulfill({json:{enabled:true,live:false,prices:{starter:['yearly'],plus:[],pro:[]}}}));
+  let submitted;
+  await page.route('**/api/plan',route=>{
+    submitted=route.request().postDataJSON();
+    return route.fulfill({status:400,json:{error:'Review test'}});
+  });
+  await page.reload();
+  await page.getByRole('button',{name:'Choose Starter'}).click();
+  const form=page.locator('#billing form');
+  assert((await form.innerText()).includes('$192.00 per year'));
+  await form.locator('[name=street]').fill('400 S Orange Ave');
+  await form.locator('[name=city]').fill('Orlando');
+  await form.locator('[name=state]').selectOption('FL');
+  await form.locator('[name=zip]').fill('32801');
+  await form.locator('[name=location]').check();
+  await form.getByText('Continue to Stripe').click();
+  assert.equal(submitted,undefined);
+  await form.locator('[name=consent]').check();
+  await form.getByText('Continue to Stripe').click();
+  await page.getByText('Review test',{exact:true}).waitFor();
+  assert.equal(submitted.amount,19200);
+  assert.equal(submitted.address.country,'US');
+  assert.equal(submitted.interval,'yearly');
+  assert(submitted.consent && submitted.confirmLocation);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  console.log('Passed mobile yearly checkout, amount, location and unchecked consent checks');
   for (const width of [390,1440]) {
     await page.setViewportSize({width,height:900});
     for (const path of ['privacy','terms','usage','integrations','pricing']) {
@@ -164,6 +191,8 @@ try {
       await page.locator('h1').first().waitFor();
       const body=await page.locator('body').innerText();
       assert(!/Google Sheets|Firecrawl|Vercel Analytics|referral credits|15\+ instant/i.test(body));
+      if (['terms','privacy'].includes(path)) assert(body.includes('Corey Steward') && !body.includes('Nassau County'));
+      if (['terms','usage','pricing'].includes(path)) assert(body.includes('50 U.S. states') && body.includes('Manage subscription in Stripe'));
       if (path==='privacy') {
         for (const text of ['Retell','Cal.com','OpenRouter','20 per project','seven days','encrypted recovery backups','irieai@irielaunch.com']) assert(body.includes(text));
         assert(await page.locator('article a[href="mailto:irieai@irielaunch.com"]').count());

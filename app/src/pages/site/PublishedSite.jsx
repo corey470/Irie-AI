@@ -308,6 +308,7 @@ export function TalkWidget({ agent, brand, slug, projectId, open, setOpen }) {
               </button>
             </div>
             <div className="flex flex-wrap gap-2">
+              {Recognition && <p className="w-full text-xs text-muted-foreground">Mia is an AI assistant. If you choose Use microphone, your browser’s speech service processes your audio. Review the text before sending or type instead.</p>}
               {Recognition && (
                 <button type="button" aria-pressed={listening} disabled={busy} onClick={dictate} className="mt-2 inline-flex h-10 items-center rounded-lg border border-border px-3 text-sm hover:bg-secondary disabled:opacity-50">
                   {listening ? 'Finish dictation' : 'Use microphone'}

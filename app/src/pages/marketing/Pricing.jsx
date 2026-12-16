@@ -1,3 +1,4 @@
+import { purchaseArea, cancellation } from '../../../shared/checkout.js';
 import { planChangeNotice } from '../../lib/support.js';
 import { useSession } from '../../lib/session.jsx';
 import { useState } from 'react';
@@ -98,7 +99,8 @@ export default function Pricing() {
         </section>
       </div>
       <div className="text-center">
-        <p className="mx-auto mt-8 max-w-xl text-xs text-muted-foreground"><a className="text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/usage">Usage limits and refunds</a>. A plan renews each month or year until you cancel in Billing. {planChangeNotice} Paid plans can buy more credits at 8¢ a credit and 5¢ from 1,000 whenever they run out. We’ll email you before changing prices or plans.</p>
+        <p className="mx-auto mt-8 max-w-xl text-sm text-muted-foreground">{purchaseArea} Plans renew automatically each month or year until cancelled. {cancellation} Connected providers may charge separately.</p>
+        <p className="mx-auto mt-3 max-w-xl text-xs text-muted-foreground"><a className="text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/usage">Usage limits and refunds</a>. A plan renews each month or year until you cancel in Billing. {planChangeNotice} Paid plans can buy more credits at 8¢ a credit and 5¢ from 1,000 whenever they run out. We’ll email you before changing prices or plans.</p>
       </div>
     </section>
   );

@@ -11,7 +11,7 @@ export default function Privacy() {
         <header className="space-y-3">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Privacy Policy</h1>
           <p className="text-sm text-muted-foreground">Updated December 16, 2026</p>
-          <p>This policy covers the hosted IRiE AI builder, the websites we host and conversations with Mia. If you use Mia on a business’s website, that business chooses what to ask and which services receive your information. Contact the business about its use of your information or email us at <Contact />.</p>
+          <p>Corey Steward, an individual based in Florida, operates IRiE AI. This policy covers the hosted IRiE AI builder, the websites we host and conversations with Mia. If you use Mia on a business’s website, that business chooses what to ask and which services receive your information. Contact the business about its use of your information or email us at <Contact />.</p>
         </header>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Your account and browser</h2>
@@ -27,7 +27,7 @@ export default function Privacy() {
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Mia, voice and appointments</h2>
-          <p>When you chat with Mia, the business’s chosen model can receive your messages, relevant conversation history and scheduling results. Voice features may use your browser’s speech services or send text to ElevenLabs. For Retell calls, Retell AI processes audio and conversation data through the business’s Retell account. Its settings and policies govern any recordings it keeps.</p>
+          <p>When you chat with Mia, the business’s chosen model can receive your messages, relevant conversation history and scheduling results. Voice features may use your browser’s speech services or send text to ElevenLabs. For Retell calls, Retell AI processes audio and conversation data through the business’s Retell account. For Mia web calls we ask Retell to store basic call details only. For separate phone calls, the business’s Retell settings and provider policies govern any recordings it keeps.</p>
           <p>We retrieve call history from Retell for the business dashboard. IRiE AI handles call identifiers, booking status and details needed to complete requests. On eligible private practice calls, you can choose to save a text transcript. We keep up to 20 per project, including request excerpts and any test booking result. They leave the history after seven days. We check for expired transcripts at startup and hourly while the app runs. Downloaded copies remain with whoever saved them.</p>
           <p>For live bookings, Cal.com receives the event, time, time zone and contact information you provide, such as your name, email and phone number. Cal.com may sync bookings to a calendar the business connected there. Practice bookings use a separate test calendar and can leave test records in IRiE AI.</p>
           <p>Business owners should explain how they use AI and obtain any necessary permission before collecting caller information. Avoid sharing passwords, payment details or health information with Mia.</p>
@@ -39,7 +39,8 @@ export default function Privacy() {
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Payments, email and support</h2>
-          <p>Stripe collects payment details at checkout and handles subscriptions and billing changes. We keep identifiers and payment status to apply purchases and manage access. Resend delivers password resets and handles support mail, including your address and what you send us. A reset link expires after one hour and works once. We store a hash of the reset token.</p>
+          <p>We send your email and billing and service address to Stripe to check purchase eligibility, calculate applicable tax and manage payments. Stripe collects your card details. We keep your state, the price, your selection, the checkout terms version and when you accepted it, along with payment identifiers and status. We use these records to manage access, resolve billing questions and meet recordkeeping obligations.</p>
+          <p>Resend delivers password resets and handles support mail, including your address and what you send us. A reset link expires after one hour and works once. We store a hash of the reset token.</p>
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">How we store data</h2>

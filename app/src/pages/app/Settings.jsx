@@ -1,3 +1,4 @@
+import CheckoutReview from './CheckoutReview.jsx';
 import { planChangeNotice, supportLink } from '../../lib/support.js';
 import React, { useEffect, useState } from 'react';
 import { Link, useRouter } from '../../lib/router.jsx';
@@ -146,11 +147,19 @@ function BillingSection() {
     if (window.location.hash==='#billing') document.getElementById('billing')?.scrollIntoView();
     return ()=>{active=false; clearTimeout(id);};
   },[returning,refresh]);
-  const change=async plan=>{
+  const [order,setOrder]=useState(null);
+  function review(plan) {
+    const spec=PLANS.find(p=>p.id===plan);
+    const amount=spec ? spec.price*(interval==='yearly'?960:100) : credits*(credits>=1000?5:8);
+    setError('');
+    setOrder({plan,name:spec?.name,interval,amount,credits});
+  }
+  const change=async request=>{
+    const {plan}=request;
     setBusy(plan);
     setError('');
     try {
-      const data=await post('/api/plan',{plan,interval,credits});
+      const data=await post('/api/plan',request);
       window.location.assign(data.url);
     } catch (e) {setError(e.message);setBusy(null);}
   };
@@ -176,11 +185,12 @@ function BillingSection() {
       {returning && status && !status.managed && <p role="status">Waiting for Stripe to confirm your subscription. Refresh if your plan hasn’t updated.</p>}
       {query.get('checkout')==='cancel' && <p role="status">Checkout closed. Your plan is unchanged.</p>}
       {query.get('checkout')==='credits' && <p role="status">Purchased credits appear once Stripe confirms payment. Refresh to check your balance.</p>}
+      {order ? <CheckoutReview order={order} busy={!!busy} onConfirm={change} onBack={()=>{setOrder(null);setError('');}}/> : <>
       {status?.managed ? <>
         <p className="mt-4 text-sm text-muted-foreground">{planChangeNotice}</p>
         {status.cancelAtEnd && <p className="mt-4 text-sm">Your subscription ends at the close of this billing period.</p>}
         <button type="button" className="mt-4 rounded-lg border border-border px-4 py-2 text-sm"
-          disabled={!!busy || !status.enabled} onClick={()=>change('portal')}>Manage subscription in Stripe</button>
+          disabled={!!busy || !status.enabled} onClick={()=>change({plan:'portal'})}>Manage subscription in Stripe</button>
       </> : <>
         <label className="mt-4 block text-sm">Billing period
           <select className="ml-3 rounded-lg border border-border bg-card p-2" value={interval} onChange={e=>setIntervalChoice(e.target.value)}>
@@ -193,7 +203,7 @@ function BillingSection() {
             <p className="mt-1 text-xl font-semibold">${interval==='yearly'?p.price*12*0.8:p.price} / {interval==='yearly'?'year':'month'}</p>
             <p className="text-xs text-muted-foreground">{p.credits.toLocaleString()} credits per month</p>
             <button type="button" className="mt-3 w-full rounded-lg border border-border px-2 py-2 text-xs hover:bg-secondary disabled:opacity-50"
-              disabled={!!busy || !status?.prices[p.id]?.includes(interval)} onClick={()=>change(p.id)}>
+              disabled={!!busy || !status?.prices[p.id]?.includes(interval)} onClick={()=>review(p.id)}>
               {busy===p.id?'Opening Stripe…':'Choose '+p.name}
             </button>
           </div>)}
@@ -206,10 +216,11 @@ function BillingSection() {
         </label>
         <p className="mt-2 text-xs text-muted-foreground">50 to 10,000 credits. Each costs 8¢, or 5¢ for orders of at least 1,000. Extra credits carry over.</p>
         <button type="button" className="mt-3 rounded-lg border border-border p-2 text-sm"
-          disabled={!!busy || !Number.isInteger(credits) || credits<50 || credits>10000} onClick={()=>change('credits')}>
+          disabled={!!busy || !Number.isInteger(credits) || credits<50 || credits>10000} onClick={()=>review('credits')}>
           Buy credits for ${(credits*(credits>=1000?0.05:0.08)).toFixed(2)}
         </button>
       </div>}
+      </>}
       {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
       <p className="mt-4 text-xs text-muted-foreground">When a plan ends, published projects go offline. If you switch to a smaller plan, the oldest publications stay live up to the new limit. You keep every draft.</p>
     </section>

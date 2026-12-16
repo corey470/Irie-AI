@@ -1,3 +1,4 @@
+import { purchaseArea, cancellation } from '../../../shared/checkout.js';
 import { supportEmail, supportLink, planChangeNotice } from '../../lib/support.js';
 export default function Terms() {
   return (
@@ -9,8 +10,8 @@ export default function Terms() {
         </header>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Agreement</h2>
-          <p>Irie AI is operated by Irie AI. These terms are the agreement between that company and you. Creating an account or using Irie AI means you agree to them, and to the <a className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/usage">usage and refunds</a> page, which is part of this agreement.</p>
-          <p>You can sign up from anywhere. You must be at least 18, and you must connect only accounts, phone lines, and businesses you are allowed to use. If you build an agent for a client, you are responsible for that client&#x27;s instructions and for having their permission.</p>
+          <p>Corey Steward, an individual based in Florida, operates IRiE AI. These terms govern your agreement with Corey Steward. Creating an account or using Irie AI means you agree to them, and to the <a className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/usage">usage and refunds</a> page, which is part of this agreement.</p>
+          <p>{purchaseArea} You must be at least 18, and you must connect only accounts, phone lines, and businesses you are allowed to use. If you build an agent for a client, you are responsible for that client&#x27;s instructions and for having their permission.</p>
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">The service</h2>
@@ -19,7 +20,7 @@ export default function Terms() {
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Phone calls</h2>
-          <p>Your agents talk to real callers. You are responsible for those calls. That includes telling callers when a call is recorded, wherever the law requires everyone on the line to agree. It includes telling callers they are speaking with AI where the law requires it, including when a caller asks and when a licensed profession must say so at the start. It includes getting the consent the law requires before an agent places an outbound call or sends a text.</p>
+          <p>Tell callers they are speaking with an AI assistant. Before recording or retaining transcripts, explain what you will keep and obtain all required permissions from everyone on the call. Offer a way to decline. Get the required consent before making outbound calls or sending texts.</p>
           <p>An agent can misunderstand a caller, miss a booking, or say something wrong. Test it before it takes live calls.</p>
         </section>
         <section className="space-y-4">
@@ -32,8 +33,8 @@ export default function Terms() {
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Billing</h2>
-          <p>Paid plans are billed through Stripe. A subscription is charged when you check out and renews each month or year until you cancel. {planChangeNotice} You can cancel at any time from Billing. Access continues until the end of the period already paid for, after which your published projects are paused (not deleted) until a plan is active again.</p>
-          <p>A free account can build and test agents without a payment method, within its free credits. Subscription fees and bought credits are not refunded, except where the law requires a refund. Plan limits and the rest of the refund rules are on our <a className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/usage">usage and refunds</a> page.</p>
+          <p>Paid plans are billed through Stripe. A subscription is charged when you check out and renews each month or year until you cancel. {planChangeNotice} {cancellation} After that, your published projects go offline. We keep your drafts. You may need to publish them again when you restart a plan.</p>
+          <p>A free account includes 50 credits once. Some features require a separate provider account. Extra credit purchases require an active paid plan and do not renew. Subscription fees and bought credits are not refunded, except for billing errors or where the law requires a refund. Plan limits and the rest of the refund rules are on our <a className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/usage">usage and refunds</a> page.</p>
           <p>When your plan ends, check your Retell dashboard. Agents and numbers in that account can remain active and incur charges until you disable them there. We may retire or change plans, including free plans, with notice by email and in the dashboard; accounts on a retired plan are paused the same way until they choose an available plan.</p>
         </section>
         <section className="space-y-4">
@@ -58,7 +59,7 @@ export default function Terms() {
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Disputes</h2>
-          <p>New York law governs these terms. Disputes will be brought in the state or federal courts in Nassau County, New York, and you and we consent to those courts.</p>
+          <p>Florida law governs these terms, subject to any mandatory protections that apply where you live. Nothing here limits rights you cannot waive under applicable law.</p>
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Questions</h2>

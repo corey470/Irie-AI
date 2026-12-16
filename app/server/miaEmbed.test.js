@@ -286,7 +286,8 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.equal((await http(wizardApi, 'GET', undefined, b)).status, 404);
   assert.equal((await http(`${wizardApi}/call`, 'POST', { live: true }, a)).status, 409);
   const wizardCall = (await http(`${wizardApi}/call`, 'POST', {}, a)).data.callId;
-  assert.equal(calls.get(wizardCall).agent_override, undefined);
+  assert.equal(calls.get(wizardCall).agent_override.agent.data_storage_setting,'basic_attributes_only');
+  assert.match(calls.get(wizardCall).agent_override.retell_llm.begin_message,/AI receptionist for Juniper Cleaning/);
   const recorded = (await http(`${wizardApi}/call`, 'POST', { saveTranscript: true }, a)).data.callId;
   const callOverride = calls.get(recorded).agent_override;
   assert.equal(callOverride.agent.data_storage_setting, 'basic_attributes_only');

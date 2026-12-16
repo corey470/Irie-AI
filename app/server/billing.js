@@ -1,3 +1,5 @@
+import {checkoutVersion} from '../shared/checkout.js';
+import {acceptedOrder,eligibleCustomer,sandboxTax,serviceAddress} from './usCheckout.js';
 import {liveClient,verifyCatalog} from './productionBilling.js';
 import Stripe from 'stripe';
 import { randomInt } from 'node:crypto';
@@ -52,7 +54,7 @@ export function applySubscription(user, subscription) {
     ? subscription.cancel_at : null;
   const paidUntil = paid ? Math.min(item.current_period_end, cancellation ?? Infinity) * 1000 : 0;
   const previous = b.plan;
-  user.billing = { customer:b.customer, live:b.live, subscription:ended ? null : subscription.id,
+  user.billing = { orders:b.orders, customer:b.customer, live:b.live, subscription:ended ? null : subscription.id,
     ended:ended ? subscription.id : b.ended, plan:paid ? match.plan : 'free',
     interval:paid ? match.interval : null, periodStart:paid ? item.current_period_start*1000 : 0,
     paidUntil, cancelAtEnd:Boolean(!ended && (subscription.cancel_at_period_end || cancellation)) };
@@ -77,6 +79,9 @@ export function creditCost(count) {
 }
 
 export function settleCredits(user,session) {
+  const order=user.billing?.orders?.[session.id];
+  if (session.metadata?.policy && (order?.policy!==session.metadata.policy ||
+      order?.credits!==Number(session.metadata.credits) || (session.metadata.testTax==='yes' && session.automatic_tax?.status!=='complete'))) return;
   const count=Number(session.metadata?.credits);
   const cost=creditCost(count);
   if (!cost || !session.id || user.purchases?.[session.id] || session.mode!=='payment' ||
@@ -117,6 +122,7 @@ export function billingRoutes(app, auth) {
       .catch(()=>false).finally(()=>{ checking=undefined; });
     return checking;
   }
+  const tax=sandboxTax(process.env);
   const inFlight = new Set();
   const pending = new Map();
 
@@ -134,52 +140,76 @@ export function billingRoutes(app, auth) {
     inFlight.add(user.id);
     try {
       if (user.billing && user.billing.live !== live) return res.status(409).json({error:'This account belongs to a different billing environment.'});
-      if (plan==='credits') {
-        const credits=req.body.credits;
-        const cost=creditCost(credits);
-        if (!cost || activePlan(user)==='free') return res.status(400).json({error:'A paid plan is required for purchases of 50 to 10,000 credits.'});
-        const session=await client.checkout.sessions.create({mode:'payment',customer:user.billing.customer,
-          integration_identifier:identifier('irie_credits'),
-          line_items:[{price_data:{currency:'usd',unit_amount:cost,product_data:{name:credits+' Irie AI credits'}},quantity:1}],
-          metadata:{irieUser:user.id,credits:String(credits)},
-          success_url:origin+'/settings?checkout=credits#billing',cancel_url:origin+'/settings?checkout=cancel#billing'});
-        return res.json({url:session.url});
-      }
-      if (user.billing?.subscription) {
-        const session=await client.billingPortal.sessions.create(
+      const topUp=plan==='credits';
+      if (plan==='portal' && user.billing?.subscription) {
+        const portal=await client.billingPortal.sessions.create(
           portalOptions(user.billing.customer,origin,process.env.STRIPE_PORTAL_CONFIGURATION)
         );
-        return res.json({url:session.url});
+        return res.json({url:portal.url});
       }
-      if (!Object.hasOwn(plans,plan) || !['monthly','yearly'].includes(interval) || !priceId(plan,interval))
+      const credits=req.body?.credits;
+      if (topUp) {
+        if (!creditCost(credits) || activePlan(user)==='free')
+          return res.status(400).json({error:'A paid plan is required for purchases of 50 to 10,000 credits.'});
+      } else if (user.billing?.subscription || !Object.hasOwn(plans,plan) ||
+          !['monthly','yearly'].includes(interval) || !priceId(plan,interval)) {
         return res.status(400).json({error:'Choose an available subscription.'});
-      const price=await client.prices.retrieve(priceId(plan,interval));
-      if (price.livemode!==live || !price.active || matchPrice(price)?.plan !== plan) return res.status(409).json({error:'Price verification failed. Your account has not been charged.'});
+      }
+      const amount=topUp ? creditCost(credits) : plans[plan][interval];
+      const address=acceptedOrder(req.body,amount);
+      if (!address) return res.status(400).json({error:'Check your U.S. address, state and ZIP code, then confirm the current price and terms.'});
+      if (!topUp) {
+        const price=await client.prices.retrieve(priceId(plan,interval));
+        const match=matchPrice(price);
+        if (price.livemode!==live || !price.active || match?.plan!==plan || match.interval!==interval)
+          return res.status(409).json({error:'Price verification failed. Your account has not been charged.'});
+      }
       if (!user.billing?.customer) {
         const customer=await client.customers.create({email:user.email,metadata:{irieUser:user.id}},{idempotencyKey:'irie-customer-'+user.id});
         user.billing={customer:customer.id,live};
         persistNow();
       }
       const b=user.billing;
-      if (b.checkout) {
-        const previous=await client.checkout.sessions.retrieve(b.checkout);
-        if (previous.status==='open') {
-          if (b.selection===plan+interval) return res.json({url:previous.url});
-          await client.checkout.sessions.expire(previous.id);
-        } else if (previous.status==='complete') {
+      const previousId=topUp ? b.creditCheckout : b.checkout;
+      if (previousId) {
+        const previous=await client.checkout.sessions.retrieve(previousId);
+        if (previous.status==='open') await client.checkout.sessions.expire(previous.id);
+        else if (!topUp && previous.status==='complete')
           return res.status(409).json({error:'Waiting for Stripe to confirm your subscription. Refresh billing shortly.'});
-        }
       }
-      const metadata={irieUser:user.id};
-      const session=await client.checkout.sessions.create({mode:'subscription',customer:b.customer,
-        integration_identifier:identifier('irie_subscription'),
-        line_items:[{price:price.id,quantity:1}],metadata,subscription_data:{metadata},
-        success_url:origin+'/settings?checkout=success#billing',cancel_url:origin+'/settings?checkout=cancel#billing'});
-      b.checkout=session.id;
-      b.selection=plan+interval;
+      const saved=await client.customers.retrieve(b.customer);
+      if (saved.deleted || saved.shipping || saved.metadata?.irieUser!==user.id || saved.livemode!==live)
+        return res.status(409).json({error:'Contact billing support to check the address on your account.'});
+      // A top-up must never silently move an existing subscription to another tax location.
+      if (topUp && saved.address && JSON.stringify(address)!==JSON.stringify(serviceAddress(saved.address)))
+        return res.status(409).json({error:'Use your subscription address or contact billing support to change it.'});
+      const customer=await client.customers.update(b.customer,{address,...(tax?{tax:{validate_location:'immediately'}}:{})});
+      if (!eligibleCustomer(customer,user.id)) return res.status(409).json({error:'Check your U.S. billing address.'});
+      const metadata={irieUser:user.id,policy:checkoutVersion,testTax:tax?'yes':'no',...(topUp?{credits:String(credits)}:{})};
+      const acceptedAt=new Date().toISOString();
+      const session=await client.checkout.sessions.create({
+        customer:b.customer,customer_update:{address:'never'},adaptive_pricing:{enabled:false},
+        ...(tax?{automatic_tax:{enabled:true}}:{}),metadata,
+        ...(topUp ? {
+          mode:'payment',integration_identifier:identifier('irie_credits'),
+          line_items:[{price_data:{currency:'usd',unit_amount:amount,...(tax?{tax_behavior:'exclusive'}:{}),
+            product_data:{name:credits+' IRiE AI credits',...(tax?{tax_code:'txcd_10103001'}:{})}},quantity:1}],
+        } : {
+          mode:'subscription',integration_identifier:identifier('irie_subscription'),
+          line_items:[{price:priceId(plan,interval),quantity:1}],subscription_data:{metadata},
+        }),
+        success_url:origin+'/settings?checkout='+(topUp?'credits':'success')+'#billing',
+        cancel_url:origin+'/settings?checkout=cancel#billing',
+      });
+      b.orders ||= {};
+      b.orders[session.id]={acceptedAt,policy:checkoutVersion,plan,amount,state:address.state,
+        ...(topUp?{credits}:{interval})};
+      b[topUp?'creditCheckout':'checkout']=session.id;
       persistNow();
       return res.json({url:session.url});
-    } catch {
+    } catch (error) {
+      if (error.code==='customer_tax_location_invalid')
+        return res.status(400).json({error:'Stripe could not verify your location. Check your address and ZIP code.'});
       return res.status(502).json({error:'Stripe could not open billing. Please try again.'});
     } finally {inFlight.delete(user.id);}
   });
@@ -198,14 +228,25 @@ export function billingRoutes(app, auth) {
     if (event.type.startsWith('customer.subscription.')) id=obj.id;
     const user=db_().users.find(u=>u.billing?.customer && u.billing.customer===obj.customer && u.billing.live===live);
     if (user && obj.mode==='payment' && ['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type)) {
-      try {settleCredits(user,obj);return res.sendStatus(200);}
+      try {
+        if (obj.metadata?.policy && !eligibleCustomer(await client.customers.retrieve(obj.customer),user.id))
+          return res.sendStatus(409);
+        settleCredits(user,obj);
+        return res.sendStatus(200);
+      }
       catch {return res.sendStatus(503);}
     }
     if (!id || !user) return res.sendStatus(200);
     // Serialize per account and reconcile with Stripe's current view even on late deliveries.
     const task=(pending.get(user.id) || Promise.resolve()).catch(()=>{}).then(async()=>{
       const sub=await client.subscriptions.retrieve(id,{expand:['latest_invoice']});
-      if (sub.metadata?.irieUser===user.id) applySubscription(user,sub);
+      if (sub.metadata?.irieUser!==user.id) return;
+      if (sub.metadata.policy && sub.status==='active') {
+        if (!eligibleCustomer(await client.customers.retrieve(sub.customer),user.id) ||
+            (sub.metadata.testTax==='yes' && sub.latest_invoice?.automatic_tax?.status!=='complete'))
+          throw Error('Review subscription location and tax');
+      }
+      applySubscription(user,sub);
     });
     pending.set(user.id,task);
     try {await task;res.sendStatus(200);}
