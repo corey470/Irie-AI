@@ -299,7 +299,7 @@ export default function Settings({ embedded = false }) {
     try {
       const data = await api('/api/retell/status');
       setRetell(data);
-      if (data.connected && data.voices?.length) setRetellVoice((v) => v || data.voices[0].id);
+      setRetellVoice(data.voiceId || '');
       return data;
     } catch (e) {
       const failed = { connected: false, reason: e.message };
@@ -398,13 +398,14 @@ export default function Settings({ embedded = false }) {
     setRetellBusy(true);
     setRetellMessage(null);
     try {
-      await api('/api/retell/settings', {
+      const status = await api('/api/retell/settings', {
         method: 'PUT',
         body: { apiKey: retellKey.trim() || undefined, voiceId: retellVoice || undefined },
       });
       setRetellKey('');
-      const status = await loadRetell();
-      setRetellMessage(status.connected ? 'Retell connection verified.' : null);
+      setRetell(status);
+      setRetellVoice(status.voiceId || '');
+      setRetellMessage(status.voiceId ? 'Retell connection verified. Voice saved.' : 'Retell connected. Choose a voice and save it to finish setup.');
     } catch (err) {
       setRetellMessage(err.message);
     } finally {
@@ -792,8 +793,7 @@ export default function Settings({ embedded = false }) {
         <div id="keys" className="mt-10 border-t border-border pt-10 scroll-mt-24">
           <h2 className="text-lg font-semibold tracking-tight">Retell AI account</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Connect a Retell API key and Irie AI can create the agent inside your own account. The key
-            is used for that and nothing else.
+            Connect your Retell account, then choose a voice for new receptionists.
           </p>
 
           {retell ? (
@@ -840,9 +840,10 @@ export default function Settings({ embedded = false }) {
                 <span className="text-compact font-medium text-foreground">Voice</span>
                 <select
                   value={retellVoice}
-                  onChange={(e) => setRetellVoice(e.target.value)}
+                  onChange={(e) => { setRetellVoice(e.target.value); setRetellMessage(null); }}
                   className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none"
                 >
+                  <option value="" disabled>Choose a voice</option>
                   {retell.voices.map((v) => (
                     <option key={v.id} value={v.id}>
                       {v.label}
@@ -854,13 +855,13 @@ export default function Settings({ embedded = false }) {
 
             <button
               type="submit"
-              disabled={retellBusy}
+              disabled={retellBusy || (!retellKey.trim() && !retellVoice)}
               className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-4 text-sm font-medium transition-colors hover:bg-secondary disabled:opacity-50"
             >
               {retellBusy ? <Spinner className="size-3.5" /> : null}
-              {retellBusy ? 'Checking…' : 'Save and check'}
+              {retellBusy ? 'Checking…' : retell?.connected && !retellKey.trim() ? 'Save voice' : 'Save and check'}
             </button>
-            {retellMessage ? <p className="text-sm text-muted-foreground">{retellMessage}</p> : null}
+            {retellMessage ? <p role="status" className="text-sm text-muted-foreground">{retellMessage}</p> : null}
           </form>
         </div>
 

@@ -144,7 +144,27 @@ async function listAll(endpoint, apiKey, body = {}) {
 
 /** Verify the key works and report what the account contains. */
 export async function retellStatus(userId) {
-  const { apiKey } = getRetellSettings(userId) || {};
+  return checkRetell(getRetellSettings(userId) || {});
+}
+
+// Verify a replacement before overwriting an existing connection. Never pass a
+// provider error body through to the browser, as it may quote the submitted key.
+export async function saveVerifiedRetell(userId, {apiKey, voiceId, llmModel}) {
+  const saved = getRetellSettings(userId) || {};
+  const key = String(apiKey || '').trim() || saved.apiKey;
+  const voice = voiceId === undefined ? saved.voiceId : String(voiceId || '').trim();
+  const status = await checkRetell({apiKey:key, voiceId:voice});
+  if (!status.connected) return status;
+  if (voiceId && !status.voiceId) return {connected:false, reason:'Choose an available Retell voice.'};
+  const current = getRetellSettings(userId) || {};
+  if (current.apiKey !== saved.apiKey || current.voiceId !== saved.voiceId) {
+    return {connected:false, reason:'The Retell connection changed. Refresh and try again.'};
+  }
+  setRetellSettings(userId, { apiKey:key, voiceId:status.voiceId, llmModel });
+  return status;
+}
+
+async function checkRetell({apiKey, voiceId}) {
   if (!apiKey) {
     return { connected: false, reason: 'No Retell API key is connected.' };
   }
@@ -157,6 +177,7 @@ export async function retellStatus(userId) {
     if (!Array.isArray(voices)) throw new Error('Retell returned an unexpected voice list.');
     return {
       connected: true,
+      voiceId: voices.some(v => v.voice_id === voiceId) ? voiceId : '',
       agents: agents.length,
       voices: voices.map((voice) => ({ id: voice.voice_id, label: voice.voice_name || voice.voice_id })),
       numbers: numbers.map((number) => ({
@@ -166,7 +187,10 @@ export async function retellStatus(userId) {
       })),
     };
   } catch (err) {
-    return { connected: false, reason: err.message, status: err.status || null };
+    const reason = [401,403].includes(err.status)
+      ? 'Retell rejected the key. Check the key and its permissions.'
+      : 'Could not verify Retell. Try again in a moment.';
+    return { connected:false, reason, status:err.status || null };
   }
 }
 

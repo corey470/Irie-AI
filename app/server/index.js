@@ -69,7 +69,7 @@ import {
   clearRetellSettings,
   deployAgent,
   retellStatus,
-  setRetellSettings,
+  saveVerifiedRetell,
 } from './retell.js';
 import { detectConflicts, researchBusiness } from './research.js';
 import { designTemplate } from './templateDesign.js';
@@ -1731,10 +1731,11 @@ app.get('/api/retell/status', auth, async (req, res) => {
   ok(res, status);
 });
 
-app.put('/api/retell/settings', auth, (req, res) => {
+app.put('/api/retell/settings', auth, async (req, res) => {
   const { apiKey, voiceId, llmModel } = req.body || {};
-  setRetellSettings(req.user.id, { apiKey, voiceId, llmModel });
-  ok(res, { saved: true });
+  const status = await saveVerifiedRetell(req.user.id, { apiKey, voiceId, llmModel });
+  if (!status.connected) return res.status(422).json({ error: status.reason });
+  ok(res, { saved: true, ...status });
 });
 
 app.delete('/api/retell/settings', auth, (req, res) => {
