@@ -1,3 +1,4 @@
+import { planChangeNotice, supportLink } from '../../lib/support.js';
 import React, { useEffect, useState } from 'react';
 import { Link, useRouter } from '../../lib/router.jsx';
 import { api, post } from '../../lib/api.js';
@@ -162,7 +163,7 @@ function BillingSection() {
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Plan and billing</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Publishing needs a plan. Building, previews and exports do not.
+            You need a plan to publish. <a className="underline" href={supportLink}>Contact billing support</a>
           </p>
         </div>
         <Badge tone={current === 'free' ? 'neutral' : 'good'}>
@@ -176,6 +177,7 @@ function BillingSection() {
       {query.get('checkout')==='cancel' && <p role="status">Checkout closed. Your plan is unchanged.</p>}
       {query.get('checkout')==='credits' && <p role="status">Purchased credits appear once Stripe confirms payment. Refresh to check your balance.</p>}
       {status?.managed ? <>
+        <p className="mt-4 text-sm text-muted-foreground">{planChangeNotice}</p>
         {status.cancelAtEnd && <p className="mt-4 text-sm">Your subscription ends at the close of this billing period.</p>}
         <button type="button" className="mt-4 rounded-lg border border-border px-4 py-2 text-sm"
           disabled={!!busy || !status.enabled} onClick={()=>change('portal')}>Manage subscription in Stripe</button>

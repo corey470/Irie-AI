@@ -1,10 +1,5 @@
-// Demo imagery for the templates.
-//
-// These are the photographs the original template previews shipped with,
-// vendored so the demos render offline. They are placeholders for a demo
-// business — a real project can set its own `business.images` and replace
-// them wholesale. The paths are stable so a generated site can be exported
-// without rewriting them.
+// Original IRiE AI demo imagery. Stable paths preserve existing sites and exports.
+// See docs/MEDIA.md for the production sources and acceptance checks.
 
 const gallery = (slug, n) => Array.from({ length: n }, (_, i) => `/site-images/${slug}/${i + 1}.webp`);
 

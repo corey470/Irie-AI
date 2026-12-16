@@ -1,10 +1,11 @@
+import { supportEmail, supportLink, planChangeNotice } from '../../lib/support.js';
 export default function Terms() {
   return (
     <article className="px-6 py-24 text-foreground">
       <div className="mx-auto max-w-3xl space-y-8">
         <header className="space-y-3">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Terms of Service</h1>
-          <p className="text-sm text-muted-foreground">Last updated: December 6, 2026</p>
+          <p className="text-sm text-muted-foreground">Updated December 16, 2026</p>
         </header>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Agreement</h2>
@@ -31,7 +32,7 @@ export default function Terms() {
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Billing</h2>
-          <p>Paid plans are billed through Stripe. A subscription is charged when you check out and renews each month or year until you cancel. You can cancel at any time from Billing. Access continues until the end of the period already paid for, after which your published projects are paused (not deleted) until a plan is active again.</p>
+          <p>Paid plans are billed through Stripe. A subscription is charged when you check out and renews each month or year until you cancel. {planChangeNotice} You can cancel at any time from Billing. Access continues until the end of the period already paid for, after which your published projects are paused (not deleted) until a plan is active again.</p>
           <p>A free account can build and test agents without a payment method, within its free credits. Subscription fees and bought credits are not refunded, except where the law requires a refund. Plan limits and the rest of the refund rules are on our <a className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/usage">usage and refunds</a> page.</p>
           <p>Pausing works by updating the agent in your Retell AI account: while paused, its instructions are replaced with a short “temporarily unavailable” script and its tools are disabled. Your original configuration is stored by Irie AI and restored when a plan is active again. We may retire or change plans, including free plans, with notice by email and in the dashboard; accounts on a retired plan are paused the same way until they choose an available plan.</p>
         </section>
@@ -66,7 +67,7 @@ export default function Terms() {
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Questions</h2>
-          <p>Email <a href="mailto:mail@irie.ai" className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">mail@irie.ai</a>.</p>
+          <p>Email <a href={supportLink} className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">{supportEmail}</a>.</p>
         </section>
       </div>
     </article>

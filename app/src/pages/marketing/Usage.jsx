@@ -1,10 +1,11 @@
+import { supportEmail, supportLink, planChangeNotice } from '../../lib/support.js';
 export default function Usage() {
   return (
     <article className="px-6 py-24 text-foreground">
       <div className="mx-auto max-w-3xl space-y-8">
         <header className="space-y-3">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Usage and refunds</h1>
-          <p className="text-sm text-muted-foreground">Last updated: November 28, 2026</p>
+          <p className="text-sm text-muted-foreground">Updated December 16, 2026</p>
         </header>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Plans</h2>
@@ -23,17 +24,18 @@ export default function Usage() {
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Renewals and price changes</h2>
           <p>A subscription is charged when you check out, then again each month or year until you cancel. Cancel anytime in Billing. You keep the plan until the end of the period you already paid for. After that, your agents are paused, not deleted.</p>
+          <p>{planChangeNotice}</p>
           <p>We may change a price or retire a plan. We email you and show a notice in the product before we do.</p>
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Refunds</h2>
           <p>Subscription fees and bought credits are not refunded, except where the law requires a refund. Cancel anytime in Billing. You keep the plan until the end of the period you already paid for. Time left after you cancel is not refunded.</p>
-          <p>If a charge went through by mistake, for example a renewal after you cancelled, email <a href="mailto:mail@irie.ai" className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">mail@irie.ai</a>. We review billing mistakes.</p>
-          <p>Retell and the other services you connect bill you on their own. A Irie AI refund does not cover those charges.</p>
+          <p>If a charge went through by mistake, for example a renewal after you cancelled, email <a href={supportLink} className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">{supportEmail}</a>. We review billing mistakes.</p>
+          <p>Retell and the other services you connect bill you on their own. An Irie AI refund does not cover those charges.</p>
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Questions</h2>
-          <p>Email us at <a href="mailto:mail@irie.ai" className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">mail@irie.ai</a>. The same rules sit in our <a className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/terms">terms</a>.</p>
+          <p>Email us at <a href={supportLink} className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">{supportEmail}</a>. The same rules sit in our <a className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/terms">terms</a>.</p>
         </section>
       </div>
     </article>

@@ -1,3 +1,4 @@
+import { supportLink } from '../lib/support.js';
 import React, { useEffect, useState } from 'react';
 import { Link, useRouter } from '../lib/router.jsx';
 import { api, post } from '../lib/api.js';
@@ -152,7 +153,7 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
             </button>
             {accountOpen && <div className="ws-dropdown">
               <Link to="/settings">Settings</Link><Link to="/settings#billing">Billing</Link>
-              <a href="mailto:mail@irie.ai">Help</a>
+              <a href={supportLink}>Help</a>
               <button onClick={() => {
                 localStorage.setItem('irie.theme', light ? 'dark' : 'light');
                 setLight(!light);

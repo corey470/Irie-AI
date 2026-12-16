@@ -115,7 +115,7 @@ function SiteMockup() {
   return (
     <div className="flex h-full flex-col">
       <div className="border-b border-border bg-background px-4 py-3">
-        <span className="text-micro text-muted-foreground">irie.ai/s/tonys-dental</span>
+        <span className="text-micro text-muted-foreground">IRiE AI · Tony’s Dental</span>
       </div>
       <div className="flex-1 space-y-3 overflow-hidden p-4">
         <div className="bg-mock-hero h-24 rounded-xl" />

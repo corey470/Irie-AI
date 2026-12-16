@@ -126,7 +126,7 @@ const galleryDefaults={
   mono:[2,3],katachi:[2,4],essence:[3,4],stillness:[0,4],spacex:[1,3],
   terra:[0],optimus:[0],bistro:[3],
 };
-const demoGallery={bistro:'On the terrace',essence:'Behind the pass',hously:'Selected homes',stillpoint:'Rooms in color',mono:'Drawing archive',katachi:'The seating edit',spacex:'Launch archive',optimus:'Featured site',terra:'Field journal',stillness:'In practice'};
+const demoGallery={bistro:'From the grill',essence:'Behind the pass',hously:'Selected homes',stillpoint:'Rooms in color',mono:'Drawing archive',katachi:'The seating edit',spacex:'Launch archive',optimus:'Featured site',terra:'Field journal',stillness:'In practice'};
 const demoActions={
   auralink:'Explore features',crosshaven:'See our approach',encore:'View performances',
   essence:'Explore the menu',fizz:'See flavours',folio:'View selected work',hously:'Explore services',

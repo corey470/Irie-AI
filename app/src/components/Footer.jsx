@@ -1,3 +1,4 @@
+import { supportEmail, supportLink } from '../lib/support.js';
 import React from 'react';
 import { Link } from '../lib/router.jsx';
 import { Logo } from './Ui.jsx';
@@ -8,7 +9,7 @@ const COMPANY = [
   { label: 'FAQ', to: '/#faq' },
   { label: 'Sign up', to: '/signup' },
   { label: 'Log in', to: '/login' },
-  { label: 'Contact', to: 'mailto:mail@irie.ai' },
+  { label: 'Contact', to: supportLink },
 ];
 
 const LEGAL = [
@@ -115,8 +116,8 @@ export default function Footer() {
 
         <div className="mt-12 flex flex-col gap-3 border-t border-border pt-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Irie AI. All rights reserved.</p>
-          <a href="mailto:mail@irie.ai" className="transition-colors hover:text-foreground">
-            mail@irie.ai
+          <a href={supportLink} className="transition-colors hover:text-foreground">
+            {supportEmail}
           </a>
         </div>
       </div>

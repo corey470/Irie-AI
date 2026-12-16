@@ -25,6 +25,8 @@ From `app` with Node 22, dependencies installed and Chrome available, run the fo
 
 ```sh
 npm run build
+node scripts/check-release-media.mjs
+node scripts/check-release-media.mjs dist
 node --test --test-concurrency=1 server/*.test.js
 node scripts/check-client-templates.mjs
 node scripts/check-launch.mjs
@@ -33,7 +35,7 @@ node scripts/check-launch.mjs --ollama
 
 The last command uses the installed local Gemma 3 4B model. The journey creates a temporary database, binds to loopback, simulates subscription events and intercepts reset email locally. It exercises the same public endpoints as the browser. The template check uses a fictional café and synthetic project photo references. It checks rendered desktop and phone interactions for the café and verifies that approved media survives page editing and export. It does not contact fal.
 
-Before a paid launch, complete the hosted checkout and portal from the staging app, test a renewal and cancellation through the signed endpoint, and confirm a real reset email in a controlled inbox. Recheck a private voice conversation, test calendar booking and cancellation, and verify that the reopened slot is available. Clear the remaining reference media listed in the README for commercial use or replace it. A passing local test does not establish hosted provider readiness.
+Before a paid launch, complete the hosted checkout and portal from the staging app, test a renewal and cancellation through the signed endpoint, and confirm a real reset email in a controlled inbox. Recheck a private voice conversation, test calendar booking and cancellation, and verify that the reopened slot is available. Check the release media against [the source manifest](MEDIA.md) and verify the support address on the homepage, billing and policy screens. A passing local test does not establish hosted provider readiness.
 
 Provider references include [Stripe subscription events](https://docs.stripe.com/billing/subscriptions/webhooks), [signature verification](https://docs.stripe.com/webhooks/signature), [Resend email delivery](https://resend.com/docs/api-reference/emails/send-email) and [OWASP password recovery guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
 

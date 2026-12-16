@@ -20,7 +20,7 @@ const editions = {
     ['Finish','03 / The surface','Low light brings out the grain of the dark shell. The bright edge helps you find the camera in a bag.','/templates/signal-bloom/helioform.webp'],
   ]],
   launch:['timeline','ibm','Flight log','A day on the range','Follow the team through three moments from a demonstration flight.',[
-    ['Hangar','05:40 UTC · Inside the bay','The day starts with a group portrait in the integration hall before the teams leave for the viewing area.',showcase('farline-payload-hangar')],
+    ['Hangar','05:40 UTC · Inside the bay','An early look inside the integration hall shows the satellite under the bay lights.',showcase('farline-payload-hangar')],
     ['First light','08:10 UTC · Coastal range','The cloud layer breaks over the water. Photographers on the coast catch the first few seconds of flight.',gallery('spacex',2)],
     ['Above Earth','09:25 UTC · Mission gallery','The first image in the public gallery catches a thin arc of atmosphere over the ocean.',gallery('spacex',5)],
   ]],

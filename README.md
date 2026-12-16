@@ -20,7 +20,7 @@ facts before anything goes live. Then the site talks.
 | **AI Website** | A one-page site written from the business's real details. Exports to a single self-contained HTML file. |
 | **AI Talking Website** | The website *and* the receptionist, wired together — the visitor can talk and book without leaving the page. |
 | **Template Designer** | Describe a template in a sentence, or set one by hand. Live preview of the real generator. Saved templates work like the built-in ones. |
-| **Template showcase** | Ten finished demo sites you can open and scroll before signing up, with posters, hover loops and real recorded agent calls. |
+| **Template showcase** | Explore 23 starter layouts and listen to three original sample conversations. |
 | **Workspace** | Home, Templates, Usage and Keys as four real pages in one shell, with the project list in the rail and a separate page per project. |
 
 Everything is real. There is no scripted fallback, no mocked provider, no
@@ -499,22 +499,10 @@ Stated plainly, so nobody has to guess:
 - **Google sign-in is absent.** It needs OAuth credentials. Email and password
   work, including reset.
 - **Provider setup.** Each deployment needs Stripe and Resend configuration. Verify delivery and payment reconciliation before onboarding paying customers.
-- **The demo media needs a licence for production.** The showcase posters,
-  hover loops and recorded agent calls under `public/showcase`,
-  `public/audio/hero` and `public/site-images` came from the reference
-  product's public demo pages. They make the clone comparable, but they are
-  not ours to ship commercially. Replace them with owned captures and owned
-  recordings before launch.
 
-### A note on provenance
+### Demo media and attribution
 
-The application code is an independent implementation, informed by studying
-the reference product. The demo *media* is the exception: the showcase
-posters and loops, the four recorded agent calls, and the per-template
-photographs under `public/site-images` are copied from the reference
-product's public demo pages so the clone can be compared against it. They are
-placeholders with a clear provenance, not licence-clean assets — see the note
-in Things that are not done. The `Geist` fonts are SIL Open Font License. The
+The December 16 release replaces all 97 files under `app/public/site-images`, `app/public/showcase` and `app/public/audio/hero`. The examples use original generated scenes, illustration, browser captures of the app and scripted synthetic voices. See [media sources and verification](docs/MEDIA.md). The `Geist` fonts are SIL Open Font License. The
 integration logos are third-party marks, present so the integrations page can
 name what it connects to.
 

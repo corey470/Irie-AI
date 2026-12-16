@@ -1,14 +1,15 @@
+import { supportEmail, supportLink } from '../../lib/support.js';
 export default function Privacy() {
   return (
     <article className="px-6 py-24 text-foreground">
       <div className="mx-auto max-w-3xl space-y-8">
         <header className="space-y-3">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Privacy Policy</h1>
-          <p className="text-sm text-muted-foreground">Last updated: December 6, 2026</p>
+          <p className="text-sm text-muted-foreground">Updated December 16, 2026</p>
         </header>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Who we are</h2>
-          <p>Irie AI, the app for building AI products and automations, is operated by Irie AI. The products available today are AI receptionists and websites. To ask a question or request deletion, email <a href="mailto:mail@irie.ai" className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">mail@irie.ai</a>.</p>
+          <p>Irie AI, the app for building AI products and automations, is operated by Irie AI. The products available today are AI receptionists and websites. To ask a question or request deletion, email <a href={supportLink} className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">{supportEmail}</a>.</p>
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">What we collect</h2>
@@ -64,7 +65,7 @@ export default function Privacy() {
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Disconnecting Google and deleting data</h2>
           <p>You can disconnect Google Sheets, or a Google Calendar you connected directly before, from Irie AI in the product, which removes the stored Google credentials we hold for that connection. You can also revoke Irie AI&#x27;s access at any time from your Google Account permissions page (<a href="https://myaccount.google.com/permissions" className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" target="_blank" rel="noreferrer">myaccount.google.com/permissions</a>).</p>
-          <p>Account information, agent setup, and builder chats stay while your account is open. To request deletion of your Irie AI account data, email <a href="mailto:mail@irie.ai" className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">mail@irie.ai</a>. We will delete or de-identify account and stored credential data we control, except where we must retain limited records for security, fraud prevention, or legal compliance.</p>
+          <p>Account information, agent setup, and builder chats stay while your account is open. To request deletion of your Irie AI account data, email <a href={supportLink} className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">{supportEmail}</a>. We will delete or de-identify account and stored credential data we control, except where we must retain limited records for security, fraud prevention, or legal compliance.</p>
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Third-party services</h2>
@@ -72,7 +73,7 @@ export default function Privacy() {
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Contact</h2>
-          <p>Questions about this policy? Email us at <a href="mailto:mail@irie.ai" className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">mail@irie.ai</a> or visit <a className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/">irie.ai</a>.</p>
+          <p>Questions about this policy? Email us at <a href={supportLink} className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">{supportEmail}</a> or visit <a className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/">the IRiE AI homepage</a>.</p>
         </section>
       </div>
     </article>

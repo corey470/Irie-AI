@@ -1,3 +1,4 @@
+import { supportLink } from '../lib/support.js';
 import React, { useState } from 'react';
 import MiaAppointmentDemo from '../components/MiaAppointmentDemo.jsx';
 import { Link, useRouter } from '../lib/router.jsx';
@@ -167,6 +168,7 @@ export default function Home() {
           <Link to="/templates">Templates</Link>
           <Link to="/integrations">Integrations</Link>
           <Link to="/ai-receptionist-builder">Phone agents</Link>
+          <a href={supportLink}>Support</a>
           <Link to="/privacy">Privacy</Link>
           <Link to="/terms">Terms</Link>
         </nav>

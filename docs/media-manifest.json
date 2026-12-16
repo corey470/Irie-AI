@@ -1,0 +1,587 @@
+{
+  "baseline": "8bea9ea60def635cfe47c7ce580ce9dd0c65e55f",
+  "files": [
+    {
+      "path": "audio/hero/hvac.mp3",
+      "source": "VoiceStudio · local Kokoro · IRiE AI script",
+      "previous": "c47c6ca2e00cccd2c7a2b92eae2e9b61ccb73b413cdaf15ce58be75a256c1365",
+      "hash": "797b78e0bac07126e0eec3686bc829c83eb022160504a0f576da90368cd17fb6"
+    },
+    {
+      "path": "audio/hero/law.mp3",
+      "source": "VoiceStudio · local Kokoro · IRiE AI script",
+      "previous": "7f360c735cb0e90e8c7f2d61208482cf50ad28e84e18ac4f9e48935fe3248819",
+      "hash": "12d1025830019588abca9d7afc84b14693db2533fe76ac7ceae9c71cd29bb86b"
+    },
+    {
+      "path": "audio/hero/salon.mp3",
+      "source": "VoiceStudio · local Kokoro · IRiE AI script",
+      "previous": "95a81e31fc33d53c8d047eea9b0fb6caa059fbe7e3602b28b8b80e5da4af15a2",
+      "hash": "e60f303b0f373fecbea6fc080f8170dc0e5a0877a32b2b04f84fda32699623ad"
+    },
+    {
+      "path": "showcase/essence.jpg",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "c29960e1071833f1d7046f3681e19d17f409c59320e98b0f7620f78da034a17c",
+      "hash": "13c5ec42138b3985d1d5cee24a0d6d5d27a654aefb2efbd3e3c4fe6fba998149"
+    },
+    {
+      "path": "showcase/essence.mp4",
+      "source": "IRiE AI scroll capture · Chromium and FFmpeg",
+      "previous": "e3a495abe5d65d57ba2234c20f1252ac2f51420c8dcf89079ec402062ed740a3",
+      "hash": "855d1a5878bfc3380440572f8fbba57e937b06b8218355b2bc12b3d0f979d886"
+    },
+    {
+      "path": "showcase/farline-launch-hero.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "09f2b17411f98545a376a582770235f388d10bf1e019ecb51f5716e2b8911434",
+      "hash": "2f2f24787bbc7c0b9461aa66b63869ce9e8b9edd15277a8badb88cd86be8138a"
+    },
+    {
+      "path": "showcase/farline-payload-hangar.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "b5aa811009c9cd0ef41fcbbc771dc6aa54ac91bd562ac2972e71a86e318ac12a",
+      "hash": "8ac6d1fe371af5d3d0e4b1fc3a64c7dfa2ba2ac6863d7d5b9c4175181c8c03b8"
+    },
+    {
+      "path": "showcase/gigi.jpg",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "0f10b7e2185b2f5765a444528c8d89be6cbad51f00c6b2da5aa1f64b4cfef831",
+      "hash": "b91a30471e3ae46f4b1c571058a858af2481d5b7b1ba64228341fb050132b6ae"
+    },
+    {
+      "path": "showcase/gigi.mp4",
+      "source": "IRiE AI scroll capture · Chromium and FFmpeg",
+      "previous": "58f08edae7efc98f65cf8aa2456fa12756a29ef33040bb2555f5f5a3d2f3302b",
+      "hash": "a69e0c6d55e5a84b210c39cfc60ef47218192124078bcba60bc5aa8ee8a298fc"
+    },
+    {
+      "path": "showcase/irie-layout-cover.webp",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "88c80b885e266d1932190082d4a080ef6d37691d7a807971ee385d6314097d5c",
+      "hash": "841359c3fc6be0a2824cd782e78f56fccf7ccf812b294c8155fcfefb3936b231"
+    },
+    {
+      "path": "showcase/irie-layout-feature.webp",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "548b3d0cb438e8ae8647aba62b6a3b2d12e327b880b95b3d745f5da59eff2ce3",
+      "hash": "9858a288ed389059f09a86a0474a3e4d892af499ab6276081f17b18deef57c34"
+    },
+    {
+      "path": "showcase/irie-layout-launch.webp",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "9399bae254e9219464e2f61097bd9e7923dcd5c3369f71242a40ed4b187acdb0",
+      "hash": "52cc31f14f0847f86e3d2c3d20aa7f81451344f8c0e1b228b6a547aea16932f6"
+    },
+    {
+      "path": "showcase/irie-layout-open-road.webp",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "037edc13018b53102f13f8cfcf9f43a0c5d746799eeeed5bd5e1cc586c5237c3",
+      "hash": "5e82d29f224210552c3960b28d6dbd2f2bf7c49fb807b8789a55f1b8e67a6bac"
+    },
+    {
+      "path": "showcase/irie-layout-signal-bloom.webp",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "687f52df18f09581eb7c28a1fa8f171685a3f23cdcca0ea3c98c02eb736d25cf",
+      "hash": "06254633058ef7abdfbd3836cab422c50b0c468332a34e345b1d2786170a732b"
+    },
+    {
+      "path": "showcase/irie-layout-type.webp",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "96046cbc19b576a1deb919e4bbb499650a6440a3d7cd0acadfdc02b22932aab0",
+      "hash": "055d29e451d1c1cda2880c0bd98ae3ff5cddc5361b6ff284865d207edddeb63a"
+    },
+    {
+      "path": "showcase/irie-transportation-astra.webp",
+      "source": "IRiE AI transportation design · original illustrated route",
+      "previous": "88a2b350ffa50348a249ee9b8e5ef773522aa7db8b756af9f8ded03076d6294c",
+      "hash": "cdba6b9a0ecd320026e2654cb9a1f9bacc4e291603935dc189105f153c2cacf5"
+    },
+    {
+      "path": "showcase/katachi.jpg",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "abfc4f0ef9b088ce5ae31313df6b789f96ba9f3f8622e1aeaa964bed3deefd96",
+      "hash": "9bb6bdad43204cdbd98a13308b8b4b6fcb65f356bcb764994dd122cd7862a818"
+    },
+    {
+      "path": "showcase/katachi.mp4",
+      "source": "IRiE AI scroll capture · Chromium and FFmpeg",
+      "previous": "3258fa2e224d1141a7ea18b1fbe1a28a97db382d538e4d2e171789379750829b",
+      "hash": "a10dad0629c7f9b57031e118cd78a5c81eacc1e501db0674f2409969eb3a9edc"
+    },
+    {
+      "path": "showcase/mono.jpg",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "3e1c408ce3e877c1a69e8dc7cd5766507cd4836e4abf679214422cf1f7cdd5b4",
+      "hash": "538ad4fb0133e52472f0da99659ff688e2ba29784a69882b2621e3d2edc24cdb"
+    },
+    {
+      "path": "showcase/mono.mp4",
+      "source": "IRiE AI scroll capture · Chromium and FFmpeg",
+      "previous": "6f7bcd6ffa71fa0e9bf39b168f335c80531e455181593ec50c6355878b615a17",
+      "hash": "0b6b515686b217f9ad26c5761b76eec8a7804e9dba376654ab51e7c790cf3055"
+    },
+    {
+      "path": "showcase/spacex.jpg",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "591dcd0d39b0f091b681809a090fdc12e7bb12328dd8c972cfa0d3d7228725d2",
+      "hash": "4f895da9b2439ea38afcdf197a2b10762ec6f3fa42b2e274fec7bb746d82642e"
+    },
+    {
+      "path": "showcase/spacex.mp4",
+      "source": "IRiE AI scroll capture · Chromium and FFmpeg",
+      "previous": "1c4a7192645b49a7d535c6ec5cc446955a02778ba5cbc57eaa805a56c219e883",
+      "hash": "0d61b801748fc3643f6ff365783a721a0c0564af0284371b3a3eaea6f9663e81"
+    },
+    {
+      "path": "showcase/speakwell.jpg",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "738f52a441e9521a5e6c7cb9c837a3df05d4eba54b8796f654c836619895465a",
+      "hash": "51cf2ae89a639cb199ae8871de3a0b87f4ac0eb9bedc6aa4ce040e839e513192"
+    },
+    {
+      "path": "showcase/speakwell.mp4",
+      "source": "IRiE AI scroll capture · Chromium and FFmpeg",
+      "previous": "248ac38de046c7670baf08438b2904419536baace773e140a48ff95a15bec648",
+      "hash": "bed8905d37bdeb0827ed18472838cd6dbd869705330fe3ef23da9f36b805c128"
+    },
+    {
+      "path": "showcase/stillness.jpg",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "5d4e35b8e7342b023f9a4360240c0560964def3bb47cedbed92c82a018b2868f",
+      "hash": "e61d8184c14b8ed530719cf2f77ffb9a1f17ee42f26cdfde7c3d2fdb5efd7edb"
+    },
+    {
+      "path": "showcase/stillness.mp4",
+      "source": "IRiE AI scroll capture · Chromium and FFmpeg",
+      "previous": "6981802b90affa2a69ab827133d4e5fba493cac5ed6463336ef48c33f055c509",
+      "hash": "b1bfc42de184e5f60a365cef0b6f700bafc1caf50d296373b41cc6ee5854fdfd"
+    },
+    {
+      "path": "showcase/terra.jpg",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "6be6c265f7546c75802da8751917acef13d7393472c7f367d2fcb0e7840f3b95",
+      "hash": "e8667a2dfcd3546812617c8c6e6e8053a37e89c6e24d4d1d842dcd74d212210f"
+    },
+    {
+      "path": "showcase/terra.mp4",
+      "source": "IRiE AI scroll capture · Chromium and FFmpeg",
+      "previous": "f49e7441bcdad96a888541aab62a76dc3f7267f1ca789123b7f9babb3cf4e91c",
+      "hash": "61a89c33449f1d5a6cec95f88bbf3bf3fcdd8154851f1f4b1a71b74ca463c5b5"
+    },
+    {
+      "path": "showcase/tonys-clinic-film-mobile-poster.webp",
+      "source": "IRiE AI clinic stills · FFmpeg edit",
+      "previous": "f61b906bb72493209b2557c6bda797b049c4faf3c0ab10eb33f82771d00c815f",
+      "hash": "e02178047f78fda61dd9511033ba453c34319b933d3bf654b179027145d68ade"
+    },
+    {
+      "path": "showcase/tonys-clinic-film-mobile.mp4",
+      "source": "IRiE AI clinic stills · FFmpeg edit",
+      "previous": "9db2fec69bc1c24ad7b1fbc72754cdae2c7c4c25c05da590e0121eb1f36dafe4",
+      "hash": "28502b6afecbeea8024e7cdde5aa7c230e04339b5acbd4f4b839f784adbbda8e"
+    },
+    {
+      "path": "showcase/tonys-clinic-film-poster.webp",
+      "source": "IRiE AI clinic stills · FFmpeg edit",
+      "previous": "369467bcd474a68ba066a905d2600294ebba0731e94b2fbe33fe3ab5f61df795",
+      "hash": "0bb8f1f6aec8c4402b05ffec8984abc16c5c50bb507aaa7baef56ee68d731e68"
+    },
+    {
+      "path": "showcase/tonys-clinic-film.mp4",
+      "source": "IRiE AI clinic stills · FFmpeg edit",
+      "previous": "59cefeae0012e647ffcc91f34e1e6801413d19c9854902e78ced1a17d2c56dc7",
+      "hash": "f83a08bdc1255cd423a1dad12a4dae46fefe1b4d05af0c70fa4557aa0cd23d8a"
+    },
+    {
+      "path": "showcase/tonys-dental-preview.webp",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "9e03bf84b00b277fdc86f715118a86e1990dbc7834011a8955664c887a6ab5b8",
+      "hash": "09c263ef9a3ce09db7db7daf6b5830271d2771dfc70c4c95402bd31c0ae4e6df"
+    },
+    {
+      "path": "showcase/tonys-dental.jpg",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "ec3e482cfb36351da4655cde87ad9b784d81ccb7fbabf86989c73b35ca5e9db9",
+      "hash": "d0a48620cec4a282ddb2b83cec2fb9ee371d7ae7e85d80b1c808b3c615d94b91"
+    },
+    {
+      "path": "showcase/tonys-dental.mp4",
+      "source": "IRiE AI scroll capture · Chromium and FFmpeg",
+      "previous": "26fce8a9b9d41265fb47896336098b0b35db0c294794b01c85a99ac8c7622520",
+      "hash": "a4c2d250747f388ef95f160c1184020340473e5d3d0b825f7e143ac87d604efc"
+    },
+    {
+      "path": "showcase/tonys-shade-guide.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "e1b6bea8fe3062592d6b209b0297e326074464a4b33cea0f8ab208fe18c78c55",
+      "hash": "2025657e5ebef69c13317cfb49dd9a7a409c6d53a891686701109e44533386ec"
+    },
+    {
+      "path": "showcase/tonys-treatment-room.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "c4b47583aa63df39ac9d890ae063c56d553a0853797ead8a8d982ff4b0498bc3",
+      "hash": "4900e1adfc4295de75031ef98ff67ec994519868c64f2e86a916b8b53176da98"
+    },
+    {
+      "path": "showcase/vibe-bistro.jpg",
+      "source": "IRiE AI page capture · Chromium",
+      "previous": "41b0fd053a2315730953ab6de48531e263b9641a049af5cb5535b9684aa888f0",
+      "hash": "74ba264e17a480d1f373e17bf72e2b1ba0363ee7e05cdccc94caaca3ce6105d0"
+    },
+    {
+      "path": "showcase/vibe-bistro.mp4",
+      "source": "IRiE AI scroll capture · Chromium and FFmpeg",
+      "previous": "051237fd023b7d7b2dd34de6f69bbbd1d3e46ae575316c359c94d84edbaa9271",
+      "hash": "8bce668d615fae1105fba86fbab5fd07d150b91e52c41488f129ddde253f249e"
+    },
+    {
+      "path": "site-images/auralink/hero.webp",
+      "source": "IRiE AI vector composition",
+      "previous": "f37184a86a1f0b8aacdcacc93ed27e8ff4b610b2e11c73f36ba20a589068e9c5",
+      "hash": "b8a1e0dcd12497b21e2e2203d81d93f6da4a58beb1982f09a71e6ed6632e7a88"
+    },
+    {
+      "path": "site-images/auralink/relay.webp",
+      "source": "IRiE AI vector composition",
+      "previous": "89b3165122567ce7b56e3e391dff67c658df5debfbb671b29cd8197a9ea86512",
+      "hash": "21b4ad3c3af3909e226172dea1eb55e8a2850fdf082f3a7273ca25b02b622628"
+    },
+    {
+      "path": "site-images/bistro/1.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "235603ee7b2cbc1f81de2df4da58c27eb0dfaba96edf95bc47186d8e58191f18",
+      "hash": "f6bca26cd5768cf35b067c505e06437a4e993cda0cb65eb4ece8ad7691be90a9"
+    },
+    {
+      "path": "site-images/bistro/2.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "8259a2eed5b47c8dd4bd9824a1756fa66a9a29f085b35a2999d81a24912730d0",
+      "hash": "f80cf543c53557a0cea69e3efd983f3e37d6cf55b0035494bc49c2bd90141702"
+    },
+    {
+      "path": "site-images/bistro/3.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "c42e51ce11cf9cf786d99bf12e932e8f0816fab2739664ab8f08f546a06e0963",
+      "hash": "037789832b11e9049e8be099def3bb5af617e4f7c7563bc374b3aa3c5e8d4e70"
+    },
+    {
+      "path": "site-images/bistro/4.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "fcc7afa9de867d34c9a63ca59dac2daad38e6adc620e85b61039a5e9496bdd96",
+      "hash": "6143412b4de74c89b70c36bf67273fbd263829df6fd0e9f8db102841d6d40323"
+    },
+    {
+      "path": "site-images/bistro/5.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "9aba9c41d05e1ddd6cbd3623774253926418eb9eee62695139c0169f87fe3d1e",
+      "hash": "57955b4ba4d1f063c3b0d7ab3c9accb95ce7b1824ccba11f863941cdc7aaa41f"
+    },
+    {
+      "path": "site-images/bistro/hero.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "3dfd5430fc78ecbacc991320830bc3684caa9b3505d11f62648abfebde6694b5",
+      "hash": "d8dc219d17f4e072bad160eef67c36fe9f654eb6d9fedb6f2b1248f133554454"
+    },
+    {
+      "path": "site-images/crosshaven/example.jpg",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "654b2186bf5e4cb67c29b7b639a56b427a9c48166fcc9bf6d8f63379a7ee75b6",
+      "hash": "256eec6e82c269f85a0a063be0e3eccf2996d316dca9093e9a964838a2ef38fc"
+    },
+    {
+      "path": "site-images/encore/example.jpg",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "15c7980ba71e700410cbcc7745653e44de441f44e0e02b8f370486f42c850a12",
+      "hash": "22078be46365f5a93846418426cb7a3958d2d61330f3ff7fe3c7a564c1db4bfe"
+    },
+    {
+      "path": "site-images/essence/1.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "2614eb450f7969262338ecd45dfd515483a34e490c48244a5884b534533ea519",
+      "hash": "03b9d56e9d44a957308fb7d375891adc7e392435c003c2648fa53c541694437e"
+    },
+    {
+      "path": "site-images/essence/2.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "770be13b72f84df06685d364d491f6b9c7b0a3c01d6a6acf2adace5326710367",
+      "hash": "d31ba5b325408d90db521a4622b9d4525552db9b5295a3df5e75dbd3280a461a"
+    },
+    {
+      "path": "site-images/essence/3.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "606978157f32dee42c73236621df906c65bf818052e0e31659df194d1be9e887",
+      "hash": "73b3c3a49088d698666927cfb6e4815e163d89ed037ea355a298bccee106d9eb"
+    },
+    {
+      "path": "site-images/essence/4.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "4706b60377cdd8c9f7c81fefc479b7e790d25c9d7019c09090e2248a864599fb",
+      "hash": "e752f0e0def6d2e915700203b63a3cb7fdb6e0a371238072c95c5c7c7758423a"
+    },
+    {
+      "path": "site-images/essence/5.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "66aed2180aa1b66ee46165cd450a9ffaee22605e9bfa64bd53c4020eb1aeeea5",
+      "hash": "4a000738798434e600c4b10b022aeb50c0f3d28564044fa6b9e521d49e8e223a"
+    },
+    {
+      "path": "site-images/essence/hero.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "7929daee750c7f39d1a9fab965f08ade326a0b772f8d971170dd2b7950141a6f",
+      "hash": "ac113fc32733f292c66719b9e19c9e5490f9056ef278df1316521bc8a0669b79"
+    },
+    {
+      "path": "site-images/fizz/1.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "5d7aef75d51e6055554ba7b8c375b66e7b0cdeef78af4decf25a52aca86f008c",
+      "hash": "1918d62e1cf8607e41aef195da37f02aa699349b346f412d52c7c28e59ba3b4f"
+    },
+    {
+      "path": "site-images/fizz/2.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "39ce2dc162fb160cf611c9205fb2c18c9ef62d49cfb123af926bcb12b2d65aba",
+      "hash": "4bf6d6deb9fee3282557c48ee6e125c9b39a1356c72ecc87ad66cf4782bb7c93"
+    },
+    {
+      "path": "site-images/fizz/3.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "d9947d61768c1375602a95ebd79859d94d107a5048525ebd2e4b59f157f5ab49",
+      "hash": "62383a1eacb6b912b29797f9122bbbe2c940e15886dbbdfc5ed0cae59e1eb5b2"
+    },
+    {
+      "path": "site-images/fizz/4.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "591da10e121ff8bf854b90ee7804e8aa89754b0d9e7bbe762c0e4cfd3edc0ac6",
+      "hash": "625927eb3b196a51ce9b80f1a8e76cafd060540d4b99a00b56cc8290c26e71a7"
+    },
+    {
+      "path": "site-images/fizz/5.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "58a847ac3593d246f8ed5744e797d0eb0660d59d0db8920501a45d244fb80db3",
+      "hash": "6b2cc80018c09ea2e38e5c6e99e80826f6288148a294dee54c6e8fdf106d9d65"
+    },
+    {
+      "path": "site-images/fizz/hero.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "0d9fceb98b07c4baee89eb60f8634ac5793af3c0580cb61cbf7316c0ecc38f7c",
+      "hash": "bee17ac8428922eef04e331592481d6012849d413ffe6bde6a63ad02ae60a3b5"
+    },
+    {
+      "path": "site-images/fizz/pulse.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "6343bd8a4f1c36f6d022401c057ddacd54a16ae89d7dd38d273cb5cf63dcb48d",
+      "hash": "e1e12a6ba41c3e3501f2522680c37c68fec45944bfaaff4cd9f5bbebdfdcf027"
+    },
+    {
+      "path": "site-images/hously/1.jpg",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "d1a1264c95f7acaf3bc5040939b2cf138fc80cbb48f6162bb69bf9cdef2a9dad",
+      "hash": "d94d833a18a4a62436a9614fceff71e9b790f892afa1481cdac5eb0024c72213"
+    },
+    {
+      "path": "site-images/hously/2.jpg",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "9055df72451625a86816d9ca01355137df9c01f3271898393454e13ba62077e5",
+      "hash": "93650e218972f9536e0b10694c0135e026995ddea259f202aa46da5b8e6fd2a9"
+    },
+    {
+      "path": "site-images/hously/example.jpg",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "8badc0fc83c5145e824311e3fc6c5cbf0d25a8dcc549184ae96e7c56493e1599",
+      "hash": "c30a61302619566d2c32116a2697b2676adf47414973f0522ebdf42539722c3c"
+    },
+    {
+      "path": "site-images/hugo/example.jpg",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "f848f6a63c26bf609bc490950063957a1b5854afafa36c0e02b6d69c05a24ebd",
+      "hash": "ee80263f86c0b2e5e8ccff0acd3e8d444de995d1337d4cb2130234af7dd983e0"
+    },
+    {
+      "path": "site-images/katachi/1.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "bd920115e0bfda3f911037b9719d9e3cbed5e57c7645893c3c9ac395cdbe4a43",
+      "hash": "0765db3025d9f17a0d4b290a46089953f6af6162c0afae4ba159bd1af58c315a"
+    },
+    {
+      "path": "site-images/katachi/2.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "291d3b208430b568b67553ddad5c9cd0d266e62b43b80d2198d51acde36b628a",
+      "hash": "7514d9dd18327d0f97d37eb268b9c3fca7421f9f3d9872b94013a1eba7e654a3"
+    },
+    {
+      "path": "site-images/katachi/3.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "0137e1b42de3ab3d2b27be315ccc71cc0892ac5288df85950f38b82fe934db9a",
+      "hash": "2156c29d4af1413dcb1318199c43c43f0df39d8d52e3ed1afb98cd16a24f2c7a"
+    },
+    {
+      "path": "site-images/katachi/4.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "33176d0c7d6abf36c70b2528ec690a481f078c49a5416349449f7ff12494aa20",
+      "hash": "5c8a12c6c1880fc320a5d1bf1330d5bf05ba2d39f2faa92d0407292d4808c6da"
+    },
+    {
+      "path": "site-images/katachi/5.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "d50974d7ceb498714c668af999019772fe0191fcd37d74c12aee12e98bb3d227",
+      "hash": "9518406fc77cd9d94d363b9aaaf40f4eac84438068774d54a9759b7b91702441"
+    },
+    {
+      "path": "site-images/katachi/hero.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "a894d726a4d33e0c2258ec839be39d01fff4e60a109f9d38771f9287c7a1e5cd",
+      "hash": "eead07727a05a3225dfc842413c138b1f9e526e0a4d37bdd32cbb9837e414c7f"
+    },
+    {
+      "path": "site-images/mono/1.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "a3da2e07f0f97c019a72b850af6b110334898da4a180c802a9a1dd777d18891f",
+      "hash": "7a68aaa0cd36a5d4a00467ec480af5fd849c7602c934564771f46433f4b440ec"
+    },
+    {
+      "path": "site-images/mono/2.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "8d332807a69f849387bef5acd2f60db51e3dcf5cbb2f5ed2d40d54dd82771672",
+      "hash": "a42ca57dab12420c947c069a2237809305b07e4a4d341145c15867b9ba5c0c53"
+    },
+    {
+      "path": "site-images/mono/3.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "f60121c57955005bf452e178c85978c1d6dad3a82d19682a31ae19e0293cff79",
+      "hash": "038ff7ffea2eb3b46940db30fe7e13bdfa2d08d9361f45cec83deb169d60e6a5"
+    },
+    {
+      "path": "site-images/mono/4.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "aeb6e1e34ca478d472e15c7d5c7b75741917849aacf1049c206b62419a2d878f",
+      "hash": "79f2effcb67d4c5d5ec5847e104adeea17a3dced035052c12d47dbd49c8f8ce1"
+    },
+    {
+      "path": "site-images/mono/5.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "b3de59a9bdad50ccb4476877a38c54fa92ac8ec20506e69a7f8f7d0f1477300c",
+      "hash": "d572229f9eba06e5c9b522a63b0da07922dc651e0ba06834a1a1f2be30b63d0f"
+    },
+    {
+      "path": "site-images/mono/hero.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "13b0d05d8ffc35ef4c73cf92188cc43440bf5ad54c786a9ec15494504b7c792e",
+      "hash": "b35c00284fa08e3734d71c24c4a86612cc1387795703d8da66836a6430912464"
+    },
+    {
+      "path": "site-images/spacex/1.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "5dc9c117572bf935afa0fd1df4f0b8cc9e9ec8d9ff1a3d6efc3cd2fff7154242",
+      "hash": "d31837a1be88bb00b0d07640de44d183fa8278dd1c084be7520c8441b3d17575"
+    },
+    {
+      "path": "site-images/spacex/2.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "286b7d04490fce21a0560d7fffcd993c1902e627898c53604c269922704f2bcb",
+      "hash": "c728b5ee071c9eee75f3a56ec0d38e649eb679999b9dae713a4abe3cba492ba0"
+    },
+    {
+      "path": "site-images/spacex/3.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "694ee4735e9c05ec3ecfc9ea49dd2ede2874279c96e0f4a3c15fb6b779cd3f2a",
+      "hash": "4f414ffd820d65d085f3fd7d2ad27bd5e5f04f4b0348f958080a4247372ffa7b"
+    },
+    {
+      "path": "site-images/spacex/4.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "48183ccb60284a3e66c86321c199244979ca279d58c4c200c4e60bad0a4130f8",
+      "hash": "c01e621cc6b6dd1c2137e45d61d7c3b3dcb42ee33fa7eed09005b9290f9f2bdb"
+    },
+    {
+      "path": "site-images/spacex/5.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "8b4795067c6fd685599ad76e7e09b649a31f3d5ba61840e66ddfc114d74086e8",
+      "hash": "f64e4647504928e286b357f65cee3cf83525da98e22e3109154eb43fd8b7fe21"
+    },
+    {
+      "path": "site-images/spacex/hero.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "84833dc11646f5afd35da5250a177f042b3d741d101b891bf6ac2a0a0c76df91",
+      "hash": "f53bf2d957a8f24f2b895a5d314e7e034f18e57b5c1135190729df2f330b07e0"
+    },
+    {
+      "path": "site-images/stillness/1.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "c00b2c88ec513155f258fe2d0c9a555d7f81a88352ba7d01a7f6e2a17ede2eeb",
+      "hash": "99bf3ac0c003b278bfaf666adaf879b6d514f4828387400199a13421555ff256"
+    },
+    {
+      "path": "site-images/stillness/2.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "2e5cafc9bc31b2465030154975c9ed2455d89c3bb229fbe1f2600b7af471cfe7",
+      "hash": "cd4912aba6645353235f2eed9c802c7c868c9cedb2a7f987cc20e4615ac4ac7e"
+    },
+    {
+      "path": "site-images/stillness/3.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "fa6204c5e1214e9eb1e3753198bae8dea5c3e267f9bcdf3111b1acbdc135f56e",
+      "hash": "29c4d564776b54d643a53a5adbc942396188533fa4835cdc30acc5f68eb1cf69"
+    },
+    {
+      "path": "site-images/stillness/4.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "f6b28ef58b6883dabe170bce4ec10150bd369292d15cc37b5e78a828bcc43b63",
+      "hash": "25fb98a253e85dc0b08e3b7ce0fef7395c9a5147eafe2d703dd081aa421c16a8"
+    },
+    {
+      "path": "site-images/stillness/5.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "00473b4fd9263abd672c6936d389e83cbe47b39f3ce73f4a6d4d707b3567c292",
+      "hash": "011ba80c40c2ac86eca5e33d6c945dafb0837d580e74e88b6f584753f9f10d68"
+    },
+    {
+      "path": "site-images/stillness/hero.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "75b0a141b1a75d4a68c2515ed19c13f17d2eb426e1d929b105d6628a5a90a0a4",
+      "hash": "c02360f5a97a475346562658c06ec0f0ea1bcfa0b8f8f3e265aaf7a3fa7844b4"
+    },
+    {
+      "path": "site-images/stillpoint/1.jpg",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "da6c3cf415bf6b66c85d1e9f17b95483b02c2f671c962c3d66582b7acd7d496f",
+      "hash": "f60b081d58bc1275b829b046316738e0885d3918a1cd1f134c716614a4ec0f89"
+    },
+    {
+      "path": "site-images/stillpoint/2.jpg",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "31013f3f3054d99ffbe41c960437ec73f276028802efe79b7990c24f75f2865f",
+      "hash": "fd013926e2b3d887b3630f6be2dcc97c97607def8c4b77995ab6ff3ce982ff5e"
+    },
+    {
+      "path": "site-images/stillpoint/example.jpg",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "41627e97a295c4cf6b7e7d74dc28b45e9ba9025e24bd4324eb43a36bd97588ed",
+      "hash": "8a5ea2682b0d05047cfc5678120338e607bb34c8aacf35af8babc33451e04dc0"
+    },
+    {
+      "path": "site-images/terra/1.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "f0e8a59d804f939f1a015e957211969f847e7bf9ad7b3e578dad23a9eda4f23e",
+      "hash": "b2f140836b204b89e7d0558c31586b9b98335c4eef8691e07277f5e76b4d1c2b"
+    },
+    {
+      "path": "site-images/terra/2.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "e6152bebbe967db0273f11c46e2f20be8b1defa547257ac3e37a2990e3f30128",
+      "hash": "e3ec9338a12bb8351ca30e0617d36d552a8e5d07670045ab479e4e2cc8b8bb11"
+    },
+    {
+      "path": "site-images/terra/3.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "8b1a28f30207700b854c464e56326a463205a2693325ffe31e70cb77368ad04a",
+      "hash": "42af1fec5f5cb5c02237a50742f6bf6f6f4a76ca862f1f41b3745e7927795197"
+    },
+    {
+      "path": "site-images/terra/hero.webp",
+      "source": "IRiE AI original · built-in image generation",
+      "previous": "9d809e398ae7e84ddc2f69ce835662536ac11d493211e6a7f60511eb5d711e6a",
+      "hash": "4256db083e6c7be8f804ee9311bf357bf06bb945e281a961a6cb5fb2c5e0e6b9"
+    }
+  ]
+}

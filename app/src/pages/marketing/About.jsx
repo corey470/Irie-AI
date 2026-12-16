@@ -1,9 +1,10 @@
+import { supportEmail, supportLink } from '../../lib/support.js';
 export default function About() {
   return (
     <article className="px-6 py-24 text-foreground">
       <div className="mx-auto max-w-3xl space-y-10">
         <header className="space-y-4">
-          <p className="text-sm font-medium text-muted-foreground">irie.ai</p>
+          <p className="text-sm font-medium text-muted-foreground">IRiE AI</p>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">About Irie AI</h1>
           <p className="text-muted-foreground text-base leading-relaxed sm:text-lg">Irie AI lets anyone build AI products and automations, simply and well. With its streamlined interface and guided chat, building with AI has never been easier. Today that means AI receptionists and websites, and websites that talk when you attach a receptionist to one. More products are on the way.</p>
         </header>
@@ -33,7 +34,7 @@ export default function About() {
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">How to find us</h2>
-          <p>The company is named <strong className="font-medium text-foreground">Irie AI</strong>, or Irie for short. The site is <a className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/">irie.ai</a>.</p>
+          <p>Visit the <a className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/">IRiE AI homepage</a>.</p>
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Explore</h2>
@@ -47,7 +48,7 @@ export default function About() {
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Contact</h2>
-          <p>Email <a href="mailto:mail@irie.ai" className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">mail@irie.ai</a>.</p>
+          <p>Email <a href={supportLink} className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">{supportEmail}</a>.</p>
         </section>
       </div>
     </article>

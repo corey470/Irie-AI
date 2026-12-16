@@ -1,3 +1,4 @@
+import { planChangeNotice } from '../../lib/support.js';
 import { useSession } from '../../lib/session.jsx';
 import { useState } from 'react';
 
@@ -45,7 +46,7 @@ export default function Pricing() {
           </div>
           <p className="mt-4 text-display font-medium tabular-nums">${billing === 'monthly' ? '20' : '16'}</p>
           <p className="mt-2 text-sm text-muted-foreground">per month</p>
-          <p className="text-sm text-muted-foreground">{billing === 'monthly' ? 'Billed monthly' : 'Billed yearly'}</p>
+          <p className="text-sm text-muted-foreground">{billing === 'monthly' ? 'Billed monthly' : '$192 billed yearly'}</p>
           <ul className="mt-6 space-y-2.5">
             <li className="flex items-start gap-2 text-sm text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" className="mt-0.5 size-3.5 shrink-0 text-foreground"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>1 published project</li>
             <li className="flex items-start gap-2 text-sm text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" className="mt-0.5 size-3.5 shrink-0 text-foreground"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>400 credits a month</li>
@@ -64,7 +65,7 @@ export default function Pricing() {
           </div>
           <p className="mt-4 text-display font-medium tabular-nums">${billing === 'monthly' ? '40' : '32'}</p>
           <p className="mt-2 text-sm text-muted-foreground">per month</p>
-          <p className="text-sm text-muted-foreground">{billing === 'monthly' ? 'Billed monthly' : 'Billed yearly'}</p>
+          <p className="text-sm text-muted-foreground">{billing === 'monthly' ? 'Billed monthly' : '$384 billed yearly'}</p>
           <ul className="mt-6 space-y-2.5">
             <li className="flex items-start gap-2 text-sm text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" className="mt-0.5 size-3.5 shrink-0 text-foreground"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>5 published projects</li>
             <li className="flex items-start gap-2 text-sm text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" className="mt-0.5 size-3.5 shrink-0 text-foreground"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>1,000 credits a month</li>
@@ -83,7 +84,7 @@ export default function Pricing() {
           </div>
           <p className="mt-4 text-display font-medium tabular-nums">${billing === 'monthly' ? '100' : '80'}</p>
           <p className="mt-2 text-sm text-muted-foreground">per month</p>
-          <p className="text-sm text-muted-foreground">{billing === 'monthly' ? 'Billed monthly' : 'Billed yearly'}</p>
+          <p className="text-sm text-muted-foreground">{billing === 'monthly' ? 'Billed monthly' : '$960 billed yearly'}</p>
           <ul className="mt-6 space-y-2.5">
             <li className="flex items-start gap-2 text-sm text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" className="mt-0.5 size-3.5 shrink-0 text-foreground"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>Unlimited published projects</li>
             <li className="flex items-start gap-2 text-sm text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 256 256" className="mt-0.5 size-3.5 shrink-0 text-foreground"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"></path></svg>3,000 credits a month</li>
@@ -97,7 +98,7 @@ export default function Pricing() {
         </section>
       </div>
       <div className="text-center">
-        <p className="mx-auto mt-8 max-w-xl text-xs text-muted-foreground"><a className="text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/usage">Usage limits and refunds</a>. A plan renews each month or year until you cancel in Billing. Paid plans can buy more credits at 8¢ a credit and 5¢ from 1,000 whenever they run out. Prices and plans can change; we&#x27;ll email you first.</p>
+        <p className="mx-auto mt-8 max-w-xl text-xs text-muted-foreground"><a className="text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/usage">Usage limits and refunds</a>. A plan renews each month or year until you cancel in Billing. {planChangeNotice} Paid plans can buy more credits at 8¢ a credit and 5¢ from 1,000 whenever they run out. We’ll email you before changing prices or plans.</p>
       </div>
     </section>
   );
