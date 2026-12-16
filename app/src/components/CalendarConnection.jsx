@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, post } from '../lib/api.js';
 
-export default function CalendarConnection() {
+export default function CalendarConnection({onSaved}) {
   const [calendar, setCalendar] = useState(null);
   const [provider, setProvider] = useState('calcom');
   const [apiKey, setKey] = useState('');
@@ -28,6 +28,7 @@ export default function CalendarConnection() {
     try {
       const result = await api('/api/calendar/settings', { method: 'PUT', body });
       setCalendar(result);
+      if (body.provider) onSaved?.(body.provider === 'calcom');
       setKey('');
     } catch (error) { setError(error.message); }
     finally { setBusy(false); }

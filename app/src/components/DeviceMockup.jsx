@@ -160,7 +160,7 @@ function AgentMockup() {
         <p className="text-center text-micro text-muted-foreground">Booking a cleaning for Thursday at 10:30</p>
       </div>
       <div className="space-y-1.5 border-t border-border p-3">
-        {['Brynne · GPT 6.1 Terra', 'Appointments · Square', 'Transfer call · +1 512 555 0142'].map((f) => (
+        {['Brynne · GPT 6.1 Terra', 'Appointments · Cal.com', 'Transfer call · +1 512 555 0142'].map((f) => (
           <div key={f} className="flex items-center justify-between rounded-lg border border-border bg-card px-2.5 py-1.5">
             <span className="text-micro text-muted-foreground">{f}</span>
           </div>
@@ -205,7 +205,7 @@ function RetellMockup() {
 }
 
 function IntegrationsMockup() {
-  const names = ['Square', 'Calendly', 'HubSpot', 'Pipedrive', 'Google Sheets', 'Zendesk'];
+  const names = ['Retell AI', 'Cal.com', 'ElevenLabs', 'OpenAI', 'OpenRouter', 'fal'];
   return (
     <div className="flex h-full flex-col">
       <div className="border-b border-border px-4 py-3">

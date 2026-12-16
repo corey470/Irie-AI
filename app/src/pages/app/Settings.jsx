@@ -346,6 +346,7 @@ export default function Settings({ embedded = false }) {
     try {
       const data = await api('/api/tts/settings', { method: 'PUT', body: patch });
       setTts(data);
+      setTtsKey('');
       setTtsMessage(data.connected ? 'Server voice connected.' : 'Saved.');
     } catch (e) {
       setTtsMessage({ error: e.message });

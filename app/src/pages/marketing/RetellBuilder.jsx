@@ -16,8 +16,8 @@ const ACCENT = '#d97706';
 
 const PILLARS = [
   {
-    title: 'Functions wired automatically',
-    body: 'Every tool your receptionist needs — booking, pricing lookups, CRM logging — is created and attached to your Retell agent without manual JSON or webhook setup.',
+    title: 'Scheduling with Mia',
+    body: 'Connect a Cal.com event to let Mia check times and help visitors book.',
   },
   {
     title: 'Prompts tuned for voice',
@@ -66,7 +66,7 @@ const OWNERSHIP = {
     title: 'Irie AI does the building',
     items: [
       'Researches the business and writes the prompt',
-      'Wires the booking, CRM and support functions',
+      'Lets you test appointments before enabling live booking',
       'Chooses the voice and tunes it for phone speech',
       'Keeps the project, the site and the chat history',
     ],
@@ -76,11 +76,11 @@ const OWNERSHIP = {
 const FAQS = [
   {
     q: 'Do I need a Retell account to use this?',
-    a: 'You need one to publish. You can build, chat and preview an agent for free — the account and its API key are only needed at the moment you press Publish, because that is when the agent is created inside Retell.',
+    a: 'You need a connected Retell account for Retell voice calls and agent deployment. You can start a draft before connecting.',
   },
   {
     q: 'What happens to my API key?',
-    a: 'It is stored encrypted against your project and used only to create and update the agent in your account. Revoke it in Retell at any time and Irie AI stops being able to touch it. You can also disconnect it from a project with one click.',
+    a: 'IRiE AI encrypts your saved account key. We use it to verify the connection, list voices, manage agents, start calls and retrieve call history. Disconnect it in Keys or revoke it in Retell.',
   },
   {
     q: 'I already have agents in Retell. Will this overwrite them?',
@@ -186,8 +186,8 @@ export default function RetellBuilder() {
         sub="Why builders switch from stitching Retell, n8n, and ElevenLabs by hand."
         rows={[
           { label: 'Setup time', diy: 'Days to weeks', tender: 'Under 5 minutes' },
-          { label: 'Tools required', diy: 'Retell + n8n + prompt engineering', tender: 'Just Irie AI' },
-          { label: 'Integrations', diy: 'Manual API wiring per client', tender: '15+ built-in, auto-connected' },
+          { label: 'Tools required', diy: 'Retell + n8n + prompt engineering', tender: 'IRiE AI and your provider accounts' },
+          { label: 'Integrations', diy: 'Manual API wiring per client', tender: 'Retell voice and Cal.com booking' },
           { label: 'Voice & prompts', diy: 'Trial and error', tender: 'Curated voices + tuned prompts' },
           { label: 'Agent ownership', diy: 'Your Retell account', tender: 'Your Retell account' },
         ]}
@@ -210,7 +210,7 @@ export default function RetellBuilder() {
       <ClosingCta
         accent={ACCENT}
         title="Your Retell account, five minutes sooner"
-        body="Paste one API key and Irie AI builds the agent — prompt, voice, functions and integrations included."
+        body="Connect Retell, select a voice and test your agent before deployment."
         primary={{ to: buildLink(productById('retell'), 'agent=dental'), label: 'Start your build' }}
         secondary={{ to: '/integrations', label: 'See the integrations' }}
       />

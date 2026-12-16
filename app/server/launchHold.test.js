@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -15,7 +16,7 @@ test('production hold serves the announcement and health only, leaving the signe
   const {port}=listener.address();
   await new Promise(resolve=>listener.close(resolve));
   const child=spawn(process.execPath,[fileURLToPath(new URL('./index.js',import.meta.url))],{
-    cwd:dir,env:{PATH:process.env.PATH,HOME:dir,IRIE_LAUNCH_HOLD:'1',IRIE_HOSTED_PREVIEW:'1',
+    cwd:dir,env:{IRIE_DATA_KEY:randomBytes(32).toString('base64'),PATH:process.env.PATH,HOME:dir,IRIE_LAUNCH_HOLD:'1',IRIE_HOSTED_PREVIEW:'1',
       IRIE_AI_BIND_HOST:'127.0.0.1',PORT:String(port),IRIE_PUBLIC_ORIGIN:'https://billing.example.org',
       IRIE_STRIPE_SANDBOX_KEY:'fixture',STRIPE_WEBHOOK_SECRET:'fixture'},
     stdio:'ignore',

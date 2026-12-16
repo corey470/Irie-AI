@@ -1,5 +1,5 @@
+import {readProtected, writeProtected} from './protectedData.js';
 import {activePlan, accrue, publishedWithinLimit} from './entitlements.js';
-import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
@@ -9,11 +9,7 @@ const DB_PATH = path.join(DATA_DIR, 'db.json');
 const empty = { users: [], sessions: [], projects: [], events: [], userTemplates: [], operatorBusinesses: [] };
 
 function load() {
-  try {
-    return { ...empty, ...JSON.parse(fs.readFileSync(DB_PATH, 'utf8')) };
-  } catch {
-    return structuredClone(empty);
-  }
+  return { ...structuredClone(empty), ...readProtected(DB_PATH, {}) };
 }
 
 let db = load();
@@ -21,11 +17,8 @@ let flushTimer = null;
 
 export function persistNow() {
   clearTimeout(flushTimer);
-  flushTimer=null;
-  fs.mkdirSync(DATA_DIR,{recursive:true});
-  const tmp=DB_PATH+'.tmp';
-  fs.writeFileSync(tmp,JSON.stringify(db,null,1),{mode:0o600});
-  fs.renameSync(tmp,DB_PATH);
+  flushTimer = null;
+  writeProtected(DB_PATH, db);
 }
 
 export function persist() {
@@ -74,7 +67,10 @@ export function findUser(id_) {
   return db.users.find((u) => u.id === id_) || null;
 }
 
+export const sessionLifetime = 30 * 24 * 60 * 60 * 1000;
+
 export function createSession(userId) {
+  db.sessions = db.sessions.filter(s => s.createdAt > Date.now() - sessionLifetime);
   const token = crypto.randomBytes(32).toString('base64url');
   db.sessions.push({ token, userId, createdAt: Date.now() });
   persist();
@@ -84,7 +80,7 @@ export function createSession(userId) {
 export function sessionUser(token) {
   if (!token) return null;
   const s = db.sessions.find((x) => x.token === token);
-  if (!s) return null;
+  if (!s || !(s.createdAt > Date.now() - sessionLifetime)) return null;
   return findUser(s.userId);
 }
 

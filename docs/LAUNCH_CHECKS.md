@@ -4,6 +4,7 @@
 
 Use a separate Stripe sandbox, test database and HTTPS origin for staging. Keep the application and review worker on matching revisions. Back up the data volume before a rollout. Run one server process per data volume.
 
+- Configure `IRIE_DATA_KEY` as a runtime-only secret. Follow the [storage guide](PROTECTED_DATA.md) before starting the server, migrating an old volume or restoring a backup. The renderer needs no data key.
 - Set `IRIE_PUBLIC_ORIGIN` to the externally reachable HTTPS origin. Account recovery and Checkout return links use this value.
 - Configure `RESEND_API_KEY` and `IRIE_RECOVERY_FROM` on the server with a verified sender. Turn off email link tracking for password recovery. The reset token travels in the URL fragment and the database stores its hash.
 - Configure a restricted Stripe credential in `STRIPE_SECRET_KEY` and the endpoint secret in `STRIPE_WEBHOOK_SECRET`. Allow reading prices and subscriptions, creating customers and portal sessions, and creating, reading and expiring Checkout sessions. An isolated temporary CLI sandbox can use `IRIE_STRIPE_SANDBOX_KEY`. Keep that variable unset elsewhere. Live operation requires explicit `IRIE_STRIPE_LIVE=1` and a live key.

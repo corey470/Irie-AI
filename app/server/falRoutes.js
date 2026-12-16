@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { persist, projectById } from './store.js';
-import { checkFal, connectFal, falModel, falStatus, FAL_ASSETS, FAL_ASSET_FILE, listFalModels, saveFalMedia, submitFal } from './fal.js';
+import { checkFal, connectFal, disconnectFal, falModel, falStatus, FAL_ASSETS, FAL_ASSET_FILE, listFalModels, saveFalMedia, submitFal } from './fal.js';
 
 const inFlight = new Set();
 const running = (job) => ['queued', 'running'].includes(job?.state);
@@ -23,6 +23,9 @@ function mediaState(project) {
 export function addFalRoutes(app, auth, projectPublic) {
   app.get(connection, auth, (req, res) => {
     res.set('Cache-Control', 'no-store').json(falStatus(req.user.id));
+  });
+  app.delete(connection, auth, (req, res) => {
+    res.set('Cache-Control','no-store').json(disconnectFal(req.user.id));
   });
   app.put(connection, auth, async (req, res) => {
     try { res.set('Cache-Control', 'no-store').json(await connectFal(req.user.id, req.body?.apiKey)); }

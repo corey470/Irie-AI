@@ -24,7 +24,7 @@ export default function ReceptionistBuilder() {
             <span className="text-muted-foreground">without writing a single line of code.</span>
           </>
         }
-        sub="Irie AI turns your description into a live voice agent — with the right voice, a tuned prompt, connected calendars and CRMs, and deployment straight into your Retell AI account."
+        sub="Irie AI turns your description into a live voice agent — with the right voice, a tuned prompt, optional Cal.com scheduling, and deployment straight into your Retell AI account."
         primary={{ to: buildLink(productById('receptionist'), 'agent=dental'), label: 'Start your build' }}
         secondary={{ to: '#how-it-works', label: 'See how it works' }}
       />
@@ -50,7 +50,7 @@ export default function ReceptionistBuilder() {
           },
           {
             title: 'Connect tools and go live',
-            body: 'Switch on booking with Square or Calendly, lead capture into HubSpot, transfers to a real person — then add a phone number right from the agent’s page.',
+            body: 'Test Mia against the practice calendar, then connect a Cal.com event for live appointments. Manage your phone number in Retell.',
           },
         ]}
       />
@@ -73,8 +73,8 @@ export default function ReceptionistBuilder() {
         sub="Why builders switch from stitching Retell, n8n, and ElevenLabs by hand."
         rows={[
           { label: 'Setup time', diy: 'Days to weeks', tender: 'Under 5 minutes' },
-          { label: 'Tools required', diy: 'Retell + n8n + prompt engineering', tender: 'Just Irie AI' },
-          { label: 'Integrations', diy: 'Manual API wiring per client', tender: '15+ built-in, auto-connected' },
+          { label: 'Tools required', diy: 'Retell + n8n + prompt engineering', tender: 'IRiE AI and your provider accounts' },
+          { label: 'Integrations', diy: 'Manual API wiring per client', tender: 'Retell voice and Cal.com booking' },
           { label: 'Voice & prompts', diy: 'Trial and error', tender: 'Curated voices + tuned prompts' },
           { label: 'Agent ownership', diy: 'Your Retell account', tender: 'Your Retell account' },
         ]}

@@ -1,3 +1,4 @@
+import {readProtected, writeProtected} from './protectedData.js';
 import {isFalModel,studioModels} from '../shared/studioModels.js';
 import {requireFalRoute,falWebsite} from './falDesign.js';
 import { visionMessage } from './vision.js';
@@ -16,7 +17,6 @@ import { visionMessage } from './vision.js';
 // Configuration is resolved per user: their saved settings win, then the
 // server's environment, then auto-detection of a local Ollama.
 
-import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 
@@ -39,18 +39,11 @@ const claudeWebsiteModel = /^(?:anthropic\/)?claude-(?:opus|sonnet|fable)-[\d.]+
 /* ------------------------------------------------------------------ */
 
 function readSettings() {
-  try {
-    return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
-  } catch {
-    return {};
-  }
+  return readProtected(SETTINGS_FILE, {});
 }
 
 function writeSettings(all) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${SETTINGS_FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(all, null, 1), { mode: 0o600 });
-  fs.renameSync(tmp, SETTINGS_FILE);
+  writeProtected(SETTINGS_FILE, all);
 }
 
 export function getUserSettings(userId) {
@@ -68,6 +61,9 @@ export function setUserSettings(userId, settings) {
       if (value) next[key] = value;
       else delete next[key];
     }
+  }
+  if (next.provider !== all[userId]?.provider || next.baseUrl !== all[userId]?.baseUrl) {
+    delete next.apiKey;
   }
   if (settings.apiKey !== undefined) {
     const value = String(settings.apiKey || '').trim();
@@ -232,32 +228,23 @@ async function fetchJson(url, { method = 'GET', body, headers = {}, timeout = DE
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
     const res = await fetch(url, {
+      redirect: 'error',
       method,
       headers: { 'content-type': 'application/json', ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
     });
-    const text = await res.text();
-    let data = null;
-    try {
-      data = text ? JSON.parse(text) : null;
-    } catch {
-      throw new Error(`${res.status} ${res.statusText}: ${text.slice(0, 160)}`);
-    }
     if (!res.ok) {
-      const message =
-        data?.error?.message ||
-        data?.message ||
-        (typeof data === 'string' ? data : '') ||
-        `${res.status} ${res.statusText}`;
-      throw Object.assign(new Error(message), { status: res.status });
+      throw Object.assign(new Error(`Model provider rejected the request (HTTP ${res.status}).`), {status:res.status});
     }
-    return data;
+    const text = await res.text();
+    try { return text ? JSON.parse(text) : null; }
+    catch { throw Error('Model provider returned an unreadable response.'); }
   } catch (err) {
     if (signal?.aborted) throw err;
     if (err.name === 'AbortError') throw new Error(`Timed out after ${timeout}ms`);
     throw err;
-  }
+  } finally { clearTimeout(timer); }
 }
 
 /* ------------------------------------------------------------------ */
@@ -620,10 +607,13 @@ export async function listModelsDetailed(userId, { provider, baseUrl, apiKey } =
   const impl = PROVIDERS[name];
   if (!impl) throw new Error(`Unknown provider "${name}".`);
 
+  const saved = getUserSettings(userId);
+  const sameEndpoint = saved?.provider === name &&
+    cleanBase(saved.baseUrl,impl.defaultBaseUrl) === cleanBase(baseUrl,impl.defaultBaseUrl);
   const config = {
     provider: name,
     baseUrl: baseUrl || impl.defaultBaseUrl,
-    apiKey: apiKey || getUserSettings(userId)?.apiKey || '',
+    apiKey: apiKey || (sameEndpoint && saved.apiKey) || '',
   };
 
   if (impl.listModelsDetailed) {
@@ -720,6 +710,7 @@ async function streamRequest(
   onToolCall
 ) {
   const res = await fetch(url, {
+    redirect: 'error',
     method,
     headers: { 'content-type': 'application/json', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -732,17 +723,7 @@ async function streamRequest(
     throw err;
   }
 
-  if (!res.ok) {
-    const text = await res.text();
-    let message = `${res.status} ${res.statusText}`;
-    try {
-      const data = JSON.parse(text);
-      message = data?.error?.message || data?.message || message;
-    } catch {
-      if (text) message = text.slice(0, 200);
-    }
-    throw new Error(message);
-  }
+  if (!res.ok) throw Error(`Model provider rejected the stream (HTTP ${res.status}).`);
 
   let full = '';
   // Tool calls arrive in fragments; they are gathered and handed over at the

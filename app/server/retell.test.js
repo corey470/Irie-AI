@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {randomUUID} from 'node:crypto';
+import {randomBytes,randomUUID} from 'node:crypto';
 
 test('a new customer can save and reload a voice without leaking or replacing credentials on failure', async t => {
   const cwd = process.cwd();
   const scratch = mkdtempSync(join(tmpdir(),'retell-onboarding-'));
+  process.env.IRIE_DATA_KEY = randomBytes(32).toString('base64');
   process.chdir(scratch);
   t.after(()=>{process.chdir(cwd);rmSync(scratch,{recursive:true,force:true});});
   const {saveVerifiedRetell,retellStatus,getRetellSettings,clearRetellSettings} = await import('./retell.js');

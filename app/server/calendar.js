@@ -1,3 +1,4 @@
+import {readProtected, writeProtected} from './protectedData.js';
 // Calendar access.
 //
 // Two backends:
@@ -13,7 +14,6 @@
 // The calendar is the authority. Nothing here reports a booking as confirmed
 // unless the calendar returned it.
 
-import fs from 'node:fs';
 import path from 'node:path';
 import { providerById } from '../shared/calendarConfig.js';
 
@@ -26,18 +26,11 @@ const SANDBOX_FILE = path.join(DATA_DIR, 'calendar-sandbox.json');
 /* ------------------------------------------------------------------ */
 
 function readJson(file, fallback) {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return fallback;
-  }
+  return readProtected(file, fallback);
 }
 
 function writeJson(file, value) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(value, null, 1), { mode: 0o600 });
-  fs.renameSync(tmp, file);
+  writeProtected(file, value);
 }
 
 export function getCalendarSettings(userId) {
@@ -173,6 +166,7 @@ async function calcomFetch(path, { apiKey, method = 'GET', body, query } = {}) {
   const timer = setTimeout(() => controller.abort(), 20_000);
   try {
     const res = await fetch(url, {
+      redirect: 'error',
       method,
       headers: {
         'cal-api-key': apiKey,
@@ -189,9 +183,7 @@ async function calcomFetch(path, { apiKey, method = 'GET', body, query } = {}) {
       throw new Error(`Cal.com returned an unreadable response (${res.status}).`);
     }
     if (!res.ok) {
-      const message =
-        data?.message || data?.error?.message || data?.message || `${res.status} ${res.statusText}`;
-      const err = new Error(String(message));
+      const err = new Error(`Cal.com rejected the request (HTTP ${res.status}).`);
       err.status = res.status;
       throw err;
     }

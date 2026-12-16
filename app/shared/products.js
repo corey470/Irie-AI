@@ -68,16 +68,16 @@ export const PRODUCTS = [
   },
   {
     id: 'integrations',
-    title: 'Everything already connected',
+    title: 'Choose your providers',
     to: '/integrations',
     label: 'Integrations',
     short: 'Integrations',
     accent: '#156d95',
     kind: 'agent',
-    blurb: '15+ booking, scheduling and CRM tools, already connected.',
+    blurb: 'Connect Retell for calls and Cal.com for bookings.',
     description:
-      'Square, Calendly, Acuity, HubSpot, Pipedrive, Google Sheets and more. Irie AI wires them to the agent so a booking actually lands in the system you use.',
-    points: ['Booking and scheduling', 'CRM and call logging', 'Custom connections on request'],
+      'Choose a model for writing and design, test a voice in Retell and link a Cal.com event when you are ready for bookings.',
+    points: ['Booking and scheduling', 'Retell call history', 'Model and media providers'],
     cta: 'See the integrations',
   },
 ];

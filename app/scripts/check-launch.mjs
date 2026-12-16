@@ -6,7 +6,7 @@ import net from 'node:net';
 import {mkdtempSync,symlinkSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
-import {randomUUID} from 'node:crypto';
+import {randomBytes,randomUUID} from 'node:crypto';
 import {once} from 'node:events';
 
 const run=mkdtempSync(join(tmpdir(),'irie-journey-'));
@@ -16,7 +16,7 @@ const useModel=process.argv.includes('--ollama');
 for (const key of Object.keys(process.env)) {
   if (/^(?:IRIE_|STRIPE_|LLM_|FAL_|RESEND_|OPENAI_|ANTHROPIC_)/.test(key)) delete process.env[key];
 }
-Object.assign(process.env,{IRIE_AI_BIND_HOST:'127.0.0.1',PORT:'0',IRIE_HOSTED_PREVIEW:'1',
+Object.assign(process.env,{IRIE_DATA_KEY:randomBytes(32).toString('base64'),IRIE_AI_BIND_HOST:'127.0.0.1',PORT:'0',IRIE_HOSTED_PREVIEW:'1',
   IRIE_PUBLIC_ORIGIN:'https://example.invalid',IRIE_RECOVERY_FROM:'noreply@example.invalid',RESEND_API_KEY:randomUUID(),
   STRIPE_PRICE_STARTER_MONTHLY:'fixture'});
 if (useModel) Object.assign(process.env,{LLM_PROVIDER:'ollama',LLM_MODEL:'gemma3:4b',LLM_BASE_URL:'http://127.0.0.1:11434'});
@@ -157,6 +157,41 @@ try {
   await page.waitForURL('**/settings?plan=starter&interval=yearly#billing');
   await page.locator('#billing').getByText(/Billing is unavailable/).waitFor();
   assert.equal(await page.locator('#billing select').inputValue(),'yearly');
+  for (const width of [390,1440]) {
+    await page.setViewportSize({width,height:900});
+    for (const path of ['privacy','terms','usage','integrations','pricing']) {
+      await page.goto(origin+'/'+path);
+      await page.locator('h1').first().waitFor();
+      const body=await page.locator('body').innerText();
+      assert(!/Google Sheets|Firecrawl|Vercel Analytics|referral credits|15\+ instant/i.test(body));
+      if (path==='privacy') {
+        for (const text of ['Retell','Cal.com','OpenRouter','20 per project','seven days','encrypted recovery backups','irieai@irielaunch.com']) assert(body.includes(text));
+        assert(await page.locator('article a[href="mailto:irieai@irielaunch.com"]').count());
+      }
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),path+' overflow '+width);
+    }
+  }
+  console.log('Passed phone and desktop privacy, terms, usage, integrations and pricing checks');
+  await page.setViewportSize({width:390,height:844});
+  const marker=randomUUID();
+  const {writeProtected}=await import('../server/protectedData.js');
+  for (const [id,provider] of [['llm','openai'],['retell','retell'],['tts','elevenlabs'],['calendar','calcom']]) {
+    writeProtected('data/'+id+'-settings.json',{[user.id]:{provider,apiKey:marker,enabled:false}});
+  }
+  writeProtected('data/fal-connections/'+user.id+'.json',{apiKey:marker});
+  assert.equal((await call('keys/saved',null,'GET',true)).status,401);
+  const flags=await call('keys/saved');
+  assert.deepEqual(flags,{llm:true,retell:true,tts:true,calendar:true,status:200});
+  page.on('dialog',d=>d.accept());
+  await page.goto(origin+'/projects/keys');
+  for(const name of ['Remove model key','Remove Retell key','Remove speech key','Remove Cal.com key','Disconnect fal']) {
+    const button=page.getByRole('button',{name,exact:true});
+    await button.click();
+    await button.waitFor({state:'detached'});
+  }
+  assert.deepEqual(await call('keys/saved'),{llm:false,retell:false,tts:false,calendar:false,status:200});
+  assert.equal((await call('fal/connection')).connected,false);
+  console.log('Passed removal of all five synthetic provider keys from the phone workspace');
   await page.goto(origin+'/forgot-password');
   await page.locator('input[type=email]').fill(address);
   await page.locator('button[type=submit]').click();

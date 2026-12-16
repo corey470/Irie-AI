@@ -40,6 +40,8 @@ The workspace uses the existing model connection for website import, Retell for 
 
 ## Running it
 
+First configure the required runtime key and verify or migrate existing data using the [storage guide](docs/PROTECTED_DATA.md). Keep a separate recovery copy of the key.
+
 ```bash
 cd app
 npm install          # once
@@ -60,7 +62,7 @@ npm run dev          # terminal 2 — Vite on :5173, proxying /api to :4310
 
 | To use | You need |
 | --- | --- |
-| The builder, the templates, the facts gate | Nothing. It all works offline. |
+| The builder, the templates, the facts gate | The runtime storage key. Template editing works offline. |
 | A talking agent | [Ollama](https://ollama.com) running locally, **or** an OpenRouter / OpenAI / Anthropic key. |
 | Real bookings | Use a [Cal.com phone-booking link with Retell](docs/retell-cal-appointments/README.md). The workspace calendar connection also supports an API key and event type ID. |
 | A spoken voice | Nothing — the browser's own speech API works out of the box. Or point it at a local open-source server (VoiceStudio, LocalAI, Piper's HTTP server). |
@@ -84,7 +86,7 @@ Browser
   └─ Demo and shared drafts    /demo/:id, /preview/:token  → SiteRenderer
 
 Express API                    server/index.js
-  ├─ store.js                  JSON persistence (app/data/db.json)
+  ├─ store.js                  Encrypted account and project store (app/data/db.json)
   ├─ llm.js                    provider layer + streaming + tool calls
   ├─ calendar.js               test calendar + Cal.com
   ├─ tts.js                    local speech server / ElevenLabs

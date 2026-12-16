@@ -7,7 +7,8 @@ import {canCompose} from '../shared/components.js';
 import {reviewPage} from './pageCapture.js';
 import { improvePage } from './pageDesign.js';
 import { enterQueue, canResume, saveArtifact, readArtifact, pruneArtifacts } from './designJobs.js';
-import {persistNow} from './store.js';
+import {checkStorage} from './protectedData.js';
+import {sessionLifetime, persistNow} from './store.js';
 import { improveComponent } from './creative.js';
 import { localVision, hasLocalVision } from './vision.js';
 import { verifySource, hashHtml } from './verifySource.js';
@@ -56,6 +57,7 @@ import {
   chatJson,
   chatStream,
   clearUserSettings,
+  getUserSettings,
   connectWebsiteModel,
   listModelsDetailed,
   providerInfo,
@@ -67,6 +69,7 @@ import {
 } from './llm.js';
 import {
   clearRetellSettings,
+  hasRetellKey,
   deployAgent,
   retellStatus,
   saveVerifiedRetell,
@@ -110,6 +113,7 @@ import {
   ttsStatus,
 } from './tts.js';
 
+checkStorage();
 const app = express();
 // Allow a production origin to receive Stripe deliveries before admitting customers.
 if (process.env.IRIE_LAUNCH_HOLD === '1') {
@@ -234,7 +238,7 @@ app.post('/api/auth/signup', (req, res) => {
   if (findUserByEmail(email)) return res.status(409).json({ error: 'That email already has an account.' });
   const user = createUser({ email, password, name });
   const token = createSession(user.id);
-  res.cookie(COOKIE, token, { httpOnly: true, secure: req.secure, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 24 * 30 });
+  res.cookie(COOKIE, token, { httpOnly: true, secure: req.secure, sameSite: 'lax', maxAge: sessionLifetime });
   addEvent(user.id, 'signup', { email: user.email });
   ok(res, { user: publicUser(user) });
 });
@@ -244,7 +248,7 @@ app.post('/api/auth/login', (req, res) => {
   const user = findUserByEmail(email || '');
   if (!user || !verifyPassword(password || '', user.password)) return res.status(401).json({ error: 'Wrong email or password.' });
   const token = createSession(user.id);
-  res.cookie(COOKIE, token, { httpOnly: true, secure: req.secure, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 24 * 30 });
+  res.cookie(COOKIE, token, { httpOnly: true, secure: req.secure, sameSite: 'lax', maxAge: sessionLifetime });
   ok(res, { user: publicUser(user) });
 });
 
@@ -1589,6 +1593,17 @@ app.get('/api/health', (req, res) => ok(res, { ok: true, version: '1.0.0' }));
 /* Language model                                                     */
 /* ---------------------------------------------------------------- */
 
+// A revoked key must remain removable even when its provider is unavailable.
+app.get('/api/keys/saved', auth, (req, res) => {
+  const user = req.user.id;
+  res.set('Cache-Control','private, no-store').json({
+    llm:Boolean(getUserSettings(user)?.apiKey),
+    retell:hasRetellKey(user),
+    tts:ttsStatus(user).hasApiKey === true,
+    calendar:Boolean(getCalendarSettings(user)?.apiKey),
+  });
+});
+
 app.get('/api/llm/providers', (req, res) => {
   ok(res, { providers: PROVIDER_IDS.map((id) => providerInfo(id)) });
 });
@@ -1606,7 +1621,6 @@ app.get('/api/llm/models', auth, async (req, res) => {
     const models = await listModelsDetailed(req.user.id, {
       provider,
       baseUrl: req.query.baseUrl,
-      apiKey: hostedPreview ? undefined : req.query.apiKey,
     });
     ok(res, { provider, count: models.length, models });
   } catch (err) {
@@ -2034,10 +2048,6 @@ app.post('/api/projects/:id/talk', auth, async (req, res) => {
       // Tool loop: let the model act, then let it answer with what happened.
       let round = 0;
       const usedTools = [];
-      if (process.env.TENDER_DEBUG) {
-        console.log('[talk] tools offered:', tools.map((t) => t.function.name).join(', ') || 'none');
-        console.log('[talk] first tool calls:', JSON.stringify(result.toolCalls || []));
-      }
       while ((result.toolCalls || []).length && round < 3) {
         round += 1;
         const toolMessages = [...turns];

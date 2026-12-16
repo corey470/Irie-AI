@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -82,13 +83,14 @@ test('review queue recovery, artifact checksums, retention and idempotent credit
       import assert from 'node:assert/strict';
       import fs from 'node:fs';
       import {canResume,saveArtifact,readArtifact,pruneArtifacts,enterQueue} from '${new URL('./designJobs.js',import.meta.url)}';
+      import {readProtected} from '${new URL('./protectedData.js',import.meta.url)}';
       import {spendCredits,db_,persistNow} from '${new URL('./store.js',import.meta.url)}';
       const run={id:'run_unit',state:'running'};
       const p={id:'prj_test',updatedAt:'rev',designRun:run};
       db_().projects.push(p);
       const done=await enterQueue(p,{reviewer:'metrics'},{run,controller:new AbortController()});
       assert(canResume(p));
-      assert.equal(JSON.parse(fs.readFileSync('data/db.json')).projects[0].designJob.attempt,1);
+      assert.equal(readProtected('data/db.json').projects[0].designJob.attempt,1);
       p.designJob.input.reviewer='connected';
       assert(!canResume(p));
       p.designJob.input.reviewer='local';
@@ -111,7 +113,7 @@ test('review queue recovery, artifact checksums, retention and idempotent credit
       assert.equal(user.credits,0);
       assert.equal(db_().events.length,1);
       persistNow();
-    `],{cwd:dir,env:{},timeout:10000});
+    `],{cwd:dir,env:{IRIE_DATA_KEY:crypto.randomBytes(32).toString('base64')},timeout:10000});
   } finally {fs.rmSync(dir,{recursive:true,force:true});}
 });
 

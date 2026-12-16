@@ -1,3 +1,4 @@
+import {readProtected, writeProtected} from './protectedData.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -16,15 +17,17 @@ const fileFor = (userId) => path.join(settings, `${userId}.json`);
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
 function keyFor(userId) {
-  try { return JSON.parse(fs.readFileSync(fileFor(userId), 'utf8')).apiKey || ''; }
-  catch (error) {
-    if (error.code === 'ENOENT') return '';
-    throw error;
-  }
+  return readProtected(fileFor(userId), {})?.apiKey || '';
 }
 
 export function falStatus(userId) {
   return { connected: Boolean(keyFor(userId)) };
+}
+
+export function disconnectFal(userId) {
+  const file = fileFor(userId);
+  if (keyFor(userId)) fs.unlinkSync(file);
+  return {connected:false};
 }
 
 async function request(url, key, input) {
@@ -55,13 +58,7 @@ export async function connectFal(userId, value) {
   }
   const { prices } = await request(pricingUrl, key);
   if (!Array.isArray(prices)) throw fail(502, 'fal did not confirm this connection.');
-  fs.mkdirSync(settings, { recursive: true, mode: 0o700 });
-  const file = fileFor(userId);
-  const temporary = `${file}.${randomUUID()}.tmp`;
-  try {
-    fs.writeFileSync(temporary, JSON.stringify({ apiKey: key }), { mode: 0o600, flag: 'wx' });
-    fs.renameSync(temporary, file);
-  } finally { fs.rmSync(temporary, { force: true }); }
+  writeProtected(fileFor(userId), { apiKey: key });
   return falStatus(userId);
 }
 

@@ -1,3 +1,4 @@
+import {readProtected, writeProtected} from './protectedData.js';
 // Server-side speech.
 //
 // Two providers, both real REST APIs:
@@ -12,7 +13,6 @@
 //
 // Nothing here invents audio. If a provider fails, the failure is reported.
 
-import fs from 'node:fs';
 import path from 'node:path';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -88,18 +88,11 @@ export async function discoverLocalServers({ timeout = 900 } = {}) {
 }
 
 function readSettings() {
-  try {
-    return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
-  } catch {
-    return {};
-  }
+  return readProtected(SETTINGS_FILE, {});
 }
 
 function writeSettings(all) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${SETTINGS_FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(all, null, 1), { mode: 0o600 });
-  fs.renameSync(tmp, SETTINGS_FILE);
+  writeProtected(SETTINGS_FILE, all);
 }
 
 export function getTtsSettings(userId) {
@@ -115,6 +108,9 @@ export function setTtsSettings(userId, settings) {
       if (value) next[key] = value;
       else delete next[key];
     }
+  }
+  if (next.provider !== all[userId]?.provider || next.baseUrl !== all[userId]?.baseUrl) {
+    delete next.apiKey;
   }
   if (settings.apiKey !== undefined) {
     const value = String(settings.apiKey || '').trim();
@@ -161,18 +157,20 @@ export async function listVoices(userId) {
 
   if (settings.provider === 'elevenlabs') {
     const res = await fetch(`${base || 'https://api.elevenlabs.io'}/v1/voices`, {
+      redirect: 'error',
       headers: { 'xi-api-key': settings.apiKey || '' },
     });
-    if (!res.ok) throw new Error(await readError(res));
+    if (!res.ok) throw new Error(readError(res));
     const data = await res.json();
     return (data.voices || []).map((v) => ({ id: v.voice_id, label: v.name, preview: v.preview_url || null }));
   }
 
   if (settings.provider === 'local' || settings.provider === 'openai') {
     const res = await fetch(`${base}/v1/audio/voices`, {
+      redirect: 'error',
       headers: settings.apiKey ? { authorization: `Bearer ${settings.apiKey}` } : {},
     });
-    if (!res.ok) throw new Error(await readError(res));
+    if (!res.ok) throw new Error(readError(res));
     const data = await res.json();
     const list = Array.isArray(data) ? data : data.voices || data.data || [];
     return list.map((v) => ({ id: v.id || v.voice_id || v.name, label: v.name || v.label || v.id, preview: v.preview_url || null }));
@@ -181,14 +179,8 @@ export async function listVoices(userId) {
   return [];
 }
 
-async function readError(res) {
-  const text = await res.text();
-  try {
-    const data = JSON.parse(text);
-    return data?.error?.message || data?.message || `${res.status} ${res.statusText}`;
-  } catch {
-    return text.slice(0, 200) || `${res.status} ${res.statusText}`;
-  }
+function readError(res) {
+  return `Speech provider rejected the request (HTTP ${res.status}).`;
 }
 
 /**
@@ -218,6 +210,7 @@ export async function synthesise(userId, { text, voice, model } = {}) {
   if (settings.provider === 'elevenlabs') {
     const voiceId = useVoice || '21m00Tcm4TlvDq8ikWAM'; // ElevenLabs' default voice
     const res = await fetch(`${base || 'https://api.elevenlabs.io'}/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
+      redirect: 'error',
       method: 'POST',
       headers: {
         'xi-api-key': settings.apiKey || '',
@@ -230,13 +223,14 @@ export async function synthesise(userId, { text, voice, model } = {}) {
         voice_settings: { stability: 0.5, similarity_boost: 0.75 },
       }),
     });
-    if (!res.ok) throw new Error(await readError(res));
+    if (!res.ok) throw new Error(readError(res));
     const audio = Buffer.from(await res.arrayBuffer());
     return { audio, format: 'mp3', contentType: 'audio/mpeg' };
   }
 
   if (settings.provider === 'local' || settings.provider === 'openai') {
     const res = await fetch(`${base}/v1/audio/speech`, {
+      redirect: 'error',
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -249,7 +243,7 @@ export async function synthesise(userId, { text, voice, model } = {}) {
         response_format: 'mp3',
       }),
     });
-    if (!res.ok) throw new Error(await readError(res));
+    if (!res.ok) throw new Error(readError(res));
     const audio = Buffer.from(await res.arrayBuffer());
     return { audio, format: 'mp3', contentType: 'audio/mpeg' };
   }

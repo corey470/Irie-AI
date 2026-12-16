@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {randomUUID} from 'node:crypto';
+import {randomBytes,randomUUID} from 'node:crypto';
 import express from 'express';
 import {once} from 'node:events';
 import {freezePublication,syncWebsiteAgent,publishedView} from './publication.js';
@@ -57,6 +57,7 @@ test('only paid periods count and monthly resets preserve carried credits withou
 test('isolated subscription lifecycle, limits and single-use email recovery',async t=>{
   const previous=process.cwd();
   const dir=mkdtempSync(join(tmpdir(),'irie-launch-'));
+  process.env.IRIE_DATA_KEY = randomBytes(32).toString('base64');
   process.chdir(dir);
   t.after(()=>{process.chdir(previous);rmSync(dir,{recursive:true,force:true});});
   Object.assign(process.env,{IRIE_PUBLIC_ORIGIN:'https://site.example.invalid',IRIE_RECOVERY_FROM:'accounts@example.invalid',

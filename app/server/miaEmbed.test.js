@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import {randomBytes,randomUUID} from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -47,6 +47,7 @@ test('Call History presets count inclusive days in the business time zone', () =
 test('Mia voice links isolate business facts, call sessions, and calendars', async (t) => {
   const originalDirectory = process.cwd();
   const scratch = await mkdtemp(join(tmpdir(), 'irie-mia-embed-'));
+  process.env.IRIE_DATA_KEY = randomBytes(32).toString('base64');
   process.chdir(scratch);
   const publicOrigin = process.env.IRIE_PUBLIC_ORIGIN;
   process.env.IRIE_PUBLIC_ORIGIN = 'https://voice.example.test';

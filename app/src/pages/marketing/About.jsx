@@ -10,7 +10,7 @@ export default function About() {
         </header>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">What we do</h2>
-          <p>Irie AI is for shipping AI products, not for stitching the tools together yourself. Each product starts from a template, and a guided chat builds it with you. A receptionist used to mean juggling Retell, prompt writing, voice selection, and a stack of calendar or CRM integrations; a client website meant designing and writing every page by hand. Irie AI collapses both into one flow: you describe the business, and we build and connect it end-to-end.</p>
+          <p>Start with a website or receptionist template, describe your business and review the draft. Connect your model provider, choose a voice in Retell and test scheduling before enabling live bookings.</p>
           <p>Your receptionists live in <strong className="font-medium text-foreground">your</strong> Retell AI account — not ours. You keep ownership of the agent, numbers, and call data. Websites are hosted by Irie AI, and you can download any of them to host anywhere.</p>
         </section>
         <section className="space-y-4">

@@ -16,6 +16,18 @@ export default function FalConnection() {
     return () => { active = false; };
   }, []);
 
+  async function disconnect() {
+    if (!window.confirm('Remove the saved fal key? This cannot cancel jobs already sent to fal.')) return;
+    setSaving(true);
+    setError('');
+    try {
+      setStatus(await api('/api/fal/connection', {method:'DELETE'}));
+      setKey('');
+    } catch (reason) {
+      setError(reason.message);
+    } finally { setSaving(false); }
+  }
+
   async function connect(event) {
     event.preventDefault();
     setSaving(true);
@@ -35,7 +47,8 @@ export default function FalConnection() {
       {status?.connected && !replacing ? (
         <div className="irie-stack">
           <p role="status">fal API key connected.</p>
-          <button type="button" className="studio-secondary" onClick={() => setReplacing(true)}>Replace fal API key</button>
+          <button type="button" className="studio-secondary" disabled={saving} onClick={() => setReplacing(true)}>Replace fal API key</button>
+          <button type="button" className="studio-secondary" disabled={saving} onClick={disconnect}>Disconnect fal</button>
         </div>
       ) : status ? (
         <form className="irie-stack" onSubmit={connect}>

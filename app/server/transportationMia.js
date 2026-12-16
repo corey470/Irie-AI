@@ -1,3 +1,4 @@
+import {readProtected, writeProtected} from './protectedData.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -29,11 +30,7 @@ export function canShareMia(project) {
 }
 
 export function transportationMiaConfig() {
-  try { return JSON.parse(fs.readFileSync(miaConfigPath, 'utf8')); }
-  catch (error) {
-    if (error.code === 'ENOENT') return null;
-    throw error;
-  }
+  return readProtected(miaConfigPath, null);
 }
 
 export const miaAgentName = 'Mia · Irie Transportation (test preview)';
@@ -88,9 +85,7 @@ export function miaAgent(llmId, voiceId) {
 }
 
 function saveConfig(value) {
-  const temp = miaConfigPath + '.' + randomUUID() + '.tmp';
-  fs.writeFileSync(temp, JSON.stringify(value), { mode: 0o600, flag: 'wx' });
-  fs.renameSync(temp, miaConfigPath);
+  writeProtected(miaConfigPath, value);
 }
 
 function liveRange(days, timeZone) {

@@ -1,3 +1,4 @@
+import {readProtected, writeProtected} from './protectedData.js';
 // Real Retell AI API access.
 //
 // Base: https://api.retellai.com
@@ -14,7 +15,6 @@
 // Every failure surfaces Retell's own message. Nothing here pretends to have
 // deployed an agent when it did not.
 
-import fs from 'node:fs';
 import path from 'node:path';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -22,18 +22,11 @@ const SETTINGS_FILE = path.join(DATA_DIR, 'retell-settings.json');
 const BASE = 'https://api.retellai.com';
 
 function readAll() {
-  try {
-    return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
-  } catch {
-    return {};
-  }
+  return readProtected(SETTINGS_FILE, {});
 }
 
 function writeAll(all) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${SETTINGS_FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(all, null, 1), { mode: 0o600 });
-  fs.renameSync(tmp, SETTINGS_FILE);
+  writeProtected(SETTINGS_FILE, all);
 }
 
 export function getRetellSettings(userId) {
@@ -83,6 +76,7 @@ async function call(path, { method = 'GET', body, apiKey, timeout = 30_000, sign
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
     const res = await fetch(`${BASE}${path}`, {
+      redirect: 'error',
       method,
       headers: {
         'content-type': 'application/json',
@@ -99,14 +93,7 @@ async function call(path, { method = 'GET', body, apiKey, timeout = 30_000, sign
       data = null;
     }
     if (!res.ok) {
-      const message =
-        data?.message ||
-        data?.error_message ||
-        data?.error?.message ||
-        data?.error ||
-        (typeof data === 'string' ? data : '') ||
-        `${res.status} ${res.statusText}`;
-      const err = new Error(String(message));
+      const err = new Error(`Retell rejected the request (HTTP ${res.status}).`);
       err.status = res.status;
       err.retryAfter = res.headers.get('retry-after');
       throw err;

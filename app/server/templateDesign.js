@@ -188,7 +188,6 @@ export async function designTemplate(userId, description, { sample } = {}) {
     temperature: 0.7,
   });
 
-  if (process.env.TENDER_DEBUG) console.log('[design] raw:', JSON.stringify(data).slice(0, 900));
   const theme = validateTheme(data?.theme);
   const plan = validatePlan(data?.plan);
 
