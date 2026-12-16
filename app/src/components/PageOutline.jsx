@@ -74,9 +74,26 @@ function Photo({name,src,replacement,change,upload}) {
 
 // Scripts stay disabled. The parent maps a click on rendered content to its editor.
 function Preview({html,close,outline}) {
-  function wire(event) {
-    const doc=event.currentTarget.contentDocument;
-    if(!doc) return;
+  const frame=useRef(null);
+  const [ready,setReady]=useState(false);
+  React.useEffect(()=>{
+    // srcdoc initially exposes about:blank. Bind once the real DOM is parsed,
+    // without waiting for load (which can wait for every external photo).
+    let tick;
+    const controller=new AbortController();
+    function connect() {
+      const doc=frame.current?.contentDocument;
+      if (!doc || doc.URL!=='about:srcdoc' || doc.readyState==='loading') {
+        tick=requestAnimationFrame(connect);
+        return;
+      }
+      wire(doc,controller.signal);
+      setReady(true);
+    }
+    connect();
+    return ()=>{ cancelAnimationFrame(tick); controller.abort(); };
+  },[html,outline]);
+  function wire(doc,signal) {
     const selectors={
       menu:'.designed-nav,nav.nav',hero:'.designed-hero,section.intro,section.hero',
       footer:'footer',release:'#reveal,#details',services:'#services,#trips',visit:'#visit,#contact',
@@ -95,19 +112,19 @@ function Preview({html,close,outline}) {
             button.focus({preventScroll:true});
             row.scrollIntoView({block:'start',behavior:'instant'});
           });
-        },true);
+        },{capture:true,signal});
       }
     }
-    doc.addEventListener('click',e=>e.preventDefault());
+    doc.addEventListener('click',e=>e.preventDefault(),{signal});
   }
   const [mobile,setMobile]=useState(false);
   return <Dialog label="Draft preview" className="outline-preview" close={close}>
-    <header><h2>Click a section to edit</h2>
+    <header><h2>{ready?'Click a section to edit':'Loading preview…'}</h2>
       <div className="ws-device">{['Desktop','Phone'].map((device,i)=><button key={device} aria-label={device}
         aria-pressed={mobile===Boolean(i)} onClick={()=>setMobile(Boolean(i))}><Icon name={device.toLowerCase()}/></button>)}</div>
       <button className="ws-icon" aria-label="Back to editing" onClick={close}><Icon name="close"/></button>
     </header>
-    <iframe title="Unsaved website" sandbox="allow-same-origin" onLoad={wire} data-mobile={mobile}
+    <iframe title="Unsaved website" sandbox="allow-same-origin" ref={frame} style={{visibility:ready?'visible':'hidden'}} data-mobile={mobile}
       srcDoc={html.replace('</head>','<style>[data-editable]:hover{outline:3px solid #48a8ff;outline-offset:-3px}[data-editable], [data-editable] *{cursor:pointer!important}html{scroll-behavior:auto!important}*,*::before,*::after{animation:none!important;transition:none!important}.rv{opacity:1!important;transform:none!important}</style></head>')}/>
   </Dialog>;
 }
