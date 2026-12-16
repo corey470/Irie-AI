@@ -200,3 +200,4 @@
   .home-kind span { padding-inline: .55rem; font-size: .78rem; }
   .home-source .home-cta { gap: .4rem; padding-inline: .65rem; }
 }
+.irie-home .home-free-note {margin-top:.9rem;color:var(--home-muted);font-size:.83rem;max-width:25rem;line-height:1.55}

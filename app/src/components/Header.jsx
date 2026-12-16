@@ -132,7 +132,7 @@ export default function Header() {
               <Link to="/login" className="hidden h-9 items-center rounded-lg px-2 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground sm:flex">
                 Log in
               </Link>
-              <Button as="a" href="/signup" onClick={(e) => { e.preventDefault(); navigate('/signup'); }} size="sm" className="h-9 px-3">
+              <Button as="a" href="/signup?quick=1" onClick={(e) => { e.preventDefault(); navigate('/signup?quick=1'); }} size="sm" className="h-9 px-3">
                 Start free
               </Button>
             </>

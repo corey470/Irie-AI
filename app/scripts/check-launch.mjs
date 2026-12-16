@@ -136,6 +136,66 @@ try {
   const errors=[];
   page.on('pageerror',e=>errors.push(e.name));
   page.setDefaultTimeout(9000);
+  // New visitors can build without entering payment or provider credentials.
+  for (const width of [390,1440]) {
+    const fresh=await browser.newContext({viewport:{width,height:900}});
+    const external=[];
+    await fresh.route('**/*',route=>{
+      const url=new URL(route.request().url());
+      if (url.origin===origin && !url.pathname.includes('/api/plan') && !url.pathname.includes('/api/fal')) return route.continue();
+      external.push(url.hostname);return route.abort();
+    });
+    const visit=await fresh.newPage();
+    visit.setDefaultTimeout(10000);
+    visit.on('pageerror',e=>errors.push(e.name));
+    await visit.goto(origin+'/');
+    const shot=async name=>{
+      await visit.evaluate(()=>document.fonts.ready);
+      if(process.env.QA) await visit.screenshot({path:join(process.env.QA,name+width+'.png')});
+      assert(await visit.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflow');
+    };
+    await visit.locator('.home-actions').getByText('Start free').waitFor();
+    await shot('home');
+    await visit.locator('.home-actions').getByText('Start free').click();
+    await visit.waitForURL('**/signup?quick=1');
+    const customer=randomUUID()+'@example.invalid';
+    await visit.locator('input[type=email]').fill(customer);
+    await visit.locator('input[type=password]').fill(randomUUID());
+    await visit.getByRole('button',{name:'Create account'}).click();
+    await visit.waitForURL('**/projects/new?quick=1');
+    const selector=visit.getByLabel('Website layout');
+    assert.equal(await selector.locator('option').count(),23);
+    await visit.getByLabel('Next layout').click();
+    assert.notEqual(await selector.inputValue(),'bistro');
+    await visit.getByLabel('Previous layout').click();
+    assert.equal(await selector.inputValue(),'bistro');
+    await visit.getByLabel('Business name').fill('Juniper Grill');
+    await visit.getByLabel('What do you offer?').fill('Smash burgers, hand-cut fries, shakes');
+    await visit.getByLabel('City (optional)').fill('Orlando');
+    await visit.frameLocator('.first-frame iframe').locator('h1').first().waitFor();
+    await shot('first');
+    const result=visit.waitForResponse(r=>r.url().endsWith('/design-site'),{timeout:45000});
+    await visit.getByRole('button',{name:'Build my preview'}).click();
+    const built=await result;
+    assert.equal(built.status(),200);
+    const {project,credits}=await built.json();
+    assert.equal(project.name,'Juniper Grill');
+    assert.equal(credits,44);
+    assert.equal(project.site.generation.model,'Template layout');
+    await visit.waitForURL('**/projects/'+project.id+'?view=preview');
+    await visit.frameLocator('.website-builder-frame iframe').first().getByText('Juniper Grill',{exact:false}).first().waitFor();
+    await shot('editor');
+    await visit.reload();
+    await visit.frameLocator('.website-builder-frame iframe').first().getByText('Juniper Grill',{exact:false}).first().waitFor();
+    const owner=store.findUserByEmail(customer);
+    assert.equal(owner.plan,'free');
+    assert(store.db_().events.some(e=>e.userId===owner.id && e.kind==='signup' && e.detail.entry==='quick'));
+    assert(!owner.billing);
+    assert.equal(store.db_().projects.filter(x=>x.userId===owner.id).length,1);
+    assert(!external.some(host=>/fal\.|stripe\./.test(host)));
+    await fresh.close();
+    console.log('Passed first free signup, template, draft and reload at',width);
+  }
   // Hold the first session check until we know all three plans are safe.
   let releaseSession;
   const sessionReady=new Promise(resolve=>{releaseSession=resolve;});

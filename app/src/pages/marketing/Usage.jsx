@@ -19,7 +19,7 @@ export default function Usage() {
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Credits</h2>
-          <p>Credits measure the AI work behind your chats and changes, so bigger jobs use more. Phone calls never use credits. Credits on a paid plan reset on the 1st of each month (UTC). With an active paid plan, you can make a one-time purchase of extra credits at 8¢ a credit and 5¢ from 1,000, 50 to 10,000 at a time, as often as you need, or move to a plan with more credits. Otherwise chats and edits wait until the next month. Bought credits are used after your plan&#x27;s credits each month and carry over until used.</p>
+          <p>Credits measure the AI work behind your chats and changes, so bigger jobs use more. Phone calls never use credits. Only the included plan allowance resets on the first day of each month (UTC), even on an annual plan. With an active paid plan, you can make a one-time purchase of extra credits at 8¢ a credit and 5¢ from 1,000, 50 to 10,000 at a time, as often as you need, or move to a plan with more credits. When your balance runs out, builds that require credits pause. You can still edit text and photos. Bought credits are used after your plan&#x27;s credits each month and carry over until used.</p>
           <p>Check your balance and usage after a build. If a provider has already started processing a request, stopping the build may still leave a charge on that provider’s account.</p>
           <p>Your Retell account covers Retell calls. Browser conversations can also use your model or speech provider.</p>
         </section>
@@ -31,7 +31,7 @@ export default function Usage() {
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Refunds</h2>
-          <p>We correct billing errors and provide any refunds required by law. Otherwise, subscription fees and credit purchases are final. Cancelling stops future renewals. We do not prorate refunds for unused time.</p>
+          <p>We correct billing errors and provide any refunds required by law. Otherwise, subscription fees and credit purchases are final. Cancelling stops future renewals. A refund alone does not cancel your subscription. We do not prorate refunds for unused time.</p>
           <p>We use plan credits first, then purchased packs in order. If we refund a pack, we remove its unused credits. For a partial refund, we remove the corresponding share of whole credits, up to the unused balance of that pack.</p>
           <p>If a charge went through by mistake, for example a renewal after you cancelled, email <a href={supportLink} className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">{supportEmail}</a>. We review billing mistakes.</p>
           <p>Retell and the other services you connect bill you on their own. An Irie AI refund does not cover those charges.</p>

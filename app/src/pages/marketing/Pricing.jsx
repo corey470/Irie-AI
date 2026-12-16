@@ -17,7 +17,8 @@ export default function Pricing() {
     <section className="px-4 pt-36 pb-24 text-foreground sm:px-6 sm:pt-32">
       <div className="mx-auto max-w-6xl text-center">
         <h1 className="text-display">Pricing</h1>
-        <p className="mx-auto mt-3 max-w-md text-body text-muted-foreground">Build and test for free with 50 credits on standard AI models. Pick a plan when you&#x27;re ready to publish.</p>
+        <p className="mx-auto mt-3 max-w-md text-body text-muted-foreground">Try a template with 50 free credits. Publishing requires a paid plan. Connected AI and voice providers may charge separately.</p>
+        <a className="mt-3 inline-block text-sm font-medium underline underline-offset-4" href={user?'/projects/new?quick=1':'/signup?quick=1'}>{user?'Build a private preview':'Start free without a card'}</a>
         <div role="radiogroup" aria-label="Billing" className="mt-6 inline-flex rounded-lg bg-secondary p-0.5 text-sm">
           <button
             type="button"

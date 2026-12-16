@@ -15,7 +15,7 @@ export default function Privacy() {
         </header>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Your account and browser</h2>
-          <p>We store your name, email, salted password hash, preferences, sign-in sessions, subscription status and credit activity. We use them to provide access, apply plan limits and help with support requests.</p>
+          <p>We store your name, email, salted password hash, preferences, sign-in sessions, subscription status and credit activity. We use these records to provide access, apply plan limits and answer support requests. We count which signup path you used, whether you built a site, whether you have a preview link and whether you returned to your workspace at least a day later. These counts help us improve the first steps.</p>
           <p>We use a sign-in cookie for up to 30 days. Signing out ends that session. Resetting your password ends all sessions. We use IP addresses to limit repeated sign-in, signup and reset attempts. Our hosting services process network addresses and request details to serve and protect the app.</p>
           <p>Your browser can remember the theme, sidebar, project setup and whether you dismissed a prompt. Clearing site data removes those preferences and signs you out on that browser.</p>
         </section>
@@ -39,7 +39,7 @@ export default function Privacy() {
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Payments, email and support</h2>
-          <p>We send your email and billing and service address to Stripe to check purchase eligibility, calculate applicable tax and manage payments. Stripe collects your card details. We keep your state, the price, your selection, the checkout terms version and when you accepted it, along with payment identifiers and status. We use these records to manage access, resolve billing questions and meet recordkeeping obligations.</p>
+          <p>We send your email and billing and service address to Stripe to check purchase eligibility, calculate applicable tax and manage payments. Stripe collects your card details and sends subscription reminders to your account email. We keep your state, the price, your selection, the checkout terms version and when you accepted it, along with payment identifiers and status. We use these records to manage access, resolve billing questions and meet recordkeeping obligations.</p>
           <p>Resend delivers password resets and handles support mail, including your address and what you send us. A reset link expires after one hour and works once. We store a hash of the reset token.</p>
         </section>
         <section className="space-y-4">

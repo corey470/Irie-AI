@@ -1,3 +1,4 @@
+import { recordReturn } from './freePreview.js';
 import {billingRoutes} from './billing.js';
 import {recoveryRoutes} from './recovery.js';
 import {activePlan, limitFor, accrue} from './entitlements.js';
@@ -239,7 +240,7 @@ app.post('/api/auth/signup', (req, res) => {
   const user = createUser({ email, password, name });
   const token = createSession(user.id);
   res.cookie(COOKIE, token, { httpOnly: true, secure: req.secure, sameSite: 'lax', maxAge: sessionLifetime });
-  addEvent(user.id, 'signup', { email: user.email });
+  addEvent(user.id, 'signup', { entry: req.body.entry === 'quick' ? 'quick' : 'other' });
   ok(res, { user: publicUser(user) });
 });
 
@@ -291,6 +292,7 @@ app.get('/api/starters/:id', (req, res) => {
 });
 
 app.get('/api/projects', auth, (req, res) => {
+  recordReturn(req.user,persist);
   ok(res, { projects: projectsFor(req.user.id).map(projectPublic) });
 });
 

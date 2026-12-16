@@ -26,14 +26,13 @@ export default function Signup() {
     setBusy(true);
     setError('');
     try {
-      await post('/api/auth/signup', { email, password, name });
+      await post('/api/auth/signup', { email, password, name, entry:query.get('quick')==='1'?'quick':'other' });
       await refresh();
       if (operator) {
         navigate(operatorDestination);
         return;
       }
-      // A plan chosen on the pricing page is confirmed in Billing, never
-      // silently charged: this build has no payment provider.
+      // The customer still confirms any paid plan in Billing.
       if (plan && ['starter', 'plus', 'pro'].includes(plan)) {
         navigate('/settings?plan='+plan+'&interval='+(query.get('interval')==='yearly'?'yearly':'monthly')+'#billing');
         return;
@@ -60,7 +59,7 @@ export default function Signup() {
         <div className="w-full max-w-md">
           <h1 className="text-3xl font-semibold tracking-tight">Create your account</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {operator ? 'Create an operator workspace for your prospects, talking websites, and clients.' : 'Free to build. You get 50 credits and no card. Plans start at $20 a month when you publish.'}
+            {operator ? 'Create an operator workspace for your prospects, talking websites, and clients.' : 'Get 50 free credits. Your first template preview uses 6. No card needed. Publishing starts at $20 a month.'}
           </p>
           <form onSubmit={submit} className="mt-8 space-y-4">
             <label className="flex w-full flex-col gap-1.5">
@@ -100,11 +99,11 @@ export default function Signup() {
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="At least 8 characters"
                 className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors placeholder:text-faint focus:border-border-strong focus-visible:ring-2 focus-visible:ring-ring/25"
               />
             </label>
-            {error ? <p className="text-sm text-destructive">{error}</p> : null}
+            {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
             <button
               type="submit"
               disabled={busy}

@@ -1,0 +1,89 @@
+import React, { useRef, useState } from 'react';
+import { Link, useRouter } from '../../lib/router.jsx';
+import { patch, post } from '../../lib/api.js';
+import { useSession } from '../../lib/session.jsx';
+import { SITE_STARTERS } from '../../../shared/websiteStudio.js';
+import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
+import { Logo } from '../../components/Ui.jsx';
+import '../../styles/first-site.css';
+
+const layouts = SITE_STARTERS.filter(item => item.hasSampleDraft);
+export default function FirstSite({ starter }) {
+  const { user, refresh } = useSession();
+  const { navigate } = useRouter();
+  const [index,setIndex] = useState(() => layouts.findIndex(x => x.id === (starter?.id || 'bistro')));
+  const layout = layouts[index] || layouts[0];
+  const [error,setError] = useState('');
+  const [stage,setStage] = useState('');
+  const [draft,setDraft] = useState(null);
+  const lock = useRef(false);
+  const move = delta => setIndex(i => (i + delta + layouts.length) % layouts.length);
+
+  async function build(event) {
+    event.preventDefault();
+    if (lock.current) return;
+    const fields = new FormData(event.currentTarget);
+    const name = fields.get('business').trim();
+    const services = fields.get('services').split(/[,\n]/).map(item => item.trim()).filter(Boolean);
+    if (!name || !services.length) return setError('Add your business name and at least one service.');
+    if (services.length > 12 || services.some(s => s.length > 100)) return setError('Enter up to 12 services, up to 100 characters each.');
+    lock.current = true;
+    setError('');
+    try {
+      setStage('Saving your details…');
+      const project = draft || (await post('/api/projects', {
+        name, kind:'both', studio:{start:layout.id,manual:true}
+      })).project;
+      setDraft(project);
+      const saved = await patch('/api/projects/'+project.id+'/facts', {
+        name, services, mode:'from-scratch', city:fields.get('city').trim(), updatedAt:project.updatedAt
+      });
+      setDraft(saved.project);
+      setStage('Building your preview…');
+      await post('/api/projects/'+project.id+'/design-site', {
+        model:'irie-template', animation:1, templatePhoto:true, updatedAt:saved.project.updatedAt
+      });
+      await refresh();
+      navigate('/projects/'+project.id+'?view=preview',{replace:true});
+    } catch (err) {
+      setError(err.message || 'We couldn’t build the preview. Open your draft to continue.');
+      setStage('');
+      lock.current = false;
+    }
+  }
+
+  return <main className="first-site">
+    <header><Link to="/" aria-label="IRiE AI home"><Logo /></Link><Link to="/projects">My projects</Link></header>
+    <section>
+      <form onSubmit={build}>
+        <p className="first-kicker">Your private draft</p>
+        <h1>Make it yours.</h1>
+        <p>Choose a layout and add your details. You can replace sample photos and set up Mia next.</p>
+        <fieldset disabled={!!stage}>
+          <label>Business name<input name="business" maxLength={100} required placeholder="Juniper Grill" /></label>
+          <label>What do you offer?<textarea name="services" required rows={2} placeholder="Smash burgers, hand-cut fries, shakes" /></label>
+          <label>City (optional)<input name="city" maxLength={80} placeholder="Orlando" /></label>
+          <button className="first-build" disabled={user.credits < 6}>{stage || 'Build my preview'}</button>
+        </fieldset>
+        <p className="first-note" role="status">{stage || (user.credits < 6 ? 'You need 6 credits to build this preview.' :
+          'Uses 6 of your '+ user.credits +' credits. No card or provider key needed.')}</p>
+        {error && <p role="alert">{error}</p>}
+        {draft && !stage ? <Link to={'/projects/'+draft.id}>Continue in your saved draft →</Link> :
+          !stage && <Link to="/projects/new">Open the full builder instead</Link>}
+      </form>
+      <div className="first-layout">
+        <div className="first-picker">
+          <button type="button" disabled={!!draft || !!stage} aria-label="Previous layout" onClick={()=>move(-1)}>←</button>
+          <select aria-label="Website layout" disabled={!!draft || !!stage} value={layout.id} onChange={e=>setIndex(layouts.findIndex(x=>x.id===e.target.value))}>
+            {layouts.map(l=><option key={l.id} value={l.id}>{l.label}</option>)}
+          </select>
+          <button type="button" disabled={!!draft || !!stage} aria-label="Next layout" onClick={()=>move(1)}>→</button>
+        </div>
+        <div className="first-frame" inert><WebsitePreviewFrame src={'/starter/'+layout.id} mobile={false}/></div>
+        <div className="first-caption"><span aria-live="polite">Sample {index+1} of {layouts.length}</span>
+          <a href={'/starter/'+layout.id+'?gallery=1'} target="_blank" rel="noopener noreferrer">View full layout ↗</a>
+        </div>
+      </div>
+    </section>
+  </main>;
+}

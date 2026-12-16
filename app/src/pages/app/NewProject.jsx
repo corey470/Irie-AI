@@ -3,6 +3,7 @@ import { Link, useQuery, useRouter } from '../../lib/router.jsx';
 import { post } from '../../lib/api.js';
 import { GETDESIGN_SETUP_PATH, projectQuery } from '../../lib/projectEntry.js';
 import { useSession } from '../../lib/session.jsx';
+import FirstSite from './FirstSite.jsx';
 import Workspace from '../../components/Workspace.jsx';
 import { AGENT_TEMPLATES } from '../../../shared/templates.js';
 import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
@@ -57,6 +58,7 @@ export default function NewProject() {
   }
 
   if (!user) return null;
+  if (query.get('quick') === '1') return <FirstSite starter={starter} />;
   return (
     <Workspace active="editor" studio>
       <section className="irie-entry">

@@ -193,7 +193,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const [version, setVersion] = useState(project.proposal ? 'proposal' : project.site ? 'draft' : 'starter');
   const [sampleStart, setSampleStart] = useState(null);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
-  const [pane, setPane] = useState('builder');
+  const [pane, setPane] = useState(() => phase === 'done' && new URLSearchParams(window.location.search).get('view') === 'preview' ? 'preview' : 'builder');
   const [chatWidth, setChatWidth] = useState(420);
   const [agentTab, setAgentTab] = useState(false);
   const [settings, setSettings] = useState(false);

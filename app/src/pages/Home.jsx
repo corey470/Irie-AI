@@ -56,8 +56,8 @@ function HomeProjectStart({ user }) {
     <section id="start" className="home-start" aria-labelledby="home-start-title">
       <div className="home-wrap home-start-inner">
         <div>
-          <h2 id="home-start-title">Start with a prospect’s website.</h2>
-          <p className="home-description">Paste its URL to add the business to your workspace.</p>
+          <h2 id="home-start-title">Building for a client?</h2>
+          <p className="home-description">Import their existing website into your client workspace.</p>
         </div>
         <form onSubmit={openProject}>
           <label htmlFor="home-source">Business website</label>
@@ -76,7 +76,7 @@ function HomeProjectStart({ user }) {
 
 export default function Home() {
   const { user } = useSession();
-  const start = operatorEntry(user);
+  const start = user ? '/projects/new?quick=1' : '/signup?quick=1';
   return (
     <div className="irie-home">
       <a className="home-skip" href="#main">Skip to content</a>
@@ -89,8 +89,8 @@ export default function Home() {
             <Link to="/pricing">Pricing</Link>
           </nav>
           <div className="home-account">
-            <Link to={user ? '/businesses' : operatorEntry(null, {}, '/login')}>{user ? 'Businesses' : 'Sign in'}</Link>
-            <Link to={start} className="home-header-cta">Add a business<Arrow /></Link>
+            <Link to={user ? '/projects' : '/login'}>{user ? 'My projects' : 'Sign in'}</Link>
+            <Link to={start} className="home-header-cta">{user ? 'New site' : 'Start free'}<Arrow /></Link>
           </div>
         </div>
       </header>
@@ -98,13 +98,14 @@ export default function Home() {
       <main id="main">
         <section className="home-wrap home-hero" aria-labelledby="home-title">
           <div className="home-hero-copy">
-            <p className="home-label">For operators serving local businesses</p>
-            <h1 id="home-title">Build and sell<br /><em>talking websites.</em></h1>
-            <p className="home-description">Pick a local business, build a website with Mia, and send the owner a preview they can try. Mia answers questions and helps customers book.</p>
+            <p className="home-label">Websites for local businesses</p>
+            <h1 id="home-title">Build a website<br /><em>that talks.</em></h1>
+            <p className="home-description">Start with a template and your business details. Add Mia to answer visitors’ questions and help them book appointments.</p>
             <div className="home-actions">
-              <a className="home-cta" href="#start">Add a business<Arrow /></a>
+              <BuildLink to={start}>{user ? 'Build a new site' : 'Start free'}</BuildLink>
               <a className="home-text-link" href="#demo">Try Mia <Arrow /></a>
             </div>
+            <p className="home-free-note">{user ? 'Build a private preview with your credits.' : '50 free credits. No card needed.'} Connect your own provider for live voice.</p>
           </div>
           <div className="home-feature">
             <div className="home-feature-media">
@@ -156,7 +157,7 @@ export default function Home() {
         <section className="home-close" aria-labelledby="home-close-title">
           <div className="home-wrap home-close-inner">
             <h2 id="home-close-title">Build a demo for your next prospect.</h2>
-            <BuildLink to={start} />
+            <BuildLink to={operatorEntry(user)} />
           </div>
         </section>
       </main>
