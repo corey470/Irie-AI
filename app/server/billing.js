@@ -84,6 +84,14 @@ export function settleCredits(user,session) {
   persistNow();
 }
 
+export function portalOptions(customer, origin, configuration) {
+  return {
+    customer,
+    return_url:origin+'/settings#billing',
+    ...(configuration ? {configuration} : {}),
+  };
+}
+
 export function billingRoutes(app, auth) {
   const live = process.env.IRIE_STRIPE_LIVE === '1';
   const sandboxKey = !live && process.env.IRIE_STRIPE_SANDBOX_KEY;
@@ -120,7 +128,9 @@ export function billingRoutes(app, auth) {
         return res.json({url:session.url});
       }
       if (user.billing?.subscription) {
-        const session=await client.billingPortal.sessions.create({customer:user.billing.customer,return_url:origin+'/settings#billing'});
+        const session=await client.billingPortal.sessions.create(
+          portalOptions(user.billing.customer,origin,process.env.STRIPE_PORTAL_CONFIGURATION)
+        );
         return res.json({url:session.url});
       }
       if (!Object.hasOwn(plans,plan) || !['monthly','yearly'].includes(interval) || !priceId(plan,interval))

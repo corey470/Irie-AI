@@ -147,3 +147,12 @@ test('isolated subscription lifecycle, limits and single-use email recovery',asy
   assert(store.verifyPassword(password,user.password));
   store.persistNow();
 });
+
+
+test('the billing portal uses the configured catalog for a shared Stripe sandbox', async()=>{
+  const {portalOptions}=await import('./billing.js');
+  const origin='https://example.invalid';
+  const defaults={customer:'cus_fixture',return_url:origin+'/settings#billing'};
+  assert.deepEqual(portalOptions('cus_fixture',origin),defaults);
+  assert.deepEqual(portalOptions('cus_fixture',origin,'bpc_test'),{...defaults,configuration:'bpc_test'});
+});
