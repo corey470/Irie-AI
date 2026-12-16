@@ -1,3 +1,4 @@
+import AiBudget from './AiBudget.jsx';
 import CheckoutReview from './CheckoutReview.jsx';
 import { planChangeNotice, supportLink } from '../../lib/support.js';
 import React, { useEffect, useState } from 'react';
@@ -172,7 +173,7 @@ function BillingSection() {
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Plan and billing</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            You need a plan to publish. <a className="underline" href={supportLink}>Contact billing support</a>
+            Publishing and AI generation require a paid plan. <a className="underline" href={supportLink}>Contact billing support</a>
           </p>
         </div>
         <Badge tone={current === 'free' ? 'neutral' : 'good'}>
@@ -512,6 +513,7 @@ export default function Settings({ embedded = false }) {
         {!embedded ? (
           <>
             <BillingSection />
+            <AiBudget plan={user?.plan} />
             <UsageSection />
           </>
         ) : null}

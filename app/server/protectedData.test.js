@@ -121,7 +121,9 @@ test('protected storage',async t=>{
     assert(!fs.existsSync(fal));
   });
   await t.test('restores a session after restart and enforces expiry on server',async()=>{
-    const db=await import('./store.js');
+    // Provider modules now import the store before the migration fixture is written.
+    const db=await import('./store.js?afterMigration');
+    assert.equal(db.findUser(user).id,user);
     const token=db.createSession(user);
     db.persistNow();
     assert(!fs.readFileSync('data/db.json').includes(token));

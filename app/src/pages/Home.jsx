@@ -105,7 +105,7 @@ export default function Home() {
               <BuildLink to={start}>{user ? 'Build a new site' : 'Start free'}</BuildLink>
               <a className="home-text-link" href="#demo">Try Mia <Arrow /></a>
             </div>
-            <p className="home-free-note">{user ? 'Build a private preview with your credits.' : '50 free credits. No card needed.'} Connect your own provider for live voice.</p>
+            <p className="home-free-note">{user ? 'Build a private preview with your credits.' : 'Free beta · 50 template credits. No card needed.'} AI generation and publishing require a paid plan.</p>
           </div>
           <div className="home-feature">
             <div className="home-feature-media">

@@ -1,3 +1,4 @@
+import { reserveAI } from './aiBudget.js';
 import {readProtected, writeProtected} from './protectedData.js';
 import {isFalModel,studioModels} from '../shared/studioModels.js';
 import {requireFalRoute,falWebsite} from './falDesign.js';
@@ -14,8 +15,8 @@ import { visionMessage } from './vision.js';
 //               LM Studio, llama.cpp's server, and so on
 //   anthropic — api.anthropic.com/v1/messages
 //
-// Configuration is resolved per user: their saved settings win, then the
-// server's environment, then auto-detection of a local Ollama.
+// Hosted accounts use their own settings. Local development can also use
+// the server environment or a detected Ollama instance.
 
 import { createHash } from 'node:crypto';
 import path from 'node:path';
@@ -136,7 +137,7 @@ async function resolveConfigUncached(userId) {
     // silently falling back to a different model would be confusing and
     // would hide a bad API key.
     candidates.push({ ...saved, source: 'account', authoritative: true });
-  } else if (env) {
+  } else if (env && process.env.IRIE_HOSTED_PREVIEW !== '1') {
     candidates.push(env);
   }
 
@@ -820,6 +821,7 @@ export async function chat(userId, { system, messages, model, strictModel, tempe
   }
   const selectedModel = model && config.models.includes(model) ? model : config.model;
   const provider = PROVIDERS[config.provider];
+  reserveAI(userId);
   const result = await provider.chat(config, {
     system,
     messages: messages || [],
@@ -914,6 +916,7 @@ async function chatWebsite(userId, { system, prompt, model, effort, maxTokens, s
   if(isFalModel(model))return falWebsite(userId,{system,prompt,model,maxTokens,signal,images});
   const config = await requireWebsiteModel(userId, model);
   signal?.throwIfAborted();
+  reserveAI(userId);
   const input = visionMessage(config.provider,`Return a JSON object for this request.\n\n${prompt}`,images);
   if (config.provider === 'anthropic') {
     const result = await anthropic.chat(config, { system, messages: [{ role: 'user', content: input }], model, maxTokens, signal });
@@ -980,6 +983,7 @@ export async function chatStream(
     throw err;
   }
   const provider = PROVIDERS[config.provider];
+  reserveAI(userId);
   const result = await provider.stream(
     config,
     {

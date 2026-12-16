@@ -1,3 +1,4 @@
+import { reserveFal } from './aiBudget.js';
 import {readProtected, writeProtected} from './protectedData.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -126,7 +127,9 @@ export async function falModel(id) {
 }
 
 export async function submitFal(userId, model, input) {
-  const { request_id, status_url, response_url } = await request(`${queue}/${model.endpoint}`, requireKey(userId), input);
+  const key = requireKey(userId);
+  await reserveFal(userId, model.endpoint, input, key);
+  const { request_id, status_url, response_url } = await request(`${queue}/${model.endpoint}`, key, input);
   if (typeof request_id !== 'string' || !/^[a-z0-9-]{16,64}$/i.test(request_id)) throw fail(502, 'fal did not return a request ID.');
   return {
     requestId: request_id,
@@ -253,15 +256,21 @@ export async function falCompletion(userId,body,signal) {
   const key=keyFor(userId);
   const failReview=message=>Object.assign(new Error(message),{code:'review_failed'});
   if(!key)throw failReview('Connect fal under Keys before running a design model.');
+  const endpoint='openrouter/router/openai/v1/chat/completions';
+  const reconcile=await reserveFal(userId,endpoint,body,key,signal);
   const deadline=AbortSignal.timeout(105000);
   let response;
   try {
-    response=await fetch('https://fal.run/openrouter/router/openai/v1/chat/completions',{
+    response=await fetch('https://fal.run/'+endpoint,{
       method:'POST',redirect:'error',signal:signal?AbortSignal.any([signal,deadline]):deadline,
       headers:{Authorization:'Key '+key,'Content-Type':'application/json','X-Fal-Store-IO':'0'},
       body:JSON.stringify(body),
     });
-    if(response.ok)return await response.json();
+    if(response.ok){
+      const result=await response.json();
+      reconcile(result?.usage?.cost);
+      return result;
+    }
   } catch {
     signal?.throwIfAborted();
     throw failReview('The fal request did not finish. Check fal usage before trying again.');

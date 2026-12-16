@@ -102,7 +102,7 @@ export default function Footer() {
             <div className="mt-8 rounded-xl border border-border bg-card p-4">
               <p className="text-sm font-medium text-foreground">Free to build</p>
               <p className="mt-1 text-micro leading-relaxed text-muted-foreground">
-                50 credits to start. Plans from $20 a month when you publish.
+                50 free credits for templates. AI and publishing from $20 a month.
               </p>
               <Link
                 to="/signup"

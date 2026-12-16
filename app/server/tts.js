@@ -1,3 +1,4 @@
+import { reserveAI } from './aiBudget.js';
 import {readProtected, writeProtected} from './protectedData.js';
 // Server-side speech.
 //
@@ -209,6 +210,7 @@ export async function synthesise(userId, { text, voice, model } = {}) {
 
   if (settings.provider === 'elevenlabs') {
     const voiceId = useVoice || '21m00Tcm4TlvDq8ikWAM'; // ElevenLabs' default voice
+    reserveAI(userId);
     const res = await fetch(`${base || 'https://api.elevenlabs.io'}/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
       redirect: 'error',
       method: 'POST',
@@ -229,6 +231,7 @@ export async function synthesise(userId, { text, voice, model } = {}) {
   }
 
   if (settings.provider === 'local' || settings.provider === 'openai') {
+    reserveAI(userId);
     const res = await fetch(`${base}/v1/audio/speech`, {
       redirect: 'error',
       method: 'POST',

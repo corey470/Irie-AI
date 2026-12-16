@@ -2,6 +2,7 @@ export function projectEntry(user, { kind = 'website', source, start, agent, cal
   const params = new URLSearchParams({ kind });
   if (source) params.set('source', source);
   if (start) params.set('start', start);
+  if (start && start !== 'original' && kind === 'website' && !calendar && !source && (!user || user.plan === 'free')) params.set('quick','1');
   if (agent) params.set('agent', agent);
   if (calendar) params.set('calendar', calendar);
   return `${user ? '/projects/new' : '/signup'}?${params}`;

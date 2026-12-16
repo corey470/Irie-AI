@@ -11,15 +11,18 @@ export default function Usage() {
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Plans</h2>
           <p>{purchaseArea}</p>
-          <p>A free account gets 50 credits, once. Any account can start as many projects as it likes. Publishing a project needs a plan. The prices and limits below are the ones on the <a className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/pricing">pricing page</a>.</p>
+          <p>A free account gets 50 credits, once. Any account can start as many projects as it likes. Publishing and AI generation require an active paid plan. The prices and limits below are the ones on the <a className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/pricing">pricing page</a>.</p>
           <p><span className="font-medium">Starter.</span> $20 a month, or $16 a month billed yearly ($192 a year). 1 published project, 400 credits a month.</p>
           <p><span className="font-medium">Plus.</span> $40 a month, or $32 a month billed yearly ($384 a year). 5 published projects, 1,000 credits a month.</p>
           <p><span className="font-medium">Pro.</span> $100 a month, or $80 a month billed yearly ($960 a year). Unlimited published projects, 3,000 credits a month.</p>
+          <h2 className="text-subtitle font-semibold">AI limits</h2>
+          <p>AI starts off. Set limits in Settings. Starter allows up to 10 requests a day and 100 a month, Plus 30 and 300, Pro 90 and 900. Reviews, retries and Mia chat can use multiple requests. Each attempt counts, even if it times out. Limits reset on UTC days and calendar months. Credit packs do not increase them.</p>
+          <p>For fal, the maximum estimated spend per request and per month is $1 and $5 on Starter, $3 and $15 on Plus, $5 and $40 on Pro. We reserve the higher of the complete subtotal and total, rounded up to at least one cent. Missing or partial estimates block generation. Actual charges may differ. Other models have request limits only.</p>
           <p>Connect your own accounts for AI models, media, Retell voice calls or Cal.com scheduling. Your providers determine model access and may charge separately.</p>
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Credits</h2>
-          <p>Credits measure the AI work behind your chats and changes, so bigger jobs use more. Phone calls never use credits. Only the included plan allowance resets on the first day of each month (UTC), even on an annual plan. With an active paid plan, you can make a one-time purchase of extra credits at 8¢ a credit and 5¢ from 1,000, 50 to 10,000 at a time, as often as you need, or move to a plan with more credits. When your balance runs out, builds that require credits pause. You can still edit text and photos. Bought credits are used after your plan&#x27;s credits each month and carry over until used.</p>
+          <p>IRiE credits cover builds and changes, including template previews. They do not pay provider invoices. Phone calls never use credits. Only the included plan allowance resets on the first day of each month (UTC), even on an annual plan. With an active paid plan, you can make a one-time purchase of extra credits at 8¢ a credit and 5¢ from 1,000, 50 to 10,000 at a time, as often as you need, or move to a plan with more credits. When your balance runs out, builds that require credits pause. You can still edit text and photos. Bought credits are used after your plan&#x27;s credits each month and carry over until used.</p>
           <p>Check your balance and usage after a build. If a provider has already started processing a request, stopping the build may still leave a charge on that provider’s account.</p>
           <p>Your Retell account covers Retell calls. Browser conversations can also use your model or speech provider.</p>
         </section>

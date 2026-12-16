@@ -78,6 +78,10 @@ export default function Projects() {
       return;
     }
     if (starting) return;
+    if (user?.plan==='free' && payload.kind==='website' && payload.studio?.start && payload.studio.start !== 'original') {
+      navigate('/projects/new?quick=1&start='+encodeURIComponent(payload.studio.start));
+      return;
+    }
     setStarting(true);
     setError('');
     try {

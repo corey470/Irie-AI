@@ -1,3 +1,4 @@
+import { aiRoutes, requireAI, reserveAI } from './aiBudget.js';
 import { recordReturn } from './freePreview.js';
 import {billingRoutes} from './billing.js';
 import {recoveryRoutes} from './recovery.js';
@@ -226,6 +227,7 @@ function auth(req, res, next) {
 
 const ok = (res, data) => res.json(data);
 
+aiRoutes(app, auth);
 addFalRoutes(app, auth, projectPublic);
 addTransportationMiaRoutes(app, auth);
 addMiaCalendarDemoRoute(app, auth);
@@ -590,6 +592,7 @@ app.post('/api/projects/:id/chat', auth, async (req, res) => {
   let read = null;
   if (text.length > 20) {
     try {
+      requireAI(req.user.id);
       read = await readFacts(req.user.id, text, p);
     } catch {
       read = null;
@@ -693,7 +696,7 @@ async function redesignProject(p,input,resume) {
       if(input.reviewer==='fal')vision=await designTeam(p.userId,input,run,{checkpoint:persistNow});
       if (input.reviewer==='local') {
         if (!(await hasLocalVision())) throw Object.assign(new Error('Local Gemma vision is unavailable.'),{code:'design_input'});
-        vision=localVision;
+        vision=options => { reserveAI(p.userId); return localVision(options); };
       }
       if (input.reviewer==='connected') {
         if (input.shareScreens!==true || typeof input.model!=='string') throw Object.assign(new Error('Select a reviewer and confirm screenshot sharing for a connected model.'),{code:'design_input'});
@@ -1802,6 +1805,8 @@ app.post('/api/sites/:slug/talk', async (req, res) => {
   const p = publishedView(siteBySlug(req.params.slug));
   if (!p || !p.agent) return res.status(404).json({ error: 'not found' });
 
+  try { requireAI(p.userId); }
+  catch (error) { return res.status(error.status || 503).json({error:'Mia is unavailable right now.'}); }
   const ip = req.ip || req.socket?.remoteAddress || 'unknown';
   if (!talkAllowed(`${p.id}:${ip}`)) {
     return res.status(429).json({

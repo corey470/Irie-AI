@@ -249,7 +249,7 @@ export default function WebsiteMedia({ path, onApplied }) {
             </>
           )}
           <button type="submit" className="studio-primary" disabled={!connection?.connected || busy || needsPoll}>Run model</button>
-          <p>Runs use your fal credits.</p>
+          <p>Runs use your fal credits. We check each estimate against your <Link className="underline" to="/settings#ai-budget">limits</Link> before sending the job.</p>
         </form>
       ) : null}
       {connection?.connected === false ? <Link className="studio-secondary" to="/projects/keys#fal">Connect fal API key</Link> : null}

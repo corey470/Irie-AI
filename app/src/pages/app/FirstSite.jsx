@@ -66,7 +66,7 @@ export default function FirstSite({ starter }) {
           <button className="first-build" disabled={user.credits < 6}>{stage || 'Build my preview'}</button>
         </fieldset>
         <p className="first-note" role="status">{stage || (user.credits < 6 ? 'You need 6 credits to build this preview.' :
-          'Uses 6 of your '+ user.credits +' credits. No card or provider key needed.')}</p>
+          'Uses 6 of your '+ user.credits +' IRiE credits. No AI calls or provider fees.')}</p>
         {error && <p role="alert">{error}</p>}
         {draft && !stage ? <Link to={'/projects/'+draft.id}>Continue in your saved draft →</Link> :
           !stage && <Link to="/projects/new">Open the full builder instead</Link>}

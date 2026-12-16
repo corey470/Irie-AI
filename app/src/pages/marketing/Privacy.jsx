@@ -22,7 +22,7 @@ export default function Privacy() {
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Projects and AI providers</h2>
           <p>We save builder chats, business and prospect details, notes, source links, uploads, designs, edits, assistant settings and build results. When you import a website we request its pages and use the content to prepare a draft. Design reviews can create screenshots, reports and copies of site code.</p>
-          <p>Depending on your choices, we send prompts, relevant project content, images, screenshots or chat messages to OpenAI, Anthropic, OpenRouter or fal for generation and review. A routing service may pass the request to the model provider. Connected services may charge your account separately and apply their own data policies.</p>
+          <p>Depending on your choices, we send prompts, relevant project content, images, screenshots or chat messages to OpenAI, Anthropic, OpenRouter or fal for generation and review. For fal, we send generation inputs for a price estimate first. We store your limits, request counts and reserved estimates with your account. A routing service may pass the request to the model provider. Connected services may charge your account separately and apply their own data policies.</p>
           <p>We don’t use your content or caller information to train general AI models. We don’t sell personal information or share it for advertising.</p>
         </section>
         <section className="space-y-4">

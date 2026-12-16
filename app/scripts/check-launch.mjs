@@ -62,6 +62,15 @@ try {
   const user=store.db_().users[0];
   const {project}=await call('projects',{kind:useModel?'both':'website',studio:{start:'bistro'}});
   const path='projects/'+project.id;
+  const limits={daily:2,monthly:4,falPerCall:25,falMonthly:75};
+  assert.equal((await call('ai-budget',limits,'PUT')).status,402);
+  for(const endpoint of ['llm/test','templates/design','tts/speak',path+'/media',path+'/research',path+'/talk',
+    path+'/design-site',path+'/redesign','operator/businesses/example/research']) {
+    const result=await call(endpoint,{model:'fal:fixture',component:'page',reviewer:'fal'});
+    assert.equal(result.code,'ai_plan',endpoint);
+    assert.equal(result.status,402);
+  }
+  assert.equal((await call('ai-budget')).usage.requests,0);
   async function build(name,services,hoursText){
     await call(path+'/facts',{name,mode:'from-scratch',services,description:'A neighborhood cafe.',city:'Austin',hoursText},'PATCH');
     const result=await call(path+'/design-site',{model:'irie-template',animation:1,templatePhoto:true});
@@ -94,6 +103,13 @@ try {
   applySubscription(user,sub);
   applySubscription(user,sub);
   assert.equal(user.credits,444);
+  assert.equal((await call('llm/test',{})).code,'ai_off');
+  assert.equal((await call('ai-budget',{...limits,daily:11},'PUT')).status,400);
+  assert.deepEqual((await call('ai-budget',limits,'PUT')).limits,limits);
+  if(useModel) {
+    const {setUserSettings}=await import('../server/llm.js');
+    setUserSettings(user.id,{provider:'ollama',baseUrl:'http://127.0.0.1:11434',model:'gemma3:4b',enabled:true});
+  }
   const live=await call(path+'/publish',{});
   assert.equal(live.status,200);
   const slug='sites/'+live.project.slug;
@@ -193,6 +209,26 @@ try {
     assert(!owner.billing);
     assert.equal(store.db_().projects.filter(x=>x.userId===owner.id).length,1);
     assert(!external.some(host=>/fal\.|stripe\./.test(host)));
+    await visit.goto(origin+'/settings#ai-budget');
+    const budget=visit.locator('#ai-budget');
+    await budget.getByText('Choose a paid plan').waitFor();
+    assert.equal(await budget.locator('input').count(),0);
+    owner.billing={live:false,plan:'starter',subscription:'fixture',paidUntil:Date.now()+60000};
+    await visit.reload();
+    await budget.locator('input[name=daily]').waitFor();
+    for (const [name,value] of Object.entries({daily:'4',monthly:'30',falPerCall:'0.25',falMonthly:'2'}))
+      await budget.locator('[name='+name+']').fill(value);
+    await budget.getByText('Save limits').click();
+    await budget.getByText('Limits saved.').waitFor();
+    await visit.reload();
+    await budget.getByText('Turn off AI').waitFor();
+    assert.equal(await budget.locator('input[name=falMonthly]').inputValue(),'2.00');
+    await budget.scrollIntoViewIfNeeded();
+    await shot('budget');
+    await budget.getByText('Turn off AI').click();
+    await budget.getByText('Limits saved.').waitFor();
+    assert.equal(owner.aiBudget.limits.daily,0);
+    assert(!owner.aiBudget.usage.requests);
     await fresh.close();
     console.log('Passed first free signup, template, draft and reload at',width);
   }
