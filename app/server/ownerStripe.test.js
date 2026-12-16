@@ -135,3 +135,37 @@ test('date must be later, have a zero preview and preserve access without extra 
   assert.equal(activePlan(u,end*1000),'starter');
   assert.equal(activePlan(u,(end+86400)*1000),'free');
 });
+
+test('a webhook during inspection refreshes once, but never retries a change or crosses customers',async()=>{
+  const {view,u,sub,client,call,writes}=fixture();
+  let reads=0;
+  client.subscriptions.retrieve=async()=>{
+    reads++;
+    const response=structuredClone(sub);
+    if(reads===1){
+      sub.cancel_at_period_end=true;
+      u.billing={...u.billing,cancelAtEnd:true};
+    }
+    return response;
+  };
+  const fresh=await view();
+  assert.equal(reads,2);
+  assert.equal(fresh.canResume,true);
+  client.subscriptions.retrieve=async()=>{
+    reads++;
+    u.billing={...u.billing};
+    return structuredClone(sub);
+  };
+  assert.equal((await call('resumeRenewal',fresh.revision)).status,409);
+  assert.equal(reads,3);
+  assert.equal(writes.length,0);
+  assert.equal((await view()).status,409);
+  assert.equal(reads,5);
+  client.subscriptions.retrieve=async()=>{
+    reads++;
+    u.billing={...u.billing,customer:'other'};
+    return structuredClone(sub);
+  };
+  assert.equal((await view()).status,409);
+  assert.equal(reads,6);
+});

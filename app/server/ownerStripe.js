@@ -163,8 +163,15 @@ export function ownerStripe({store,save,clock,actor,client}){
       busy.add(user.id);
       let entry;
       try {
-        const billing=user.billing;
-        const state=await inspect(gateway,config,user,db);
+        let billing=user.billing;
+        let state=await inspect(gateway,config,user,db);
+        // A signed subscription event can replace billing during a read.
+        // Retry once for the same customer only. A mutation always fails stale.
+        if(input.action==='inspect' && user.billing!==billing &&
+           user.billing?.customer===billing.customer && user.billing.live===config.live){
+          billing=user.billing;
+          state=await inspect(gateway,config,user,db);
+        }
         if(user.billing!==billing)fail('Billing changed. Refresh and try again.');
         if(input.action==='inspect'){
           // Reconcile a lost subscription response only against fresh provider state.
