@@ -136,8 +136,23 @@ try {
   const errors=[];
   page.on('pageerror',e=>errors.push(e.name));
   page.setDefaultTimeout(9000);
-  await page.goto(origin+'/pricing');
-  await page.getByText('Yearly',{exact:false}).first().click();
+  // Hold the first session check until we know all three plans are safe.
+  let releaseSession;
+  const sessionReady=new Promise(resolve=>{releaseSession=resolve;});
+  await page.route('**/api/session',async route=>{
+    await sessionReady;
+    await route.continue();
+  });
+  try {
+    await page.goto(origin+'/pricing');
+    await page.getByText('Yearly',{exact:false}).first().click();
+    for (const plan of ['Starter','Plus','Pro']) {
+      const choice=page.getByText('Get '+plan,{exact:true});
+      assert(await choice.isDisabled());
+      assert.equal(await choice.getAttribute('href'),null);
+    }
+  } finally {releaseSession();}
+  await page.getByRole('link',{name:'Get Starter'}).waitFor();
   await page.getByText('Get Starter',{exact:true}).click();
   await page.waitForURL('**/settings?plan=starter&interval=yearly#billing');
   await page.locator('#billing').getByText(/Billing is unavailable/).waitFor();
