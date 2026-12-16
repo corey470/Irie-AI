@@ -148,7 +148,7 @@ export function localComposition(site, slots, alternate, locked, repair) {
   }
   if (spec.styles.hero) {
     if (['launch','cover','crosshaven','hously'].includes(key)) spec.styles.hero.cinematic = true;
-    if (key === 'type' && site.example && !slots.hero?.includes('photo')) spec.styles.hero.print = true;
+    if (key === 'type' && (site.example || site.design.templateArt) && !slots.hero?.includes('photo')) spec.styles.hero.print = true;
     if (key === 'split') spec.styles.hero.mobilePhoto = true;
   }
   return {plan, spec};

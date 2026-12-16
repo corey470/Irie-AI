@@ -1,3 +1,4 @@
+import {templateCopy,dressTemplate} from './templateChapters.js';
 import {composeStarter} from './curatedStarters.js';
 import {approvedShowcase,visitorGuide} from '../shared/showcaseExamples.js';
 import {isFalModel} from '../shared/studioModels.js';
@@ -229,8 +230,9 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
   };
 }
 
-export async function designWebsite(userId, approved, { model, animation, direction, start = 'original', booking = '', signal, useTemplatePhoto=false }) {
+export async function designWebsite(userId, approved, { model, animation, direction, start = 'original', booking = '', signal, useTemplatePhoto=false, templateArt=false }) {
   const facts = reviewedBusiness(approved);
+  const art=templateArt && useTemplatePhoto && !facts.photo && !facts.material;
   if (!facts.photo && useTemplatePhoto) facts.photo=templateCover(start) || null;
   const { photo, material, ...textFacts } = facts;
   booking ||= material?.links?.find(link => link.action === 'booking')?.url || '';
@@ -243,15 +245,17 @@ export async function designWebsite(userId, approved, { model, animation, direct
     if (!starter?.hasSampleDraft) throw Object.assign(new Error('Choose a website template first.'),{code:'template_input'});
     if (!facts.description && !facts.services.length) throw Object.assign(
       new Error('Add a description or at least one service for a template build.'),{code:'template_input'});
+    const copy=templateCopy(facts);
     const data = {
-      headline:facts.name.slice(0,110),
-      intro:facts.description || facts.services.join(' · ').slice(0,280),
+      headline:copy.headline,
+      intro:copy.intro,
       sections:[
-        ...(facts.services.length ? [{kind:'services',heading:offerLabel(facts)}] : []),
-        ...(!facts.services.length && facts.description ? [{kind:'about',heading:'About us',body:facts.description}] : []),
+        ...(facts.services.length ? [{kind:'services',heading:copy.heading}] : []),
+        ...(copy.body || !facts.services.length ? [{kind:'about',heading:'About '+facts.name,body:copy.body || facts.description}] : []),
       ],
     };
     const page = siteFromDesign(facts,{data,provider:'irie',providerLabel:'Irie',model:'Template layout'}, {animation,start,booking});
+    dressTemplate(page,start,copy,art);
     page.generation.direction = '';
     return composeStarter(page);
   }

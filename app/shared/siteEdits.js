@@ -16,7 +16,7 @@ export function editableSite(site) {
       action:design.action || '', destination:design.destination || 'auto', link:design.link || '' } : {}),
     ...(design.catalog ? { kicker:design.kicker || '',secondary:design.secondary || {label:'',destination:'hide'} } : {}),
     sections: (site.sections || []).map(s => ({
-      ...((standard || design.sourceTemplate==='open-road@1') && s.type === 'services' && design.serviceDetails ? { items:design.serviceDetails.map(({name,detail}) => ({name,detail:detail || ''})) } : {}),
+      ...((standard || design.sourceTemplate) && s.type === 'services' && design.serviceDetails ? { items:design.serviceDetails.map(({name,detail}) => ({name,detail:detail || ''})) } : {}),
       ...(standard && s.type === 'gallery' && s.photos ? { order:s.order || s.photos.map((_,i) => i) } : {}),
       ...(s.type==='showcase' ? {mode:s.mode,items:s.items.map(({name,detail,story},source)=>({name,detail,story,source}))} : {}),
       ...(standard && ['steps','pricing','faq'].includes(s.type) ? { items:s.items } : {}),
@@ -74,7 +74,7 @@ export function editSite(site, changes) {
   }
   if ('footerNote' in base) {
     design.footerNote=field(changes.footerNote ?? base.footerNote,100);
-    if (site.example && !site.media && changes.landscapes) {
+    if ((site.example || design.templateArt) && !site.media && changes.landscapes) {
       design.roadPhotos=[0,1].map(i=>changes.landscapes[i] ? uploadedPhoto(changes.landscapes[i]) : design.roadPhotos?.[i] || null);
     }
   }

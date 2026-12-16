@@ -212,7 +212,7 @@ ${SHOWCASE_CSS}
 .designed-site[data-template=nexus] #showcase .work-screen h3{font:550 clamp(24px,2.6vw,42px)/1.2 ui-monospace,monospace}
 
 
-.designed-site[data-template="nexus"] .release-track{display:grid;grid-template-columns:repeat(4,1fr);list-style:none;padding:0;margin:clamp(36px,4vw,68px) auto 0;width:min(100%,60rem);font:500 clamp(12px,1.3vw,18px)/1.3 ui-monospace,monospace}
+.designed-site[data-template="nexus"] .release-track{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow-wrap:anywhere;list-style:none;padding:0;margin:clamp(36px,4vw,68px) auto 0;width:min(100%,60rem);font:500 clamp(12px,1.3vw,18px)/1.3 ui-monospace,monospace}
 .release-track li{text-align:center;position:relative}
 .release-track li::before{display:block;content:"";height:26px;margin-bottom:14px;background:radial-gradient(circle,var(--accent) 5px,#0a1716 6px 10px,var(--accent) 11px 12px,transparent 13px),linear-gradient(var(--accent),var(--accent)) center/100% 2px no-repeat}
 .release-track li:first-child::before{background-size:auto,50% 2px;background-position:center,right}
@@ -306,7 +306,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
     return h('section',{key,id:key,className:'designed-section designed-wrap','data-variant':key==='services'?servicesLayout:undefined},heading,...children);
   }
   return h('div', {
-    'data-sample':site.example || undefined, 'data-art':design.art?'yes':undefined, 'data-direction':css ? 'custom' : undefined,
+    'data-sample':site.example || undefined, 'data-template-art':design.templateArt || undefined, 'data-art':design.art?'yes':undefined, 'data-direction':css ? 'custom' : undefined,
     'data-hero':pieces.hero ? undefined : direction.hero,'data-headings':direction.type,'data-colors':direction.palette,
     'data-services':services && !pieces.services ? direction.services : undefined,
     'data-contrast':design.highContrast, 'data-compact':design.compact,
@@ -328,10 +328,10 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
         title:h('div',{className:'designed-hero-copy',key:'title'},
           design.kicker && h('span',{className:'ic-kicker'},design.kicker),h('h1',null,headline)),
         intro:h('p',{key:'intro'},intro),
-        actions:site.example && design.catalog==='nexus' && pieces.hero.editorial && links
+        actions:(site.example || design.templateArt && offerings.length>=2) && design.catalog==='nexus' && pieces.hero.editorial && links
           ? h('div',{key:'actions'},links,
-            h('ol',{className:'release-track','aria-label':'Example release stages'},
-              ['Build','Test','Preview','Deploy'].map(stage=>h('li',{key:stage},stage))))
+            h('ol',{className:'release-track','aria-label':site.example?'Example release stages':'Features'},
+              (site.example ? ['Build','Test','Preview','Deploy'] : offerings.slice(0,3).map(o=>o.name)).map((stage,i)=>h('li',{key:i},stage))))
           : links,
         photo:photo && h('figure',{key:'photo',className:'designed-hero-media'},h('img',{src:photo,alt:'',fetchPriority:'high'}))
       })) :

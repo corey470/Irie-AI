@@ -135,7 +135,7 @@ export function createReviewBrowser() {
 
 let active = 0;
 export async function renderChecks(site, signal, target) {
-  const html = target==='page' || site.design?.sourceTemplate || !site.design?.catalog ? reviewHtml(site) : exportSiteHtml(withCover(visibleSite(site)));
+  const html = target==='page' || site.design?.templateArt || site.design?.sourceTemplate || !site.design?.catalog ? reviewHtml(site) : exportSiteHtml(withCover(visibleSite(site)));
   const origin = process.env.IRIE_REVIEW_ORIGIN;
   const dir=process.env.IRIE_REVIEW_DIRECTORY;
   if (!origin && !dir) return inspectHtml(html, signal, undefined, target);

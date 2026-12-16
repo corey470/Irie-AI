@@ -63,7 +63,7 @@ export function renderSignalBloom(site, { assetUrl = defaultAssetUrl, frame = fa
   const { design, animation } = site;
   const { business } = design;
   const sample = site.example ? design.sample : null;
-  const photo = site.media?.image ? heroPhoto(site.media.image) : heroPhoto(business.photo) || (sample ? assetUrl(samplePhoto) : '');
+  const photo = site.media?.image ? heroPhoto(site.media.image) : heroPhoto(business.photo) || (sample || design.templateArt ? assetUrl(samplePhoto) : '');
   const video = heroVideo(site.media?.video);
   const booking = httpsUrl(site.booking);
   const number = (business.phone || '').replace(/[^+\d]/g, '');

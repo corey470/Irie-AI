@@ -557,7 +557,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
       try {
         const { project: current } = await post(`${projectPath}/design-site`, {
           model:templateOnly ? 'irie-template' : model, animation, direction, updatedAt:saved.updatedAt,
-          templatePhoto:Boolean(cover && coverChoice === setup.start),
+          templatePhoto:Boolean(cover && coverChoice === setup.start), templateArt:templateOnly && coverChoice===setup.start,
         });
         onProject(current);
         setVersion('draft');
@@ -696,7 +696,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                   <p>{layout.label} · Level {setup.animation} {motion.label} · {buildCost} credits</p>
                   {layout.hasSampleDraft && <p>Desktop and phone checks run before saving. A failed check keeps the last draft and uses no Irie build credits.</p>}
                   {cover && <label className="ws-cover"><img alt="" src={cover} />
-                    <span>Use the template cover photo<small>Confirm you can use it before publishing.</small></span>
+                    <span>Use template artwork<small>Confirm you can use it before publishing.</small></span>
                     <input type="checkbox" checked={coverChoice === setup.start} onChange={e=>setCoverChoice(e.target.checked ? setup.start : null)} />
                   </label>}
                   {missingCover && <p role="status">Choose the template cover or approve a business photo to use this layout.</p>}

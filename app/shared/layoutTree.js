@@ -123,7 +123,7 @@ export function layoutCss(key,spec) {
           add(' .ir-slot.ir-title h1','line-height:'+Math.max(.94,Math.min(1.1,lineHeight)));
         }
       }
-      const accent=(id,selector,style,sample=false)=>lines.push(root.replace('[data-template]','[data-template="'+id+'"]'+(sample?'[data-sample]':''))+selector+'{'+style+'}');
+      const accent=(id,selector,style,sample=false)=>lines.push(root.replace('[data-template]','[data-template="'+id+'"]'+(sample?':is([data-sample],[data-template-art])':''))+selector+'{'+style+'}');
       accent('bistro',' .ir-slot.ir-title h1','font-style:italic;text-transform:uppercase;font-weight:950;letter-spacing:-.06em');
       accent('bistro',' .ir-actions .ic-actions a.designed-cta','box-shadow:4px 5px 0 var(--paper)');
       if (spec.bindings.includes('photo')) {
@@ -232,7 +232,7 @@ export function layoutCss(key,spec) {
       const serviceStyle=(id,sel,css)=>lines.push(root.replace('[data-template]','[data-template="'+id+'"]')+sel+'{'+css+'}');
       serviceStyle('folio',' .ir-slot .ir-items li::before','color:var(--accent);font:bold clamp(36px,5vw,84px)/1 system-ui;letter-spacing:-.05em;margin-bottom:.32em');
       if (!spec.list) {
-        const sample=root.replace('[data-template]','[data-template="folio"][data-sample]')+' .ir-slot .ir-items li';
+        const sample=root.replace('[data-template]','[data-template="folio"]:is([data-sample],[data-template-art])')+' .ir-slot .ir-items li';
         lines.push(sample+'::before{content:"";display:block;aspect-ratio:1.46;margin-bottom:24px;background:repeating-radial-gradient(ellipse at 50% 86%,#f4c38b 0 6%,#9c321b 6% 9%)}');
         lines.push(sample+':nth-child(2)::before{background:repeating-radial-gradient(ellipse at 0 100%,#032754 0 4%,#aae6f8 4% 6%,#356bc1 6% 8%)}');
         lines.push(sample+':nth-child(3)::before{background:conic-gradient(from 45deg,#151326 0 25%,#ed644a 0 50%,#ffe791 0 75%,#395543 0) 0 0/33.333% 50%}');

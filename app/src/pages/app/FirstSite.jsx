@@ -3,6 +3,7 @@ import React, { useRef, useState } from 'react';
 import { Link, useRouter } from '../../lib/router.jsx';
 import { patch, post } from '../../lib/api.js';
 import { useSession } from '../../lib/session.jsx';
+import { businessBrief } from '../../../shared/businessBrief.js';
 import { SITE_STARTERS } from '../../../shared/websiteStudio.js';
 import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
 import { Logo } from '../../components/Ui.jsx';
@@ -17,6 +18,10 @@ export default function FirstSite({ starter }) {
   const [error,setError] = useState('');
   const [stage,setStage] = useState('');
   const [draft,setDraft] = useState(null);
+  const [brief,setBrief] = useState('');
+  const [override,setOverride] = useState(null);
+  const parsed = businessBrief(brief);
+  const services = override===null ? parsed.services : [...new Set(override.split('\n').map(s=>s.trim()).filter(Boolean))];
   const lock = useRef(false);
   const move = delta => setIndex(i => (i + delta + layouts.length) % layouts.length);
 
@@ -25,9 +30,10 @@ export default function FirstSite({ starter }) {
     if (lock.current) return;
     const fields = new FormData(event.currentTarget);
     const name = fields.get('business').trim();
-    const services = fields.get('services').split(/[,\n]/).map(item => item.trim()).filter(Boolean);
-    if (!name || !services.length) return setError('Add your business name and at least one service.');
-    if (services.length > 12 || services.some(s => s.length > 100)) return setError('Enter up to 12 services, up to 100 characters each.');
+    if (!name || !brief.trim()) return setError('Add your business name and describe what you offer.');
+    if (services.length > 12 || services.some(s => s.length > 100)) return setError('Edit the list to include up to 12 offerings, up to 100 characters each.');
+    if (brief.length>450 && (parsed.description || !services.length)) return setError('Keep your business description to 450 characters or fewer.');
+    const description = parsed.description || (!services.length ? brief.trim() : '');
     lock.current = true;
     setError('');
     try {
@@ -37,12 +43,12 @@ export default function FirstSite({ starter }) {
       })).project;
       setDraft(project);
       const saved = await patch('/api/projects/'+project.id+'/facts', {
-        name, services, mode:'from-scratch', city:fields.get('city').trim(), updatedAt:project.updatedAt
+        name, description, services, mode:'from-scratch', city:fields.get('city').trim(), updatedAt:project.updatedAt
       });
       setDraft(saved.project);
       setStage('Building your preview…');
       await post('/api/projects/'+project.id+'/design-site', {
-        model:'irie-template', animation:1, templatePhoto:true, updatedAt:saved.project.updatedAt
+        model:'irie-template', animation:1, templatePhoto:true, templateArt:true, updatedAt:saved.project.updatedAt
       });
       await refresh();
       navigate('/projects/'+project.id+'?view=preview',{replace:true});
@@ -62,7 +68,18 @@ export default function FirstSite({ starter }) {
         <p>Choose a layout and add your details. {freeBeta ? 'You can edit the page and share a preview next.' : 'You can replace sample photos and set up Mia next.'}</p>
         <fieldset disabled={!!stage}>
           <label>Business name<input name="business" maxLength={100} required placeholder="Juniper Grill" /></label>
-          <label>What do you offer?<textarea name="services" required rows={2} placeholder="Smash burgers, hand-cut fries, shakes" /></label>
+          <label>What do you offer?<textarea name="services" required rows={3} maxLength={1250} value={brief}
+            onChange={e=>setBrief(e.target.value)} placeholder="We’re a neighborhood bistro serving smash burgers, hand-cut fries and shakes." /></label>
+          {brief.trim() && <div className="first-offers">
+            {override===null ? <>
+              <div><strong>{services.length ? 'Offerings' : 'Description only'}</strong>
+                <button type="button" onClick={()=>setOverride(services.join('\n'))}>{services.length ? 'Edit list' : 'Add offerings'}</button></div>
+              <ul>{services.map(s=><li key={s}>{s}</li>)}</ul>
+            </> : <>
+              <label>Offerings · one per line<textarea rows={3} placeholder="Pancakes: ricotta and orange zest" value={override} onChange={e=>setOverride(e.target.value)} /></label>
+              <button type="button" onClick={()=>setOverride(null)}>Use detected list</button>
+            </>}
+          </div>}
           <label>City (optional)<input name="city" maxLength={80} placeholder="Orlando" /></label>
           <button className="first-build" disabled={user.credits < 6}>{stage || 'Build my preview'}</button>
         </fieldset>

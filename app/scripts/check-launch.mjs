@@ -211,7 +211,10 @@ try {
     await visit.getByLabel('Previous layout').click();
     assert.equal(await selector.inputValue(),'bistro');
     await visit.getByLabel('Business name').fill('Juniper Grill');
-    await visit.getByLabel('What do you offer?').fill('Smash burgers, hand-cut fries, shakes');
+    await visit.getByLabel('What do you offer?').fill('A neighborhood bistro serving smash burgers, hand-cut fries and shakes for weekend brunch.');
+    assert.deepEqual(await visit.locator('.first-offers li').allTextContents(),['smash burgers','hand-cut fries','shakes']);
+    await visit.getByRole('button',{name:'Edit list'}).click();
+    await visit.getByLabel(/Offerings · one per line/).fill('Smash burgers: two patties\nHand-cut fries\nVanilla shakes');
     await visit.getByLabel('City (optional)').fill('Orlando');
     await visit.frameLocator('.first-frame iframe').locator('h1').first().waitFor();
     await shot('first');
@@ -223,6 +226,11 @@ try {
     assert.equal(project.name,'Juniper Grill');
     assert.equal(credits,44);
     assert.equal(project.site.generation.model,'Template layout');
+    assert.equal(project.site.design.headline,'Weekend brunch');
+    assert.deepEqual(project.site.design.serviceDetails[0],{name:'Smash burgers',detail:'two patties'});
+    assert.equal(project.site.design.serviceDetails[2].name,'Vanilla shakes');
+    assert(project.site.sections.some(s=>s.type==='gallery' && s.photos.length));
+    assert(project.site.sections.some(s=>s.type==='showcase' && s.mode==='spread'));
     await visit.waitForURL('**/projects/'+project.id+'?view=preview');
     await visit.frameLocator('.website-builder-frame iframe').first().getByText('Juniper Grill',{exact:false}).first().waitFor();
     await shot('editor');

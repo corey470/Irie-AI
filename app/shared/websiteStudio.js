@@ -48,7 +48,11 @@ export const LAUNCH_ART = {
 
 export function templateCover(id) {
   const starter=siteStarter(id);
-  if (starter?.design.catalog) return siteImagesFor(id)?.hero;
+  if (starter?.design.catalog) {
+    const images=siteImagesFor(id);
+    return images?.example || images?.hero;
+  }
+  if (id==='signal-bloom') return baseExample(id).design.business.photo;
   return starter?.needsPhoto ? baseExample(id)?.design.business?.photo : null;
 }
 

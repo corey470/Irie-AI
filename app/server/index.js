@@ -891,7 +891,7 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
     record(model === 'irie-template' ? 'Composing the selected template from approved details' : 'Generating the design from approved details');
     const useTemplatePhoto = req.body.templatePhoto === true && !p.siteMedia?.image && !p.siteMedia?.video;
     let site = await designWebsite(req.user.id, input, { model, animation, direction, start:p.studio?.start,
-      booking:p.studio?.booking, signal:controller.signal, useTemplatePhoto });
+      booking:p.studio?.booking, signal:controller.signal, useTemplatePhoto, templateArt:req.body.templateArt===true });
     site = withRiseCalendar(site, p.studio);
     if (p.siteMedia) site.media = p.siteMedia;
     if (template) site = await verify(site,true);

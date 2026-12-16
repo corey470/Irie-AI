@@ -145,6 +145,7 @@ export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + 
   const { design, animation } = site;
   const { business } = design;
   const sample = site.example === true;
+  const landscapes=sample || design.templateArt;
   const booking = publicHttps(site.booking);
   const phone = String(business.phone ?? '').replace(/[^+\d]/g, '');
   const phoneUrl = /^\+?\d{5,}$/.test(phone) ? `tel:${phone}` : '';
@@ -155,7 +156,7 @@ export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + 
   const photo = heroPhoto(site.media?.image || business.photo);
   const video = heroVideo(site.media?.video);
   const book = booking ? design.action || 'Book now' : 'Contact us';
-  const photoSources = sample && !site.media
+  const photoSources = landscapes && !site.media
     ? scenes.map(({file,...scene},i)=>{
       const custom=i===0 ? photo : design.roadPhotos?.[i-1];
       return custom ? {...scene,alt:'',src:custom} : {...scene,src:assetUrl(file)};
@@ -163,7 +164,7 @@ export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + 
     : [{ alt: '', position: 'center', src: photo }].filter(({ src }) => src);
   const hasServices = Boolean(serviceDetails.length);
   const hasContact = Boolean(booking || phoneUrl || business.city || business.address || business.hours);
-  const primary = sample || hasServices ? ['#trips', sample ? design.action : 'Explore services']
+  const primary = sample || hasServices ? ['#trips', design.action || 'Explore services']
     : hasContact ? ['#contact', booking ? 'Plan your visit' : 'Get in touch'] : ['#about', 'Learn more'];
   const topAction = about || hasServices || hasContact
     ? `<a class="hero-action" href="${primary[0]}">${escapeHtml(primary[1])} <span aria-hidden="true">↓</span></a>`
@@ -173,7 +174,7 @@ export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + 
   const stage = video
     ? `<video aria-label="Hero video" src="${escapeHtml(video)}"${photo ? ` poster="${escapeHtml(photo)}"` : ''} controls muted playsinline preload="metadata"></video>`
     : images;
-  const controls = sample && !site.media
+  const controls = landscapes && !site.media
     ? `<div class="road-scenes" role="group" aria-label="Switch the landscape" hidden>${scenes.map(({ title }, i) =>
       `<button type="button" aria-pressed="${i === 0}">${title}</button>`).join('')}</div>`
     : '';
@@ -184,7 +185,7 @@ export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + 
     `<p><a href="${escapeHtml(href)}"${linkTarget} class="button primary">${escapeHtml(label)}</a></p>`).join('');
   const address = [business.address || business.city, business.hours].filter(Boolean).map(value => `<p>${escapeHtml(value)}</p>`).join('');
   const localFonts = fonts.replace(/\{\{([^{}]+)\}\}/g, (_, file) => assetUrl(file));
-  const photoSpread = sample
+  const photoSpread = landscapes
     ? `<figure class="road-spread"><img src="${escapeHtml(design.roadPhotos?.[0] || assetUrl(scenes[1].file))}" alt="${escapeHtml(design.roadPhotos?.[0] ? '' : scenes[1].alt)}" loading="lazy"></figure>`
     : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
