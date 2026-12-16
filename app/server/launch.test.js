@@ -76,6 +76,18 @@ test('isolated subscription lifecycle, limits and single-use email recovery',asy
   applySubscription(user,sub);
   assert.equal(user.credits,1050);
   assert.equal(limitFor(user),5);
+  const boundary=sub.items.data[0].current_period_end;
+  applySubscription(user,{...sub,cancel_at_period_end:false,cancel_at:boundary});
+  assert.equal(user.billing.cancelAtEnd,true);
+  assert.equal(activePlan(user,boundary*1000-1),'plus');
+  assert.equal(activePlan(user,boundary*1000),'free');
+  applySubscription(user,{...sub,cancel_at:boundary-60});
+  assert.equal(user.billing.paidUntil,(boundary-60)*1000);
+  applySubscription(user,{...sub,cancel_at_period_end:true,cancel_at:null});
+  assert.equal(user.billing.cancelAtEnd,true);
+  applySubscription(user,{...sub,cancel_at_period_end:false,cancel_at:null});
+  assert.equal(user.billing.cancelAtEnd,false);
+  assert.equal(user.credits,1050);
   for(let i=0;i<5;i++)store.db_().projects.push({userId:user.id,id:'p'+i,slug:'site'+i,status:'published',publishedAt:String(i)});
   Object.assign(sub.items.data[0].price,{id:'p1',unit_amount:2000});
   applySubscription(user,sub);

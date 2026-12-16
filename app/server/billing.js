@@ -45,11 +45,16 @@ export function applySubscription(user, subscription) {
     }
     return;
   }
+  // Stripe's portal can set cancel_at to the period boundary without setting
+  // cancel_at_period_end. Never extend access beyond either date.
+  const cancellation = Number.isSafeInteger(subscription.cancel_at) && subscription.cancel_at > 0
+    ? subscription.cancel_at : null;
+  const paidUntil = paid ? Math.min(item.current_period_end, cancellation ?? Infinity) * 1000 : 0;
   const previous = b.plan;
   user.billing = { customer:b.customer, live:b.live, subscription:ended ? null : subscription.id,
     ended:ended ? subscription.id : b.ended, plan:paid ? match.plan : 'free',
     interval:paid ? match.interval : null, periodStart:paid ? item.current_period_start*1000 : 0,
-    paidUntil:paid ? item.current_period_end*1000 : 0, cancelAtEnd:Boolean(subscription.cancel_at_period_end) };
+    paidUntil, cancelAtEnd:Boolean(!ended && (subscription.cancel_at_period_end || cancellation)) };
   user.plan = activePlan(user);
   accrue(user,addEvent);
   if (previous !== user.plan) addEvent(user.id,'plan',{plan:user.plan});
