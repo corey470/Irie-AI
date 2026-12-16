@@ -188,13 +188,11 @@
 .ws-settings-body p, .ws-settings-body a, .ws-picker a { font-size:13px; color:var(--muted-foreground) }
 .ws-settings-body strong { text-transform:capitalize; font-weight:500; color:var(--foreground) }
 .ws-settings-body .studio-field { width:100%; font-weight:450 }
-.ws-settings-body details, .ws-edit-row { width:100%; border:1px solid var(--border); padding:9px 12px; border-radius:9px }
+.ws-settings-body details { width:100%; border:1px solid var(--border); padding:9px 12px; border-radius:9px }
 .ws-settings-body details[open]>*:not(summary) { margin-top:10px }
 .ws-settings-body summary { font-size:13px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
 .ws-settings-body summary:first-letter { text-transform:uppercase }
 .ws-settings-body summary span { margin-left:8px; color:var(--muted-foreground); font-size:12px }
-.ws-edit-row { display:flex; align-items:start; padding:2px 4px }
-.ws-edit-row details { border:none; min-width:0; padding:7px 8px }
 .ws-settings footer { grid-column:1/-1; justify-content:end; font-size:12px; border-top:1px solid var(--border); padding-top:12px }
 .ws-picker { width:min(1120px,94vw); height:86dvh }
 .ws-picker>div, .ws-share { padding:24px }
@@ -211,7 +209,7 @@
   .ws-settings-body { grid-column:1/-1 }
   .irie-canvas-title { flex:1 }
 }
-@media(max-width:1420px) {
+@media(max-width:1150px) {
   .ws-settings.irie-canvas { grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr) auto auto; padding:12px; gap:10px }
   .ws-settings>nav { flex-direction:row; flex-wrap:wrap }
 }
@@ -230,10 +228,7 @@
   .ws-picker>div { padding:14px }
 }
 
-.ws-edit-row>button { flex:none; white-space:nowrap }
 .ws-settings-body .studio-field :is(input,textarea,select) { min-width:0; width:100% }
-.ws-edit-row fieldset { border-top:1px solid var(--border); padding-block:10px; min-width:0 }
-.ws-edit-row fieldset label { margin-bottom:8px }
 .ws-shell .irie-editor .ws-settings-body button[aria-pressed=true] { outline:1px solid var(--muted-foreground) }
 .ws-usage header,.ws-usage>div { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
 .ws-usage select { margin-left:auto; border:1px solid var(--border); padding:8px; border-radius:9px; background:var(--card) }
@@ -335,3 +330,80 @@ span.website-builder-frame { display:block }
 .ws-mode {flex-wrap:wrap}
 .ws-mode button {padding-inline:6px;white-space:nowrap}
 .ws-proposal dd {min-width:0;overflow-wrap:anywhere}
+
+/* The outline lives in a resizable pane. Keep the controls usable with the rail open. */
+.ws-settings>nav button { display:flex; align-items:center; gap:9px; min-height:34px }
+.ws-settings>nav button svg { flex:none }
+.ws-settings-body { scrollbar-gutter:stable; padding-inline:4px }
+.ws-settings-body .studio-field { color:var(--muted-foreground) }
+.ws-settings-body .studio-field :is(input,textarea,select) { color:var(--foreground); border-color:var(--input); font-size:13px }
+.ws-settings-body .studio-field :is(input,textarea,select):focus { outline:1px solid var(--ring); outline-offset:1px }
+.ws-save-error { grid-column:1/-1; font-size:13px; overflow-wrap:anywhere }
+.ws-business-form { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.ws-business-form>:not(.studio-field), .ws-business-form label:has(textarea), .ws-business-form label:nth-of-type(5) { grid-column:1/-1 }
+.ws-business-form>button { justify-self:start }
+.outline-toolbar { width:100%; display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap }
+.outline-toolbar button { gap:6px }
+.page-outline { width:100%; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:8px }
+.outline-row { border:1px solid var(--border); border-radius:11px; min-width:0 }
+.outline-row[data-open=true] { border-color:var(--border-strong) }
+.outline-summary { display:flex; align-items:center; padding:0 8px 0 0; gap:4px; border-radius:inherit }
+.outline-summary:hover,.outline-row[data-open=true] .outline-summary { background:var(--ws-hover) }
+.outline-expand { display:flex; flex:1; gap:13px; align-items:center; min-width:0; text-align:left; padding:10px 5px 10px 12px; border-radius:inherit; font-size:13px }
+.outline-expand>svg { flex:none; color:var(--muted-foreground); order:3 }
+.outline-row[data-open=true] .outline-expand>svg { transform:rotate(180deg) }
+.outline-summary .ws-icon { flex:none; color:var(--muted-foreground); width:32px; height:32px }
+.outline-caption { min-width:0; flex:1; display:flex; gap:12px; align-items:baseline }
+.outline-caption b { font-weight:550; flex:none; max-width:55% }
+.outline-caption span,.outline-caption b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.outline-caption span,.outline-expand small,.outline-move span { color:var(--muted-foreground); font-size:12px }
+.outline-expand small { white-space:nowrap }
+.outline-tile,.outline-stack { width:54px; height:36px; position:relative; flex:none; display:grid; place-items:center }
+.outline-tile { background:var(--secondary); border-radius:6px; color:var(--muted-foreground) }
+.outline-stack img { width:100%; height:100%; object-fit:cover; border-radius:6px; position:absolute; inset:0; z-index:3 }
+.outline-stack:has(img+img) img { width:82%; box-shadow:0 0 0 2px var(--card) }
+.outline-stack img:nth-child(2) { left:6px; scale:.9; z-index:2 }
+.outline-stack img:nth-child(3) { left:12px; scale:.79; z-index:1 }
+.outline-row[data-hidden=true] .outline-caption b,.outline-row[data-hidden=true] .outline-stack { opacity:.55 }
+.outline-fields { padding:14px; display:grid; gap:12px; grid-template-columns:minmax(0,1fr) }
+.outline-fields fieldset { border-top:1px solid var(--border); padding-top:14px; min-width:0; display:grid; gap:10px }
+.outline-fields fieldset .irie-actions { justify-content:flex-end }
+.outline-fields>button { justify-self:start }
+.outline-fields video { width:100%; max-height:260px }
+.outline-move { display:flex; gap:2px; align-items:center; flex-wrap:wrap }
+.outline-move span { margin-right:auto }
+.outline-photo { display:flex; align-items:center; gap:12px; flex-wrap:wrap; min-width:0 }
+.outline-photo img { width:min(44%,220px); aspect-ratio:1.65; object-fit:cover; border-radius:8px }
+.outline-photo span { display:block; font-size:13px; margin-bottom:6px }
+.outline-fields>.irie-actions .outline-photo { flex:1 1 240px }
+.outline-fields>.irie-actions .outline-photo img { width:90px }
+.outline-preview { width:min(1440px,94vw); height:90dvh }
+.outline-preview>div { height:100%; display:flex; flex-direction:column; align-items:center }
+.outline-preview header { width:100%; padding:8px 14px; gap:8px }
+.outline-preview .ws-device { margin-left:auto }
+.outline-preview iframe { flex:1; width:100%; border:none; background:white; color-scheme:light }
+.outline-preview iframe[data-mobile=true] { max-width:390px }
+@container (max-width:680px) {
+  .outline-caption { flex-direction:column; gap:2px; align-items:stretch }
+  .outline-caption b { max-width:100% }
+  .outline-expand small { display:none }
+  .outline-expand { gap:9px; padding-left:9px }
+  .outline-fields { padding:12px }
+  .ws-settings>nav button { gap:5px; padding-inline:7px }
+}
+@container (max-width:480px) {
+  .ws-settings>nav { justify-content:space-between }
+  .ws-settings>nav button { flex-direction:column; font-size:11px; padding:6px 4px; flex:1 }
+  .ws-settings-body { scrollbar-gutter:auto }
+  .ws-business-form { grid-template-columns:minmax(0,1fr) }
+  .outline-photo img { width:100% }
+  .ws-settings footer span { margin-right:auto }
+  .ws-settings footer { gap:3px; font-size:11px }
+}
+.ws-look-cover { width:min(320px,100%); max-height:220px; object-fit:cover; border-radius:8px }
+.ws-settings-body video { max-width:100% }
+.ws-open-settings span { display:none }
+@media(min-width:920px) {
+  .ws-open-settings { width:auto; padding:0 10px; font-size:13px; font-weight:500 }
+  .ws-open-settings span { display:inline }
+}

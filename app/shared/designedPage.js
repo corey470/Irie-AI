@@ -1,3 +1,4 @@
+import { orderedSections, menuLinks } from './pageOutline.js';
 import {Showcase,SHOWCASE_CSS} from './projectShowcase.js';
 import {opening,useOpening,OPENING_CSS} from './catalogOpenings.js';
 import { artCss } from './layoutTree.js';
@@ -231,9 +232,8 @@ ${SHOWCASE_CSS}
 
 export function DesignedPage({ site, includeStyles = true, stylesheet, components }) {
   const { design, animation } = site;
-  const sections = site.sections.filter(s => !s.hidden);
-  const order = design.art?.order;
-  if (order) sections.sort((a,b)=>(order.indexOf(a.type)<0?999:order.indexOf(a.type))-(order.indexOf(b.type)<0?999:order.indexOf(b.type)));
+  const sections = orderedSections(design, site.sections.filter(s => !s.hidden));
+  const frame = design.frame || {};
   const theme = design.catalog && templateById(design.catalog)?.theme;
   const { business, headline, intro, palette, type, edition, serviceDetails, action } = design;
   const direction = design.direction || {};
@@ -254,16 +254,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   const booking = /^https:\/\//i.test(site.booking || '') ? site.booking : null;
   const bookingAction = action || 'Book an appointment';
   const offerings = serviceDetails || business.services.map((name) => ({ name }));
-  const work=sections.find(s=>s.type==='showcase');
-  const actions = [
-    ...(launch && business.chapter && sections.some(s => s.type === 'about') ? [['#about', 'Mission']] : []),
-    ...(services ? [['#services', launch ? 'Capabilities' : site.example && theme ? sections.find(s => s.type === 'services').heading : 'Services']] : []),
-    ...(work ? [['#showcase',work.nav || 'Explore']] : []),
-    ...(sections.some(s => s.type === 'gallery') ? [['#gallery','Gallery']] : []),
-    ...(sections.some(s => s.type === 'faq') ? [['#faq','FAQ']] : []),
-    ...(sections.some(s => s.type === 'pricing') ? [['#pricing','Pricing']] : []),
-    ...(visit ? [['#visit', 'Contact']] : []),
-  ];
+  const actions = menuLinks(site, sections).map(([type,label]) => ['#'+type,label]);
   const contact = [
     ['Phone', business.phone, call], ['Location', business.address || business.city], ['Hours', business.hours],
   ].filter(([, value]) => value);
@@ -326,8 +317,8 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   includeStyles && h('style', null, DESIGNED_PAGE_CSS),
   customOpening && h('style', null, OPENING_CSS),
   css && h('style', null, css),
-  h('header', { className: 'designed-nav designed-wrap' },
-    h('a', { className: 'designed-brand', href: '#top' }, business.name),
+  !frame.hideMenu && h('header', { className: 'designed-nav designed-wrap' },
+    h('a', { className: 'designed-brand', href: '#top' }, frame.brand || business.name),
     nav, (theme || css || launch) && nav && h('details',{className:'ic-nav'},h('summary',null,'Menu'),nav),
   ),
   h('main', { id: 'top' },
@@ -391,14 +382,14 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   ),
   shortcutsAtEnd && shortcuts,
   includeStyles && h(SiteRiseCalendar, { site }),
-  pieces.footer ? h('footer',{className:'designed-foot designed-wrap','data-piece':'footer'},
+  !frame.hideFooter && (pieces.footer ? h('footer',{className:'designed-foot designed-wrap','data-piece':'footer'},
     piece('footer',{
-      identity:h('strong',{className:'ir-identity',key:'identity'},business.name),
+      identity:h('strong',{className:'ir-identity',key:'identity'},frame.footer || business.name),
       note:h('span',{key:'note'},site.example ? 'Fictional template example' : business.city),
       action:heroLink && h('a',{key:'action',className:'designed-cta',href:heroLink[0]},heroLink[1]),
       top:h('a',{className:'ir-top',key:'top',href:'#top'},'Back to top ↑')
     })) :
-  h('footer', { className: 'designed-foot designed-wrap' }, h('span', null, business.name),
-    h('span', null, site.example ? 'Fictional template example' : business.city)),
+  h('footer', { className: 'designed-foot designed-wrap' }, h('span', null, frame.footer || business.name),
+    h('span', null, site.example ? 'Fictional template example' : business.city))),
   );
 }

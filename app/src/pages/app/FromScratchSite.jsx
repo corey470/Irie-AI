@@ -200,7 +200,8 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const [sharing, setSharing] = useState(false);
   const [picker, setPicker] = useState(false);
   const [changes, setChanges] = useState(null);
-  const dirty = Boolean(changes);
+  const [businessEdit,setBusinessEdit] = useState(null);
+  const dirty = Boolean(changes || businessEdit);
   const [coverChoice, setCoverChoice] = useState(null);
   const [activity, setActivity] = useState(project.designRun);
   const reviewCost = reviewCostLabel(activity);
@@ -373,14 +374,68 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
     move('build');
   }
 
-  function approve(event) {
+  function businessForm(draft,setDraft,inline) {
+    return (
+      <form onSubmit={event=>approve(event,inline)} className={inline?'irie-stack ws-business-form':'irie-stack'}>
+        {job?.state === 'done' ? <p>I found these details on the website. Check them before building.</p> : null}
+        {fields.map(([key, label, rows]) => {
+          const props = {
+            value: draft[key], disabled: locked || Boolean(changes),
+            onChange: (event) => setDraft((current) => ({ ...current, [key]: event.target.value })),
+          };
+          return <label key={key} className="studio-field">{label}
+            {rows ? <textarea {...props} rows={rows} maxLength={key === 'services' ? 1200 : 450} /> : <input {...props} required={key === 'name'} maxLength={240} />}
+          </label>;
+        })}
+        {facts?.sourceMaterial ? (
+          <details className="irie-stack" open>
+            <summary>Material from the business website</summary>
+            <ul>
+              {facts.sourceMaterial.pages.map(page => (
+                <li key={page.url}><a href={page.url} target="_blank" rel="noreferrer">{page.title || new URL(page.url).pathname} ↗</a></li>
+              ))}
+            </ul>
+            <p>{facts.sourceMaterial.assets.length} media assets · {facts.sourceMaterial.staff.length} team entries · {facts.sourceMaterial.reviews.length} sourced reviews</p>
+            {facts.sourceMaterial.links.some(link => link.verified) ? (
+              <div>
+                <strong>Visitor links</strong>
+                <ul>{facts.sourceMaterial.links.filter(link => link.verified).map(link => (
+                  <li key={link.action}><a href={link.url} target="_blank" rel="noreferrer">{link.title} ↗</a></li>
+                ))}</ul>
+              </div>
+            ) : null}
+            {facts.sourceMaterial.links.some(link => link.action === 'booking')
+              ? <p>The builder can use the existing booking link. Set a different link in Appointments if needed.</p> : null}
+            <label className="irie-media-check">
+              <input type="checkbox" checked={draft.sourceMaterialApproved} disabled={locked || Boolean(changes)}
+                onChange={(event) => setDraft(value => ({ ...value, sourceMaterialApproved: event.target.checked }))} />
+              Use material and links from these pages
+            </label>
+          </details>
+        ) : null}
+        {facts?.photo ? <label className="studio-photo">
+          <img src={facts.photo} alt="Photo from the business website" />
+          <span>Use this photo</span>
+          <input type="checkbox" checked={draft.photoApproved} disabled={locked || Boolean(changes)}
+            onChange={(event) => setDraft((value) => ({ ...value, photoApproved: event.target.checked }))} />
+        </label> : null}
+        <button className="studio-primary" type="submit" disabled={locked || Boolean(changes) || !draft.name.trim()}>Approve details</button>
+        {inline && businessEdit && <button type="button" className="studio-secondary" disabled={locked} onClick={()=>setBusinessEdit(null)}>Discard</button>}
+        {inline && error && <p role="alert">{error}</p>}
+      </form>
+    );
+  }
+
+  function approve(event,inline) {
     event.preventDefault();
     work('approve', async () => {
+      const details = inline && businessEdit ? businessEdit : draft;
       const { project: current } = await api(`${projectPath}/facts`, {
-        method: 'PATCH', body: { ...draft, mode: 'from-scratch', services: draft.services.split('\n') },
+        method: 'PATCH', body: { ...details, updatedAt:project.updatedAt, mode: 'from-scratch', services: details.services.split('\n') },
       });
       onProject(current);
       setDraft(businessFields(current[factsKey]));
+      setBusinessEdit(null);
       const approved = current[factsKey];
       record(questions.facts, `Use the details for ${approved.name}.`);
       const starter = siteStarter(setup.start);
@@ -534,8 +589,8 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
         <div className="ws-view-tabs">
           <button className="ws-icon" type="button" aria-label="Project" title="Project" disabled={dirty} aria-pressed={!settings}
             onClick={() => { setSettings(false); setPane('preview'); }}><ProjectMark project={project} /></button>
-          <button className="ws-icon" type="button" aria-label="Settings" title="Settings" aria-pressed={settings}
-            onClick={() => { setAgentTab(false); setSettings(true); setPane('preview'); }}><Icon name="settings" /></button>
+          <button className="ws-icon ws-open-settings" type="button" aria-label="Settings" title="Edit page and settings" aria-pressed={settings}
+            onClick={() => { setAgentTab(false); setSettings(true); setPane('preview'); }}><Icon name="settings" /><span>{project.site ? 'Edit page' : 'Settings'}</span></button>
         </div>
         <div className="irie-editor-actions">
           <button className="ws-icon" aria-label="Share" title="Share" disabled={!project.site || dirty || locked} onClick={() => setSharing(true)}><Icon name="share" /></button>
@@ -547,7 +602,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
       {sharing && <ShareWebsite project={project} close={() => setSharing(false)} />}
       {picker && <TemplatePicker current={setup.start} choose={chooseStart} busy={locked} close={() => setPicker(false)} />}
       <div className="irie-compact-tabs studio-switch" role="group" aria-label="Workspace pane">
-        <button type="button" aria-pressed={pane === 'builder'} onClick={() => setPane('builder')}>Builder</button>
+        <button type="button" disabled={dirty} aria-pressed={pane === 'builder'} onClick={() => setPane('builder')}>Builder</button>
         <button type="button" aria-pressed={pane === 'preview'} onClick={() => setPane('preview')}>{settings ? 'Settings' : 'Preview'}</button>
       </div>
       <div className="irie-edit-body" data-pane={pane} style={{ '--irie-chat-width': `${chatWidth}px` }}>
@@ -601,51 +656,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                 </>
               ) : null}
               {!reading && !building && phase === 'facts' ? (
-                <form onSubmit={approve} className="irie-stack">
-                  {job?.state === 'done' ? <p>I found these details on the website. Check them before building.</p> : null}
-                  {fields.map(([key, label, rows]) => {
-                    const props = {
-                      value: draft[key], disabled: locked,
-                      onChange: (event) => setDraft((current) => ({ ...current, [key]: event.target.value })),
-                    };
-                    return <label key={key} className="studio-field">{label}
-                      {rows ? <textarea {...props} rows={rows} maxLength={key === 'services' ? 1200 : 450} /> : <input {...props} required={key === 'name'} maxLength={240} />}
-                    </label>;
-                  })}
-                  {facts?.sourceMaterial ? (
-                    <details className="irie-stack" open>
-                      <summary>Material from the business website</summary>
-                      <ul>
-                        {facts.sourceMaterial.pages.map(page => (
-                          <li key={page.url}><a href={page.url} target="_blank" rel="noreferrer">{page.title || new URL(page.url).pathname} ↗</a></li>
-                        ))}
-                      </ul>
-                      <p>{facts.sourceMaterial.assets.length} media assets · {facts.sourceMaterial.staff.length} team entries · {facts.sourceMaterial.reviews.length} sourced reviews</p>
-                      {facts.sourceMaterial.links.some(link => link.verified) ? (
-                        <div>
-                          <strong>Visitor links</strong>
-                          <ul>{facts.sourceMaterial.links.filter(link => link.verified).map(link => (
-                            <li key={link.action}><a href={link.url} target="_blank" rel="noreferrer">{link.title} ↗</a></li>
-                          ))}</ul>
-                        </div>
-                      ) : null}
-                      {facts.sourceMaterial.links.some(link => link.action === 'booking')
-                        ? <p>The builder can use the existing booking link. Set a different link in Appointments if needed.</p> : null}
-                      <label className="irie-media-check">
-                        <input type="checkbox" checked={draft.sourceMaterialApproved} disabled={locked}
-                          onChange={(event) => setDraft(value => ({ ...value, sourceMaterialApproved: event.target.checked }))} />
-                        Use material and links from these pages
-                      </label>
-                    </details>
-                  ) : null}
-                  {facts?.photo ? <label className="studio-photo">
-                    <img src={facts.photo} alt="Photo from the business website" />
-                    <span>Use this photo</span>
-                    <input type="checkbox" checked={draft.photoApproved} disabled={locked}
-                      onChange={(event) => setDraft((value) => ({ ...value, photoApproved: event.target.checked }))} />
-                  </label> : null}
-                  <button className="studio-primary" type="submit" disabled={locked || !draft.name.trim()}>Approve details</button>
-                </form>
+                businessForm(draft,setDraft,false)
               ) : null}
               {!reading && !building && phase === 'start' ? (
                 <div className="irie-actions">
@@ -806,7 +817,8 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
             resize(chatWidth + (event.key === 'ArrowRight' ? 20 : -20));
           }} />
         {settings ? <WebsiteSettings project={project} setup={setup} onProject={onProject} agentTab={agentTab}
-          facts={facts} reviewed={reviewed} onAgentSettings={onAgentSettings} dirty={dirty} changes={changes} setChanges={setChanges}
+          facts={facts} reviewed={reviewed} businessDirty={Boolean(businessEdit)}
+          businessForm={businessForm(businessEdit || draft,patch=>setBusinessEdit(prev=>patch(prev || draft)),true)} onAgentSettings={onAgentSettings} dirty={dirty} changes={changes} setChanges={setChanges}
           locked={locked} onChoose={chooseStart} onMotion={chooseMotion} quickActions={quickActions}
           onClose={() => { if (!dirty) setSettings(false); }} onSaved={() => { setVersion('draft'); setSettings(false); }} />
           : <Canvas cycle={setSampleStart} choose={chooseStart} locked={locked} project={project} mobile={mobile} setMobile={setMobile} version={version==='proposal' && !project.proposal ? 'draft' : version} setVersion={setVersion} starter={starter}

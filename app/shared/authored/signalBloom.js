@@ -63,7 +63,7 @@ export function renderSignalBloom(site, { assetUrl = defaultAssetUrl, frame = fa
   const { design, animation } = site;
   const { business } = design;
   const sample = site.example ? design.sample : null;
-  const photo = site.media?.image ? heroPhoto(site.media.image) : sample ? assetUrl(samplePhoto) : heroPhoto(business.photo);
+  const photo = site.media?.image ? heroPhoto(site.media.image) : heroPhoto(business.photo) || (sample ? assetUrl(samplePhoto) : '');
   const video = heroVideo(site.media?.video);
   const booking = httpsUrl(site.booking);
   const number = (business.phone || '').replace(/[^+\d]/g, '');
@@ -101,6 +101,9 @@ export function renderSignalBloom(site, { assetUrl = defaultAssetUrl, frame = fa
     primaryAction: { label: actionLabel, href: actionHref },
   };
   const context = { plan: { palette, sections }, brief, capabilities: [], esc: escapeHtml, todo: () => '' };
+  const brandContext=brand=>brand ? {...context,brief:{...brief,brand}} : context;
+  const menu=design.frame?.hideMenu ? '' : signalBloom.nav(brandContext(design.frame?.brand));
+  const footer=design.frame?.hideFooter ? '' : signalBloom.footer(brandContext(design.frame?.footer));
   const markup = signalBloom.sections(context).map(({ html }) => html).join('\n');
   const heroStage = video
     ? markup.replace('<div class="stage" aria-hidden="true"></div>', () =>
@@ -132,5 +135,5 @@ ${work?SHOWCASE_CSS:''}
 #showcase .work{--font:'Bebas Neue',Impact,sans-serif}
 #showcase .work h3{font-size:clamp(42px,6vw,92px);letter-spacing:0}
 \n${animation > 1 ? signalBloom.motionCss : ''}\n${animation === 2 ? editorialStyles : ''}</style>
-</head><body data-template="signal-bloom">${signalBloom.nav(context)}<main>${frameMarkup}${work?'<section id="showcase" class="wrap"><h2>'+escapeHtml(work.heading)+'</h2><p>'+escapeHtml(work.body)+'</p>'+work.html+'</section>':''}</main>${signalBloom.footer(context)}${label}${motion}${playback}${inFrameLinks}</body></html>`;
+</head><body data-template="signal-bloom">${menu}<main>${frameMarkup}${work?'<section id="showcase" class="wrap"><h2>'+escapeHtml(work.heading)+'</h2><p>'+escapeHtml(work.body)+'</p>'+work.html+'</section>':''}</main>${footer}${label}${motion}${playback}${inFrameLinks}</body></html>`;
 }

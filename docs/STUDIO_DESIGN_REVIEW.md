@@ -78,3 +78,11 @@ The starter catalog uses the seven local open-source profiles in `shared/openDes
 A new business build discards the fictional entries. Up to six named project images from approved source material can supply a portfolio. The builder skips the hero image, duplicates, non-HTTPS URLs, credentials in URLs and unrelated assets. External client images still need a live connection. Template assets are bundled in the standalone download.
 
 From the app directory, run `node scripts/check-showcases.mjs` to exercise exported controls at 320, 390, 768 and 1440 pixels with scripts and networking disabled. Use `node scripts/check-starter-designs.mjs` for composition, source rebuilds and seven-width layout checks. The private review worker checks each showcase during normal design verification. Deploy it with the application.
+
+## Edit a draft without running a build
+
+Open **Edit page** (the sliders on phones) and choose **Content**. The outline follows the page order. Use the eye to hide or show a section. Expand it to edit the text, select a replacement photo or move a section. Open Road and Signal Bloom keep their authored sequence. Open Road keeps its attribution.
+
+**Preview changes** opens the current edits locally. Select a section in the preview to return to its fields. Scripts are disabled in this editing view. Use the saved draft to test visitor interactions. **Save** updates the draft. **Look → Version history** restores previous content, including replaced pictures saved with this editor.
+
+The editor accepts JPEG, PNG and WebP files up to 16 MB each. It resizes and converts each selection to JPEG on the device. Save between batches when the request reaches the size limit. Photos belong to this draft. A fresh build uses the approved business inputs. Approving changes in **Business** leaves the current page and deployed agent alone.

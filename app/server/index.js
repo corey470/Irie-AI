@@ -42,7 +42,8 @@ import { reviewWebsiteFacts } from './websiteFacts.js';
 import { FAL_ASSETS, FAL_ASSET_FILE } from './fal.js';
 import { businessWebsiteUrl } from './publicSite.js';
 import { AGENT_TEMPLATES, ANIMATION_LEVELS, TEMPLATES } from '../shared/templates.js';
-import { editableSite, editSite, visibleSite } from '../shared/siteEdits.js';
+import { contentRevision, restoreContent } from './contentHistory.js';
+import { editSite, visibleSite } from '../shared/siteEdits.js';
 import { siteImagesFor } from '../shared/siteImages.js';
 import {curatedStarter} from './curatedStarters.js';
 import { normaliseStudio, siteStarter } from '../shared/websiteStudio.js';
@@ -381,12 +382,10 @@ app.patch('/api/projects/:id/content', auth, (req, res) => {
   const previous = req.body.revision ? p.contentHistory?.find(r => r.id === req.body.revision) : null;
   if (req.body.revision && !previous) return res.status(409).json({ error:'This version is no longer available.' });
   let next;
-  try { next = editSite(p.site, previous ? previous.content : req.body.changes); }
+  try { next = previous ? restoreContent(p.site,p.contentHistory,previous.id) : editSite(p.site,req.body.changes); }
   catch (e) { return res.status(400).json({ error:e.message }); }
   if (p.status === 'published' && p.publishedSite === undefined) p.publishedSite = p.site;
-  // Restore only editable content within the same design. Do not copy credentials,
-  // media, booking, live state or business approval into the history.
-  const saved = { id:id('rev'), at:p.updatedAt, content:editableSite(p.site) };
+  const saved = { id:id('rev'), at:p.updatedAt, ...contentRevision(p.site,next) };
   p.contentHistory = [saved, ...(p.contentHistory || [])].slice(0, 10);
   p.site = next;
   p.updatedAt = new Date().toISOString();
@@ -1111,6 +1110,7 @@ function prepareExport(input) {
       '.mp4': 'video/mp4', '.webm': 'video/webm', '.glb': 'model/gltf-binary' };
     const media = {};
     for (const [kind, url] of Object.entries(site.media)) {
+      if (kind==='image' && /^data:image\/jpeg;base64,/.test(url)) { media.image=url; continue; }
       const name = url.replace(/^\/api\/fal\/assets\//, '');
       if (!FAL_ASSET_FILE.test(name)) continue;
       const file = path.join(FAL_ASSETS, name);
@@ -1283,6 +1283,7 @@ app.patch('/api/projects/:id/facts', auth, (req, res) => {
     const factsKey = p.kind === 'both' ? 'websiteFacts' : 'facts';
     const job = p.kind === 'both' ? p.websiteResearchJob : p.researchJob;
     if (job?.state === 'running' || websiteBuilds.has(p.id)) return res.status(409).json({ error: 'Wait for the current work to finish.' });
+    if (req.body.updatedAt && req.body.updatedAt!==p.updatedAt) return res.status(409).json({error:'This draft changed. Reload before saving.'});
     const facts = reviewWebsiteFacts(req.body, p[factsKey], job);
     if (!facts.name) return res.status(400).json({ error: 'Enter the business name before approving the details.' });
     p[factsKey] = facts;

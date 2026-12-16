@@ -1,6 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 const paths = {
+  Content:'M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h5',
+  Look:'M12 3a9 9 0 1 0 0 18c4 0-1-6 4-6h2c6 0 3-12-6-12Z M7 12h.5 M10 8h.5 M15 8h.5 M18 11h.5',
+  Business:'M3 21h18M5 21V6l9-3v18 M14 10h5v11M9 8v1m0 3v1m0 3v1',
+  Agent:'M12 3v4 M4 7h16v13H4z M8 12v1m8-1v1M2 11v5m20-5v5M10 17h4',
+  Site:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M3 12h18M12 3c5 4 5 14 0 18-5-4-5-14 0-18',
+  eye:'M2 12Q12-3 22 12Q12 27 2 12Z M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+  hidden:'M3 3l18 18 M6 6Q3 9 2 12q7 10 15 5 M10 5q6-2 12 7l-2 3 M9 9a4 4 0 0 0 6 6',
+  down:'M6 9l6 6 6-6',
+  menu:'M4 6h16M4 12h16M4 18h16',
+  footer:'M3 4h18v16H3zM3 15h18',
+  copy:'M4 6h16M4 10h12M4 14h16M4 18h8',
+  photo:'M3 4h18v16H3z M3 17l5-5 4 4 4-6 5 7M8 8h1',
+
   home: 'M3 10 12 3l9 7v10h-6v-6H9v6H3z',
   usage: 'M10 3a9 9 0 1 0 11 11H10z M14 2v8h8a9 9 0 0 0-8-8z',
   keys: 'M14 14a6 6 0 1 0-4-4l-7 7v4h4v-3h3v-2z M16 8h.1',

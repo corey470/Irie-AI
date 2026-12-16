@@ -1,3 +1,4 @@
+import PageOutline, { GalleryPhotos } from './PageOutline.jsx';
 import React, { useEffect, useState } from 'react';
 import { Link, useRouter } from '../lib/router.jsx';
 import { api, del, post } from '../lib/api.js';
@@ -89,7 +90,7 @@ export function TemplatePicker({ current, choose, close, busy }) {
 }
 
 export default function WebsiteSettings({ agentTab, project, setup, onProject, onChoose, onMotion, quickActions, onAgentSettings,
-  locked, onSaved, facts, reviewed, changes, setChanges, dirty, onClose }) {
+  locked, onSaved, facts, reviewed, businessForm, businessDirty, changes, setChanges, dirty, onClose }) {
   const [tab, selectTab] = useState(agentTab ? 'Agent' : 'Content');
   const [picker, setPicker] = useState(false);
   const [agents, setAgents] = useState(null);
@@ -106,6 +107,7 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
   const values = changes || editableSite(site);
   const galleryIndex = values?.sections.findIndex(section => section.order);
   const gallery = values?.sections[galleryIndex];
+  const cover=values?.cover || site?.media?.image || site?.design?.business?.photo;
   const update = fields => setChanges({ ...values, ...fields });
   function field(key, label, max, rows) {
     const Tag = rows ? 'textarea' : 'input';
@@ -120,6 +122,7 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
   }
   function saveContent(input) {
     save(async () => {
+      if (new Blob([JSON.stringify(input)]).size > 2050000) throw Error('Undo one photo change, save, then add the next photo.');
       const result = await api(path + '/content', {method:'PATCH', body:{...input, updatedAt:project.updatedAt}});
       setChanges(null); onProject(result.project); onSaved();
     });
@@ -133,52 +136,11 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
   }
   return <section className="ws-settings irie-canvas" aria-label="Website settings">
     <nav>{['Content','Look','Business','Agent','Site'].map(t =>
-      <button key={t} aria-pressed={tab === t} onClick={() => selectTab(t)}>{t}</button>)}</nav>
+      <button key={t} disabled={pending || businessDirty && tab!==t} aria-pressed={tab === t} onClick={() => selectTab(t)}><Icon name={t}/>{t}</button>)}</nav>
     <div className="ws-settings-body" key={tab}>
       <h2>{tab}</h2>
       {tab === 'Content' && (values ? <>
-        <h3>Parts of the page</h3>
-        <details><summary>Top of page <span>{values.headline}</span></summary>
-          {values.secondary && field('kicker','Small label',110)}
-          {field('headline','Headline',160)}{field('intro','Text',800,3)}
-          {values.destination && <>
-            {field('action','Button',80)}
-            <label className="studio-field">Button action
-              <select value={values.destination} onChange={e => update({destination:e.target.value})}>
-                <option value="auto">Automatic</option>
-                {site.design.business.phone && <option value="call">Call the business</option>}
-                {values.sections.filter(s => ['services','about','faq','gallery','visit','pricing','steps','reviews','showcase'].includes(s.type) && !s.hidden).map(s =>
-                  <option key={s.type} value={s.type}>Scroll to {s.heading}</option>)}
-                <option value="link">Open a link</option><option value="hide">Hide the button</option>
-              </select>
-            </label>
-            {values.destination === 'link' && field('link','HTTPS link',1000)}
-            {values.secondary && <>
-              <label className="studio-field">Second button
-                <select value={values.secondary.destination} onChange={e => update({secondary:{...values.secondary,destination:e.target.value}})}>
-                  <option value="hide">Hidden</option>
-                  {values.sections.filter(s => !s.hidden).map(s => <option key={s.type} value={s.type}>Scroll to {s.heading}</option>)}
-                </select>
-              </label>
-              {values.secondary.destination !== 'hide' && <label className="studio-field">Second button label
-                <input value={values.secondary.label} maxLength={80} onChange={e => update({secondary:{...values.secondary,label:e.target.value}})} />
-              </label>}
-            </>}
-          </>}
-        </details>
-        {values.sections.map((s,i) => {
-          const edit = patch => update({sections:values.sections.map((x,j) => i === j ? {...x,...patch} : x),
-            ...(patch.hidden && values.secondary?.destination === s.type ? {secondary:{...values.secondary,destination:'hide'}} : {}),
-            ...(patch.hidden && values.destination === s.type ? {destination:'auto'} : {})});
-          return <div key={i} className="ws-edit-row">
-            <details><summary>{s.type === 'faq' ? 'FAQ' : s.type}<span>{s.hidden ? 'Hidden' : s.heading}</span></summary>
-              <label className="studio-field">Heading<input value={s.heading} maxLength={180} onChange={e => edit({heading:e.target.value})} /></label>
-              <label className="studio-field">Text<textarea rows="4" value={s.body} maxLength={1600} onChange={e => edit({body:e.target.value})} /></label>
-              {s.items && <ItemList section={s} change={items => edit({items})} />}
-            </details>
-            {'hidden' in s && <button className="irie-quiet" aria-label={(s.hidden ? 'Show ' : 'Hide ') + s.type} onClick={() => edit({hidden:!s.hidden})}>{s.hidden ? 'Show' : 'Hide'}</button>}
-          </div>;
-        })}
+        <PageOutline {...{site,values,update,field,save,busy,dirty}} />
       </> : <p>Build a page or start with a finished template to edit its content.</p>)}
       {tab === 'Look' && <>
         <h3>Build</h3>
@@ -211,7 +173,7 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
           </div>)}
         </details>}
         {project.contentHistory?.length > 0 && <details><summary>Version history</summary>
-          <p>Restore text and visibility for this design. Building a new design clears this list.</p>
+          <p>Restore content, photos and page order for this design. Building a new design clears this list.</p>
           {project.contentHistory.map(r => <div key={r.id}>
             <p>{new Date(r.at).toLocaleString()} · {r.headline}</p>
             <button disabled={dirty || busy} className="studio-secondary" onClick={() => saveContent({revision:r.id})}>Restore to draft</button>
@@ -219,19 +181,24 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
         </details>}
         {gallery && <details className="ws-photos"><summary>Gallery photos · {gallery.order.length} of {site.sections[galleryIndex].photos.length}</summary>
           <p>{gallery.hidden ? 'This gallery is hidden in Content.' : 'Choose which photos visitors see. Removing one keeps it available here.'}</p>
-          <GalleryPhotos photos={site.sections[galleryIndex].photos} order={gallery.order}
+          <GalleryPhotos photos={site.sections[galleryIndex].photos.map((src,id)=>gallery.photos?.[id] || src)} order={gallery.order}
             change={order => update({ sections:values.sections.map(s => s === gallery ? {...s,order} : s) })} />
         </details>}
         <details><summary>Photos and video</summary>
-          <p>{site?.media?.video ? 'Hero video' : site?.media?.image ? 'Generated photo' : site?.example ? 'Template artwork' : site?.design?.business.photo ? 'Business photo' : 'No photo selected'}</p>
-          <button className="studio-secondary" disabled={dirty || busy} onClick={() => quickActions('media')}>Manage visuals</button>
+          {site?.media?.video ? <video controls preload="metadata" src={site.media.video} poster={cover}/>
+            : cover && <img className="ws-look-cover" src={cover} alt="Current cover"/>}
+          {cover && !site?.media?.video && !site?.media?.scene && (values?.frame || site?.design?.sourceTemplate) &&
+            <p>To replace this photo, open Top of page in Content.</p>}
+          <button className="studio-secondary" disabled={dirty || busy} onClick={() => quickActions('media')}>Create visuals with fal</button>
         </details>
       </>}
       {tab === 'Business' && <>
-        {['name','source','phone','hoursText','address','services'].map(key => <p key={key}><strong>{key === 'hoursText' ? 'Hours' : key === 'source' ? 'Website' : key}</strong> · {Array.isArray(facts?.[key]) ? facts[key].join(', ') : facts?.[key] || '—'}</p>)}
+        <p>{changes ? 'Save or discard the page edits before updating business details.' : 'Approve these details for the next build. Your existing page stays as it is until you rebuild.'}</p>
+        {businessForm}
         <div className="irie-actions">
-          <button className="studio-secondary" disabled={dirty || busy} onClick={() => quickActions('source')}>Enter business URL</button>
-          <button className="studio-primary" disabled={dirty || busy} onClick={() => quickActions('facts')}>Edit business details</button>
+          <button className="studio-secondary" disabled={dirty || busy} onClick={() => quickActions('source')}>{facts?.source || setup.source ? 'Change business URL' : 'Enter business URL'}</button>
+          {(facts?.source || setup.source) && <span>{facts?.source || setup.source}</span>}
+          {reviewed && !businessDirty && <span role="status">Details approved</span>}
         </div>
       </>}
       {tab === 'Agent' && (project.kind === 'both' ? <>
@@ -253,6 +220,9 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
         <Link to="/projects/keys">Manage connections ↗</Link>
       </>)}
       {tab === 'Site' && <>
+        <h3>Website address</h3>
+        {project.slug && project.status === 'published' ? <a href={'/s/'+project.slug} target="_blank" rel="noreferrer">{location.origin}/s/{project.slug} ↗</a>
+          : <p>This website is unpublished. Publish to get its public address.</p>}
         {values && <><h3>On Google</h3>{field('title','Google title',180)}{field('description','Google description',500,3)}</>}
         {project.slug && project.status === 'published' && <a href={'/s/' + project.slug} target="_blank" rel="noreferrer">Open published site ↗</a>}
         <div className="irie-actions">
@@ -267,60 +237,12 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
           })}>Delete project</button>
         </div></Dialog>}
       </>}
-      {error && <p role="alert">{error}</p>}
     </div>
-    {dirty && <footer className="irie-actions"><span>Unsaved changes</span>
+    {error && <p className="ws-save-error" role="alert">{error}</p>}
+    {changes && <footer className="irie-actions"><span>Unsaved changes</span>
       <button className="irie-quiet" disabled={pending} onClick={() => { setChanges(null); setError(''); }}>Discard</button>
       <button className="studio-primary" disabled={busy} onClick={() => saveContent({changes})}>Save</button>
     </footer>}
-    <button type="button" disabled={dirty} className="irie-quiet irie-compact-only" onClick={onClose}>Back to preview</button>
+    <button type="button" disabled={dirty || busy} className="irie-quiet irie-compact-only" onClick={onClose}>Back to preview</button>
   </section>;
-}
-
-function ItemList({ section, change }) {
-  const { items, type } = section;
-  const [title, description] = ({showcase:['Title','Caption'],faq:['Question','Answer'],steps:['Step','Description'],pricing:['Plan','Monthly price']})[type] || ['Service','Description'];
-  const update = (index, values) => change(items.map((row,i) => i === index ? {...row, ...values} : row));
-  return <>
-    {items.map((row,i) => <fieldset key={i}>
-      <label className="studio-field">{title} {i+1}
-        <input value={row.name} maxLength={type==='showcase'?100:240} onChange={e => update(i,{name:e.target.value})} /></label>
-      <label className="studio-field">{description} {i+1}
-        <textarea rows="2" value={row.detail} maxLength={type==='showcase'?180:1000} onChange={e => update(i,{detail:e.target.value})} /></label>
-      {type === 'showcase' && <label className="studio-field">{section.mode==='schedule'?'One row per line (time | event | room)':'Story'} {i+1}
-        <textarea rows="4" value={row.story} maxLength={1200} onChange={e=>update(i,{story:e.target.value})} /></label>}
-      {type === 'pricing' && <label className="studio-field">Annual price {i+1}
-        <input value={row.annual || ''} maxLength={240} onChange={e=>update(i,{annual:e.target.value})} /></label>}
-      <div className="irie-actions">
-        <button className="irie-quiet" disabled={!i} onClick={() => {
-          const next = items.slice();
-          [next[i-1],next[i]] = [row,next[i-1]];
-          change(next);
-        }}>Move up</button>
-        <button className="irie-quiet" disabled={items.length < 2} onClick={() => change(items.filter((_,j) => i !== j))}>Remove</button>
-      </div>
-    </fieldset>)}
-    {type!=='showcase' && <button className="studio-secondary" disabled={items.length >= 30} onClick={() => change([...items,{name:'',detail:''}])}>
-      Add {title.toLowerCase()}
-    </button>}
-  </>;
-}
-
-function GalleryPhotos({ photos, order, change }) {
-  const available = photos.map((_,i) => i).filter(i => !order.includes(i));
-  return [...order,...available].map((id,position) => {
-    const selected = position < order.length;
-    return <div key={id} className="irie-actions">
-      <img width="64" height="48" src={photos[id]} alt={'Photo ' + (id+1)} />
-      {selected && <button disabled={!position} className="irie-quiet" onClick={() => {
-        const next = order.slice();
-        [next[position-1],next[position]] = [id,order[position-1]];
-        change(next);
-      }}>Move up</button>}
-      <button className="irie-quiet" disabled={selected && order.length === 1}
-        onClick={() => change(selected ? order.filter(n => n !== id) : [...order,id])}>
-        {selected ? 'Remove photo' : 'Add back'}
-      </button>
-    </div>;
-  });
 }

@@ -11,6 +11,8 @@ const scenes = [
   { file: 'deep-field.webp', title: 'Dark skies', alt: 'The Milky Way lights the sky above a small observatory.', position: '54% 64%' },
 ];
 
+export const roadPhotos = scenes.slice(1).map(({file,title})=>({src:OPEN_ROAD_ASSET_DIR+file,title}));
+
 export function openRoadExample() {
   const name = 'Open Road';
   const intro = 'Small-group road trips through open country, from first light to the last stars.';
@@ -154,7 +156,10 @@ export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + 
   const video = heroVideo(site.media?.video);
   const book = booking ? design.action || 'Book now' : 'Contact us';
   const photoSources = sample && !site.media
-    ? scenes.map(({ file, ...scene }) => ({ ...scene, src: assetUrl(file) }))
+    ? scenes.map(({file,...scene},i)=>{
+      const custom=i===0 ? photo : design.roadPhotos?.[i-1];
+      return custom ? {...scene,alt:'',src:custom} : {...scene,src:assetUrl(file)};
+    })
     : [{ alt: '', position: 'center', src: photo }].filter(({ src }) => src);
   const hasServices = Boolean(serviceDetails.length);
   const hasContact = Boolean(booking || phoneUrl || business.city || business.address || business.hours);
@@ -180,7 +185,7 @@ export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + 
   const address = [business.address || business.city, business.hours].filter(Boolean).map(value => `<p>${escapeHtml(value)}</p>`).join('');
   const localFonts = fonts.replace(/\{\{([^{}]+)\}\}/g, (_, file) => assetUrl(file));
   const photoSpread = sample
-    ? `<figure class="road-spread"><img src="${escapeHtml(assetUrl(scenes[1].file))}" alt="${escapeHtml(scenes[1].alt)}" loading="lazy"></figure>`
+    ? `<figure class="road-spread"><img src="${escapeHtml(design.roadPhotos?.[0] || assetUrl(scenes[1].file))}" alt="${escapeHtml(design.roadPhotos?.[0] ? '' : scenes[1].alt)}" loading="lazy"></figure>`
     : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(site.meta?.title || business.name)}</title><meta name="description" content="${escapeHtml(site.meta?.description || design.intro)}">
@@ -206,6 +211,6 @@ ${hasServices ? chapter('trips', services?.heading || 'Services', `${services?.b
   `<li><strong>${escapeHtml(name)}</strong>${detail ? `<span>${escapeHtml(detail)}</span>` : ''}</li>`).join('')}</ul>`) : ''}
 ${work ? chapter('showcase',work.heading,'<p>'+escapeHtml(work.body)+'</p>'+work.html) : ''}
 ${hasContact ? chapter('contact', visit?.heading || 'Contact', `${visit?.body ? `<p>${escapeHtml(visit.body)}</p>` : ''}${contact}${address}`) : ''}
-<footer class="copyright">${sample ? 'Fictional template example. ' : ''}Adapted from <a href="https://html5up.net/paradigm-shift"${linkTarget}>Paradigm Shift by HTML5 UP</a> · <a href="https://creativecommons.org/licenses/by/3.0/"${linkTarget}>CC BY 3.0</a></footer>
+<footer class="copyright">${design.footerNote ? escapeHtml(design.footerNote)+' · ' : ''}${sample ? 'Fictional template example. ' : ''}Adapted from <a href="https://html5up.net/paradigm-shift"${linkTarget}>Paradigm Shift by HTML5 UP</a> · <a href="https://creativecommons.org/licenses/by/3.0/"${linkTarget}>CC BY 3.0</a></footer>
 </main><script>${interactions}</script></body></html>`;
 }
