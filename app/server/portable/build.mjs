@@ -15,7 +15,7 @@ const site = JSON.parse(fs.readFileSync('site.json', 'utf8'), (_, value) => {
   return assets[file] + ',' + fs.readFileSync(file).toString('base64');
 });
 const esc = s => String(s || '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-  .replaceAll('"','&quot;').replaceAll("'",'&#39;');
+  .replaceAll('"','&quot;');
 const stylesheet = ['src/direction.css',...Object.values(components).map(view=>'src/components/'+view.name+'.css')]
   .map(file=>fs.readFileSync(file,'utf8')).filter(Boolean).join('\n');
 const markup = renderToStaticMarkup(createElement(DesignedPage, {site,includeStyles:false,components,stylesheet}));

@@ -18,7 +18,7 @@ export function useOpening(site, photo) {
     d.compact
   )
     return false;
-  return d.catalog === 'optimus' ? !photo : Boolean(photo);
+  return d.catalog === 'optimus' ? !photo || d.templateArt : Boolean(photo);
 }
 
 export function opening({design, photo, links, sections, example, offerings}) {
@@ -128,7 +128,7 @@ export function opening({design, photo, links, sections, example, offerings}) {
       h(
         'div',
         {className: 'sound'},
-        graphic(
+        photo ? image(photo) : graphic(
           '0 0 520 520',
           ...Array.from({length: 55}, (_, i) => {
             const size = (0.5 + 0.5 * Math.cos(i * 0.38 + 1)) * (0.76 + 0.24 * Math.sin(i * 0.82));
@@ -246,6 +246,7 @@ export const OPENING_CSS = `
  &[data-template="optimus"]{background:#e4ddff;color:#180d39}
  &[data-template="optimus"] .designed-brand{letter-spacing:-.046em;font-weight:850}
  .optimus{background:#e4ddff;color:#180d39;grid-template-columns:1fr 1fr;padding:4.5vw;gap:2vw}
+ .optimus .sound img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:50% 50% 5% 5%}
  .optimus .editorial h1{font:630 clamp(54px,7.55vw,150px)/.91 system-ui;letter-spacing:-.052em}
  .optimus .editorial .designed-cta{background:#180d39;color:white!important;border-radius:80px}
  .sound{position:relative;color:#f5ffc5;display:grid;align-items:center}

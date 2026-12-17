@@ -1,0 +1,163 @@
+// The business chooses the subject. The selected layout supplies the controls.
+// Each scene stays attached to its own visitor question, even when reordered.
+// Only the customer's actual list becomes the service menu.
+const guides = [
+  [/\b(?:snowshoe(?:s|ing)?|ski lodge|winter cabins?)\b/i,
+    'Winter stays','Plan a stay','A winter weekend','winterCabin',[
+      ['Trail','Out in the snow','Ask about trail conditions and which gear to bring.','snowshoes'],
+      ['Warmth','After the walk','Ask about sauna times and whether to reserve a session ahead.','sauna'],
+      ['Nightfall','After dark','Check the sunset time and choose a clear evening for stargazing.','stars']]],
+  [/\b(?:plumb(?:er|ers|ing)|drain (?:cleaning|clearing|repair)|water heaters?|leaking pipes?)\b/i,
+    'Plumbing services','See repairs','Before you call','tools',[
+      ['Water flow','At the fixture','Which fixtures drain slowly? Note when you first noticed the change.','faucet'],
+      ['Hot water','At the heater','If hot water is the issue, note the unit type and how many rooms are affected.','heater'],
+      ['Pipework','Access and timing','Describe the location of the leak and ask about the earliest available visit.','pipes']]],
+  [/\b(?:kayaks?|kayaking|kayak tours?|paddl(?:es|ing)|snorkel(?:ing|ling)?)\b/i,
+    'On the water','Explore trips','A day on the water','kayak',[
+      ['Launch','At the shore','Check the launch point, tide window and meeting time before leaving home.','sandbar'],
+      ['Below the surface','In the water','Ask about visibility and what gear to bring for this stretch of water.','snorkel'],
+      ['Last light','Return paddle','Check the return route and how much daylight to allow for the paddle back.','paddleSunset']]],
+  [/\b(?:marine conservation|oyster reefs?|sea turtles?|seagrass|beach cleanups?|coastal restoration)\b/i,
+    'Coastal projects','Explore projects','Along the shoreline','dunes',[
+      ['Shoreline','Beach access','Find the meeting point and ask which cleanup supplies to bring.','cleanup'],
+      ['Reef','At low tide','Look for the line where shell beds meet the grass flats. Ask about tides before joining field work.','oysterReef'],
+      ['Wildlife','From a distance','Ask the volunteer lead where to watch without disturbing nesting wildlife.','turtle']],['seagrass','marsh']],
+  [/\b(?:cargo (?:bikes?|bicycles?)|electric (?:bikes?|bicycles?)|e-bikes?|bike shop)\b/i,
+    'Bikes and gear','Explore the range','Before a test ride','bikeCoast',[
+      ['Fit','At the bars','Check the reach to the handlebars and the riding position.','handlebar'],
+      ['Load','What you carry','Measure the bag or box you use most and compare it with the available space.','basket'],
+      ['Route','Your daily ride','Think of a familiar trip. Ask how the bike handles hills, turns and stops on that route.','bikeLane']],[], 'cargoBike'],
+  [/\b(?:flower shops?|florists?|bouquets?|flower subscriptions?|floral arrangements?)\b/i,
+    'Flowers','Choose flowers','Plan a delivery','bouquet',[
+      ['Occasion','Mood and palette','Choose a color or bring a photo that captures the occasion.','bouquet'],
+      ['Date','Seasonal stems','Share the date and ask which flowers will be in season.','florist'],
+      ['Delivery','The last mile','Confirm the neighborhood, time window and a place to leave the flowers.','lilies']],[],null,'florist'],
+  [/\b(?:vinyl records?|record sleeves?|record label|album covers?)\b/i,
+    'Inside the release','Explore the release','From sound to sleeve','vinyl',[
+      ['Record','On the turntable','Listen for a passage that sets the mood of the record.','needle'],
+      ['Ink','At the press','Look closely at how each layer of ink overlaps the previous color.','press'],
+      ['Sleeve','Cover art','Compare the cover with the record. Which shapes suggest the rhythm of the music?','sleeves']]],
+  [/\b(?:tech repair|(?:laptop|phone|computer|device|tablet)s? repairs?|screen replacements?|battery swaps?|repair (?:laptops?|phones?))\b/i,
+    'Device repair','Find a repair','Describe the issue','repair',[
+      ['Device','Identify the model','Note the model and whether the issue affects a phone, tablet or computer.','device'],
+      ['Symptoms','What changed?','Describe what happens when you power it on and when the problem started.','laptop'],
+      ['Data','Before handoff','Ask what can be backed up and which files you need to keep.','calendar']]],
+  [/\b(?:guava pastr(?:y|ies)|cuban bakery|empanadas?|coconut bread)\b/i,
+    'From the oven','See the menu','Inside the bakery','pastryCase',[
+      ['Pastry','Flaky layers','Look for a crisp edge and a bright fruit center.','guava'],
+      ['Bread','By the slice','Ask about the crumb and which loaves are best toasted.','coconut'],
+      ['Savory','Inside the crust','Check the filling choices and ask which batch just came out of the oven.','empanadas']]],
+  [/\b(?:oyster bars?|lobster rolls?|clam chowder|seafood restaurant)\b/i,
+    'Seafood menu','Explore the menu','At the waterfront','shellfish',[
+      ['On ice','Shellfish','Ask which beds supplied the catch and how the flavors differ.','oysters'],
+      ['Roll','By the water','Ask how the lobster is dressed and whether the roll is served warm.','lobster'],
+      ['Bowl','From the pot','Check the daily selection and ask what goes into the broth.','chowder']]],
+  [/\b(?:kombucha|hibiscus (?:iced )?tea|(?:soda|juice|drinks?).{1,55}glass bottles?)\b/i,
+    'Drinks','Choose a drink','Tasting flight','bottles',[
+      ['Ginger','Warmth','Take a sip and notice how the ginger builds after the first bubbles fade.','ginger'],
+      ['Hibiscus','Tart fruit','Compare the floral aroma with the tart finish as the ice melts.','hibiscus'],
+      ['Lime','Fresh citrus','Notice the citrus up front and the cooling finish.','limeBottle']]],
+  [/\b(?:hair salons?|curl cuts?|braids?|textured hair|haircuts?|hair stylists?|hairstylists?)\b/i,
+    'Salon services','Choose a service','In the chair','salonRoom',[
+      ['Shape','Cut and texture','Bring a photo of the shape you like and describe how you wear your hair most days.','curls'],
+      ['Style','Length and detail','Discuss parting, length and how much time you want to spend on upkeep.','braids'],
+      ['Care','At the basin','Share your wash routine and ask about care between visits.','salon']]],
+  [/\b(?:boxing|boxers?|pad work|sparring|heavy bag)\b/i,
+    'Training','See training','Your first round','gloves',[
+      ['Gloves','Before class','Ask which gear to bring and whether gloves are available to borrow.','gloves'],
+      ['Footwork','Find your stance','Tell the coach about your experience and ask where to start.','ring'],
+      ['Rounds','Choose a pace','Compare pad work with group training and decide what you want to practice.','pads']],['pads','ring','gloves']],
+  [/\b(?:ceramics?|pottery|porcelain|stoneware|potters?)\b/i,
+    'Pieces','Browse pieces','Clay and glaze','kilnShelf',[
+      ['Form','In the hand','Look at the curve of the handle and how the glaze gathers near the base.','mugs'],
+      ['Surface','At the table','Compare the edges and the way light falls across the glaze.','porcelain'],
+      ['Light','In the room','Consider the proportions of the base against the furniture around it.','lamp']]],
+  [/\b(?:brass band|second lines?|marching band|horn section)\b/i,
+    'Live events','Explore events','Plan the set','brass',[
+      ['Arrival','Meeting point','Share a start time and a spot for the musicians to gather.','brass'],
+      ['Route','On the move','Map any walking route, stops and cues with the band.','drum'],
+      ['Finale','Closing number','Choose the moment for the last tune and tell the band how the event ends.','trumpet']],['drum','trumpet']],
+  [/\b(?:bookkeeping|payroll|accountants?|accounting|tax (?:estimates?|planning|returns?))\b/i,
+    'Accounting services','View services','Prepare for a meeting','accounts',[
+      ['Tax calendar','Upcoming dates','Identify the period you want to discuss and any deadlines on your calendar.'],
+      ['Books','Record keeping','List the accounts you use and the last month you reconciled.'],
+      ['Payroll','Pay cycles','Note how often your team is paid and which reports you need.']]],
+  [/\b(?:screen printing|letterpress|bookbinding)\b/i,
+    'Print workshops','Explore workshops','Choose a technique','press',[
+      ['Screen','Layer by layer','Think about the number of colors in your design and what you want to print on.','press'],
+      ['Binding','Page by page','Consider paper weight and how flat you want an open book to lie.','book'],
+      ['Press','Ink and pressure','Bring a simple design and ask how the paper will take an impression.','sleeves']],['press','book']],
+  [/\b(?:elopements?|wedding photograph(?:y|ers?)|family portraits?|courthouse weddings?)\b/i,
+    'Photography','Explore sessions','Photo inspiration','elopement',[
+      ['Landscape','Time of day','Consider when the light reaches your chosen location.','elopement'],
+      ['Family','Natural moments','Choose a place where your group can move and spend time together.','family'],
+      ['Ceremony','Small details','Share the details you want to remember, from flowers to the walk outside.','wedding']]],
+  [/\b(?:pilates|reformer sessions?)\b/i,
+    'Pilates classes','View classes','Choose a class','reformer',[
+      ['Studio','Class size','Ask how many people share the space and how the instructor introduces the equipment.','yoga'],
+      ['Mat','Floor work','Find out which props to bring and how much room you will need.','mat'],
+      ['Reformer','Equipment','Ask about an introduction to the carriage and springs before your first class.','pilates']]],
+  [/\b(?:pediatric dent\w*|children.s dent\w*|first dental visits?)\b/i,
+    'Dental visits','Explore visits','Before a first visit','pediatric',[
+      ['Questions','Talk together','Ask your child what they want to know about the visit.'],
+      ['Parent','In the room','Check where a parent can sit during the appointment.'],
+      ['Timing','Plan ahead','Ask how long to allow and which records to bring.']],[],null,'parent'],
+  [/\b(?:branding agency|brand studio|brand design)\b/i,
+    'Brand services','See the work','Build a visual identity','swatches',[
+      ['Identity','First impressions','Choose a detail that people should recognize across every piece.','stationery'],
+      ['Place','Physical spaces','Look for colors and textures that carry the identity into the room.','lobby'],
+      ['Print','Finding the way','Consider what a visitor will need away from the screen.','map']]],
+  [/\b(?:radar imagery|shoreline change|satellite mapping|flood mapping)\b/i,
+    'Capabilities','Explore the data','From orbit to shore','satellite',[
+      ['Coverage','Area of interest','Mark the coastline and dates you need to compare.','radar'],
+      ['Capture','Observation window','Identify the weather event and the interval between observations.','earth'],
+      ['Delivery','Working with data','Choose a format and resolution for the map you need to produce.','orbit']]],
+];
+
+// A guide can cover a broader trade, but a product photo must have
+// evidence of that product. Drop unmatched items instead of advertising
+// them. Fill spare slots with questions about the actual service list.
+const cues={
+  sauna:/sauna/i,
+  guava:/guava/i, coconut:/coconut/i, empanadas:/empanada/i,
+  oysters:/oyster/i, lobster:/lobster/i, chowder:/chowder/i,
+  ginger:/ginger/i, hibiscus:/hibiscus/i, limeBottle:/lime/i,
+  curls:/curl/i, braids:/braid/i, salon:/scalp|wash|hair salon/i,
+  mugs:/mug/i, porcelain:/plat(?:e|ter)|porcelain/i, lamp:/lamp/i,
+  heater:/water heater/i, snorkel:/snorkel/i, paddleSunset:/sunset/i,
+  cleanup:/cleanup|clean.up/i, oysterReef:/oyster/i, turtle:/turtle/i,
+  elopement:/elopement/i, family:/family/i, wedding:/wedding/i,
+  mat:/mat\b/i, pilates:/reformer/i,
+  basket:/basket/i, map:/guide|map/i, lobby:/hotel|lodging/i,
+};
+const productGroups=new Set(['From the oven','Seafood menu','Drinks','Pieces']);
+export function businessGuide(text,services=[]){
+  const entry=guides.find(([match])=>match.test(text));
+  if(!entry)return;
+  const [match,heading,action,title,hero,scenes,gallery=[],chapter,check]=entry;
+  const rows=scenes.filter(([,,,key])=>!cues[key] || cues[key].test(text));
+  const matched=rows.map(row=>row[3]).filter(Boolean);
+  let cover=hero;
+  if((productGroups.has(heading) && matched.length<scenes.length) || (cues[hero] && !cues[hero].test(text)))
+    cover=matched[0];
+  if(heading==='Pieces' && !cover)cover='kilnShelf';
+  if(heading==='From the oven' && !cover)cover='cafe';
+  if(heading==='Drinks' && (!cover || !/glass|bottles?/i.test(text)))cover='ice';
+  if(heading==='Device repair' && !/laptops?|computers?/i.test(text))cover='device';
+  if(heading==='On the water' && !/mangrove/i.test(text))cover=/snorkel/i.test(text)?'snorkel':'sandbar';
+  const prompts=[
+    ['Your choice','What matters','Which details would help you decide?'],
+    ['Timing','The right moment','What date or occasion do you have in mind?'],
+    ['Details','Before you choose','Ask about quantities, availability and options.'],
+  ];
+  while(rows.length<3){
+    const i=rows.length;
+    const [label,detail,story]=prompts[i];
+    const service=services[i]?.split(/:| — /)[0].trim();
+    rows.push([service && service.length<=21 && !rows.some(row=>row[0].toLowerCase()===service.toLowerCase()) ?
+      service[0].toUpperCase()+service.slice(1) : label,detail,story]);
+  }
+  const extra=heading==='On the water' && /mangrove/i.test(text) ? ['dawn','sandbar'] :
+    heading==='Pieces' && /mugs?/i.test(text) ? ['clay','mugs'] : gallery;
+  return {topic:[match,heading,action,title,rows],hero:cover,gallery:extra,chapter,check};
+}

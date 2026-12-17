@@ -1,0 +1,140 @@
+[
+  {
+    "id": "open-road",
+    "name": "Saltwake Kayak Co.",
+    "city": "Key Largo, FL",
+    "brief": "We guide small groups through the mangroves by kayak. We offer sunrise paddles, reef snorkeling and sunset kayak tours."
+  },
+  {
+    "id": "signal-bloom",
+    "name": "Groove Parcel",
+    "city": "Detroit, MI",
+    "brief": "We make limited edition vinyl records, screen printed posters and record sleeves. Each drop pairs a local band with a printmaker."
+  },
+  {
+    "id": "launch",
+    "name": "Cargo Current",
+    "city": "Long Beach, CA",
+    "brief": "We build electric cargo bikes, front baskets and weather covers for families. Come try a bike on the waterfront."
+  },
+  {
+    "id": "cover",
+    "name": "Cedar & Snow",
+    "city": "Stowe, VT",
+    "brief": "A mountain lodge offering cedar cabins, sauna sessions and guided snowshoe walks. Dogs can stay in the garden cabins."
+  },
+  {
+    "id": "feature",
+    "name": "Petal Post",
+    "city": "Savannah, GA",
+    "brief": "Our flower shop delivers fresh flowers by bicycle. We specialize in wedding bouquets, weekly flower subscriptions and sympathy arrangements."
+  },
+  {
+    "id": "type",
+    "name": "Ink Assembly",
+    "city": "Minneapolis, MN",
+    "brief": "A community print shop for new artists. We teach screen printing, bookbinding and letterpress workshops."
+  },
+  {
+    "id": "auralink",
+    "name": "Circuit Finch",
+    "city": "Orlando, FL",
+    "brief": "I repair laptops and phones at a neighborhood tech repair shop. Services: screen replacements, battery swaps and data recovery."
+  },
+  {
+    "id": "bistro",
+    "name": "Half Moon Bakehouse",
+    "city": "Tampa, FL",
+    "brief": "Our Cuban bakery opens at dawn. We bake guava pastries, coconut bread and savory empanadas. Stop by for a cafecito."
+  },
+  {
+    "id": "crosshaven",
+    "name": "Ledger Pines",
+    "city": "Charlotte, NC",
+    "brief": "We help independent contractors with quarterly tax estimates, bookkeeping and payroll. Our accounting practice works with tradespeople."
+  },
+  {
+    "id": "encore",
+    "name": "Velvet Crossing",
+    "city": "New Orleans, LA",
+    "brief": "We're a brass band playing weddings, second lines and riverfront festivals. Five horn players and a drummer bring the parade to you."
+  },
+  {
+    "id": "essence",
+    "name": "Low Tide Oyster Bar",
+    "city": "Portland, ME",
+    "brief": "A seafood restaurant on the working waterfront serving local oysters, lobster rolls and clam chowder. The catch changes each morning."
+  },
+  {
+    "id": "fizz",
+    "name": "Root & Rind",
+    "city": "Austin, TX",
+    "brief": "We make ginger kombucha, hibiscus iced tea and mint lime soda. Our drinks come in refillable glass bottles."
+  },
+  {
+    "id": "folio",
+    "name": "Elena Vale Photography",
+    "city": "Santa Fe, NM",
+    "brief": "I'm a documentary photographer specializing in desert elopements, family portraits and courthouse weddings. I shoot on film."
+  },
+  {
+    "id": "hously",
+    "name": "Copper Heron Plumbing",
+    "city": "Jacksonville, FL",
+    "brief": "We fix leaking pipes and blocked drains in older houses. Our services include drain cleaning, water heater replacement and emergency plumbing."
+  },
+  {
+    "id": "hugo",
+    "name": "Little Harbor Dental",
+    "city": "Raleigh, NC",
+    "brief": "A pediatric dental clinic offering first dental visits, gentle cleanings and sealants. Parents can stay in the room."
+  },
+  {
+    "id": "katachi",
+    "name": "Curl Theory",
+    "city": "Atlanta, GA",
+    "brief": "We are a hair salon for curly and textured hair. Our services include curl cuts, protective braids and scalp treatments."
+  },
+  {
+    "id": "mono",
+    "name": "Brickline Atelier",
+    "city": "Chicago, IL",
+    "brief": "Our architecture studio designs small urban homes. We offer courtyard houses, loft conversions and rooftop additions."
+  },
+  {
+    "id": "nexus",
+    "name": "Bell Yard Boxing",
+    "city": "Brooklyn, NY",
+    "brief": "A boxing gym for beginners. We run boxing classes, one-on-one pad work and strength training. You can borrow gloves for your first class."
+  },
+  {
+    "id": "optimus",
+    "name": "Harbor Relay",
+    "city": "Boston, MA",
+    "brief": "We are a branding agency for independent hotels. We design brand identities, booking websites and illustrated city guides."
+  },
+  {
+    "id": "spacex",
+    "name": "Coastline Orbit",
+    "city": "Cape Canaveral, FL",
+    "brief": "We help coastal researchers track storms from space. Our satellite team provides radar imagery, flood mapping and shoreline change reports."
+  },
+  {
+    "id": "stillness",
+    "name": "Slow Loop Pilates",
+    "city": "Boulder, CO",
+    "brief": "Our Pilates studio offers reformer sessions, prenatal Pilates and small group mat classes. Every class has six spots."
+  },
+  {
+    "id": "stillpoint",
+    "name": "Clay & Kiln",
+    "city": "Asheville, NC",
+    "brief": "A ceramics studio selling handmade stoneware mugs, porcelain dinner plates and ceramic lamps. Each piece is thrown by hand."
+  },
+  {
+    "id": "terra",
+    "name": "Bluegrass Bay",
+    "city": "Sarasota, FL",
+    "brief": "We're a marine conservation nonprofit restoring seagrass along the Gulf Coast. We host beach cleanups, oyster reef builds and sea turtle patrols."
+  }
+]

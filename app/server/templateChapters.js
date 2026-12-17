@@ -32,7 +32,7 @@ const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 export function templateCopy(facts) {
   const {services,name,description,city}=facts;
   const parsed=businessBrief(description);
-  const {topic}=templateSubject(facts,parsed);
+  const {topic,guide}=templateSubject(facts,parsed);
   const [,heading]=topic;
   const {context}=parsed;
   const sentences=description.split(/(?<=[.!?])(?<!\bSt\.)(?<!\bDr\.)\s+(?=[A-Z])/);
@@ -46,12 +46,23 @@ export function templateCopy(facts) {
   const second=details[1]?.name;
   const pair=second && sentences.length>1 && first.length<15 && first.length+second.length<=26 && !/[&]/.test(first+second)
     ? first+' & '+second : '';
-  const headline=focus || short || pair || (first?.length<=38 ? first : name);
+  const title=guide && ({
+    'Plumbing services':'Plumbing and repair', 'Device repair':'Device repair',
+    'Live events':'Live brass', 'Coastal projects':'Coastal conservation',
+    'Pilates classes':'Pilates classes',
+  })[heading];
+  const headline=title || focus || short || pair || (first?.length<=38 ? first : name);
   const introLimit=110;
   const intro=details.map(d=>d.name).filter(label=>!headline.includes(label) && label.length<=45).slice(0,3).join(' · ');
   const summary=description && sentences[0]!==headline && sentences[0].length<=introLimit && (sentences.length>1 || !intro) ? sentences.shift() : '';
   if(sentences[0]===headline)sentences.shift();
-  const body=sentences.join(' ');
+  // The menu already shows these words. Keep separate details such as
+  // availability and delivery instructions in the story.
+  const body=sentences.filter(sentence=>{
+    if(!guide || !/^(?:our )?(?:services|products|menu|specialties|offerings|options)(?:\s+(?:are|include)\b|\s*:)/i.test(sentence))return true;
+    const list=businessBrief(sentence).services;
+    return !list.length || list.some(label=>!services.includes(label));
+  }).join(' ');
   return {topic,headline,heading,intro:summary || intro || [name,city].filter(Boolean).join(' · '),
     body,details};
 }
@@ -72,16 +83,20 @@ export function dressTemplate(page,id,copy,images) {
     d.destination=menu?'services':'about';
     d.action=menu?action:'About us';
   }
+  if(d.secondary && (d.secondary.destination===d.destination || d.secondary.label===d.action))
+    delete d.secondary;
+  if(menu && images && !d.sourceTemplate && !d.secondary && heading==='Device repair')
+    d.secondary={destination:'showcase',label:'Describe the issue'};
   if(images){
     d.templateArt=true;
     if(images.chapter) b.chapter=images.chapter;
-    if(id==='open-road') d.roadPhotos=[...new Set(images.cards.filter(src=>src && src!==b.photo))].slice(0,2);
+    if(id==='open-road') d.roadPhotos=[...new Set([...images.road,...images.cards].filter(src=>src && src!==b.photo))].slice(0,2);
     if(b.photo && d.layout==='type' && d.catalog)d.layout='split';
   }
   const about=page.sections.find(s=>s.type==='about');
   if(about && copy.body)about.body=copy.body;
   if(!about && copy.body)page.sections.push({type:'about',heading:'About '+b.name,body:copy.body});
-  if(d.catalog && page.sections.some(s=>s.type==='about') && menu && !d.secondary)
+  if(d.catalog && page.sections.some(s=>s.type==='about') && menu && d.destination!=='about' && !d.secondary)
     d.secondary={destination:'about',label:'About us'};
   const existing=page.sections.find(s=>s.type==='showcase');
   if(existing?.nav==='Projects' || (!images && !menu))return;
@@ -91,7 +106,9 @@ export function dressTemplate(page,id,copy,images) {
     items:rows.map(([name,detail,story],i)=>({
       name,detail,story:sample.mode==='schedule'?name+'|'+story:story,
       image:images?.cards[i],
-      mark:['flavours','posters'].includes(sample.mode) ? sample.items[i]?.mark : undefined,
+      mark:['flavours','posters'].includes(sample.mode) ? sample.items[i]?.mark :
+        (!images?.cards[i] && ['portfolio','spread','sequence','timeline','lens','route','plans'].includes(sample.mode)
+          ? ['echo','tidal','cut'][i] : undefined),
     }))};
   if(existing)page.sections.splice(page.sections.indexOf(existing),1);
   // Give visitors a way to prepare for a real conversation without
@@ -100,7 +117,7 @@ export function dressTemplate(page,id,copy,images) {
   if(prompts && copy.topic[1]===prompts[0] && !page.sections.some(s=>s.type==='steps')){
     page.sections.push({type:'steps',heading:prompts[1],items:prompts.slice(2).map(([name,detail])=>({name,detail}))});
   }
-  const first=['folio','mono','type','optimus','hously','stillpoint','essence','katachi'].includes(id);
+  const first=heading!=='Plumbing services' && ['folio','mono','type','optimus','hously','stillpoint','essence','katachi'].includes(id);
   page.sections.splice(first?0:Math.min(1,page.sections.length),0,work);
   if(images?.gallery.length>=2 && !d.sourceTemplate && !page.sections.some(s=>s.type==='gallery'))
     page.sections.push({type:'gallery',heading:'In pictures',photos:images.gallery});

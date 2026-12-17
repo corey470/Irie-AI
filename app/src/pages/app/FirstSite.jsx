@@ -84,9 +84,10 @@ export default function FirstSite({ starter }) {
             </>}
           </div>}
           {!!suggestions.length && <div className="first-photos">
-            <span>Suggested images · Replace in the editor</span>
+            <span>Sample images · Replace with your own in the editor</span>
             <div>{suggestions.slice(0,6).map(src=><img key={src} alt="" src={src}/>)}</div>
           </div>}
+          {brief.trim() && !suggestions.length && <p className="first-note">This layout starts with graphics or text. Check the preview before choosing a layout.</p>}
           <label>City (optional)<input name="city" maxLength={80} placeholder="Orlando" /></label>
           <button className="first-build" disabled={user.credits < 6}>{stage || 'Build my preview'}</button>
         </fieldset>

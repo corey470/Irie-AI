@@ -1,3 +1,4 @@
+import {templateIssues} from './templateQuality.js';
 import {freeBeta, installBeta, paused} from './freeBeta.js';
 import { aiRoutes, requireAI, reserveAI } from './aiBudget.js';
 import { recordVisit } from './betaActivity.js';
@@ -895,6 +896,14 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
     site = withRiseCalendar(site, p.studio);
     if (p.siteMedia) site.media = p.siteMedia;
     if (template) site = await verify(site,true);
+    if (template && model==='irie-template' && site.design?.templateArt) {
+      const issues=templateIssues(site,template.id,input);
+      if(issues.length){
+        record(issues.join(', '));
+        throw Object.assign(new Error('The selected photos or sections did not fit this layout. Your draft is unchanged.'),{code:'review_failed'});
+      }
+      record('Verified section topics, image placement and actions');
+    }
     controller.signal.throwIfAborted();
     if (projectById(p.id) !== p) { finish('stopped'); return res.status(404).json({ error:'Website project not found.' }); }
     if (run.revision !== p.updatedAt || JSON.stringify(p[factsKey]) !== JSON.stringify(input) || p[jobKey]?.state === 'running') {

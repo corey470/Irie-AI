@@ -2,7 +2,16 @@
 const path = (group, file, ext='webp') => '/site-images/'+group+'/'+file+'.'+ext;
 const photo = name => '/library/'+name+'.webp';
 export const photos = {
-  ...Object.fromEntries(('pancakes toast grapefruit brunch cafe latte shake sliders grill '+
+  ...Object.fromEntries((
+    'winterCabin sauna snowshoes bikeLane pads repair dawn parent clay '+
+    'pastryCase bottles kilnShelf tools bikeCoast needle salonRoom shellfish cleanup '+
+    'kayak snorkel paddleSunset dunes seagrass oysterReef turtle sandbar marsh '+
+    'cargoBike basket handlebar bouquet florist lilies vinyl press sleeves '+
+    'guava coconut empanadas oysters lobster chowder ginger hibiscus limeBottle '+
+    'pipes faucet heater curls braids salon device gloves ring '+
+    'brass drum trumpet mugs porcelain lamp elopement family wedding '+
+    'reformer mat pilates lobby stationery map radar pediatric accounts '+
+    'pancakes toast grapefruit brunch cafe latte shake sliders grill '+
     'lens filters strap book swatches illustration yoga lodge boat kitten shelf table laptop microphone calendar')
     .split(' ').map(name=>[name,photo(name)])),
   burger:path('bistro','hero'), fries:path('bistro',1), lime:path('bistro',2),

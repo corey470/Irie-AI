@@ -1,3 +1,5 @@
+import {businessGuide} from './businessGuides.js';
+
 const subjects = [
   [/\b(?:pancakes?|cheeseburgers?|breakfast|brunch|bistro|toast|milkshakes?|grilled cheese|salads?|ice cream|croissants?|lattes?|espresso|burgers?|diners?|fries|bakery|cafe|coffee|sandwiches|pizza|tacos?)\b|café/i,
     'On the menu','Explore the menu','Around the table',[
@@ -111,6 +113,10 @@ export function templateSubject({description='',services=[],name=''},parsed) {
       return hits.find(({row})=>row[1]==='On the menu').row;
     return first;
   }
+  // Prefer compound industry cues over generic tokens like cleaning or classes.
+  // Never match deleted offerings or a negated product in the original brief.
+  const guide=businessGuide(subject,services);
+  if(guide)return {topic:guide.topic,subject,guide};
   const fromList=topicFor(subject);
   const primary=topicFor(overview);
   const topic=(corrected && fromList) || primary || fromList

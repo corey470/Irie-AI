@@ -188,6 +188,8 @@ export const DESIGNED_PAGE_CSS = `
 .designed-section#gallery { grid-template-columns:1fr; gap:1.7rem }
 .designed-gallery { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(.4rem,1vw,1rem) }
 .designed-gallery img { width:100%; height:100%; aspect-ratio:1; object-fit:cover; border-radius:var(--radius); min-height:0 }
+.designed-site[data-template=nexus][data-template-art] .designed-gallery:has(> img:nth-child(3):last-child) { grid-template-columns:2fr 1fr; grid-template-rows:repeat(2,min(21vw,18rem)) }
+.designed-site[data-template=nexus][data-template-art] .designed-gallery img:first-child:nth-last-child(3) { grid-column:1; grid-row:1 / span 2; aspect-ratio:auto }
 .designed-gallery img:first-child:nth-last-child(odd) { grid-row:span 2; grid-column:span 2 }
 .designed-faq details { padding:1.2rem 0; border-top:1px solid var(--line); overflow-wrap:anywhere }
 .designed-faq summary { cursor:pointer; font-size:1.25rem }
@@ -275,7 +277,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   const piece = (key,slots) => renderPiece(key,pieces[key],slots,components);
   const links = (heroLink || extra) && h('div',{className:'ic-actions',key:'actions'},
     heroLink && h('a', { className:'designed-cta', href:heroLink[0] }, heroLink[1]),
-    extra && h('a',{className:'designed-cta ic-second',href:'#'+extra.type},second.label || extra.heading));
+    extra && heroLink?.[0]!=='#'+extra.type && h('a',{className:'designed-cta ic-second',href:'#'+extra.type},second.label || extra.heading));
   const offeringId=i=>design.catalogVersion===3 && ['mono','spacex'].includes(design.catalog)?'offering-'+(i+1):undefined;
   // Where the first block already lists each offering, keep the shortcut
   // links available for readers returning from the bottom of the page.

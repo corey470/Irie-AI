@@ -37,3 +37,11 @@ The free builder matches approved business details to a local image library. The
 The 24 new WebP files under `app/public/library` came from four original text-only photo sheets made with the built-in image generator. Each sheet supplied six 610 by 400 crops. They cover brunch, product design, hospitality, wellness, furniture, pets, diner food and creative work. These illustrative assets do not identify a real business or its inventory. The previous 97 files still use the existing manifest. The matcher sends no customer data to an image provider.
 
 Run `node --test server/customerTemplates.test.js` and `node scripts/check-customer-sites.mjs` from `app`. Check the three dishes in the Bistro brief and the actual photos in both exports. Add future subjects to the local allowlist and the per-section rules, then add a regression case.
+
+## Template subject review · December 17, 2026
+
+The 72 additional local WebP images in `app/public/library` come from eight original nine-scene sheets made with the built-in image generator. Each tile was inset and packaged at 498 × 327. These are sample illustrations for drafts. Replace them with approved images before presenting real teams, clients, facilities or products. No customer data or fal calls were used.
+
+The quick builder pairs local scenes with visitor questions in `shared/businessGuides.js`. Explicit offer lists take precedence over broad verbs. The selected template supplies the layout and controls. The server checks the finished section titles, image roles, gallery duplicates and primary actions before saving the new build. The checks are deterministic and cannot judge every unsupported industry or image crop.
+
+Run `node --test server/customerTemplates.test.js server/templateQuality.test.js` from app. The second suite covers the 23 fictional production review inputs in `scripts/visualBriefs.json`, including source rebuilds. For each change also compare wide and narrow screenshots. Confirm approved uploads keep priority and unknown topics can still build.

@@ -77,22 +77,24 @@ function theme(heading,text,id) {
 }
 
 export function templatePhotos(id,facts) {
-  const {topic,subject}=templateSubject(facts,businessBrief(facts.description || ''));
+  const {topic,subject,guide}=templateSubject(facts,businessBrief(facts.description || ''));
   const {mode}=starterShowcase(id);
-  const plan=theme(topic[1],subject.toLowerCase(),id);
+  const plan=guide ? {...guide,cards:Object.fromEntries(topic[4].map(([name,,,key])=>[name,key]))}
+    : theme(topic[1],subject.toLowerCase(),id);
   // Preserve type-led layouts. For required image frames without a subject
   // match, use abstract artwork rather than implying an unrelated business.
-  const hero=['type','nexus','folio','optimus'].includes(id) ? null :
+  const hero=(['type','nexus','folio'].includes(id) || id==='optimus' && !guide) ? null :
     plan.hero || (['open-road','signal-bloom','launch','feature','cover'].includes(id)?'darkWave':null);
   const cards=usesEntryImages(mode)?topic[4].map(([name])=>photos[plan.cards?.[name]]):[];
   const check=mode==='checklist' && plan.check!==hero?photos[plan.check]:null;
-  const chapter=id==='launch'?photos[plan.chapter]:null;
+  const chapter=id==='launch' && plan.chapter?photos[plan.chapter]:null;
   const used=new Set([photos[hero],chapter,check,...cards]);
   const gallery=(plan.gallery || []).map(name=>photos[name]).filter(src=>src && !used.has(src));
-  return {hero:photos[hero],chapter,cards,check,gallery:gallery.length>=2 && !['open-road','signal-bloom'].includes(id) ? gallery : []};
+  const road=id==='open-road' && guide && gallery.length ? gallery : [];
+  return {hero:photos[hero],chapter,cards,check,road,gallery:gallery.length>=2 && !['open-road','signal-bloom'].includes(id) ? gallery : []};
 }
 
 export function suggestedPhotos(id,facts) {
-  const {hero,chapter,check,cards,gallery}=templatePhotos(id,facts);
-  return [...new Set([hero,chapter,check,...cards,...gallery].filter(Boolean))];
+  const {hero,chapter,check,cards,gallery,road}=templatePhotos(id,facts);
+  return [...new Set([hero,chapter,check,...cards,...gallery,...road].filter(Boolean))];
 }

@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import cases from '../scripts/visualBriefs.json' with {type:'json'};
+import {businessBrief} from '../shared/businessBrief.js';
+import {suggestedPhotos} from '../shared/templatePhotos.js';
+import {photos} from '../shared/photoLibrary.js';
+import {SITE_STARTERS} from '../shared/websiteStudio.js';
+import {editSite,editableSite} from '../shared/siteEdits.js';
+import {designWebsite} from './websiteDesign.js';
+import {templateIssues} from './templateQuality.js';
+import {reviewPage,reviewHtml} from './pageCapture.js';
+import {verifySource} from './verifySource.js';
+
+const build=(start,input)=>designWebsite('test',input,{
+  model:'irie-template',start,animation:1,useTemplatePhoto:true,templateArt:true
+});
+const expected={
+  'open-road':'kayak sandbar snorkel paddleSunset dawn','signal-bloom':'vinyl needle press sleeves',
+  launch:'bikeCoast cargoBike handlebar basket bikeLane',cover:'winterCabin snowshoes sauna stars',
+  feature:'bouquet florist',type:'press book',auralink:'repair',bistro:'pastryCase guava coconut empanadas',
+  crosshaven:'accounts',encore:'brass drum trumpet',essence:'shellfish oysters lobster chowder',
+  fizz:'bottles ginger hibiscus limeBottle',folio:'elopement family wedding',hously:'tools faucet heater pipes',
+  hugo:'pediatric parent',katachi:'salonRoom curls braids salon',mono:'home courtyard plan coast model elevation',
+  nexus:'pads ring gloves',optimus:'swatches stationery lobby map',spacex:'satellite radar earth orbit',
+  stillness:'reformer yoga mat pilates',stillpoint:'kilnShelf mugs porcelain lamp',
+  terra:'dunes cleanup oysterReef turtle seagrass marsh'
+};
+
+test('production review briefs preserve the guide, services, images and editable export',async()=>{
+  assert.deepEqual(cases.map(c=>c.id),SITE_STARTERS.map(s=>s.id));
+  for(const {id,name,brief,city} of cases){
+    const facts={name,city,...businessBrief(brief)};
+    assert.equal(facts.services.length,3,id);
+    const site=await build(id,facts);
+    assert.deepEqual(templateIssues(site,id,facts),[],id);
+    const work=site.sections.find(s=>s.type==='showcase');
+    assert.notEqual(work.heading,'Planning your next step',id);
+    const selected=suggestedPhotos(id,facts);
+    assert.deepEqual(selected,expected[id].split(' ').map(key=>photos[key]),id);
+    const updated=editSite(site,editableSite(site));
+    const html=reviewHtml(updated);
+    for(const path of selected)assert(html.includes(fs.readFileSync(new URL('../public'+path,import.meta.url)).toString('base64')),id+' '+path);
+    await verifySource(reviewPage(updated),html);
+  }
+});
+
+test('identify the trade across layouts and reject guide drift before saving',async()=>{
+  const facts={name:'North',...businessBrief('We fix sinks in older buildings. Our services include drain cleaning, leak repairs and water heaters.')};
+  assert.deepEqual(facts.services,['drain cleaning','leak repairs','water heaters']);
+  const page=await build('bistro',facts);
+  assert.equal(page.design.business.photo,photos.tools);
+  assert.deepEqual(templateIssues(page,'bistro',facts),[]);
+  page.sections.find(s=>s.type==='showcase').items[0].image=photos.burger;
+  assert(templateIssues(page,'bistro',facts).includes('Wrong guide photo'));
+  page.design.secondary={destination:page.design.destination};
+  assert(templateIssues(page,'bistro',facts).includes('Duplicate action'));
+});
+test('specific products require evidence and exclusions take precedence',()=>{
+  const choose=description=>suggestedPhotos('fizz',{name:'Local',...businessBrief(description)});
+  assert(!choose('We make ginger kombucha in glass bottles. No hibiscus tea.').includes(photos.hibiscus));
+  assert(!choose('We make porcelain plates. We do not sell lamps.').includes(photos.lamp));
+  assert(!choose('We offer drain cleaning and repairs.').includes(photos.dental));
+  assert(!choose('We offer boxing classes.').includes(photos.linen));
+});
