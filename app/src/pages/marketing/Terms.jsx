@@ -9,7 +9,7 @@ export default function Terms() {
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Terms of Service</h1>
           <p className="text-sm text-muted-foreground">Updated December 16, 2026</p>
         </header>
-        {freeBeta && <p className="rounded-xl border border-border p-4">You can share website drafts and rehearse agents privately. We store saved agent settings and business details. Rehearsal messages stay in the page. Test bookings use a separate sample calendar. Billing, publishing, live agents and paid AI are paused. Sections about those features apply only if you choose them when available.</p>}
+        {freeBeta && <p className="rounded-xl border border-border p-4">You can share website drafts. If you include an agent demo, anyone with the link can see the agent and business details shown when you create it. We store saved agent settings and business details. Rehearsal messages stay in the page. Test bookings use a separate sample calendar. Billing, publishing, live agents and paid AI are paused. Sections about those features apply only if you choose them when available.</p>}
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Agreement</h2>
           <p>Corey Steward, an individual based in Florida, operates IRiE AI. These terms govern your agreement with Corey Steward. Creating an account or using Irie AI means you agree to them, and to the <a className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/usage">usage and refunds</a> page, which is part of this agreement.</p>

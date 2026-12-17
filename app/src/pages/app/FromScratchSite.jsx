@@ -1,3 +1,4 @@
+import {draftCommand} from '../../../shared/draftCommand.js';
 import AppointmentTest from '../../components/AppointmentTest.jsx';
 import { freeBeta } from '../../lib/beta.js';
 import {reviewCostLabel} from '../../../shared/reviewCosts.js';
@@ -132,6 +133,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   }));
   const [draft, setDraft] = useState(() => businessFields(facts || project.business));
   const [typed, setTyped] = useState(() => job ? '' : initialUrl || '');
+  const [suggestion,setSuggestion]=useState(null);
   const [turns, setTurns] = useState([]);
   const {user} = useSession();
   const [budget,setBudget] = useState(null);
@@ -273,9 +275,9 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   useEffect(() => {
     const log = transcript.current;
     log?.scrollTo({ top: phase === 'redesign' && !error ? 0 : log.scrollHeight });
-  }, [phase, turns.length, reading, building, status, error, connectModel]);
+  }, [phase, suggestion, turns.length, reading, building, status, error, connectModel]);
 
-  function move(next) { setPhase(next); setError(''); setStatus(''); }
+  function move(next) { setSuggestion(null); setPhase(next); setError(''); setStatus(''); }
   function record(prompt, answer) { setTurns((items) => [...items, { prompt, answer }].slice(-24)); }
   function update(key, value) { setSetup((old) => ({ ...old, [key]: value })); }
 
@@ -311,6 +313,18 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
     event.preventDefault();
     const value = typed.trim();
     if (!value || locked) return;
+    if (freeBeta && phase==='done') {
+      setError(''); setStatus('');
+      const proposed=draftCommand(project,value);
+      if (!proposed) {
+        setSuggestion(null);
+        setError('Try “Headline: Your new title” or “Hide gallery” if your layout has one. Open Edit page for other changes.');
+        return;
+      }
+      setSuggestion({...proposed,updatedAt:project.updatedAt});
+      setTyped('');
+      return;
+    }
     if (isWebsiteAddress(value)) {
       read(value);
       return;
@@ -340,6 +354,20 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
     record('What should change in the design?', value);
     setTyped('');
     move('build');
+  }
+
+  function applySuggestion(){
+    work('save',async()=>{
+      const {project:next}=await api(projectPath+'/'+suggestion.route,{method:'PATCH',
+        body:{updatedAt:suggestion.updatedAt,...suggestion.body}});
+      onProject(next);
+      setSuggestion(null);
+      setSettings(false);
+      setVersion('draft');
+      setPane('preview');
+      record('Saved to the draft',suggestion.label);
+      setStatus('Saved. No credits used.');
+    });
   }
 
   function businessForm(draft,setDraft,inline) {
@@ -664,7 +692,13 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
               ) : null}
               {!reading && !building && phase === 'done' ? (
                 <>
-                  <p>Scroll through the draft. Tell the builder what to change, or open a setting below.</p>
+                  {freeBeta ? <>
+                    <p>Type a new headline, intro or site title below. You can also hide or show a section{talking?' and edit the agent’s greeting':''}.</p>
+                    <div className="irie-actions">
+                      {['Headline: ',talking?'Greeting: ':'Intro: ',project.site.sections?.some(s=>s.type==='gallery')?'Hide gallery':'Site title: '].map(example=>
+                        <button type="button" className="studio-secondary" key={example} onClick={()=>{setTyped(example);setSuggestion(null);composer.current?.focus()}}>{example.replace(': ','')}</button>)}
+                    </div>
+                  </> : <p>Scroll through the draft. Tell the builder what to change, or open a setting below.</p>}
                   {project.site?.design?.pagePlan?.visualDirection ? (
                     <details>
                       <summary>DESIGN.md · {project.site.design.pagePlan.visualDirection.name}</summary>
@@ -684,7 +718,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                         {pending === 'share' ? 'Preparing voice preview…' : 'Share talking preview'}
                       </button>
                     ) : null}
-                    {talking && project.agent ? <button type="button" className="studio-secondary" onClick={onAgentSettings}>Configure Mia</button> : null}
+                    {talking && project.agent ? <button type="button" className="studio-secondary" onClick={onAgentSettings}>Configure {project.rehearsal?.name || 'Mia'}</button> : null}
                   </div>
                   {talkingPreview ? (
                     <label className="studio-field">Talking preview link
@@ -755,14 +789,21 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                 {activity.passes?.length > 0 && <p>Offline layout checks cover anchors, labels, overflow and solid button colors. External media and links need a live review.</p>}
                 {!building && (activity.savedAt || activity.revision) !== project.updatedAt && <p>This result belongs to an earlier revision.</p>}
               </details>}
+              {suggestion && <div className="demo-review" role="status">
+                <strong>Review this edit</strong><p>{suggestion.label}</p>
+                <div className="irie-actions">
+                  <button type="button" className="studio-primary" disabled={locked} onClick={applySuggestion}>Apply edit</button>
+                  <button type="button" className="studio-secondary" disabled={locked} onClick={()=>setSuggestion(null)}>Discard edit</button>
+                </div>
+              </div>}
               {status ? <p className="studio-note" role="status">{status}</p> : null}
               {error ? <p className="studio-error" role="alert">{error}</p> : null}
             </div>
           </div>
           {phase!=='redesign' && <form className="irie-composer"  onSubmit={send}>
             <div className="irie-compose-box">
-              <input ref={composer} aria-label="Message the builder" value={typed} onChange={(event) => setTyped(event.target.value)}
-                placeholder={phase === 'source' ? ai ? 'Paste a website or type a business name' : 'Type a business name' : 'Tell the builder what to change'} maxLength={600} disabled={locked} />
+              <input ref={composer} aria-label="Message the builder" value={typed} onChange={(event) => {setSuggestion(null);setTyped(event.target.value)}}
+                placeholder={freeBeta && phase==='done'?'Headline: Fresh every morning':phase === 'source' ? ai ? 'Paste a website or type a business name' : 'Type a business name' : 'Tell the builder what to change'} maxLength={600} disabled={locked} />
               <button className="studio-primary" type="submit" disabled={locked || !typed.trim()} aria-label="Send message">Send</button>
             </div>
             <div className="irie-composer-foot">

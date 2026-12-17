@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from '../../lib/router.jsx';
+import {Conversation,DraftAgent} from '../../components/AgentStudio.jsx';
 import SiteRenderer from '../../components/SiteRenderer.jsx';
 import MiaCallPanel from './MiaCallPanel.jsx';
 import { Spinner } from '../../components/Ui.jsx';
@@ -73,7 +74,7 @@ export default function SharedPreview({ token }) {
   return (
     <div className="demo-page">
       {data.voiceDemo ? <div className="mia-share-label">Irie AI website preview · Practice appointments</div> : null}
-      {data.site ? (
+      {data.demo && !data.site ? <main className="shared-agent"><h1>{data.demo.business}</h1><Conversation shared profile={data.demo}/></main> : data.site ? (
         <SiteRenderer site={data.site} brand={data.site.brand} onTalk={data.voiceDemo ? () => setTalkOpen(true) : undefined} />
       ) : (
         <div className="flex min-h-screen items-center justify-center px-6 text-center">
@@ -90,7 +91,7 @@ export default function SharedPreview({ token }) {
         </div>
       )}
 
-      {data.voiceDemo ? (
+      {data.demo ? (data.site ? <DraftAgent shared profile={data.demo}/> : null) : data.voiceDemo ? (
         <MiaCallPanel endpoint={`/api/preview/${encodeURIComponent(token)}/mia`} businessName={data.site.brand?.name || name}
           settings={{ demoOnly: true }} launcher={!(data.site.design?.cinematic || data.site.design?.pagePlan) || !heroTalkVisible} open={talkOpen} setOpen={setTalkOpen} />
       ) : <div className="demo-float" style={data.site?.design?.cinematic ? {

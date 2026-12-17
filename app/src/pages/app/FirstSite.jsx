@@ -12,7 +12,7 @@ import { Logo } from '../../components/Ui.jsx';
 import '../../styles/first-site.css';
 
 const layouts = SITE_STARTERS.filter(item => item.hasSampleDraft);
-export default function FirstSite({ starter, initialBrief='', kind='both' }) {
+export default function FirstSite({ starter, sourceAgent, initialBrief='', kind='both' }) {
   const { user, refresh } = useSession();
   const { navigate } = useRouter();
   const [index,setIndex] = useState(() => layouts.findIndex(x => x.id === (starter?.id || 'bistro')));
@@ -20,12 +20,13 @@ export default function FirstSite({ starter, initialBrief='', kind='both' }) {
   const [error,setError] = useState('');
   const [stage,setStage] = useState('');
   const [draft,setDraft] = useState(null);
-  const [brief,setBrief] = useState(initialBrief);
+  const savedBusiness=sourceAgent?.business;
+  const [brief,setBrief] = useState(savedBusiness?.description || savedBusiness?.services?.join('\n') || initialBrief);
   const [product,setProduct]=useState(kind);
-  const [override,setOverride] = useState(null);
+  const [override,setOverride] = useState(savedBusiness?.services?.length ? savedBusiness.services.join('\n') : null);
   const parsed = businessBrief(brief);
   const services = override===null ? parsed.services : [...new Set(override.split('\n').map(s=>s.trim()).filter(Boolean))];
-  const [business,setBusiness]=useState('');
+  const [business,setBusiness]=useState(savedBusiness?.name || '');
   const suggestions=brief.trim() ? suggestedPhotos(layout.id,{name:business,description:parsed.description,services}) : [];
   const lock = useRef(false);
   const move = delta => setIndex(i => (i + delta + layouts.length) % layouts.length);
@@ -44,11 +45,11 @@ export default function FirstSite({ starter, initialBrief='', kind='both' }) {
     try {
       setStage('Saving your details…');
       const project = draft || (await post('/api/projects', {
-        name, kind:product, studio:{start:layout.id,manual:true}
+        name, kind:product, fromAgent:sourceAgent && product==='both' ? {id:sourceAgent.id,updatedAt:sourceAgent.updatedAt} : undefined, studio:{start:layout.id,manual:true}
       })).project;
       setDraft(project);
       const saved = await patch('/api/projects/'+project.id+'/facts', {
-        name, description, services, mode:'from-scratch', city:fields.get('city').trim(), updatedAt:project.updatedAt
+        name, description, services, mode:'from-scratch', city:fields.get('city').trim(), hoursText:fields.get('hours')?.trim() || '', updatedAt:project.updatedAt
       });
       setDraft(saved.project);
       setStage('Building your preview…');
@@ -71,9 +72,10 @@ export default function FirstSite({ starter, initialBrief='', kind='both' }) {
         <p className="first-kicker">{product==='both'?'Talking website':'Website'} · Private draft</p>
         <h1>Make it yours.</h1>
         <p>Choose a layout and add your details. {freeBeta ? 'Preview your site and edit it in the workspace.' : 'You can replace sample photos and set up Mia next.'}</p>
+        {sourceAgent && <p>Review the saved details below before building. Your site can use {sourceAgent.rehearsal.name}’s name, role and style. The original agent stays separate.</p>}
         <fieldset disabled={!!stage}>
           {freeBeta && <label>Project type<select value={product} disabled={!!draft} onChange={e=>setProduct(e.target.value)}>
-            <option value="both">Talking website with Mia</option><option value="website">Website only</option>
+            <option value="both">Talking website with {sourceAgent?.rehearsal.name || 'Mia'}</option><option value="website">Website only</option>
           </select></label>}
           <label>Business name<input name="business" value={business} onChange={e=>setBusiness(e.target.value)} maxLength={100} required placeholder="Juniper Grill" /></label>
           <label>What do you offer?<textarea name="services" required rows={3} maxLength={1250} value={brief}
@@ -93,7 +95,8 @@ export default function FirstSite({ starter, initialBrief='', kind='both' }) {
             <div>{suggestions.slice(0,6).map(src=><img key={src} alt="" src={src}/>)}</div>
           </div>}
           {brief.trim() && suggestions.every(src=>src===photos.darkWave) && <p className="first-note">This layout starts with graphics or text. You can add your own photos in the editor.</p>}
-          <label>City (optional)<input name="city" maxLength={80} placeholder="Orlando" /></label>
+          {sourceAgent && <label>Hours (optional)<input name="hours" maxLength={200} defaultValue={savedBusiness.hoursText}/></label>}
+          <label>City (optional)<input name="city" defaultValue={savedBusiness?.city} maxLength={80} placeholder="Orlando" /></label>
           <button className="first-build" disabled={user.credits < 6}>{stage || 'Build my preview'}</button>
         </fieldset>
         <p className="first-note" role="status">{stage || (user.credits < 6 ? 'You need 6 credits to build this preview.' :

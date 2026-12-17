@@ -1,5 +1,5 @@
 import {templateIssues} from './templateQuality.js';
-import {cleanProfile, profileFor} from '../shared/rehearsal.js';
+import {cleanProfile, profileFor, demoFor} from '../shared/rehearsal.js';
 import {freeBeta, installBeta, paused} from './freeBeta.js';
 import { aiRoutes, requireAI, reserveAI } from './aiBudget.js';
 import { recordVisit } from './betaActivity.js';
@@ -338,6 +338,12 @@ app.post('/api/projects', auth, (req, res) => {
     return ok(res,{project:projectPublic(project)});
   }
   if (freeBeta && (!['website','both'].includes(kind) || !siteStarter(studio?.start)?.hasSampleDraft || studio.source)) return paused(res);
+  const fromAgent=freeBeta && req.body?.fromAgent;
+  const sourceAgent=fromAgent && projectById(fromAgent.id);
+  if (fromAgent && (kind!=='both' || !sourceAgent || sourceAgent.userId!==req.user.id ||
+      sourceAgent.kind!=='agent' || !sourceAgent.rehearsal || !demoFor(sourceAgent) ||
+      sourceAgent.updatedAt!==fromAgent.updatedAt))
+    return res.status(409).json({error:'Reopen the saved agent before building this website.'});
   const websiteStudio = studio && ['website', 'both'].includes(kind);
   let source;
   if (websiteStudio && typeof studio.source === 'string' && studio.source.trim()) {
@@ -349,6 +355,10 @@ app.post('/api/projects', auth, (req, res) => {
     name: name || business.name || (kind === 'agent' ? 'Untitled agent' : kind === 'both' ? 'Untitled talking website' : 'Untitled website'),
     step: 'start',
   });
+  if (sourceAgent) {
+    const {role,name,tone}=sourceAgent.rehearsal;
+    project.rehearsal={role,name,tone};
+  }
   if (websiteStudio) {
     project.studio = { ...normaliseStudio({ ...studio, booking: '' }), source: source || '', manual: studio.manual === true };
     const starter = siteStarter(project.studio.start);
@@ -1057,7 +1067,8 @@ app.get('/api/projects/:id/share', auth, (req, res) => {
   if (!p || p.userId !== req.user.id || p.getDesign) return res.status(404).json({ error:'Project not found.' });
   res.setHeader('Cache-Control', 'private, no-store');
   const origin = `${req.protocol}://${req.get('host')}`;
-  ok(res, { share:p.shareToken ? { url:`${origin}/preview/${p.shareToken}`, createdAt:p.sharedAt } : null });
+  ok(res, { ...(freeBeta ? {demo:p.shareToken ? p.sharedDemo || null : demoFor(p),updatedAt:p.updatedAt} : {}),
+    share:p.shareToken ? { url:`${origin}/preview/${p.shareToken}`, createdAt:p.sharedAt } : null });
 });
 
 /**
@@ -1069,7 +1080,11 @@ app.post('/api/projects/:id/share', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
   if (p.getDesign) return res.status(409).json({ error: 'GetDesign setups are private.' });
-  if (freeBeta && !p.site) return paused(res);
+  const includeDemo=freeBeta && req.body?.includeDemo===true;
+  if (freeBeta && !p.site && !includeDemo) return paused(res);
+  if (includeDemo && (p.shareToken || !demoFor(p) || !p.updatedAt || p.updatedAt!==req.body.updatedAt))
+    return res.status(409).json({error:'Review the latest saved details before creating a new demo link.'});
+  if (!p.shareToken) p.sharedDemo=includeDemo ? demoFor(p) : null;
   if (!p.site && !p.agent) return res.status(400).json({ error: 'Build it first.' });
   if (!p.shareToken) p.shareToken = crypto.randomBytes(18).toString('base64url');
   p.sharedAt = new Date().toISOString();
@@ -1083,6 +1098,7 @@ app.delete('/api/projects/:id/share', auth, (req, res) => {
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
   p.shareToken = null;
   p.sharedAt = null;
+  delete p.sharedDemo;
   persist();
   ok(res, { share: null });
 });
@@ -1132,6 +1148,7 @@ app.get('/api/usage', auth, (req, res) => {
     plan: activePlan(req.user),
     totals: {
       projects: projects.length,
+      agents: projects.filter(p=>p.agent && !p.agent.example && (p.rehearsal || p.kind==='both' && p.site && !p.site.example)).length,
       published: projects.filter((p) => p.status === 'published').length,
       builds: events.filter((e) => e.kind === 'build').length,
       minutes: events.filter((e) => e.kind === 'build').length * 3,
@@ -1240,7 +1257,8 @@ app.get('/api/preview/:token', (req, res) => {
   if (!p.site && !p.agent) return res.status(404).json({ error: 'This project has not been built yet.' });
   ok(res, {
     site: visibleSite(withReviewedPortraits(p.site, p)) || null,
-    agent: !freeBeta && p.agent
+    ...(p.sharedDemo ? {demo:p.sharedDemo} : {}),
+    agent: !freeBeta && !p.sharedDemo && p.agent
       ? {
           name: p.agent.name,
           persona: p.agent.persona,
@@ -1248,8 +1266,8 @@ app.get('/api/preview/:token', (req, res) => {
           faqs: p.agent.faqs,
         }
       : null,
-    project: { name: p.name, kind: p.kind, templateId: p.templateId, business: freeBeta ? {} : p.business },
-    voiceDemo: !freeBeta && canShareMia(p),
+    project: { name: p.name, kind: p.kind, templateId: p.templateId, business: freeBeta || p.sharedDemo ? {} : p.business },
+    voiceDemo: !freeBeta && !p.sharedDemo && canShareMia(p),
   });
 });
 

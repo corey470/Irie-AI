@@ -1,4 +1,4 @@
-// Only the owner can rehearse a draft. No transcript, provider or generated claims.
+// Owner rehearsal settings stay private. No transcript, provider or generated claims.
 export function profileFor(project) {
   const saved = project.rehearsal || {};
   const business = project.business || {};
@@ -10,7 +10,7 @@ export function profileFor(project) {
     note: saved.note || '',
     business: business.name || project.name || '',
     description: business.description || '',
-    services: (business.services || []).join('\n'),
+    services: (Array.isArray(business.services) ? business.services.filter(s=>typeof s==='string') : []).join('\n'),
     location: business.address || business.city || '',
     hours: business.hoursText || '',
   };
@@ -55,4 +55,14 @@ export function reply(p, question) {
   if (/\b(about|business|company)\b/.test(q)) return p.description || p.business;
   const item=p.services.split('\n').find(line=>line.trim() && q.includes(line.split(':')[0].trim().toLowerCase()));
   return item || unknown;
+}
+
+// Only these fields can be included in a link after the owner reviews them.
+// Never spread the project, its rehearsal, credentials or conversation history.
+export function demoFor(p) {
+  if (p.status!=='draft' || p.getDesign || !p.agent ||
+      !(p.kind==='both' && p.site && !p.site.example || p.kind==='agent' && p.rehearsal)) return null;
+  const {name,role,tone,business,services,hours,location}=profileFor(p);
+  if (![name,role,tone,business,services,hours,location].every(v=>typeof v==='string')) return null;
+  return {name,role,tone,business,services,hours,location};
 }

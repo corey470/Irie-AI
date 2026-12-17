@@ -7,11 +7,21 @@ import {businessBrief} from '../../shared/businessBrief.js';
 import AppointmentTest from './AppointmentTest.jsx';
 import '../styles/platform.css';
 
-export function Conversation({profile,projectId}) {
+export function Conversation({profile,projectId,shared=false}) {
   const [messages,setMessages]=useState([]);
   const [question,setQuestion]=useState('');
   const [booking,setBooking]=useState(false);
   const [voiceError,setVoiceError]=useState('');
+  const [voices,setVoices]=useState([]);
+  const [voiceId,setVoiceId]=useState('');
+  useEffect(()=>{
+    const synth=window.speechSynthesis;
+    if(!synth)return;
+    const sync=()=>setVoices(synth.getVoices().filter(v=>v.localService && /^en(-|_|$)/i.test(v.lang)));
+    sync();
+    synth.addEventListener('voiceschanged',sync);
+    return ()=>synth.removeEventListener('voiceschanged',sync);
+  },[]);
   const history=useRef(null);
   const last=messages.at(-1)?.answer || welcome(profile);
   useEffect(()=>{
@@ -20,7 +30,7 @@ export function Conversation({profile,projectId}) {
   useEffect(()=>()=>window.speechSynthesis?.cancel(),[]);
   function listen(){
     const synth=window.speechSynthesis;
-    const voice=synth?.getVoices().find(v=>v.localService && v.lang.startsWith('en'));
+    const voice=voices.find(v=>v.voiceURI===voiceId)||voices[0];
     if (!voice) return setVoiceError('No English voice installed on this device. You can still try the conversation in text.');
     synth.cancel();
     const line=new SpeechSynthesisUtterance(last);
@@ -36,7 +46,7 @@ export function Conversation({profile,projectId}) {
     setBooking(profile.role==='receptionist' && /\b(book|appointment|reserve|schedule|booking)\b/i.test(value));
   }
   return <div className="agent-conversation">
-    <div className="agent-heading"><span className="agent-orb" aria-hidden="true"/><div><strong>{profile.name} · {profile.role}</strong><small>Private simulation · No live calls</small></div></div>
+    <div className="agent-heading"><span className="agent-orb" aria-hidden="true"/><div><strong>{profile.name} · {profile.role}</strong><small>{shared?'Shared demo':'Private simulation'} · No live calls</small></div></div>
     <div className="agent-log" role="log" ref={history}>
       <p>{welcome(profile)}</p>
       {messages.map((m,i)=><React.Fragment key={i}><p className="question">{m.question}</p><p>{m.answer}</p></React.Fragment>)}
@@ -45,12 +55,16 @@ export function Conversation({profile,projectId}) {
       {['Services','Hours','Location',profile.note && 'What should I know?',profile.role==='receptionist' && 'Book a visit'].filter(Boolean).map(q=>
         <button key={q} type="button" onClick={()=>ask(q)}>{q}</button>)}
     </div>
-    {booking && (projectId ? <AppointmentTest path={'/api/projects/'+projectId+'/appointment-test'}/> : <small>Save this draft to try the test calendar.</small>)}
+    {booking && shared && <SampleVisit/>}
+    {booking && !shared && (projectId ? <AppointmentTest path={'/api/projects/'+projectId+'/appointment-test'}/> : <small>Save this draft to try the test calendar.</small>)}
     <form onSubmit={e=>{e.preventDefault();ask(question)}}>
       <input aria-label="Visitor question" placeholder="Ask as a visitor…" maxLength={250} value={question} onChange={e=>setQuestion(e.target.value)}/>
       <button type="submit" disabled={!question.trim()}>Ask</button>
     </form>
     <div className="agent-chips">
+      {voices.length>1 && <select aria-label="Voice on this device" value={voiceId||voices[0].voiceURI} onChange={e=>setVoiceId(e.target.value)}>
+        {voices.map((v,i)=><option key={v.voiceURI+i} value={v.voiceURI}>{v.name} · {v.lang}</option>)}
+      </select>}
       <button type="button" onClick={listen}>▷ Hear reply on device</button>
       <button type="button" onClick={()=>{setMessages([]);setBooking(false);setQuestion('');window.speechSynthesis?.cancel()}}>Restart</button>
     </div>
@@ -58,10 +72,18 @@ export function Conversation({profile,projectId}) {
   </div>;
 }
 
-export function DraftAgent({profile,id}){
+function SampleVisit(){
+  const [time,setTime]=useState('');
+  return <div className="agent-chips">
+    {time ? <p role="status">Sample visit selected for {time}. No appointment was made.</p>
+      : ['Tuesday at 10 AM','Thursday at 2 PM'].map(t=><button key={t} onClick={()=>setTime(t)}>{t}</button>)}
+  </div>;
+}
+
+export function DraftAgent({profile,id,shared=false}){
   const [open,setOpen]=useState(false);
   return <aside className="draft-agent" onKeyDown={e=>{if(e.key==='Escape')setOpen(false)}}>
-    {open && <Conversation profile={profile} projectId={id}/>}
+    {open && <Conversation profile={profile} projectId={id} shared={shared}/>}
     <button className="agent-trigger" aria-expanded={open} onClick={()=>setOpen(!open)}>
       <span className="agent-orb"/>{open?'Close': 'Try '+profile.name}
     </button>

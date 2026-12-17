@@ -24,3 +24,24 @@ test('rehearsals use owner facts, decline unsupported questions and respect the 
   assert.match(reply(p,'Do you have discounts?'),/don’t have/);
   assert.match(reply({...p,role:'receptionist'},'Book a visit'),/sample time/);
 });
+
+import {demoFor} from '../shared/rehearsal.js';
+import {draftCommand} from '../shared/draftCommand.js';
+test('share review omits private instructions and excludes old live agents',()=>{
+  const {profile,business}=cleanProfile({...input,greeting:'secret greeting'},true);
+  const project={agent:{},status:'draft',kind:'agent',rehearsal:profile,business};
+  assert.deepEqual(Object.keys(demoFor(project)).sort(),['business','hours','location','name','role','services','tone']);
+  assert.equal(demoFor({...project,rehearsal:null}),null);
+  assert.equal(demoFor({...project,status:'published'}),null);
+});
+test('chat suggests explicit edits without mutating the original or calling a provider',()=>{
+  const p={kind:'both',agent:{},site:{design:{headline:'First'},sections:[{type:'gallery'}]}};
+  assert.equal(draftCommand(p,'Please change the headline to Fresh every day').body.changes.headline,'Fresh every day');
+  assert.equal(draftCommand(p,'Hide gallery').body.changes.sections[0].hidden,true);
+  assert.equal(draftCommand(p,'Greeting: Hello').body.rehearsal.greeting,'Hello');
+  assert.equal(draftCommand({...p,kind:'website'},'Greeting: Hi'),undefined);
+  assert.equal(p.site.design.headline,'First');
+  assert.equal(p.site.sections[0].hidden,undefined);
+  assert.equal(draftCommand(p,'delete the site'),undefined);
+  assert.equal(draftCommand(p,'hide pricing'),undefined);
+});

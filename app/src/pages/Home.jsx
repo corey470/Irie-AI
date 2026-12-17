@@ -1,3 +1,4 @@
+import ProductGallery from '../components/ProductGallery.jsx';
 import {ProjectStart} from '../components/ProjectStart.jsx';
 import { freeBeta } from '../lib/beta.js';
 import { supportLink } from '../lib/support.js';
@@ -122,7 +123,7 @@ export default function Home() {
           </div>
         </section>
 
-        {!freeBeta && <HomeProjectStart user={user} />}
+        {freeBeta ? <ProductGallery user={user}/> : <HomeProjectStart user={user} />}
 
         <section id="demo" className="home-demo-band" aria-labelledby="home-demo-title">
           <div className="home-wrap home-demo">
@@ -144,7 +145,7 @@ export default function Home() {
             {freeBeta ? <ol className="home-steps">
               <li><strong>Describe your business.</strong><p>Choose a standalone agent, a website or both.</p></li>
               <li><strong>Set up Mia.</strong><p>Edit the greeting, business details and visitor instructions.</p></li>
-              <li><strong>Try it yourself.</strong><p>Ask a question, hear a reply on supported devices and try the test calendar.</p></li>
+              <li><strong>Share a demo.</strong><p>Choose what visitors can try. Send a link to your site, your agent or both.</p></li>
             </ol> : <ol className="home-steps">
               <li><strong>Add a business.</strong><p>Save its website, review what it offers, and keep a follow-up date.</p></li>
               <li><strong>Build a talking preview.</strong><p>Pick a GetDesign.md template and give Mia the business’s details and test calendar.</p></li>

@@ -40,7 +40,7 @@ export function BetaInfo() {
     <article className="mx-auto max-w-2xl space-y-6 px-6 py-20">
       <p className="home-label">IRiE AI · Workspace guide</p>
       <h1 className="text-4xl font-semibold">What you can build</h1>
-      <p>Set up a receptionist, build a question-answering assistant or add Mia to any of 23 website layouts. Practice privately with scripted replies, on-device speech where supported and a test calendar. Add your business details, edit the page, then share a preview link or download your website. Anyone with the link can view the draft until you turn sharing off.</p>
+      <p>Set up a receptionist, build a question-answering assistant or add Mia to any of 23 website layouts. Practice privately with scripted replies, on-device speech where supported and a test calendar. Add your business details, edit the page, then share a preview link or download your website. Choose whether to include an agent demo. Anyone with the link can view what you share until you stop sharing.</p>
       <p>You get 50 IRiE credits once. A new website uses 6. Agent rehearsals use none. You can keep editing saved drafts when your credits run out.</p>
       <p>No card or subscription is required. Paid AI generation, live agents, publishing and billing are paused. We won’t enroll you in a paid plan.</p>
       <BuildLink to={user ? '/projects/new?quick=1' : '/signup?quick=1'}>{user ? 'Start a project' : 'Start building'}</BuildLink>

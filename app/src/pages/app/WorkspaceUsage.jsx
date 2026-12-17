@@ -63,7 +63,7 @@ export default function WorkspaceUsage() {
           <dl className="irie-usage-totals">
             <div><dt>Credits available</dt><dd>{data.credits}</dd></div>
             <div><dt>Builds completed</dt><dd>{data.totals.builds}</dd></div>
-            <div><dt>Published projects</dt><dd>{data.totals.published}</dd></div>
+            <div><dt>{freeBeta?'Projects with agents':'Published projects'}</dt><dd>{freeBeta?data.totals.agents:data.totals.published}</dd></div>
           </dl>
           <Activity charges={data.charges || []} />
           <section className="irie-usage-section">

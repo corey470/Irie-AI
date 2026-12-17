@@ -117,7 +117,8 @@ export function changeAccess(db,input,actor,now,save) {
     }
     if(action==='suspend' || action==='blockShares'){
       for(const p of db.projects)if(p.userId===member && p.shareToken){
-        links.push([p,p.shareToken,p.sharedAt]);
+        links.push([p,p.shareToken,p.sharedAt,p.sharedDemo]);
+        delete p.sharedDemo;
         p.shareToken=null;p.sharedAt=null;
       }
       entry.links=links.length;
@@ -130,7 +131,7 @@ export function changeAccess(db,input,actor,now,save) {
     db.sessions=sessions;
     if(global)db.ownerSettings=before;
     else {u.access=before;u.credits=oldCredits;}
-    for(const [p,token,at] of links){p.shareToken=token;p.sharedAt=at;}
+    for(const [p,token,at,demo] of links){p.shareToken=token;p.sharedAt=at;if(demo)p.sharedDemo=demo;}
     return {status:503,error:'Could not save. Refresh and try again.'};
   }
   return {ok:true};

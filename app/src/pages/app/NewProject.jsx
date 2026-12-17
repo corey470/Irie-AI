@@ -3,7 +3,7 @@ import {useBrief,choices} from '../../components/ProjectStart.jsx';
 import { freeBeta } from '../../lib/beta.js';
 import React, { useEffect, useState } from 'react';
 import { Link, useQuery, useRouter } from '../../lib/router.jsx';
-import { post } from '../../lib/api.js';
+import { api, post } from '../../lib/api.js';
 import { GETDESIGN_SETUP_PATH, projectQuery } from '../../lib/projectEntry.js';
 import { useSession } from '../../lib/session.jsx';
 import FirstSite from './FirstSite.jsx';
@@ -60,6 +60,19 @@ export default function NewProject() {
     }
   }
 
+  const from=freeBeta && requested==='both' && query.get('fromAgent');
+  const [sourceAgent,setSourceAgent]=useState(null);
+  useEffect(()=>{
+    if(!from || !user)return;
+    if(!/^prj_[\w-]{12}$/.test(from)){setError('Choose a saved agent in Projects.');return;}
+    let live=true;
+    setError('');
+    api('/api/projects/'+encodeURIComponent(from)).then(({project})=>{
+      if(project?.kind!=='agent' || !project.rehearsal)throw Error();
+      if(live)setSourceAgent(project);
+    }).catch(()=>{if(live)setError('This agent is unavailable. Open Projects to choose another.')});
+    return ()=>{live=false};
+  },[from,user?.id]);
   const initialBrief=useBrief(query.get('idea'));
   if (!user) return null;
   if (freeBeta) {
@@ -67,7 +80,10 @@ export default function NewProject() {
     if (['agent','assistant'].includes(selected)) return <Workspace active="new">
       <AgentStudio key={selected+(presetAgent?.id||'')} brief={initialBrief} preset={presetAgent} role={selected==='assistant'?'assistant':'receptionist'} />
     </Workspace>;
-    return <FirstSite key={selected} starter={starter} initialBrief={initialBrief} kind={selected}/>;
+    if(from && from!==sourceAgent?.id)return <Workspace><p>{error||'Opening saved agent…'}</p></Workspace>;
+    const agent=from?sourceAgent:null;
+    const recommended=agent && AGENT_TEMPLATES.find(t=>t.id===agent.agentPreset)?.template;
+    return <FirstSite key={selected+(from||'')} sourceAgent={agent} starter={starter || siteStarter(recommended)} initialBrief={initialBrief} kind={selected}/>;
   }
   if ( query.get('quick') === '1') return <FirstSite starter={starter} />;
   return (

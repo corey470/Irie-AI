@@ -10,6 +10,8 @@ import WebsitePreviewFrame from './WebsitePreviewFrame.jsx';
 
 export function ShareWebsite({ project, close }) {
   const path = '/api/projects/' + project.id;
+  const [review,setReview]=useState(null);
+  const [include,setInclude]=useState(false);
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -17,7 +19,7 @@ export function ShareWebsite({ project, close }) {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let live = true;
-    api(path + '/share').then(data => { if (live) setUrl(data.share?.url || ''); })
+    api(path + '/share').then(data => { if (live) { setUrl(data.share?.url || ''); setReview(data); } })
       .catch(e => { if (live) setError(e.message); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
@@ -25,21 +27,32 @@ export function ShareWebsite({ project, close }) {
   async function change() {
     setBusy(true); setError('');
     try {
-      if (url) { await del(path + '/share'); setUrl(''); setCopied(false); }
-      else setUrl((await post(path + '/share', {})).share.url);
+      if (url) {
+        await del(path + '/share'); setUrl(''); setInclude(false); setCopied(false); setReview(null);
+        setReview(await api(path+'/share'));
+      }
+      else setUrl((await post(path + '/share', include ? {includeDemo:true,updatedAt:review.updatedAt} : {})).share.url);
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
   return <Dialog label="Share a preview" close={close}>
     <section className="ws-share irie-stack">
       <header><h2>Share {project.name}</h2><button className="ws-icon" onClick={close} aria-label="Close"><Icon name="close" /></button></header>
-      <p>Anyone with the preview link can see the latest draft until you stop sharing. {freeBeta && 'Agent rehearsals stay private.'}</p>
+      <p>Anyone with the link can see {project.site?'the latest website draft':'the agent demo'} until you stop sharing.</p>
+      {freeBeta && review?.demo && <div className="demo-review">
+        {!url ? <label><input type="checkbox" checked={include} onChange={e=>setInclude(e.target.checked)}/> Include a scripted demo of {review.demo.name}</label>
+          : <strong>Includes a scripted demo of {review.demo.name}</strong>}
+        <p>{review.demo.business} · {review.demo.role} · {review.demo.tone}</p>
+        <p>{[review.demo.services,review.demo.hours,review.demo.location].filter(Boolean).join(' · ')}</p>
+        <small>The demo uses only these saved details. Custom greetings, notes and messages stay private. To update the demo, stop sharing and create a new link.</small>
+      </div>}
+      {freeBeta && url && !review?.demo && <p>Website only. To include an agent, stop sharing and create a new link.</p>}
       {url && <><input aria-label="Preview link" readOnly value={url} onFocus={e => e.target.select()} />
         <div className="irie-actions"><button className="studio-primary" onClick={async () => {
           try { await navigator.clipboard.writeText(url); setCopied(true); }
           catch { setError('Select the link and copy it.'); }
         }}>{copied ? 'Copied' : 'Copy link'}</button><a href={url} target="_blank" rel="noreferrer">Open preview ↗</a></div></>}
-      <button className="studio-secondary" disabled={busy || loading} onClick={change}>{loading ? 'Checking link…' : url ? 'Stop sharing' : 'Get preview link'}</button>
+      <button className="studio-secondary" disabled={busy || loading || (!url && freeBeta && (!review || !project.site && !include))} onClick={change}>{loading ? 'Checking link…' : url ? 'Stop sharing' : 'Get preview link'}</button>
       {project.site && <>
         <a className="studio-primary" href={path + '/export?format=zip'}>Download website ZIP</a>
         <p>{project.site.design?.catalog && !project.site.media?.scene

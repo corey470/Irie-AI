@@ -227,7 +227,7 @@ export default function Projects() {
                   {menuFor === p.id && <div className="ws-dropdown">
                     {p.status === 'published' && p.slug && <a href={'/s/' + p.slug} target="_blank" rel="noreferrer">View live site</a>}
                     {!p.getDesign && <>
-                      <button onClick={() => { setMenuFor(null); setShareFor(p); }} disabled={!p.site && (freeBeta || !p.agent)}>Share</button>
+                      <button onClick={() => { setMenuFor(null); setShareFor(p); }} disabled={!p.site && (freeBeta ? !p.rehearsal : !p.agent)}>Share</button>
                       {!freeBeta && <button onClick={() => togglePublish(p)} disabled={p.status !== 'published' && (p.site?.example || p.agent?.example || (!p.site && !p.agent))}>
                         {p.status === 'published' ? 'Unpublish' : 'Publish'}
                       </button>}

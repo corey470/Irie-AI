@@ -1,3 +1,4 @@
+import {ShareWebsite} from '../../components/WebsiteSettings.jsx';
 import AgentStudio from '../../components/AgentStudio.jsx';
 import { freeBeta } from '../../lib/beta.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -460,6 +461,7 @@ export default function Builder({ id }) {
     ].filter(Boolean);
   }, [business, agent]);
 
+  const [agentShare,setAgentShare]=useState(false);
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
@@ -476,6 +478,11 @@ export default function Builder({ id }) {
         <div className="irie-workspace-page"><h1>{project.name}</h1><p>Live agent settings are paused. Start a private rehearsal without changing this agent.</p><Link to="/projects/new?kind=agent">Create rehearsal</Link></div>
         : <div className="agent-page">
           {project.kind==='both' && <button className="ws-primary" onClick={()=>setTab('website')}>← Back to website</button>}
+          {project.kind==='agent' && <div className="irie-actions">
+            <button className="ws-primary" onClick={()=>setAgentShare(true)}>Share agent demo</button>
+            <Link className="ws-primary" to={'/projects/new?kind=both&fromAgent='+project.id}>Build a site from this agent</Link>
+          </div>}
+          {agentShare && <ShareWebsite project={project} close={()=>setAgentShare(false)}/>}
           <AgentStudio key={id} project={project} onProject={setProject} />
         </div>}
     </Workspace>
