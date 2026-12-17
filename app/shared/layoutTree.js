@@ -153,6 +153,10 @@ export function layoutCss(key,spec) {
 
           add(' .ir-title h1','color:var(--accent)');
           add(' .ir-intro p','font-family:ui-monospace,monospace');
+          // Keep a strip of the poster above the lineup on small screens.
+          lines.push('@media(max-width:760px){',
+            root.replace('[data-template]','[data-template][data-template-art]')+' > .ir-box::after{width:100%;aspect-ratio:6;max-height:72px}',
+            '}');
         }
       }
       if (spec.bleed && !spec.overlay && spec.bindings.includes('photo')) {

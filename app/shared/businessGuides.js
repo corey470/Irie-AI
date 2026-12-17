@@ -125,6 +125,7 @@ const cues={
   trailRide:/desert|southwest|arizona|cactus/i, desertRide:/desert|southwest|arizona|cactus/i,
   desertDusk:/desert|southwest|arizona|cactus/i, forestRide:/woods?|forest/i,
   motorCharge:/batter|charg|electric/i, venueTour:/greenhouse|glasshouse|conservatory/i,
+  museumCaptions:/captions?|multilingual|subtitles?|translation/i,
   marineCell:/batter|charg|electric/i, motorDemo:/demo|trial|harbor/i,
   glasshouse:/greenhouse|glasshouse|conservatory/i, ceremonyGarden:/garden|outdoor|oak/i,
   groomVan:/mobile|van|driveway/i, dogBath:/bath|wash/i, dogTrim:/trim|haircut|clip/i,
@@ -162,6 +163,8 @@ export function businessGuide(text,services=[],overview=text){
   if((productGroups.has(heading) && matched.length<scenes.length) || (cues[hero] && !cues[hero].test(text)))
     cover=matched[0];
   if(heading==='Rides and lessons' && !relevant(hero))cover=relevant('forestRide')?'forestRide':'saddle';
+  if(heading==='Estate planning' && /famil(?:y|ies)|parents?|guardians?|children/i.test(text))cover='estate';
+  if(heading==='Tattoo options' && /botanical|popp(?:y|ies)|floral|flowers?/i.test(text))cover='tattooPoppies';
   if(heading==='Grooming services' && !cover)cover='dogTrim';
   if(heading==='Gatherings' && !cover)cover='reception';
   if(heading==='Stair projects' && !cover)cover='rail';

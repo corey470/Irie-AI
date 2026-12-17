@@ -61,8 +61,17 @@ export function studioPlan(site, slots, alternate = false, locked = false, repai
   const work=site.sections.find(s=>s.type==='showcase' && !s.hidden);
   if (!site.example && order.includes('visit')) order.push(...order.splice(order.indexOf('visit'),1));
   const opener=work && ['portfolio','posters','plans','schedule','sequence'].includes(work.mode);
-  const priority = alternate && order.includes(d.destination) ? d.destination : opener ? 'showcase' : first;
+  // Give the primary action a short path to the offerings. Keep the
+  // editorial order for examples, and respect the editor's alternate layout.
+  const offerFirst = d.templateArt && !site.example && ['type','crosshaven'].includes(key) && order.includes('services');
+  const priority = alternate && order.includes(d.destination) ? d.destination
+    : offerFirst ? 'services' : opener ? 'showcase' : first;
   if (order.includes(priority)) order.unshift(...order.splice(order.indexOf(priority), 1));
+  if (!alternate && d.templateArt && !site.example && key==='nexus' && order.includes('gallery')) {
+    // Follow the options with the actual work, before the detailed guide.
+    order.splice(order.indexOf('gallery'),1);
+    order.splice(order.indexOf('services')+1,0,'gallery');
+  }
   let hero = lead;
   if (alternate || photo !== lead.includes('photo')) {
     hero = photo

@@ -83,7 +83,9 @@ export function templatePhotos(id,facts) {
     : unmatched ? {} : theme(topic[1],subject.toLowerCase(),id);
   // Preserve type-led layouts. For required image frames without a subject
   // match, use abstract artwork rather than implying an unrelated business.
-  const hero=(['type','nexus','folio'].includes(id) || id==='optimus' && !guide) ? null :
+  const portfolioCover=id==='folio' && guide?.contextual && plan.hero &&
+    !Object.values(plan.cards).includes(plan.hero);
+  const hero=(['type','nexus'].includes(id) || id==='folio' && !portfolioCover || id==='optimus' && !guide) ? null :
     plan.hero || (['open-road','signal-bloom','launch','feature','cover'].includes(id)?'darkWave':null);
   // An image used as a cover or chapter must not reappear in the next
   // card. A single photo can anchor the page without filling every slot.

@@ -45,3 +45,9 @@ The 72 additional local WebP images in `app/public/library` come from eight orig
 The quick builder pairs local scenes with visitor questions in `shared/businessGuides.js`. Explicit offer lists take precedence over broad verbs. The selected template supplies the layout and controls. The server checks the finished section titles, image roles, gallery duplicates and primary actions before saving the new build. The checks are deterministic and cannot judge every unsupported industry or image crop.
 
 Run `node --test server/customerTemplates.test.js server/templateQuality.test.js` from app. The second suite covers the 23 fictional production review inputs in `scripts/visualBriefs.json`, including source rebuilds. For each change also compare wide and narrow screenshots. Confirm approved uploads keep priority and unknown topics can still build.
+
+## Reusable sample images · December 17, 2026
+
+The builder now includes 81 more sample photos from nine original sheets and two standalone images for botanical tattoo work and bilingual museum captions. The family consultation photo already belonged to the library. These are illustrations for drafts. An artist should replace sample work with their own portfolio before publishing.
+
+The allowlist in `app/shared/photoLibrary.js` names the 245 web images. The operator keeps a separate local SQLite collection under Creative Assets / IRiE AI with a browser index and original sheets. Refresh the collection with its local sync script after reviewing new images. Keep customer media and credentials out of the collection and the deployment.

@@ -96,7 +96,7 @@ export const visitorGuides = [
     'Tour features','See the features','Try a museum tour','museum',[
       ['Listen','At the exhibit','Open an exhibit stop and try the audio guide on a phone.','museumAudio'],
       ['Navigate','Between galleries','Follow the route to the next stop using the map.','museumMap'],
-      ['Read','Language access','Check how a visitor selects a language and follows the captions.','headsets']]],
+      ['Read','Language access','Check how a visitor selects a language and follows the captions.','museumCaptions']]],
   [/\b(?:drone inspections?.{0,35}roofs?|roof (?:surveys?|photography|inspections?)|drones?.{0,40}roofs?|aerial roof inspections?)\b/i,
     'Inspection services','See inspections','Plan a roof survey','roofDrone',[
       ['Site','Roof and access','Identify the building, the section of roof and any access constraints.','roof'],

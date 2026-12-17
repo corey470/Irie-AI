@@ -33,7 +33,8 @@ export function templateIssues(site,start,facts) {
       ...topic[4].map(row=>row[3])].map(key=>photos[key]));
     if(media.some(src=>!allowed.has(src)))
       issues.add('Off-topic template photo');
-    if(guide.hero && !['type','nexus','folio'].includes(start) && hero!==photos[guide.hero])
+    const folioCover=start==='folio' && guide.contextual && !topic[4].some(row=>row[3]===guide.hero);
+    if(guide.hero && (folioCover || !['type','nexus','folio'].includes(start)) && hero!==photos[guide.hero])
       issues.add('Missing subject cover');
     if(start==='launch' && guide.chapter && design.business.chapter!==photos[guide.chapter])
       issues.add('Missing chapter photo');

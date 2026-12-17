@@ -332,10 +332,10 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
         title:h('div',{className:'designed-hero-copy',key:'title'},
           design.kicker && h('span',{className:'ic-kicker'},design.kicker),h('h1',null,headline)),
         intro:h('p',{key:'intro'},intro),
-        actions:(site.example || design.templateArt && offerings.length>=2) && design.catalog==='nexus' && pieces.hero.editorial && links
+        actions:site.example && design.catalog==='nexus' && pieces.hero.editorial && links
           ? h('div',{key:'actions'},links,
-            h('ol',{className:'release-track','aria-label':site.example?'Example release stages':'Features'},
-              (site.example ? ['Build','Test','Preview','Deploy'] : offerings.slice(0,3).map(o=>o.name)).map((stage,i)=>h('li',{key:i},stage))))
+            h('ol',{className:'release-track','aria-label':'Example release stages'},
+              ['Build','Test','Preview','Deploy'].map((stage,i)=>h('li',{key:i},stage))))
           : links,
         photo:photo && h('figure',{key:'photo',className:'designed-hero-media'},h('img',{src:photo,alt:'',fetchPriority:'high'}))
       })) :

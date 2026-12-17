@@ -18,17 +18,17 @@ const expected={
   type:['Shows and workshops','comedy micNight theaterSeats'],
   auralink:['Language services','interpreter documents headsets'],
   bistro:['Street food','tacoVan tacos quesadilla tamarind'],
-  crosshaven:['Estate planning','lawOffice'],
+  crosshaven:['Estate planning','estate'],
   encore:['Shows and workshops','puppets puppetStage puppetShop'],
   essence:['Coffee selection','roaster beans coldBrew latte'],
   fizz:['Pop flavors','popCart melonPop pineapplePop berryPop'],
-  folio:['Tattoo options','tattooFern tattooStudio tattooInk'],
+  folio:['Tattoo options','tattooPoppies tattooFern tattooStudio tattooInk'],
   hously:['Pool services','pool poolWater poolPump poolGate'],
   hugo:['Eye care','optometry optical'],
   katachi:['Leather goods','leather wallet belt duffel'],
   mono:['Stair projects','oakStair stairPlan rail underStair'],
   nexus:['Court options','badminton badmintonHall shuttle'],
-  optimus:['Tour features','museum museumAudio museumMap headsets'],
+  optimus:['Tour features','museum museumAudio museumMap museumCaptions'],
   spacex:['Inspection services','roofDrone roof roofHeat documents'],
   stillness:['Massage sessions','massageTable massage massageOil massageRoom'],
   stillpoint:['Glasswork','glassArch glassLight leadGlass glassTools'],
@@ -86,4 +86,32 @@ test('no unrelated stock for a new product sharing a section name',async()=>{
   assert(!scents.includes(photos.incense)&&!scents.includes(photos.vials));
   const rides=suggestedPhotos('bistro',businessBrief('We offer forest trail rides.'));
   assert(rides.includes(photos.forestRide)&&!rides.includes(photos.desertRide));
+});
+
+test('new drafts surface key offerings and use artwork that matches the section',async()=>{
+  const {orderedSections}=await import('../shared/pageOutline.js');
+  const {reviewHtml}=await import('./pageCapture.js');
+  for(const id of ['type','crosshaven','folio','nexus','optimus']){
+    const {name,city,brief}=cases.find(item=>item.id===id);
+    const facts={name,city,...businessBrief(brief)};
+    const site=await build(id,facts);
+    const order=orderedSections(site.design,site.sections).map(s=>s.type);
+    if(id==='type'||id==='crosshaven')assert.equal(order[0],'services');
+    if(id==='nexus'){
+      assert.deepEqual(order.slice(0,2),['services','gallery']);
+      assert(!reviewHtml(site).includes('class="release-track"'));
+    }
+    if(id==='folio'){
+      assert.equal(site.design.business.photo,photos.tattooPoppies);
+      site.design.business.photo=null;
+      assert(templateIssues(site,id,facts).includes('Missing subject cover'));
+    }
+    if(id==='optimus'){
+      const card=site.sections.find(s=>s.type==='showcase').items.find(item=>item.name==='Read');
+      assert.equal(card.image,photos.museumCaptions);
+    }
+  }
+  const choose=description=>suggestedPhotos('folio',businessBrief(description));
+  assert(!choose('We offer geometric tattoos.').includes(photos.tattooPoppies));
+  assert(!choose('Our museum tours use audio guides.').includes(photos.museumCaptions));
 });
