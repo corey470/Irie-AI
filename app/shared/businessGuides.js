@@ -61,7 +61,27 @@ const guides = [
       ['Ginger','Warmth','Take a sip and notice how the ginger builds after the first bubbles fade.','ginger'],
       ['Hibiscus','Tart fruit','Compare the floral aroma with the tart finish as the ice melts.','hibiscus'],
       ['Lime','Fresh citrus','Notice the citrus up front and the cooling finish.','limeBottle']]],
-  [/\b(?:hair salons?|curl cuts?|braids?|textured hair|haircuts?|hair stylists?|hairstylists?)\b/i,
+  [/\b(?:law firms?|legal consultations?|law offices?|attorneys?)\b/i,
+    'Legal services','Plan a consultation','Your first conversation','lawOffice',[
+      ['Topic','What happened','Outline the issue and the dates you want to discuss.','documents'],
+      ['Intake','Before you share','Ask how the office handles confidential documents.','stationery'],
+      ['Meeting','Next steps','Check the consultation length and fee before scheduling.','calendar']]],
+  [/\b(?:skin consultations?|medical spas?|med spas?|medspas?|facial treatments?)\b/i,
+    'Skin care','Explore services','Before your visit','massageRoom',[
+      ['Focus','Your goals','Describe the result you want to discuss at your visit.'],
+      ['Session','Time to plan','Ask what the session includes and how long it takes.','calendar'],
+      ['Routine','At home','Ask which follow-up instructions come with the service.','linen']]],
+  [/\b(?:heating repair|hvac|air conditioning|ac (?:service|repair)|furnace repairs?)\b/i,
+    'Heating and cooling','Find a service','Plan a service visit','home',[
+      ['Equipment','Know the unit','Note the model of your heating or cooling system.'],
+      ['Symptoms','What changed','Describe the affected rooms and when the issue started.'],
+      ['Access','Arrange a visit','Ask about appointment windows and access to the unit.','calendar']]],
+  [/\bproduct demos?\b/i,
+    'Product demos','Request a walkthrough','Plan your demo','laptop',[
+      ['Goal','Your workflow','Choose one task you want to see from start to finish.'],
+      ['Team','Who should join','Invite the people who will use the product.','calendar'],
+      ['Follow-up','Compare notes','Write down questions about setup and ongoing costs.','documents']]],
+  [/\b(?:hair salons?|hair colou?r(?:ing)?|blowouts?(?=\b.{0,35}hair)|curl cuts?|braids?|textured hair|haircuts?|hair stylists?|hairstylists?)\b/i,
     'Salon services','Choose a service','In the chair','salonRoom',[
       ['Shape','Cut and texture','Bring a photo of the shape you like and describe how you wear your hair most days.','curls'],
       ['Style','Length and detail','Discuss parting, length and how much time you want to spend on upkeep.','braids'],
@@ -143,7 +163,7 @@ const cues={
   guava:/guava/i, coconut:/coconut/i, empanadas:/empanada/i,
   oysters:/oyster/i, lobster:/lobster/i, chowder:/chowder/i,
   ginger:/ginger/i, hibiscus:/hibiscus/i, limeBottle:/lime/i,
-  curls:/curl/i, braids:/braid/i, salon:/scalp|wash|hair salon/i,
+  curls:/curl/i, braids:/braid/i, salon:/scalp|wash|hair salon|hair colou?r|blowout/i,
   mugs:/mug/i, porcelain:/plat(?:e|ter)|porcelain/i, lamp:/lamp/i,
   heater:/water heater/i, snorkel:/snorkel/i, paddleSunset:/sunset/i,
   cleanup:/cleanup|clean.up/i, oysterReef:/oyster/i, turtle:/turtle/i,

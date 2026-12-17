@@ -45,3 +45,16 @@ test('chat suggests explicit edits without mutating the original or calling a pr
   assert.equal(draftCommand(p,'delete the site'),undefined);
   assert.equal(draftCommand(p,'hide pricing'),undefined);
 });
+
+import {AGENT_TEMPLATES} from '../shared/templates.js';
+import {sampleServices} from '../shared/agentExamples.js';
+import {suggestedPhotos} from '../shared/templatePhotos.js';
+import {photos} from '../shared/photoLibrary.js';
+test('every agent example carries a relevant cover into its recommended layout',()=>{
+  const covers={vet:'pets',salon:'salonRoom',dental:'dental',law:'lawOffice',medspa:'massageRoom',
+    restaurant:'restaurant',business:'laptop',hvac:'home'};
+  for(const {id,template} of AGENT_TEMPLATES){
+    const services=sampleServices(id);
+    assert.equal(suggestedPhotos(template,{services,description:''})[0],photos[covers[id]],id);
+  }
+});

@@ -1,3 +1,4 @@
+import {examples,sampleServices} from '../../shared/agentExamples.js';
 import React, {useState,useEffect,useRef} from 'react';
 import {Link,useRouter} from '../lib/router.jsx';
 import {post,patch} from '../lib/api.js';
@@ -90,13 +91,6 @@ export function DraftAgent({profile,id,shared=false}){
   </aside>;
 }
 
-const examples={
-  dental:'Dental cleanings, checkups and whitening', salon:'Haircuts, color and blowouts',
-  law:'Initial consultations and case intake', hvac:'Heating repair, AC service and maintenance',
-  medspa:'Facials and skin consultations', restaurant:'Dinner reservations and group dining',
-  vet:'Wellness exams and vaccinations',business:'Consultations and product demos'
-};
-
 export default function AgentStudio({project,onProject,preset,role,brief=''}) {
   const {navigate}=useRouter();
   const standalone=!project || project.kind==='agent';
@@ -138,7 +132,7 @@ export default function AgentStudio({project,onProject,preset,role,brief=''}) {
           {field('business','Business name',100,'Your business')}
           {field('description','About the business',450,'What do you do?',2)}
           {field('services','Services · one per line',1250,examples[agentId],3)}
-          {!project && !profile.services.trim() && <button type="button" className="preset-example" onClick={()=>change('services',examples[agentId].replace(/, | and /g,'\n'))}>Use sample services</button>}
+          {!project && !profile.services.trim() && <button type="button" className="preset-example" onClick={()=>change('services',sampleServices(agentId).join('\n'))}>Use sample services</button>}
           {field('location','Location',150,'City or address')}
           {field('hours','Hours',200,'Weekdays, 9–5')}
         </>}
