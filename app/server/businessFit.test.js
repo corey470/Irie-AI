@@ -60,6 +60,8 @@ test('do not mistake a client, a venue, or the equipment for the trade',()=>{
     ['We offer software for tattoo studios.','Features'],
     ['We provide bookkeeping for independent coffee roasters.','Accounting services'],
     ['Camera rentals for events','Rentals'],
+    ['We rent pottery wheels for events.','Rentals'],
+    ['We host kite festivals.','Events'],
     ['I run a violin studio. Lessons for beginners.','Learning options'],
     ['Welding classes at our studio','Learning options'],
     ['We offer mobile dog grooming, nail clips and haircuts.','Grooming services'],

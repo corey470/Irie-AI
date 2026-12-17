@@ -103,6 +103,10 @@ export function templateSubject({description='',services=[]},parsed) {
   const approved=services.map(activity).filter(Boolean);
   const subject=[overview,...approved].join(' ');
   const context=[corrected?'':positive(description),...services.map(positive)].join(' ');
+  // A rental business can name the same item as a manufacturer. Give
+  // explicit rental intent priority over both product and industry cues.
+  const rental=/^(?:we |i )?(?:rent(?: out)? |lease |(?:[\w-]+ ){1,4}rentals?\b)/i.test(subject);
+  if(rental)return {topic:visitorTask(subject,approved),subject,unmatched:true};
   const guide=businessGuide(context,approved,overview);
   if(guide)return {topic:guide.topic,subject,guide};
   const topic=!taskFirst(subject) && bestSubject(subjects,overview,approved);

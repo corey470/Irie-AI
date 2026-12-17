@@ -55,7 +55,7 @@ export function visitorTask(text,services){
 
 // Collect evidence across fields. A word like “classes” or “studio” alone is
 // not enough to infer yoga or graphic design. Longer phrases carry more weight.
-const weak=/^(?:citrus|studio|design|classes|hardware|agent|performance|reading|events?|clinic|cleanings?|tasting|travel|flavou?rs?|retreats?|sessions?|tours?|storage|restoration|homes?|illustration|print|planning|haircuts?|photography|drinks?|planting|launches|optics|releases?|scheduling|search)$/i;
+const weak=/^(?:citrus|studio|design|classes|hardware|agent|performance|reading|festivals?|events?|clinic|cleanings?|tasting|travel|flavou?rs?|retreats?|sessions?|tours?|storage|restoration|homes?|illustration|print|planning|haircuts?|photography|drinks?|planting|launches|optics|releases?|scheduling|search)$/i;
 export function bestSubject(rows,overview,services){
   let best,score=0;
   const first=overview.split(/[.!?]/,1)[0];
