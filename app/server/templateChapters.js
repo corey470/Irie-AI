@@ -51,7 +51,7 @@ export function templateCopy(facts) {
     'Live events':'Live brass', 'Coastal projects':'Coastal conservation',
     'Pilates classes':'Pilates classes',
   })[heading];
-  const headline=title || focus || short || pair || (first?.length<=38 ? first : name);
+  const headline=guide?.headline || title || focus || short || pair || (first?.length<=38 ? first : name);
   const introLimit=110;
   const intro=details.map(d=>d.name).filter(label=>!headline.includes(label) && label.length<=45).slice(0,3).join(' · ');
   const summary=description && sentences[0]!==headline && sentences[0].length<=introLimit && (sentences.length>1 || !intro) ? sentences.shift() : '';
@@ -59,7 +59,7 @@ export function templateCopy(facts) {
   // The menu already shows these words. Keep separate details such as
   // availability and delivery instructions in the story.
   const body=sentences.filter(sentence=>{
-    if(!guide || !/^(?:our )?(?:services|products|menu|specialties|offerings|options)(?:\s+(?:are|include)\b|\s*:)/i.test(sentence))return true;
+    if(!guide || !/^(?:(?:our |my )?(?:services|products|menu|specialties|offerings|options|collection|work|treatments|features|flavors)(?:\s+(?:are|includes?)\b|\s*:)|(?:we|i|our studio) (?:offers?|provide|sell|host|run)\b)/i.test(sentence))return true;
     const list=businessBrief(sentence).services;
     return !list.length || list.some(label=>!services.includes(label));
   }).join(' ');
@@ -117,7 +117,7 @@ export function dressTemplate(page,id,copy,images) {
   if(prompts && copy.topic[1]===prompts[0] && !page.sections.some(s=>s.type==='steps')){
     page.sections.push({type:'steps',heading:prompts[1],items:prompts.slice(2).map(([name,detail])=>({name,detail}))});
   }
-  const first=heading!=='Plumbing services' && ['folio','mono','type','optimus','hously','stillpoint','essence','katachi'].includes(id);
+  const first=!['Plumbing services','Shows and workshops','Pool services','Coffee selection'].includes(heading) && ['folio','mono','type','optimus','hously','stillpoint','essence','katachi'].includes(id);
   page.sections.splice(first?0:Math.min(1,page.sections.length),0,work);
   if(images?.gallery.length>=2 && !d.sourceTemplate && !page.sections.some(s=>s.type==='gallery'))
     page.sections.push({type:'gallery',heading:'In pictures',photos:images.gallery});

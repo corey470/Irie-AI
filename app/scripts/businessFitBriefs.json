@@ -1,0 +1,140 @@
+[
+  {
+    "id": "open-road",
+    "name": "Sagebrush Saddle Club",
+    "city": "Tucson, AZ",
+    "brief": "We take small groups horseback riding through the Sonoran Desert. Choose a sunrise trail ride, a beginner riding lesson or a sunset ride with a picnic. First-time riders are welcome."
+  },
+  {
+    "id": "signal-bloom",
+    "name": "After Rain",
+    "city": "Portland, OR",
+    "brief": "I blend perfume in small batches. Our collection includes cedar perfume oil, moss incense and a discovery set of five miniature scents. Find your scent at a weekend tasting."
+  },
+  {
+    "id": "launch",
+    "name": "Shoal Electric",
+    "city": "Annapolis, MD",
+    "brief": "We build quiet electric outboard motors for small sailboats. We offer electric motors, removable battery packs and dockside installations. Book a harbor demonstration."
+  },
+  {
+    "id": "cover",
+    "name": "Glasshouse Gatherings",
+    "city": "Savannah, GA",
+    "brief": "Our restored greenhouse is a wedding venue surrounded by live oaks. We host garden ceremonies, candlelit receptions and rehearsal dinners for up to eighty guests. Schedule a walk-through."
+  },
+  {
+    "id": "feature",
+    "name": "Paws on Wheels",
+    "city": "Denver, CO",
+    "brief": "We bring our mobile dog grooming van to your driveway. Services include dog baths, nail trims and full haircuts. We work with one dog at a time."
+  },
+  {
+    "id": "type",
+    "name": "Back Row Comedy",
+    "city": "Chicago, IL",
+    "brief": "A basement comedy club with a fifty-seat room. We host stand-up shows on Fridays, open mic nights on Sundays and improv workshops for beginners. See what's on this week."
+  },
+  {
+    "id": "auralink",
+    "name": "Plainspoken",
+    "city": "El Paso, TX",
+    "brief": "Our Spanish and English interpreters work with parents and schools. We provide live interpretation, document translation and bilingual event support. Ask for a quote in either language."
+  },
+  {
+    "id": "bistro",
+    "name": "El Comal Azul",
+    "city": "San Diego, CA",
+    "brief": "A family taco truck parked by the waterfront. Our menu includes grilled fish tacos, mushroom quesadillas and tamarind agua fresca. Find our weekend stops."
+  },
+  {
+    "id": "crosshaven",
+    "name": "Willow & Finch Law",
+    "city": "Madison, WI",
+    "brief": "We are an estate planning law firm for young families. We help parents write wills, set up trusts and choose guardians for their children. Request an introductory call."
+  },
+  {
+    "id": "encore",
+    "name": "Paper Moon Players",
+    "city": "Minneapolis, MN",
+    "brief": "We are a traveling puppet theater for children. We offer school performances, puppet-making workshops and birthday shows. Teachers can request our touring schedule."
+  },
+  {
+    "id": "essence",
+    "name": "Daybreak Coffee Works",
+    "city": "Providence, RI",
+    "brief": "We roast coffee in a former mill. We sell single-origin beans, cold brew concentrate and monthly coffee subscriptions. Visit the roasting room for a Saturday cupping."
+  },
+  {
+    "id": "fizz",
+    "name": "Sun Pop Cart",
+    "city": "Phoenix, AZ",
+    "brief": "We make frozen fruit pops on wooden sticks for outdoor parties. Flavors include watermelon mint, pineapple chili and strawberry cream. Rent our ice pop cart for an event."
+  },
+  {
+    "id": "folio",
+    "name": "Needle & Fern",
+    "city": "Richmond, VA",
+    "brief": "I'm a tattoo artist who specializes in botanical linework. I offer custom tattoos, flash designs and cover-ups. Browse my healed work before requesting an appointment."
+  },
+  {
+    "id": "hously",
+    "name": "Blue Tile Pool Care",
+    "city": "Naples, FL",
+    "brief": "Our crew looks after residential swimming pools. We offer weekly pool cleaning, pump repairs and saltwater conversions. Request a visit for a green pool."
+  },
+  {
+    "id": "hugo",
+    "name": "Clearview Optometry",
+    "city": "Boise, ID",
+    "brief": "Our optometry clinic helps adults see clearly at work and on the road. We offer eye exams, contact lens fittings and prescription eyewear. Bring your current glasses."
+  },
+  {
+    "id": "katachi",
+    "name": "Bridle Stitch",
+    "city": "Louisville, KY",
+    "brief": "I hand stitch leather goods in a small workshop. My shop sells saddle-stitched wallets, custom belts and travel bags. Choose your leather color and add initials."
+  },
+  {
+    "id": "mono",
+    "name": "Riser Workshop",
+    "city": "Seattle, WA",
+    "brief": "We design and install custom staircases for older homes. Our work includes white oak stairs, steel railings and built-in storage under the stairs. Send measurements for an estimate."
+  },
+  {
+    "id": "nexus",
+    "name": "Shuttle Hall",
+    "city": "Edison, NJ",
+    "brief": "An indoor badminton club with six courts. We offer court rentals, junior coaching and doubles leagues. Reserve a court or find a partner for an evening game."
+  },
+  {
+    "id": "optimus",
+    "name": "Pocket Curator",
+    "city": "Boston, MA",
+    "brief": "Our software helps museums create tours visitors can follow on their phones. Features include audio guides, interactive maps and multilingual captions. Request a museum demo."
+  },
+  {
+    "id": "spacex",
+    "name": "Gable Air Surveys",
+    "city": "Tulsa, OK",
+    "brief": "We use drones to inspect commercial roofs after storms. We provide thermal scans, roof photography and annotated damage reports. Property managers can request a site survey."
+  },
+  {
+    "id": "stillness",
+    "name": "Still Harbor Massage",
+    "city": "Bend, OR",
+    "brief": "A massage studio for runners and cyclists. Our treatments include sports massage, deep tissue massage and gentle recovery sessions. Choose a session length and book a table."
+  },
+  {
+    "id": "stillpoint",
+    "name": "Prism & Lead",
+    "city": "Baltimore, MD",
+    "brief": "We make stained glass for row houses. Our studio offers custom transom windows, glass restoration and weekend stained glass classes. Ask about a commission."
+  },
+  {
+    "id": "terra",
+    "name": "Orchard Hive Collective",
+    "city": "Asheville, NC",
+    "brief": "We are a community beekeeping nonprofit protecting pollinators in the city. We run beginner beekeeping classes, swarm rescues and native flower planting days. Join the volunteer team."
+  }
+]

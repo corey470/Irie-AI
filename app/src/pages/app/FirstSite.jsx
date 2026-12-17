@@ -3,6 +3,7 @@ import React, { useRef, useState } from 'react';
 import { Link, useRouter } from '../../lib/router.jsx';
 import { patch, post } from '../../lib/api.js';
 import { useSession } from '../../lib/session.jsx';
+import { photos } from '../../../shared/photoLibrary.js';
 import { suggestedPhotos } from '../../../shared/templatePhotos.js';
 import { businessBrief } from '../../../shared/businessBrief.js';
 import { SITE_STARTERS } from '../../../shared/websiteStudio.js';
@@ -87,7 +88,7 @@ export default function FirstSite({ starter }) {
             <span>Sample images · Replace with your own in the editor</span>
             <div>{suggestions.slice(0,6).map(src=><img key={src} alt="" src={src}/>)}</div>
           </div>}
-          {brief.trim() && !suggestions.length && <p className="first-note">This layout starts with graphics or text. Check the preview before choosing a layout.</p>}
+          {brief.trim() && suggestions.every(src=>src===photos.darkWave) && <p className="first-note">This layout starts with graphics or text. You can add your own photos in the editor.</p>}
           <label>City (optional)<input name="city" maxLength={80} placeholder="Orlando" /></label>
           <button className="first-build" disabled={user.credits < 6}>{stage || 'Build my preview'}</button>
         </fieldset>

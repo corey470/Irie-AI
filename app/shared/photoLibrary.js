@@ -3,6 +3,15 @@ const path = (group, file, ext='webp') => '/site-images/'+group+'/'+file+'.'+ext
 const photo = name => '/library/'+name+'.webp';
 export const photos = {
   ...Object.fromEntries((
+    'scentNotes poolGate glassLight stairPlan massageRoom massageOil motorCharge venueTour forestRide '+
+    'trailRide saddle desertRide perfume incense vials outboard marineCell dockMotor '+
+    'glasshouse ceremonyGarden reception groomVan dogBath dogTrim comedy micNight theaterSeats '+
+    'interpreter documents headsets tacoVan tacos quesadilla tamarind lawOffice estate '+
+    'puppets puppetShop puppetStage roaster beans coldBrew popCart melonPop pineapplePop '+
+    'berryPop tattooStudio tattooInk tattooFern pool poolPump poolWater optometry optical '+
+    'leather wallet belt duffel oakStair rail underStair badminton shuttle '+
+    'badmintonHall museum museumAudio museumMap roofDrone roofHeat roof massage massageTable '+
+    'glassArch leadGlass glassTools hive bees pollinators swarm desertDusk motorDemo '+
     'winterCabin sauna snowshoes bikeLane pads repair dawn parent clay '+
     'pastryCase bottles kilnShelf tools bikeCoast needle salonRoom shellfish cleanup '+
     'kayak snorkel paddleSunset dunes seagrass oysterReef turtle sandbar marsh '+

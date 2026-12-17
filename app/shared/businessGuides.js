@@ -1,7 +1,11 @@
+import {visitorGuides} from './visitorGuides.js';
+import {bestSubject} from './businessIntent.js';
+
 // The business chooses the subject. The selected layout supplies the controls.
 // Each scene stays attached to its own visitor question, even when reordered.
 // Only the customer's actual list becomes the service menu.
 const guides = [
+  ...visitorGuides,
   [/\b(?:snowshoe(?:s|ing)?|ski lodge|winter cabins?)\b/i,
     'Winter stays','Plan a stay','A winter weekend','winterCabin',[
       ['Trail','Out in the snow','Ask about trail conditions and which gear to bring.','snowshoes'],
@@ -118,6 +122,22 @@ const guides = [
 // evidence of that product. Drop unmatched items instead of advertising
 // them. Fill spare slots with questions about the actual service list.
 const cues={
+  trailRide:/desert|southwest|arizona|cactus/i, desertRide:/desert|southwest|arizona|cactus/i,
+  desertDusk:/desert|southwest|arizona|cactus/i, forestRide:/woods?|forest/i,
+  motorCharge:/batter|charg|electric/i, venueTour:/greenhouse|glasshouse|conservatory/i,
+  marineCell:/batter|charg|electric/i, motorDemo:/demo|trial|harbor/i,
+  glasshouse:/greenhouse|glasshouse|conservatory/i, ceremonyGarden:/garden|outdoor|oak/i,
+  groomVan:/mobile|van|driveway/i, dogBath:/bath|wash/i, dogTrim:/trim|haircut|clip/i,
+  incense:/incense/i, vials:/sample|collection|set|miniature/i,
+  tacoVan:/truck|cart|mobile/i, tacos:/tacos?/i, quesadilla:/quesadilla/i, tamarind:/tamarind|agua fresca/i,
+  popCart:/cart/i, melonPop:/watermelon/i, pineapplePop:/pineapple/i, berryPop:/strawberry/i,
+  wallet:/wallet|billfold/i, belt:/belt/i, duffel:/bag|duffel/i, tattooFern:/botanical|fern|floral/i,
+  oakStair:/wood|oak/i, underStair:/storage/i, rail:/rail|balustrade/i, coldBrew:/cold brew/i,
+  roofHeat:/thermal|infrared/i, swarm:/swarm/i, pollinators:/flowers?|pollinat|planting/i,
+  leadGlass:/repair|restor/i, glassTools:/class|workshop|lesson/i,
+  puppetShop:/workshop|making/i, museumMap:/map/i, headsets:/audio|event|interpret/i,
+  optical:/eyewear|glasses|frame/i, poolPump:/pump|equipment/i,
+
   sauna:/sauna/i,
   guava:/guava/i, coconut:/coconut/i, empanadas:/empanada/i,
   oysters:/oyster/i, lobster:/lobster/i, chowder:/chowder/i,
@@ -131,15 +151,21 @@ const cues={
   basket:/basket/i, map:/guide|map/i, lobby:/hotel|lodging/i,
 };
 const productGroups=new Set(['From the oven','Seafood menu','Drinks','Pieces']);
-export function businessGuide(text,services=[]){
-  const entry=guides.find(([match])=>match.test(text));
+export function businessGuide(text,services=[],overview=text){
+  const entry=bestSubject(guides,overview,services);
   if(!entry)return;
   const [match,heading,action,title,hero,scenes,gallery=[],chapter,check]=entry;
-  const rows=scenes.filter(([,,,key])=>!cues[key] || cues[key].test(text));
+  const relevant=key=>!cues[key] || cues[key].test(text);
+  const rows=scenes.filter(([,,,key])=>relevant(key));
   const matched=rows.map(row=>row[3]).filter(Boolean);
   let cover=hero;
   if((productGroups.has(heading) && matched.length<scenes.length) || (cues[hero] && !cues[hero].test(text)))
     cover=matched[0];
+  if(heading==='Rides and lessons' && !relevant(hero))cover=relevant('forestRide')?'forestRide':'saddle';
+  if(heading==='Grooming services' && !cover)cover='dogTrim';
+  if(heading==='Gatherings' && !cover)cover='reception';
+  if(heading==='Stair projects' && !cover)cover='rail';
+  if(heading==='Street food' && !/truck|cart|mobile/i.test(text))cover=matched[0];
   if(heading==='Pieces' && !cover)cover='kilnShelf';
   if(heading==='From the oven' && !cover)cover='cafe';
   if(heading==='Drinks' && (!cover || !/glass|bottles?/i.test(text)))cover='ice';
@@ -159,5 +185,16 @@ export function businessGuide(text,services=[]){
   }
   const extra=heading==='On the water' && /mangrove/i.test(text) ? ['dawn','sandbar'] :
     heading==='Pieces' && /mugs?/i.test(text) ? ['clay','mugs'] : gallery;
-  return {topic:[match,heading,action,title,rows],hero:cover,gallery:extra,chapter,check};
+  const contextual=visitorGuides.includes(entry);
+  const headline=contextual ? ({
+    'Rides and lessons':/trail ride/i.test(text)?'Trail rides':'Horseback riding', 'Marine equipment':'Outboard motors',
+    'Grooming services':'Dog grooming', 'Estate planning':'Estate planning',
+    'Shows and workshops':hero==='puppets'?'Puppet shows':'Live comedy',
+    'Scent collection':'Perfume studio', 'Tour features':'Museum tours',
+    'Glasswork':'Stained glass', 'Stair projects':'Custom stairs',
+    'Pop flavors':'Frozen pops', 'Inspection services':'Roof surveys',
+    'Court options':'Badminton', 'Hive projects':'Beekeeping',
+  })[heading] : undefined;
+  return {topic:[match,heading,action,title,rows],hero:cover,gallery:extra.filter(relevant),
+    chapter:relevant(chapter)?chapter:null,check:relevant(check)?check:null,headline,contextual};
 }

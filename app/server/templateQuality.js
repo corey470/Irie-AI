@@ -12,7 +12,7 @@ export function templateIssues(site,start,facts) {
   const work=site.sections.find(s=>s.type==='showcase');
   const menu=site.sections.find(s=>s.type==='services');
   const gallery=site.sections.find(s=>s.type==='gallery')?.photos || [];
-  const {topic,guide,subject}=templateSubject(facts,businessBrief(facts.description || ''));
+  const {topic,guide,subject,unmatched}=templateSubject(facts,businessBrief(facts.description || ''));
   const issues=new Set();
   if(!work || work.mode!==starterShowcase(start).mode || work.items.length!==topic[4].length)
     return ['Missing template interaction'];
@@ -27,6 +27,7 @@ export function templateIssues(site,start,facts) {
   if(/\bglass bottles?\b/i.test(subject) &&
      media.some(src=>[photos.lemon,photos.ruby,photos.orange,photos.cans].includes(src)))
     issues.add('Wrong drink packaging');
+  if(unmatched && media.some(src=>src!==photos.darkWave))issues.add('Off-topic template photo');
   if(guide){
     const allowed=new Set([guide.hero || 'darkWave',guide.chapter,guide.check,...guide.gallery,
       ...topic[4].map(row=>row[3])].map(key=>photos[key]));
@@ -38,7 +39,8 @@ export function templateIssues(site,start,facts) {
       issues.add('Missing chapter photo');
     if(usesEntryImages(work.mode))work.items.forEach((item,i)=>{
       const [name,,,key]=topic[4][i];
-      if(item.name!==name || key && item.image!==photos[key])issues.add('Wrong guide photo');
+      const reserved=guide.contextual && (photos[key]===hero || photos[key]===design.business.chapter);
+      if(item.name!==name || item.image!==(reserved?undefined:photos[key]))issues.add('Wrong guide photo');
     });
   }
   return [...issues];

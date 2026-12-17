@@ -1,3 +1,4 @@
+import {bestSubject,visitorTask,taskFirst} from './businessIntent.js';
 import {businessGuide} from './businessGuides.js';
 
 const subjects = [
@@ -87,39 +88,25 @@ const subjects = [
       ['Direction','What it feels like','Pick two references and explain what draws you to each.'],
       ['Format','Where it lives','List the places the work needs to appear, from the smallest screen to the largest print.']]],
 ];
-const fallback=[null,'What we offer','Explore options','Planning your next step',[
-  ['Priorities','Start here','What would you like to accomplish? Choose the option that comes closest.'],
-  ['Timing','Look ahead','Note any dates you need to work around.'],
-  ['Questions','Before you decide','List what you want to know about availability, costs and what is included.']]];
-
-export function templateSubject({description='',services=[],name=''},parsed) {
+export function templateSubject({description='',services=[]},parsed) {
   // An edited offer list is more specific than the original prose. Ignore
   // exclusions and remove the old list when the owner has corrected it.
   const corrected=services.length && parsed.services.length && parsed.services.some(label=>
     !services.some(s=>s.toLowerCase().startsWith(label.toLowerCase())));
-  const contextText=corrected ? description.split(/\b(?:serving|offering|offers?|providing|provides?|featuring|we (?:make|build|design|serve|sell))\b/i)[0] : description;
-  const positive=s=>s.replace(/\b(?:no|not|never|without|don[’']t|doesn[’']t|except|excluding)\b[^.!?;]*/gi,'');
-  const text=[...services.map(positive),positive(contextText)].join(' ');
-  const subject=text.replace(/\b(?:we|i) design\b/gi,'');
-  const overview=positive(contextText).replace(/\b(?:we|i) design\b/gi,'');
-  function topicFor(value) {
-    // Qualifiers such as citrus and wellness also describe other subjects.
-    const hits=subjects.map(row=>({row,at:value.search(row[0])})).filter(hit=>hit.at>=0)
-      .sort((a,b)=>a.at-b.at);
-    const first=hits[0]?.row;
-    if(['Care options','Sessions'].includes(first?.[1]) && /\b(?:vet|veterinary|veterinarian|pet clinic)\b/i.test(value))
-      return hits.find(({row})=>row[1]==='Pet care').row;
-    if(first?.[1]==='Flavors' && /\b(?:brunch|pancakes?|breakfast|burgers?|bistro)\b/i.test(value))
-      return hits.find(({row})=>row[1]==='On the menu').row;
-    return first;
-  }
-  // Prefer compound industry cues over generic tokens like cleaning or classes.
-  // Never match deleted offerings or a negated product in the original brief.
-  const guide=businessGuide(subject,services);
+  // Treat the approved list as authoritative when it replaces the original.
+  // A negation ends at a contrast or a new sentence.
+  const positive=s=>s.replace(/\b(?:no|not|never|without|don[’']t|doesn[’']t|except|excluding)\b[^.!?;]*?(?=\s+but\b|[.!?;]|$)/gi,'')
+    .replace(/\b(?:we|i) design\b/gi,'').replace(/[-‐‑]+/g,' ').replace(/\s+/g,' ').trim();
+  // An audience is not an offering. Keep this filtering local to matching.
+  const activity=text=>positive(text).replace(/\b(?:for|serving|used by) (?:local |independent |small )?(?:[\w-]+ ){0,2}(?:studios?|salons?|shops?|law firms?|clinics?|restaurants?|dentists?|hotels?|cafés?|cafes?|roasters?|groomers?|venues?|bakeries|veterinarians?|realtors?|wedding photographers?|businesses)\b/gi,'');
+  const overview=corrected?'':activity(description);
+  const approved=services.map(activity).filter(Boolean);
+  const subject=[overview,...approved].join(' ');
+  const context=[corrected?'':positive(description),...services.map(positive)].join(' ');
+  const guide=businessGuide(context,approved,overview);
   if(guide)return {topic:guide.topic,subject,guide};
-  const fromList=topicFor(subject);
-  const primary=topicFor(overview);
-  const topic=(corrected && fromList) || primary || fromList
-    || subjects.find(([match])=>match.test(name)) || fallback;
-  return {topic,subject:fromList?subject:name};
+  const topic=!taskFirst(subject) && bestSubject(subjects,overview,approved);
+  if(topic)return {topic,subject};
+  // Names alone are ambiguous (e.g. a non-food business called "The Kitchen").
+  return {topic:visitorTask(subject,approved),subject,unmatched:true};
 }

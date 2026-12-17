@@ -77,18 +77,26 @@ function theme(heading,text,id) {
 }
 
 export function templatePhotos(id,facts) {
-  const {topic,subject,guide}=templateSubject(facts,businessBrief(facts.description || ''));
+  const {topic,subject,guide,unmatched}=templateSubject(facts,businessBrief(facts.description || ''));
   const {mode}=starterShowcase(id);
   const plan=guide ? {...guide,cards:Object.fromEntries(topic[4].map(([name,,,key])=>[name,key]))}
-    : theme(topic[1],subject.toLowerCase(),id);
+    : unmatched ? {} : theme(topic[1],subject.toLowerCase(),id);
   // Preserve type-led layouts. For required image frames without a subject
   // match, use abstract artwork rather than implying an unrelated business.
   const hero=(['type','nexus','folio'].includes(id) || id==='optimus' && !guide) ? null :
     plan.hero || (['open-road','signal-bloom','launch','feature','cover'].includes(id)?'darkWave':null);
-  const cards=usesEntryImages(mode)?topic[4].map(([name])=>photos[plan.cards?.[name]]):[];
+  // An image used as a cover or chapter must not reappear in the next
+  // card. A single photo can anchor the page without filling every slot.
+  const cards=usesEntryImages(mode)?topic[4].map(([name])=>{
+    const key=plan.cards?.[name];
+    if(guide?.contextual && (key===hero || id==='launch' && key===guide.chapter))return;
+    return photos[key];
+  }):[];
   const check=mode==='checklist' && plan.check!==hero?photos[plan.check]:null;
   const chapter=id==='launch' && plan.chapter?photos[plan.chapter]:null;
-  const used=new Set([photos[hero],chapter,check,...cards]);
+  const roadFeature=id==='open-road' && guide?.contextual;
+  // The route detail and the story can use different scenes.
+  const used=new Set([photos[hero],chapter,check,...(roadFeature?[]:cards)]);
   const gallery=(plan.gallery || []).map(name=>photos[name]).filter(src=>src && !used.has(src));
   const road=id==='open-road' && guide && gallery.length ? gallery : [];
   return {hero:photos[hero],chapter,cards,check,road,gallery:gallery.length>=2 && !['open-road','signal-bloom'].includes(id) ? gallery : []};
