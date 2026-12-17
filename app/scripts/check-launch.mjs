@@ -259,7 +259,21 @@ try {
       await visit.goto(origin+'/templates');
       await visit.locator('.irie-layout-card').first().waitFor();
       assert.equal(await visit.locator('.irie-layout-card').count(),23);
-      await visit.locator('.irie-layout-card a.studio-primary').first().click();
+      const actions=visit.locator('.irie-layout-card a.studio-primary');
+      assert.equal(await actions.count(),23);
+      const unreadable=await actions.evaluateAll(links=>{
+        const luminance=rgb=>rgb.match(/[0-9]+/g).slice(0,3).reduce((sum,value,i)=>{
+          const c=Number(value)/255;
+          return sum+[.2126,.7152,.0722][i]*(c<=.04045 ? c/12.92 : ((c+.055)/1.055)**2.4);
+        },0);
+        return links.filter(link=>{
+          const style=getComputedStyle(link);
+          const a=luminance(style.color), b=luminance(style.backgroundColor);
+          return !link.innerText.trim() || (Math.max(a,b)+.05)/(Math.min(a,b)+.05)<4.5;
+        }).map(link=>link.textContent);
+      });
+      assert.deepEqual(unreadable,[], 'Low contrast template actions at '+width);
+      await actions.first().click();
       await visit.getByLabel('Website layout').waitFor();
       await fresh.close();
       console.log('Passed beta signup, template, editor, saved projects and gallery at',width);

@@ -247,6 +247,7 @@ section.getdesign-panel { margin-top: 24px; }
 .irie-layout-copy h3 { font-size: 1.02rem; font-weight: 650; }
 .irie-layout-copy p { font-size: .86rem; color: var(--muted-foreground); margin-block: .35rem 1rem; }
 .irie-layout-copy .irie-actions { margin-top: auto; }
+.irie-layout-copy .studio-primary { color: var(--irie-ink, #fff); }
 .irie-layout-example { margin-top: 2rem; padding-top: 1.2rem; border-top: 1px solid var(--border); }
 .irie-layout-example a { margin-top: .75rem; }
 .irie-agent-presets { display: flex; flex-wrap: wrap; gap: .5rem; }
