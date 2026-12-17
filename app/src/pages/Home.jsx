@@ -100,8 +100,8 @@ export default function Home() {
         <section className="home-wrap home-hero" aria-labelledby="home-title">
           <div className="home-hero-copy">
             <p className="home-label">{freeBeta ? 'Free beta · 23 website templates' : 'Websites for local businesses'}</p>
-            <h1 id="home-title">Build a website<br /><em>{freeBeta ? 'for your business.' : 'that talks.'}</em></h1>
-            <p className="home-description">{freeBeta ? 'Pick a layout, add your details and see your first draft. Edit the page, share a preview link or download your site.' : 'Start with a template and your business details. Add Mia to answer visitors’ questions and help them book appointments.'}</p>
+            <h1 id="home-title">Build Your First{' '}<em>Talking Website.</em></h1>
+            <p className="home-description">{freeBeta ? 'Build, edit and share a preview of your site for free. Try Mia in the guided demo below. Live voice is paused during the beta.' : 'Start with a template and your business details. Add Mia to answer visitors’ questions and help them book appointments.'}</p>
             <div className="home-actions">
               <BuildLink to={start}>{user ? 'Build a new site' : 'Start free'}</BuildLink>
               {freeBeta ? <Link className="home-text-link" to="/templates">View templates <Arrow /></Link> : <a className="home-text-link" href="#demo">Try Mia <Arrow /></a>}
