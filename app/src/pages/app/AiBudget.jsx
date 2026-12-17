@@ -44,7 +44,7 @@ export default function AiBudget({plan}) {
   const enabled = Boolean(limits?.monthly && limits?.daily);
   return <section id="ai-budget" className="mt-6 scroll-mt-24 rounded-2xl border border-border bg-card p-5 text-sm">
     <h2 className="text-lg font-semibold">AI spending limits</h2>
-    {state?.plan==='free' ? <p className="mt-2">The free beta includes template previews and manual edits. <a className="underline" href="#billing">Choose a paid plan</a> to use AI with your own provider.</p> :
+    {state?.plan==='free' ? <p className="mt-2">Template previews and manual edits are available. <a className="underline" href="#billing">Choose a paid plan</a> to use AI with your own provider.</p> :
       state && <>
         <p className="mt-2 font-medium">{enabled ? 'AI enabled' : 'AI off'} · {usage.today} requests today · {usage.requests} this month</p>
         <p className="mt-1">fal estimates reserved this month · {usd(usage.falCents)} of {usd(limits.falMonthly)}</p>

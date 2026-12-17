@@ -12,7 +12,7 @@ import { Logo } from '../../components/Ui.jsx';
 import '../../styles/first-site.css';
 
 const layouts = SITE_STARTERS.filter(item => item.hasSampleDraft);
-export default function FirstSite({ starter }) {
+export default function FirstSite({ starter, initialBrief='', kind='both' }) {
   const { user, refresh } = useSession();
   const { navigate } = useRouter();
   const [index,setIndex] = useState(() => layouts.findIndex(x => x.id === (starter?.id || 'bistro')));
@@ -20,7 +20,8 @@ export default function FirstSite({ starter }) {
   const [error,setError] = useState('');
   const [stage,setStage] = useState('');
   const [draft,setDraft] = useState(null);
-  const [brief,setBrief] = useState('');
+  const [brief,setBrief] = useState(initialBrief);
+  const [product,setProduct]=useState(kind);
   const [override,setOverride] = useState(null);
   const parsed = businessBrief(brief);
   const services = override===null ? parsed.services : [...new Set(override.split('\n').map(s=>s.trim()).filter(Boolean))];
@@ -43,7 +44,7 @@ export default function FirstSite({ starter }) {
     try {
       setStage('Saving your details…');
       const project = draft || (await post('/api/projects', {
-        name, kind:freeBeta ? 'website' : 'both', studio:{start:layout.id,manual:true}
+        name, kind:product, studio:{start:layout.id,manual:true}
       })).project;
       setDraft(project);
       const saved = await patch('/api/projects/'+project.id+'/facts', {
@@ -67,10 +68,13 @@ export default function FirstSite({ starter }) {
     <header><Link to="/" aria-label="IRiE AI home"><Logo /></Link><Link to="/projects">My projects</Link></header>
     <section>
       <form onSubmit={build}>
-        <p className="first-kicker">Your private draft</p>
+        <p className="first-kicker">{product==='both'?'Talking website':'Website'} · Private draft</p>
         <h1>Make it yours.</h1>
-        <p>Choose a layout and add your details. {freeBeta ? 'You can edit the page and share a preview next.' : 'You can replace sample photos and set up Mia next.'}</p>
+        <p>Choose a layout and add your details. {freeBeta ? 'Preview your site and edit it in the workspace.' : 'You can replace sample photos and set up Mia next.'}</p>
         <fieldset disabled={!!stage}>
+          {freeBeta && <label>Project type<select value={product} disabled={!!draft} onChange={e=>setProduct(e.target.value)}>
+            <option value="both">Talking website with Mia</option><option value="website">Website only</option>
+          </select></label>}
           <label>Business name<input name="business" value={business} onChange={e=>setBusiness(e.target.value)} maxLength={100} required placeholder="Juniper Grill" /></label>
           <label>What do you offer?<textarea name="services" required rows={3} maxLength={1250} value={brief}
             onChange={e=>setBrief(e.target.value)} placeholder="We’re a neighborhood bistro serving smash burgers, hand-cut fries and shakes." /></label>
@@ -93,10 +97,10 @@ export default function FirstSite({ starter }) {
           <button className="first-build" disabled={user.credits < 6}>{stage || 'Build my preview'}</button>
         </fieldset>
         <p className="first-note" role="status">{stage || (user.credits < 6 ? 'You need 6 credits to build this preview.' :
-          'Uses 6 of your '+ user.credits +' IRiE credits. No AI calls or provider fees.')}</p>
+          'Uses 6 of your '+ user.credits +' IRiE credits. No paid model calls.')}</p>
         {error && <p role="alert">{error}</p>}
         {draft && !stage ? <Link to={'/projects/'+draft.id}>Continue in your saved draft →</Link> :
-          !stage && <Link to="/projects/new">Open the full builder instead</Link>}
+          !stage && (freeBeta ? <Link to="/projects">Explore all project types</Link> : <Link to="/projects/new">Open the full builder instead</Link>)}
       </form>
       <div className="first-layout">
         <div className="first-picker">

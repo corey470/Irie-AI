@@ -1,0 +1,139 @@
+import React, {useState,useEffect,useRef} from 'react';
+import {Link,useRouter} from '../lib/router.jsx';
+import {post,patch} from '../lib/api.js';
+import {profileFor,welcome,reply} from '../../shared/rehearsal.js';
+import {AGENT_TEMPLATES} from '../../shared/templates.js';
+import {businessBrief} from '../../shared/businessBrief.js';
+import AppointmentTest from './AppointmentTest.jsx';
+import '../styles/platform.css';
+
+export function Conversation({profile,projectId}) {
+  const [messages,setMessages]=useState([]);
+  const [question,setQuestion]=useState('');
+  const [booking,setBooking]=useState(false);
+  const [voiceError,setVoiceError]=useState('');
+  const history=useRef(null);
+  const last=messages.at(-1)?.answer || welcome(profile);
+  useEffect(()=>{
+    history.current.scrollTop=history.current.scrollHeight;
+  },[messages]);
+  useEffect(()=>()=>window.speechSynthesis?.cancel(),[]);
+  function listen(){
+    const synth=window.speechSynthesis;
+    const voice=synth?.getVoices().find(v=>v.localService && v.lang.startsWith('en'));
+    if (!voice) return setVoiceError('No English voice installed on this device. You can still try the conversation in text.');
+    synth.cancel();
+    const line=new SpeechSynthesisUtterance(last);
+    line.voice=voice;
+    line.onerror=()=>setVoiceError('Voice playback unavailable on this device.');
+    setVoiceError('');
+    synth.speak(line);
+  }
+  function ask(value){
+    if (!value.trim()) return;
+    setMessages(m=>[...m.slice(-9),{question:value,answer:reply(profile,value)}]);
+    setQuestion('');
+    setBooking(profile.role==='receptionist' && /\b(book|appointment|reserve|schedule|booking)\b/i.test(value));
+  }
+  return <div className="agent-conversation">
+    <div className="agent-heading"><span className="agent-orb" aria-hidden="true"/><div><strong>{profile.name} · {profile.role}</strong><small>Private simulation · No live calls</small></div></div>
+    <div className="agent-log" role="log" ref={history}>
+      <p>{welcome(profile)}</p>
+      {messages.map((m,i)=><React.Fragment key={i}><p className="question">{m.question}</p><p>{m.answer}</p></React.Fragment>)}
+    </div>
+    <div className="agent-chips">
+      {['Services','Hours','Location',profile.note && 'What should I know?',profile.role==='receptionist' && 'Book a visit'].filter(Boolean).map(q=>
+        <button key={q} type="button" onClick={()=>ask(q)}>{q}</button>)}
+    </div>
+    {booking && (projectId ? <AppointmentTest path={'/api/projects/'+projectId+'/appointment-test'}/> : <small>Save this draft to try the test calendar.</small>)}
+    <form onSubmit={e=>{e.preventDefault();ask(question)}}>
+      <input aria-label="Visitor question" placeholder="Ask as a visitor…" maxLength={250} value={question} onChange={e=>setQuestion(e.target.value)}/>
+      <button type="submit" disabled={!question.trim()}>Ask</button>
+    </form>
+    <div className="agent-chips">
+      <button type="button" onClick={listen}>▷ Hear reply on device</button>
+      <button type="button" onClick={()=>{setMessages([]);setBooking(false);setQuestion('');window.speechSynthesis?.cancel()}}>Restart</button>
+    </div>
+    {voiceError && <small role="status">{voiceError}</small>}
+  </div>;
+}
+
+export function DraftAgent({profile,id}){
+  const [open,setOpen]=useState(false);
+  return <aside className="draft-agent" onKeyDown={e=>{if(e.key==='Escape')setOpen(false)}}>
+    {open && <Conversation profile={profile} projectId={id}/>}
+    <button className="agent-trigger" aria-expanded={open} onClick={()=>setOpen(!open)}>
+      <span className="agent-orb"/>{open?'Close': 'Try '+profile.name}
+    </button>
+  </aside>;
+}
+
+const examples={
+  dental:'Dental cleanings, checkups and whitening', salon:'Haircuts, color and blowouts',
+  law:'Initial consultations and case intake', hvac:'Heating repair, AC service and maintenance',
+  medspa:'Facials and skin consultations', restaurant:'Dinner reservations and group dining',
+  vet:'Wellness exams and vaccinations',business:'Consultations and product demos'
+};
+
+export default function AgentStudio({project,onProject,preset,role,brief=''}) {
+  const {navigate}=useRouter();
+  const standalone=!project || project.kind==='agent';
+  const [agentId,setAgentId]=useState(project?.agentPreset || preset?.id || 'business');
+  const [profile,setProfile]=useState(()=>project ? profileFor(project) : {
+    ...profileFor({}),role:role || 'receptionist',description:brief,services:businessBrief(brief).services.join('\n')
+  });
+  const [busy,setBusy]=useState(false);
+  const [status,setStatus]=useState('');
+  const [error,setError]=useState('');
+  function change(key,value){
+    setStatus('Unsaved changes');
+    setProfile(p=>({...p,[key]:value}));
+  }
+  async function save(e){
+    e.preventDefault();
+    setBusy(true);setError('');
+    try{
+      const data=project ? await patch('/api/projects/'+project.id+'/rehearsal',{updatedAt:project.updatedAt,rehearsal:profile})
+        : await post('/api/projects',{kind:'agent',agentPreset:agentId,rehearsal:profile});
+      if(!project) return navigate('/projects/'+data.project.id,{replace:true});
+      onProject(data.project);
+      setProfile(profileFor(data.project));
+      setStatus('Saved to this draft');
+    }catch(err){setError(err.message)}finally{setBusy(false)}
+  }
+  function field(key,label,maxLength,placeholder,rows){
+    const Tag=rows?'textarea':'input';
+    return <label>{label}<Tag {...{rows,placeholder,maxLength}} required={['name','business'].includes(key)}
+      value={profile[key]} onChange={e=>change(key,e.target.value)}/></label>;
+  }
+  return <div className={'agent-studio'+(standalone?' standalone':'')}>
+    {standalone && <div className="agent-top"><Link to="/projects">← Projects</Link><h1>{project?.name || (role==='assistant'?'New AI assistant':'New AI receptionist')}</h1></div>}
+    <div className="agent-columns">
+      <form onSubmit={save} className="agent-fields"><fieldset disabled={busy}>
+        {standalone && <>
+          {!project && <label>Agent template<select value={agentId} onChange={e=>setAgentId(e.target.value)}>
+            {AGENT_TEMPLATES.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>}
+          {field('business','Business name',100,'Your business')}
+          {field('description','About the business',450,'What do you do?',2)}
+          {field('services','Services · one per line',1250,examples[agentId],3)}
+          {!project && !profile.services.trim() && <button type="button" className="preset-example" onClick={()=>change('services',examples[agentId].replace(/, | and /g,'\n'))}>Use sample services</button>}
+          {field('location','Location',150,'City or address')}
+          {field('hours','Hours',200,'Weekdays, 9–5')}
+        </>}
+        {!standalone && <p>Uses the saved details on your site. Edit Business to change them.</p>}
+        {field('name','Agent name',50,'Mia')}
+        <label>Role<select aria-label="Role" value={profile.role} onChange={e=>change('role',e.target.value)}>
+          <option value="receptionist">Receptionist · Questions and test bookings</option><option value="assistant">Assistant · Questions only</option>
+        </select></label>
+        <label>Greeting style<select value={profile.tone} onChange={e=>change('tone',e.target.value)}>
+          {['Warm','Direct','Formal'].map(t=><option key={t}>{t}</option>)}</select></label>
+        {field('greeting','Custom greeting (optional)',240,'Use the selected style',2)}
+        {field('note','What should visitors know?',500,'Parking, policies or preparation',2)}
+        <button className="agent-save" type="submit">{busy?'Saving…':project?'Save agent':'Create agent'}</button>
+        {status && <small role="status">{status}</small>}{error && <p role="alert">{error}</p>}
+        <small>Uses saved facts and scripted replies. No credits spent. <Link to="/projects/keys">Connections</Link></small>
+      </fieldset></form>
+      <Conversation key={JSON.stringify(profile)} profile={profile} projectId={project?.id}/>
+    </div>
+  </div>;
+}

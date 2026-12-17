@@ -1,3 +1,4 @@
+import AppointmentTest from '../../components/AppointmentTest.jsx';
 import { freeBeta } from '../../lib/beta.js';
 import {reviewCostLabel} from '../../../shared/reviewCosts.js';
 import {isFalModel} from '../../../shared/studioModels.js';
@@ -115,57 +116,6 @@ function Canvas({ cycle, choose, locked, project, mobile, setMobile, version, se
   );
 }
 
-function AppointmentTest({ path }) {
-  const [slots, setSlots] = useState([]);
-  const [selected, setSelected] = useState('');
-  const [confirmed, setConfirmed] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const format = (start) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(start));
-
-  async function run(book) {
-    setBusy(true);
-    setError('');
-    setConfirmed('');
-    try {
-      if (book) {
-        const { booking } = await post(path, { start: selected });
-        setConfirmed(booking.start);
-        setSlots((items) => items.filter((slot) => slot !== selected));
-        setSelected('');
-      } else {
-        const { slots } = await api(path);
-        setSlots(slots);
-        setSelected(slots[0] || '');
-        if (!slots.length) setError('There are no test times available.');
-      }
-    } catch (error) {
-      setError(error.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section className="studio-test">
-      <h3>Test an appointment</h3>
-      <p>Choose a time and confirm a booking in the test calendar.</p>
-      {slots.length ? (
-        <label className="studio-field">Available time
-          <select disabled={busy} value={selected} onChange={(event) => setSelected(event.target.value)}>
-            <option value="">Select a time</option>
-            {slots.map((slot) => <option key={slot} value={slot}>{format(slot)}</option>)}
-          </select>
-        </label>
-      ) : null}
-      <button className="studio-secondary" type="button" disabled={busy || (Boolean(slots.length) && !selected)}
-        onClick={() => run(Boolean(slots.length))}>{busy ? 'Checking…' : slots.length ? 'Confirm test appointment' : 'See test times'}</button>
-      {confirmed ? <p className="studio-success" role="status">Test appointment confirmed for {format(confirmed)}.</p> : null}
-      {error ? <p className="studio-error" role="alert">{error}</p> : null}
-    </section>
-  );
-}
-
 export default function FromScratchSite({ project, onProject, onBuilt, initialDirection, initialUrl, manual, onAgentSettings, publishing, onPublish }) {
   const projectPath = `/api/projects/${project.id}`;
   const talking = project.kind === 'both';
@@ -187,7 +137,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const [budget,setBudget] = useState(null);
   const paid = user && user.plan !== 'free';
   const ai = paid && budget?.limits.daily && budget?.limits.monthly;
-  const aiLink = freeBeta ? <Link className="irie-quiet" to="/usage">Free beta</Link> : <Link className="irie-quiet" to={paid ? '/settings#ai-budget' : '/settings#billing'}>
+  const aiLink = freeBeta ? <Link className="irie-quiet" to="/usage">Workspace guide</Link> : <Link className="irie-quiet" to={paid ? '/settings#ai-budget' : '/settings#billing'}>
     {paid ? 'Set AI spending limits' : 'Upgrade for AI generation'}
   </Link>;
   const [provider, setProvider] = useState(null);
@@ -205,7 +155,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
   const [pane, setPane] = useState(() => phase === 'done' && new URLSearchParams(window.location.search).get('view') === 'preview' ? 'preview' : 'builder');
   const [chatWidth, setChatWidth] = useState(420);
-  const [agentTab, setAgentTab] = useState(false);
+  const [agentTab, setAgentTab] = useState(0);
   const [settings, setSettings] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [picker, setPicker] = useState(false);
@@ -611,7 +561,8 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
             onClick={() => { setAgentTab(false); setSettings(true); setPane('preview'); }}><Icon name="settings" /><span>{project.site ? 'Edit page' : 'Settings'}</span></button>
         </div>
         <div className="irie-editor-actions">
-          <button className="ws-icon" aria-label="Share" title="Share" disabled={!project.site || dirty || locked} onClick={() => setSharing(true)}><Icon name="share" /></button>
+          {freeBeta && project.site && !project.site.example && <button className="ws-primary agent-open" type="button" disabled={dirty || locked} onClick={()=>{if(talking && project.agent) onAgentSettings();else {setAgentTab(v=>Number(v)+1);setPane('preview');setSettings(true);}}}>{talking?'Agent':'Add Mia'}</button>}
+          <button className="ws-icon" aria-label="Share"  title="Share" disabled={!project.site || dirty || locked} onClick={() => setSharing(true)}><Icon name="share" /></button>
           {!freeBeta && <button type="button" className="studio-primary" onClick={onPublish} disabled={publishing || dirty || locked || !project.site || project.site.example}>
             {publishing ? 'Publishing…' : 'Publish'}
           </button>}
@@ -633,7 +584,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
               {project.site?.design && <button className="irie-quiet" disabled={locked || dirty} onClick={checkDraft}>Check design</button>}
               {!freeBeta && <button type="button" className="irie-quiet" aria-pressed={phase === 'media'} onClick={() => quickActions('media')}>fal visuals</button>}
               <button type="button" className="irie-quiet" aria-pressed={phase === 'booking'} onClick={() => quickActions('booking')}>Appointments</button>
-              {talking && reviewed ? <button type="button" className="irie-quiet" aria-expanded={showMiaEmbed}
+              {!freeBeta && talking && reviewed ? <button type="button" className="irie-quiet" aria-expanded={showMiaEmbed}
                 onClick={() => setShowMiaEmbed((visible) => !visible)}>Voice embed</button> : null}
             </div>
           </div>
@@ -728,7 +679,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                     <button type="button" className="studio-secondary" onClick={() => move('start')}>Design and motion</button>
                     {!freeBeta && <button type="button" className="studio-secondary" onClick={() => move('media')}>Create visuals with fal</button>}
                     <button type="button" className="studio-secondary" onClick={() => move('booking')}>Appointments</button>
-                    {talking && (!project.miaPreview || project.voiceDemo) && !talkingPreview ? (
+                    {!freeBeta && talking && (!project.miaPreview || project.voiceDemo) && !talkingPreview ? (
                       <button type="button" className="studio-secondary" onClick={shareTalkingPreview} disabled={locked}>
                         {pending === 'share' ? 'Preparing voice preview…' : 'Share talking preview'}
                       </button>
@@ -765,7 +716,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                     <p>Use your existing booking page to show available times.</p>
                     <button className="studio-primary" type="submit" disabled={locked}>Save booking setup</button>
                   </form>
-                  {project.miaPreview ? (
+                  {!freeBeta && project.miaPreview ? (
                     <>
                       <p>Manage the Cal.com event or try a voice booking in your draft preview.</p>
                       <a className="studio-primary" href={`/draft/${project.id}`} target="_blank" rel="noreferrer">Open Mia preview ↗</a>

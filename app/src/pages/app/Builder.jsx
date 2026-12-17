@@ -1,3 +1,4 @@
+import AgentStudio from '../../components/AgentStudio.jsx';
 import { freeBeta } from '../../lib/beta.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useRouter, useQuery } from '../../lib/router.jsx';
@@ -261,7 +262,7 @@ export default function Builder({ id }) {
 
   // Send the prompt captured on the new-project screen, once.
   useEffect(() => {
-    if (!project || !autoPrompt.current || scratchByDefault) return;
+    if (freeBeta || !project || !autoPrompt.current || scratchByDefault) return;
     const p = autoPrompt.current;
     autoPrompt.current = null;
     send(p);
@@ -469,6 +470,16 @@ export default function Builder({ id }) {
 
   if (!project) return null;
 
+  if (freeBeta && (project.kind==='agent' || tab==='agent')) return (
+    <Workspace active="agent" currentProject={project}>
+      {project.kind==='agent' && !project.rehearsal ?
+        <div className="irie-workspace-page"><h1>{project.name}</h1><p>Live agent settings are paused. Start a private rehearsal without changing this agent.</p><Link to="/projects/new?kind=agent">Create rehearsal</Link></div>
+        : <div className="agent-page">
+          {project.kind==='both' && <button className="ws-primary" onClick={()=>setTab('website')}>← Back to website</button>}
+          <AgentStudio key={id} project={project} onProject={setProject} />
+        </div>}
+    </Workspace>
+  );
   if (tab === 'website') {
     return (
       <Workspace active="editor" currentProject={project} studio>

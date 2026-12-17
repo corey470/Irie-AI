@@ -1,0 +1,58 @@
+// Only the owner can rehearse a draft. No transcript, provider or generated claims.
+export function profileFor(project) {
+  const saved = project.rehearsal || {};
+  const business = project.business || {};
+  return {
+    role: saved.role === 'assistant' ? 'assistant' : 'receptionist',
+    name: saved.name || project.agent?.persona || 'Mia',
+    greeting: saved.greeting || '',
+    tone: saved.tone || 'Warm',
+    note: saved.note || '',
+    business: business.name || project.name || '',
+    description: business.description || '',
+    services: (business.services || []).join('\n'),
+    location: business.address || business.city || '',
+    hours: business.hoursText || '',
+  };
+}
+
+export function cleanProfile(input, standalone) {
+  const fields = {name:50, greeting:240, note:500};
+  if (standalone) Object.assign(fields,{business:100,description:450,services:1250,location:150,hours:200});
+  if (!['receptionist','assistant'].includes(input?.role) || !['Warm','Direct','Formal'].includes(input.tone)) return null;
+  const profile = {role:input.role,tone:input.tone};
+  for (const [key,max] of Object.entries(fields)) {
+    const value = input[key] ?? '';
+    if (typeof value !== 'string' || value.length>max) return null;
+    profile[key]=value.trim();
+  }
+  if (!profile.name || (standalone && !profile.business)) return null;
+  if (!standalone) return {profile};
+  const {business,description,services,location,hours,...settings}=profile;
+  const list=services.split('\n').map(s=>s.trim()).filter(Boolean);
+  if (list.length>12 || list.some(s=>s.length>100)) return null;
+  return {profile:settings,business:{name:business,description,services:list,city:location,hoursText:hours}};
+}
+
+export function welcome(p) {
+  if (p.greeting) return p.greeting;
+  const who = p.business || 'your business';
+  if (p.tone === 'Direct') return who + ' · ' + p.name + ' here. What do you need?';
+  if (p.tone === 'Formal') return 'Welcome to ' + who + '. My name is ' + p.name + '. How may I assist you?';
+  return 'Hi, I’m ' + p.name + ' from ' + who + '! How can I help?';
+}
+
+export function reply(p, question) {
+  const q=question.toLowerCase();
+  const unknown='I don’t have that information yet.';
+  if (/\b(book|appointment|reserve|schedule|booking)\b/.test(q))
+    return p.role==='receptionist' ? 'Choose a sample time below. This won’t reserve a real appointment.' : 'I can answer questions, but I don’t book visits.';
+  if (/\b(hours|open|closed?|when)\b/.test(q)) return p.hours || unknown;
+  if (/\b(where|address|located|location)\b/.test(q)) return p.location || unknown;
+  if (/\b(notes?|policy|policies|know|prepare)\b/.test(q)) return p.note || unknown;
+  if (/\b(services?|offers?|sell|menu|options|do you do)\b/.test(q))
+    return p.services.split('\n').filter(Boolean).join(' · ') || p.description || unknown;
+  if (/\b(about|business|company)\b/.test(q)) return p.description || p.business;
+  const item=p.services.split('\n').find(line=>line.trim() && q.includes(line.split(':')[0].trim().toLowerCase()));
+  return item || unknown;
+}

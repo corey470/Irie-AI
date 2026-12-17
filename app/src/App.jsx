@@ -1,3 +1,5 @@
+import Workspace from './components/Workspace.jsx';
+import {Link} from './lib/router.jsx';
 import { freeBeta } from './lib/beta.js';
 import { BetaInfo, BetaPage } from './pages/Beta.jsx';
 import React from 'react';
@@ -97,7 +99,7 @@ function Routes({ path }) {
     case '/projects':
       return <Projects />;
     case '/projects/new':
-      return <NewProject />;
+      return <NewProject key={path} />;
     case '/projects/getdesign':
       return <GetDesignSetup />;
     case '/settings':
@@ -130,6 +132,15 @@ function Shell() {
   // Strip the query and hash — routing is by pathname only.
   const clean = path.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
   if (freeBeta) {
+    if (clean === '/projects/keys') return <Workspace active="keys">
+      <div className="irie-workspace-page connections">
+        <h1>Connections</h1>
+        <p>Practice in a private draft. Live services are paused. No keys are needed.</p>
+        <h2>Voice · Retell</h2><p>Use an installed English voice to hear scripted answers. Phone calls and live voice are off.</p>
+        <h2>Booking · Cal.com</h2><p>Try sample openings on your project’s test calendar. Test bookings never reach a customer calendar.</p>
+        <h2>Models and media</h2><p>Template layouts and saved images work without a model. Paid model selection, generation and provider setup are paused.</p>
+        <Link to="/projects/new?kind=agent">Set up a receptionist →</Link>
+      </div></Workspace>;
     if (clean === '/projects/templates') return <BetaPage><Templates /></BetaPage>;
     if (!['/','/signup','/login','/forgot-password','/reset-password','/templates','/privacy','/terms',
       '/projects','/projects/new','/projects/usage','/demo/tonys-dental'].includes(clean) &&

@@ -1,4 +1,5 @@
 import {templateIssues} from './templateQuality.js';
+import {cleanProfile, profileFor} from '../shared/rehearsal.js';
 import {freeBeta, installBeta, paused} from './freeBeta.js';
 import { aiRoutes, requireAI, reserveAI } from './aiBudget.js';
 import { recordVisit } from './betaActivity.js';
@@ -323,7 +324,20 @@ app.get('/api/projects', auth, (req, res) => {
 
 app.post('/api/projects', auth, (req, res) => {
   const { kind = 'agent', templateId = null, business = {}, industry = null, name, studio } = req.body || {};
-  if (freeBeta && (kind!=='website' || !siteStarter(studio?.start)?.hasSampleDraft || studio.source)) return paused(res);
+  if (freeBeta && kind==='agent') {
+    const data=cleanProfile(req.body?.rehearsal,true);
+    if (!data || studio || !req.body.kind) return paused(res);
+    if (db_().ownerSettings?.buildsPaused || req.user.access?.buildsBlocked)
+      return res.status(403).json({error:'New builds are paused.'});
+    const preset=AGENT_TEMPLATES.find(t=>t.id===req.body.agentPreset);
+    const project=createProject(req.user.id,{kind,name:data.business.name,business:data.business,
+      industry:preset?.industry || detectIndustry(data.business.name),templateId:preset?.template});
+    project.agentPreset=preset?.id;
+    saveRehearsal(project,data);
+    recordVisit(req.user,persist);
+    return ok(res,{project:projectPublic(project)});
+  }
+  if (freeBeta && (!['website','both'].includes(kind) || !siteStarter(studio?.start)?.hasSampleDraft || studio.source)) return paused(res);
   const websiteStudio = studio && ['website', 'both'].includes(kind);
   let source;
   if (websiteStudio && typeof studio.source === 'string' && studio.source.trim()) {
@@ -378,7 +392,8 @@ app.get('/api/projects/:id/draft', auth, (req, res) => {
     if (!proposal || proposal.id !== req.query.proposal) return res.status(409).json({error:'This proposal is no longer available.'});
     draft = compose(draft,proposal.overrides);
   }
-  ok(res, { site: visibleSite(withReviewedPortraits(draft, p)), miaPreview: Boolean(p.miaPreview?.agentId), agent: p.kind === 'both' && p.agent ? {
+  ok(res, { rehearsal: freeBeta && p.kind==='both' && p.agent && !draft.example ? profileFor(p) : null,
+    site: visibleSite(withReviewedPortraits(draft, p)), miaPreview: Boolean(p.miaPreview?.agentId), agent: p.kind === 'both' && p.agent ? {
     name: p.agent.name, persona: p.agent.persona,
   } : null });
 });
@@ -405,6 +420,35 @@ app.patch('/api/projects/:id/content', auth, (req, res) => {
   ok(res, { project: projectPublic(p) });
 });
 
+// Store only approved preview fields. Live credentials, capabilities and activation
+// cannot be set through this route, and rehearsals never change a published agent.
+function saveRehearsal(p,data) {
+  p.rehearsal=data.profile;
+  if (data.business) {
+    p.business=data.business;
+    p.agent=buildAgent({business:p.business,industry:p.industry,agent:{name:data.profile.name},tone:data.profile.tone.toLowerCase()});
+    p.agent.functions.transfer={enabled:false,number:''};
+    p.agent.faqs=[];
+    p.agent.greeting=p.agent.introduction;
+    p.step='business';
+  }
+  p.updatedAt=new Date().toISOString();
+  persist();
+}
+
+app.patch('/api/projects/:id/rehearsal',auth,(req,res)=>{
+  const p=projectById(req.params.id);
+  if (!freeBeta || !p || p.userId!==req.user.id || p.status!=='draft' || p.getDesign ||
+      !(p.kind==='agent' && p.rehearsal || p.kind==='both' && p.agent && !p.site?.example))
+    return res.status(404).json({error:'Private agent draft not found.'});
+  if (req.body?.updatedAt!==p.updatedAt || websiteBuilds.has(p.id))
+    return res.status(409).json({error:'Draft changed. Reload before saving.'});
+  const data=cleanProfile(req.body?.rehearsal,p.kind==='agent');
+  if (!data) return res.status(400).json({error:'Check the agent name and business details. Use up to 12 services of 100 characters each.'});
+  saveRehearsal(p,data);
+  ok(res,{project:projectPublic(p)});
+});
+
 // A website can prepare a receptionist without connecting or deploying it.
 // Copy configuration only. Never carry another business's facts or credentials.
 app.post('/api/projects/:id/web-agent', auth, (req, res) => {
@@ -413,11 +457,17 @@ app.post('/api/projects/:id/web-agent', auth, (req, res) => {
   if (websiteBuilds.has(p.id) || p.researchJob?.state === 'running' || p.status === 'published') {
     return res.status(409).json({ error:'Finish work on a private draft before adding an agent.' });
   }
+  if (freeBeta && (db_().ownerSettings?.buildsPaused || req.user.access?.buildsBlocked || !p.site || p.site.example || !p.facts?.reviewedForWebsite || !p.facts.approved))
+    return res.status(403).json({error:'Adding an agent requires a finished, approved draft and enabled builds.'});
   const source = req.body?.sourceId && projectById(req.body.sourceId);
   if (req.body?.sourceId && (!source || source.userId !== req.user.id || source.kind !== 'agent' || !source.agent)) {
     return res.status(404).json({ error:'Agent not found.' });
   }
   const agent = source?.agent;
+  if (freeBeta && source?.rehearsal) {
+    const {role,tone,name}=source.rehearsal;
+    p.rehearsal={role,tone,name};
+  }
   p.kind = 'both';
   p.websiteFacts = p.facts || null;
   p.websiteResearchJob = p.researchJob || null;
@@ -464,7 +514,7 @@ app.put('/api/projects/:id/studio', auth, (req, res) => {
 
 app.get('/api/projects/:id/appointment-test', auth, async (req, res) => {
   const p = projectById(req.params.id);
-  if (!p || p.userId !== req.user.id || !['website', 'both'].includes(p.kind)) return res.status(404).json({ error: 'Website project not found.' });
+  if (!p || p.userId !== req.user.id || !(['website','both'].includes(p.kind) || (freeBeta && p.kind==='agent' && p.rehearsal))) return res.status(404).json({ error: 'Draft not found.' });
   const sandboxNamespace = p.appointmentSandbox || (p.appointmentSandbox = crypto.randomUUID());
   persist();
   const days = Array.from({ length: 5 }, (_, i) => new Date(Date.now() + 864e5 * (i + 1)).toISOString().slice(0, 10));
@@ -1019,6 +1069,7 @@ app.post('/api/projects/:id/share', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
   if (p.getDesign) return res.status(409).json({ error: 'GetDesign setups are private.' });
+  if (freeBeta && !p.site) return paused(res);
   if (!p.site && !p.agent) return res.status(400).json({ error: 'Build it first.' });
   if (!p.shareToken) p.shareToken = crypto.randomBytes(18).toString('base64url');
   p.sharedAt = new Date().toISOString();
@@ -1056,6 +1107,7 @@ app.post('/api/projects/:id/duplicate', auth, (req, res) => {
   });
   copy.agentSetup = structuredClone(src.agentSetup);
   copy.agentPreset = src.agentPreset;
+  copy.rehearsal = structuredClone(src.rehearsal);
   copy.site = src.site ? structuredClone(src.site) : null;
   copy.agent = src.agent ? structuredClone(src.agent) : null;
   copy.facts = src.facts ? structuredClone(src.facts) : null;
@@ -1188,7 +1240,7 @@ app.get('/api/preview/:token', (req, res) => {
   if (!p.site && !p.agent) return res.status(404).json({ error: 'This project has not been built yet.' });
   ok(res, {
     site: visibleSite(withReviewedPortraits(p.site, p)) || null,
-    agent: p.agent
+    agent: !freeBeta && p.agent
       ? {
           name: p.agent.name,
           persona: p.agent.persona,
@@ -1196,8 +1248,8 @@ app.get('/api/preview/:token', (req, res) => {
           faqs: p.agent.faqs,
         }
       : null,
-    project: { name: p.name, kind: p.kind, templateId: p.templateId, business: p.business },
-    voiceDemo: canShareMia(p),
+    project: { name: p.name, kind: p.kind, templateId: p.templateId, business: freeBeta ? {} : p.business },
+    voiceDemo: !freeBeta && canShareMia(p),
   });
 });
 
@@ -2151,6 +2203,7 @@ function projectPublic(p) {
   const proposal = currentProposal(p);
   const {screens,...comparison} = proposal?.comparison || {};
   return {
+    rehearsal:p.rehearsal,
     proposal:proposal ? {id:proposal.id,comparison:screens?comparison:null,changes:proposal.changes,checks:proposal.checks,repairs:proposal.repairs,source:proposal.source} : null,
     id: p.id, kind: p.kind, name: p.name, templateId: p.templateId, industry: p.industry, agentPreset:p.agentPreset,
     business: p.business, tone: p.tone, status: p.status, slug: p.slug, site: withReviewedPortraits(p.site, p), agent: p.agent,
@@ -2177,8 +2230,8 @@ const dist = path.join(process.cwd(), 'dist');
 const betaIndex = freeBeta && fs.existsSync(path.join(dist,'index.html'))
   ? fs.readFileSync(path.join(dist,'index.html'),'utf8')
       .replace('<html ', '<html data-free-beta ')
-      .replaceAll('Irie AI — Websites with a receptionist','IRiE AI | Free website template beta')
-      .replace(/content="Build a business website[^"]*"/g,'content="Choose from 23 website templates, edit your content and share a private preview. Free beta, no card required."')
+      .replaceAll('Irie AI — Websites with a receptionist','IRiE AI | Talking websites and AI receptionists')
+      .replace(/content="Build a business website[^"]*"/g,'content="Create a website, set up a receptionist and rehearse customer questions and appointments with Mia."')
   : null;
 function sendBeta(_req,res) {
   if (!betaIndex) return res.sendStatus(503);

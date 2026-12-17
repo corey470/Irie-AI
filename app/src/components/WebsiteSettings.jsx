@@ -33,7 +33,7 @@ export function ShareWebsite({ project, close }) {
   return <Dialog label="Share a preview" close={close}>
     <section className="ws-share irie-stack">
       <header><h2>Share {project.name}</h2><button className="ws-icon" onClick={close} aria-label="Close"><Icon name="close" /></button></header>
-      <p>Anyone with the preview link can see the latest draft until you stop sharing.</p>
+      <p>Anyone with the preview link can see the latest draft until you stop sharing. {freeBeta && 'Agent rehearsals stay private.'}</p>
       {url && <><input aria-label="Preview link" readOnly value={url} onFocus={e => e.target.select()} />
         <div className="irie-actions"><button className="studio-primary" onClick={async () => {
           try { await navigator.clipboard.writeText(url); setCopied(true); }
@@ -93,6 +93,7 @@ export function TemplatePicker({ current, choose, close, busy }) {
 export default function WebsiteSettings({ agentTab, project, setup, onProject, onChoose, onMotion, quickActions, onAgentSettings,
   locked, onSaved, facts, reviewed, businessForm, businessDirty, changes, setChanges, dirty, onClose }) {
   const [tab, selectTab] = useState(agentTab ? 'Agent' : 'Content');
+  useEffect(()=>{if(agentTab)selectTab('Agent')},[agentTab]);
   const [picker, setPicker] = useState(false);
   const [agents, setAgents] = useState(null);
   const [confirm, setConfirm] = useState(false);
@@ -136,7 +137,7 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
     });
   }
   return <section className="ws-settings irie-canvas" aria-label="Website settings">
-    <nav>{['Content','Look','Business','Agent','Site'].filter(t=>!freeBeta || t!=='Agent').map(t =>
+    <nav>{['Content','Look','Business','Agent','Site'].map(t =>
       <button key={t} disabled={pending || businessDirty && tab!==t} aria-pressed={tab === t} onClick={() => selectTab(t)}><Icon name={t}/>{t}</button>)}</nav>
     <div className="ws-settings-body" key={tab}>
       <h2>{tab}</h2>
@@ -203,14 +204,14 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
         </div>
       </>}
       {tab === 'Agent' && (project.kind === 'both' ? <>
-        <p>{project.agent ? 'Review the agent before connecting it to visitors.' : 'Finish the business review and build the website to create your agent.'}</p>
+        <p>{project.agent ? 'Configure your agent and try a private conversation.' : 'Finish the business review and build the website to create your agent.'}</p>
         {project.agent && <button className="studio-primary" disabled={dirty || busy} onClick={onAgentSettings}>Configure agent</button>}
         <button className="studio-secondary" disabled={dirty || busy} onClick={() => quickActions('booking')}>Appointments</button>
       </> : <>
-        <p>Prepare a web agent for this draft. An existing agent supplies voice, model and role settings. The new agent uses this website’s business details.</p>
+        <p>Prepare a web agent for this draft. Your agent will use the website’s business details.</p>
         <div className="irie-actions">
-          <button className="studio-primary" disabled={busy || dirty || !site || project.status === 'published'} onClick={() => attach()}>Web Agent</button>
-          <button className="studio-secondary" disabled={busy || dirty || project.status === 'published'} onClick={() => save(async () => {
+          <button className="studio-primary" disabled={busy || dirty || !site || (freeBeta && site.example) || project.status === 'published'} onClick={() => attach()}>{freeBeta?'Add Mia':'Web Agent'}</button>
+          <button className="studio-secondary" disabled={busy || dirty || (freeBeta && site?.example) || project.status === 'published'} onClick={() => save(async () => {
             const result = await api('/api/projects');
             setAgents(result.projects.filter(p => p.kind === 'agent' && p.agent));
           })}>Existing Agent</button>

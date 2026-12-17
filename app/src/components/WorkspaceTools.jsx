@@ -1,3 +1,4 @@
+import {choices} from './ProjectStart.jsx';
 import { freeBeta } from '../lib/beta.js';
 import React, { useEffect, useRef, useState } from 'react';
 
@@ -50,7 +51,7 @@ export function NewMenu({ onCreate, compact = false, busy }) {
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
   }, [open]);
-  if (freeBeta) return <a className={compact ? 'ws-icon' : 'ws-primary'} aria-label="New project" href="/projects/new?quick=1"><Icon name="plus" />{!compact && 'New project'}</a>;
+
   return <div ref={root} className="ws-new"  onKeyDown={e => {
     if (e.key === 'Escape') { setOpen(false); root.current.querySelector('button').focus(); }
   }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
@@ -58,8 +59,8 @@ export function NewMenu({ onCreate, compact = false, busy }) {
       <Icon name="plus" />{!compact && 'New project'}
     </button>
     {open && <div className="ws-dropdown">
-      {['agent','website'].map((kind, i) => <button type="button" key={kind} onClick={() => { setOpen(false); onCreate(kind); }}>
-        <ProjectMark project={{kind}} color={i} />{i ? 'Website' : 'Agent'}
+      {(freeBeta ? choices : [['agent','Agent'],['website','Website']]).map(([kind,label], i) => <button type="button" key={kind} onClick={() => { setOpen(false); onCreate(kind); }}>
+        <ProjectMark project={{kind}} color={i} />{label}
       </button>)}
     </div>}
   </div>;

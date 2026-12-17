@@ -18,7 +18,7 @@ const starters = SITE_STARTERS.map(starter => ({...starter, work:starterShowcase
 const layouts = Object.fromEntries(Object.entries(groups).map(([name, modes]) =>
   [name, starters.filter(({work}) => !modes || modes.includes(work.mode))]));
 
-export default function WebsiteLayouts() {
+export default function WebsiteLayouts({kind="website"}) {
   const [group, setGroup] = React.useState('All templates');
   const { user } = useSession();
   return (
@@ -31,7 +31,7 @@ export default function WebsiteLayouts() {
     </div>
     <div className="irie-layout-grid">
       {layouts[group].map((starter) => {
-        const preview = `/starter/${starter.id}?gallery=1`;
+        const preview = `/starter/${starter.id}?gallery=1&kind=${kind}`;
         return (
           <article className="irie-layout-card" key={starter.id}>
             <Link to={preview} aria-label={`Preview ${starter.label}`}>
@@ -43,7 +43,7 @@ export default function WebsiteLayouts() {
               <p>{starter.detail}{starter.needsPhoto ? ' Add a business photo when you customize it.' : ''}</p>
               <div className="irie-actions">
                 <Link to={preview} className="studio-secondary" aria-label={`Open ${starter.label} preview`}>Preview</Link>
-                <Link to={projectEntry(user, { start: starter.id })} className="studio-primary">Use {starter.label}</Link>
+                <Link to={projectEntry(user, { kind, start: starter.id })} className="studio-primary">Use {starter.label}</Link>
               </div>
             </div>
           </article>

@@ -1,3 +1,5 @@
+import {freeBeta} from '../../lib/beta.js';
+import {DraftAgent} from '../../components/AgentStudio.jsx';
 import React, { useEffect, useState } from 'react';
 import SiteRenderer from '../../components/SiteRenderer.jsx';
 import MiaCallPanel from './MiaCallPanel.jsx';
@@ -28,7 +30,7 @@ export default function OwnerSitePreview({ id }) {
   }, [user, projectPath]);
 
   useEffect(() => {
-    if (!user || !draft?.miaPreview) return;
+    if (freeBeta || !user || !draft?.miaPreview) return;
     let active = true;
     api(miaPath)
       .then((value) => { if (active) setMiaSettings(value); })
@@ -58,7 +60,8 @@ export default function OwnerSitePreview({ id }) {
         settings={miaSettings} open={talkOpen} setOpen={setTalkOpen} />
     ) : null}
     {miaError ? <p className="mia-dock" role="alert">{miaError}</p> : null}
-    {!draft.miaPreview && draft.agent ? <TalkWidget agent={draft.agent} brand={site.brand} projectId={id} open={talkOpen} setOpen={setTalkOpen} /> : null}
+    {freeBeta && draft.rehearsal && <DraftAgent profile={draft.rehearsal} id={id}/>}
+    {!freeBeta && !draft.miaPreview && draft.agent ? <TalkWidget agent={draft.agent} brand={site.brand} projectId={id} open={talkOpen} setOpen={setTalkOpen} /> : null}
   </>;
   return (
     <main className="grid min-h-screen place-items-center bg-background px-6 text-sm text-muted-foreground" role="status">

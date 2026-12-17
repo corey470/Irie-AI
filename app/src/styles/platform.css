@@ -1,0 +1,48 @@
+.project-start,.agent-studio,.agent-conversation {font: 15px/1.5 Geist,system-ui,sans-serif; color:var(--foreground);overflow-wrap:anywhere}
+.project-start {margin:22px 0 10px; max-width:840px}
+.start-options,.agent-chips,.agent-top,.agent-heading,.agent-conversation form {display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.start-options button,.agent-chips button,.agent-conversation button,.agent-trigger,.agent-save,.start-line button {cursor:pointer;padding:9px 12px;border:1px solid var(--border-strong);color:var(--foreground);font-weight:550;border-radius:99px;font-size:13px;background:var(--card)}
+.start-options button[aria-pressed=true],.agent-save,.start-line button,.agent-conversation form button,.agent-trigger {background:var(--primary);color:var(--primary-foreground);border-color:transparent}
+.start-line {border:1px solid var(--border-strong);border-radius:18px;padding:12px;display:flex;align-items:flex-end;margin:12px 0 8px;background:var(--card);gap:10px}
+.start-line textarea {resize:vertical;padding:4px;min-width:0;flex:1;background:none;color:inherit}
+.start-line button {padding-inline:16px;white-space:nowrap}
+.project-start small,.agent-studio small,.agent-conversation small {display:block;color:var(--muted-foreground);font-size:13px}
+.ws-home .project-start {margin-bottom:30px}
+.agent-page,.standalone.agent-studio,.connections {max-width:1100px;margin:auto;padding:clamp(16px,4vw,52px)}
+.agent-page .agent-studio {padding:22px 0}
+.agent-top {justify-content:space-between;margin-bottom:24px}
+.agent-top h1,.connections h1 {font-size:28px;font-weight:600;letter-spacing:-.04em}
+.connections h2 {margin-top:24px;font-size:18px;font-weight:600}
+.connections p {margin:8px 0 16px;color:var(--muted-foreground)}
+.agent-columns {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(16px,3vw,40px);align-items:start}
+.agent-fields fieldset,.agent-fields label,.agent-conversation,.agent-conversation .studio-test {display:grid;min-width:0;gap:12px}
+.agent-fields label {gap:5px;font-size:14px;font-weight:550}
+.agent-fields :is(input,textarea,select),.agent-conversation :is(input,select) {border:1px solid var(--border-strong);border-radius:10px;background:var(--card);padding:10px;color:var(--foreground);width:100%;min-width:0;font-weight:400}
+.agent-fields :is(button,a),.connections a,.agent-top a {cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+.agent-fields .agent-save {text-decoration:none;padding:12px}
+.agent-conversation {padding:18px;border:1px solid var(--border);border-radius:20px;background:var(--card);max-width:100%;gap:14px;position:sticky;top:12px}
+.agent-conversation form input {flex:1}
+.agent-heading {flex-wrap:nowrap;gap:12px}
+.agent-orb {display:inline-block;width:36px;height:36px;flex:none;border-radius:50%;background:radial-gradient(circle at 30% 18%,#ecfeff,#4cd4e8 27%,#655de9 62%,#29114c)}
+.agent-log {max-height:26vh;overflow:auto;display:grid;gap:7px}
+.agent-log p {padding:10px 14px;border-radius:16px;background:var(--secondary);justify-self:start;max-width:94%;margin:0}
+.agent-log .question {background:var(--primary);color:var(--primary-foreground);justify-self:end}
+.draft-agent {position:fixed;bottom:14px;right:14px;z-index:2147483640;width:min(390px,calc(100vw - 28px));display:grid;justify-items:end;gap:8px;pointer-events:none}
+.draft-agent>* {pointer-events:auto;box-shadow:0 8px 36px #18121e30}
+.draft-agent .agent-conversation {position:static;width:100%;max-height:calc(100dvh - 95px);overflow:auto;display:flex;flex-direction:column;align-items:stretch}
+.draft-agent .agent-log {flex:none}
+.agent-trigger {display:flex;align-items:center;gap:8px;max-width:100%;overflow-wrap:anywhere;padding:8px 16px 8px 8px}
+.agent-trigger .agent-orb {width:26px;height:26px}
+@media(max-width:850px){
+ .agent-columns {grid-template-columns:minmax(0,1fr)}
+ .agent-conversation {position:static;padding:14px}
+ .ws-home .ws-filters {flex-wrap:wrap}
+ .ws-home>header {flex-wrap:wrap;gap:12px}
+ .start-options {display:grid;grid-template-columns:1fr 1fr}
+ .start-line {display:grid;grid-template-columns:minmax(0,1fr)}
+ .ws-shell .irie-editor .agent-open {padding:4px 8px}
+}
+.catalog-options {margin:22px 0 12px}
+.agent-template {gap:16px;padding:24px}
+.agent-template audio {max-width:100%;height:38px}
+.irie-home .agent-template .studio-primary {color:var(--primary-foreground)}

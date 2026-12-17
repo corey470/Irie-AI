@@ -117,6 +117,25 @@ try {
   assert.equal((await call(path+'/appointment-test',{start})).status,200);
   assert(!(await slots()).includes(start));
   assert.equal((await call(path+'/publish',{})).status,beta?503:402);
+  if (beta) {
+    const rehearsal={name:'June',role:'assistant',tone:'Warm',business:'Studio',note:'Private rehearsal only'};
+    const standalone=await call('projects',{kind:'agent',rehearsal});
+    const agentPath='projects/'+standalone.project.id;
+    assert.equal((await call(agentPath+'/share',{})).status,503);
+    assert.equal((await call(agentPath+'/rehearsal',{rehearsal,updatedAt:'stale'},'PATCH')).status,409);
+    assert.equal((await call(agentPath+'/rehearsal',{rehearsal},'PATCH',true)).status,401);
+    const attached=await call(path+'/web-agent',{sourceId:standalone.project.id});
+    assert.equal(attached.project.kind,'both');
+    const draft=await call(path+'/draft');
+    assert.equal(draft.rehearsal.business,'Juniper Junction');
+    assert.equal(draft.rehearsal.name,'June');
+    assert.equal(draft.rehearsal.note,'');
+    const link=await call(path+'/share',{});
+    const guest=await call('preview/'+link.share.token,null,'GET',true);
+    assert(!guest.agent && !guest.rehearsal && !guest.voiceDemo);
+    await call(path+'/share',null,'DELETE');
+    assert.equal((await call('session')).user.credits,44);
+  }
   console.log('Passed signup, build, edits, sharing, ZIP, sandbox booking and free plan checks');
 
   if (!beta) {
@@ -154,7 +173,11 @@ try {
       assert.doesNotMatch(before,/salad|friday/i);
     }
     assert.equal((await call(path+'/publish',{})).status,200);
-    assert.equal((await read()).site.design.headline,'Cedar Counter');
+    // The selected layout can feature a service in its headline.
+    const republished=await read();
+    assert.match(second.project.site.design.headline,/Cedar Counter|Poppy rolls/);
+    assert.equal(republished.site.design.headline,second.project.site.design.headline);
+    assert.match(JSON.stringify(republished.site),/Cedar Counter/);
     if (useModel) {
       const after=await answer();
       console.log('Published answer after republish',after.slice(0,190));
@@ -195,15 +218,19 @@ try {
       if(process.env.QA) await visit.screenshot({path:join(process.env.QA,name+width+'.png')});
       assert(await visit.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflow');
     };
-    await visit.locator('.home-actions').getByText('Start free').waitFor();
+    const begin=beta?visit.getByRole('button',{name:'Start project'}):visit.locator('.home-actions').getByText('Start free');
+    await begin.waitFor();
     await shot('home');
-    await visit.locator('.home-actions').getByText('Start free').click();
-    await visit.waitForURL('**/signup?quick=1');
+    if(beta) await visit.getByLabel('Describe your business').fill('We serve fresh pancakes.');
+    await begin.click();
+    await visit.waitForURL(beta?'**/signup?kind=both&quick=1&idea=*':'**/signup?quick=1');
     const customer=randomUUID()+'@example.invalid';
+    await visit.locator('input[autocomplete=name]').fill('Demo Customer');
     await visit.locator('input[type=email]').fill(customer);
     await visit.locator('input[type=password]').fill(randomUUID());
     await visit.getByRole('button',{name:'Create account'}).click();
-    await visit.waitForURL('**/projects/new?quick=1');
+    await visit.waitForURL(beta?'**/projects/new?kind=both&quick=1&idea=*':'**/projects/new?quick=1');
+    if(beta) assert.equal(await visit.getByLabel('What do you offer?').inputValue(),'We serve fresh pancakes.');
     const selector=visit.getByLabel('Website layout');
     assert.equal(await selector.locator('option').count(),23);
     await visit.getByLabel('Next layout').click();
@@ -246,19 +273,55 @@ try {
     assert.equal(store.db_().projects.filter(x=>x.userId===owner.id).length,1);
     assert(!external.some(host=>/fal\.|stripe\./.test(host)));
     if (beta) {
-      assert.equal(project.kind,'website');
+      assert.equal(project.kind,'both');
+      const preview=visit.frameLocator('.website-builder-frame iframe').first();
+      await preview.getByRole('button',{name:'Try Mia'}).click();
+      await preview.getByRole('button',{name:'Services',exact:true}).click();
+      await preview.locator('.agent-log').getByText(/Vanilla shakes/).waitFor();
+      await shot('talk');
+      await visit.locator('.agent-open').click();
+      await visit.getByLabel('Agent name').fill('June');
+      await visit.getByRole('button',{name:'Save agent'}).click();
+      await visit.getByText('Saved to this draft').waitFor();
+      await visit.reload();
+      await preview.getByRole('button',{name:'Try June'}).waitFor();
       assert.equal(await visit.getByText('Publish',{exact:true}).count(),0);
       await visit.locator('.ws-open-settings').click();
       await visit.getByText('Content',{exact:true}).first().waitFor();
       await visit.goto(origin+'/projects');
       await visit.locator('.ws-home').getByText('Juniper Grill',{exact:false}).first().waitFor();
+      await visit.getByText('Agent templates · Sample voices',{exact:true}).waitFor();
       await shot('projects');
+      await visit.getByRole('button',{name:'Use the Salon booking template'}).click();
+      await visit.getByLabel('Business name').fill('Blue Salon');
+      await visit.getByText('Use sample services').click();
+      await visit.getByLabel('Hours',{exact:true}).fill('Monday to Friday');
+      await visit.getByText('Create agent',{exact:true}).click();
+      await visit.waitForURL(/projects\/prj_/);
+      await visit.getByRole('button',{name:'Hours',exact:true}).click();
+      await visit.locator('.agent-log').getByText('Monday to Friday').waitFor();
+      await shot('agent');
+      await visit.getByText('Book a visit',{exact:true}).click();
+      await visit.getByText('See test times',{exact:true}).click();
+      await visit.getByText('Confirm test appointment',{exact:true}).click();
+      await visit.getByText(/Test appointment confirmed/).waitFor();
+      await visit.goto(origin+'/projects/new?kind=assistant');
+      assert.equal(await visit.getByLabel('Role',{exact:true}).inputValue(),'assistant');
+      assert.equal(await visit.getByText('Book a visit',{exact:true}).count(),0);
+      await visit.goto(origin+'/projects/keys');
+      await visit.getByText('Models and media',{exact:true}).waitFor();
+      assert.equal(await visit.locator('input').count(),0);
+      assert.equal(owner.credits,44);
+      assert.equal(external.length,0);
       await visit.goto(origin+'/pricing');
-      await visit.getByText('What you can build for free').waitFor();
+      await visit.getByText('What you can build').waitFor();
       assert.equal(await visit.getByText('Get Starter').count(),0);
       await visit.goto(origin+'/templates');
       await visit.locator('.irie-layout-card').first().waitFor();
       assert.equal(await visit.locator('.irie-layout-card').count(),23);
+      await visit.getByRole('button',{name:'Agents',exact:true}).click();
+      assert.equal(await visit.locator('.agent-template').count(),8);
+      await visit.getByRole('button',{name:'Websites',exact:true}).click();
       const actions=visit.locator('.irie-layout-card a.studio-primary');
       assert.equal(await actions.count(),23);
       const unreadable=await actions.evaluateAll(links=>{
@@ -274,6 +337,7 @@ try {
       });
       assert.deepEqual(unreadable,[], 'Low contrast template actions at '+width);
       await actions.first().click();
+      assert.equal(await visit.getByLabel('Project type').inputValue(),'website');
       await visit.getByLabel('Website layout').waitFor();
       await fresh.close();
       console.log('Passed beta signup, template, editor, saved projects and gallery at',width);

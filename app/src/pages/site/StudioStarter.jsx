@@ -25,6 +25,7 @@ function StarterPage({id}) {
 
 export default function StudioStarter({ id }) {
   const { user } = useSession();
+  const kind=useQuery().get('kind')==='both'?'both':'website';
   const gallery = useQuery().get('gallery') === '1';
   const starter = siteStarter(id);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
@@ -43,7 +44,7 @@ export default function StudioStarter({ id }) {
           <button type="button" aria-pressed={!mobile} onClick={() => setMobile(false)}>Desktop</button>
           <button type="button" aria-pressed={mobile} onClick={() => setMobile(true)}>Mobile</button>
         </div>
-        <Link to={projectEntry(user, { start: starter.id })} className="studio-primary">
+        <Link to={projectEntry(user, { kind, start: starter.id })} className="studio-primary">
           {starter.hasSampleDraft ? 'Use this template' : 'Use this layout'}
         </Link>
       </header>

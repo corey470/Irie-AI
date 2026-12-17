@@ -11,7 +11,7 @@ import { Logo } from './Ui.jsx';
 const NAV = [
   { id: 'home', label: 'Home', to: '/projects' },
   { id: 'usage', label: 'Usage', to: '/projects/usage' },
-  { id: 'keys', label: 'Keys', to: '/projects/keys' },
+  { id: 'keys', label: freeBeta?'Connections':'Keys', to: '/projects/keys' },
 ];
 
 const initials = (name = '') =>
@@ -76,6 +76,7 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
 
   const start = async (kind) => {
     setDrawerOpen(false);
+    if(freeBeta){navigate('/projects/new?kind='+kind);return;}
     if (kind === 'getdesign') {
       navigate(GETDESIGN_SETUP_PATH);
       return;
@@ -98,9 +99,10 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
 
   const groups = [
     { id: 'agent', label: 'Agents', items: projects.filter((p) => p.kind === 'agent') },
-    { id: 'website', label: 'Websites', items: projects.filter((p) => p.kind === 'website' || p.kind === 'both') },
+    { id: 'website', label: 'Websites', items: projects.filter((p) => p.kind === 'website' || (!freeBeta && p.kind === 'both')) },
   ];
 
+  if(freeBeta) groups.splice(1,0,{id:'both',label:'Talking websites',items:projects.filter(p=>p.kind==='both')});
   function toggleRail() {
     if (matchMedia('(max-width: 63.999rem)').matches) setDrawerOpen(!drawerOpen);
     else {
@@ -118,16 +120,17 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
           <button className="ws-icon" aria-label="Close menu" onClick={toggleRail}><Icon name="panel" size={18} /></button>
         </div>
         <nav aria-label="Workspace">
-          {NAV.filter(n=>!freeBeta || n.id!=='keys').map(n => <Link key={n.id} to={n.to} className="ws-link" aria-current={active === n.id ? 'page' : undefined}>
+          {NAV.map(n => <Link key={n.id} to={n.to} className="ws-link" aria-current={active === n.id ? 'page' : undefined}>
             <Icon name={n.id} />{n.label}
           </Link>)}
         </nav>
         <nav className="ws-project-nav" aria-label="Projects">
           <header><Link onClick={() => setDrawerOpen(false)} to="/projects#home-projects">Projects</Link><NewMenu compact onCreate={start} busy={starting} /></header>
-          {groups.filter(g=>!freeBeta || g.id==='website').map(g => <div key={g.id}>
+          {groups.map(g => <div key={g.id}>
             <button className="ws-link" aria-expanded={!folded[g.id]} onClick={() => setFolded({...folded, [g.id]:!folded[g.id]})}>
               <Icon name="folder" />{g.label}
             </button>
+            {freeBeta && !folded[g.id] && !g.items.length && <button className="ws-link" onClick={()=>start(g.id)}>+ {g.id==='both'?'Talking website':g.id==='agent'?'New agent':'New website'}</button>}
             {!folded[g.id] && g.items.slice(0, 6).map(p => <Link key={p.id} to={projectPath(p)} className="ws-link"
               aria-current={p.id === currentProject?.id ? 'page' : undefined}>
               <ProjectMark project={p} /><span className="truncate">{p.name}</span>
@@ -149,11 +152,11 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
           <div className="rail-account">
             <button className="ws-account" aria-label="Account menu" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>
               <span className="rail-avatar">{initials(user?.name || user?.email)}</span>
-              <span className="truncate">{user?.name || user?.email}<small>{user?.plan || 'Free'} plan · {user?.credits ?? 0} credits</small></span>
+              <span className="truncate">{user?.name || user?.email}<small>{freeBeta ? 'Workspace' : (user?.plan || 'Free')+' plan'} · {user?.credits ?? 0} credits</small></span>
               <span aria-hidden="true">⌃</span>
             </button>
             {accountOpen && <div className="ws-dropdown">
-              {freeBeta ? <Link to="/usage">Free beta</Link> : <><Link to="/settings">Settings</Link><Link to="/settings#billing">Billing</Link></>}
+              {freeBeta ? <Link to="/usage">Workspace guide</Link> : <><Link to="/settings">Settings</Link><Link to="/settings#billing">Billing</Link></>}
               <a href={supportLink}>Help</a>
               <button onClick={() => {
                 localStorage.setItem('irie.theme', light ? 'dark' : 'light');

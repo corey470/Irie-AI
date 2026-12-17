@@ -21,7 +21,7 @@ export function projectPath(project) {
 
 export function projectQuery(query) {
   const params = new URLSearchParams();
-  for (const name of ['kind', 'source', 'start', 'agent', 'calendar', 'prompt', 'quick']) {
+  for (const name of ['kind', 'source', 'start', 'agent', 'calendar', 'prompt', 'quick', 'idea']) {
     if (query.get(name)) params.set(name, query.get(name));
   }
   return params.size ? `?${params}` : '';

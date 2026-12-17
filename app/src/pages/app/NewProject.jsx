@@ -1,3 +1,5 @@
+import AgentStudio from '../../components/AgentStudio.jsx';
+import {useBrief,choices} from '../../components/ProjectStart.jsx';
 import { freeBeta } from '../../lib/beta.js';
 import React, { useEffect, useState } from 'react';
 import { Link, useQuery, useRouter } from '../../lib/router.jsx';
@@ -58,8 +60,16 @@ export default function NewProject() {
     }
   }
 
+  const initialBrief=useBrief(query.get('idea'));
   if (!user) return null;
-  if (freeBeta || query.get('quick') === '1') return <FirstSite starter={starter} />;
+  if (freeBeta) {
+    const selected=presetAgent?'agent':choices.some(([id])=>id===requested)?requested:'both';
+    if (['agent','assistant'].includes(selected)) return <Workspace active="new">
+      <AgentStudio key={selected+(presetAgent?.id||'')} brief={initialBrief} preset={presetAgent} role={selected==='assistant'?'assistant':'receptionist'} />
+    </Workspace>;
+    return <FirstSite key={selected} starter={starter} initialBrief={initialBrief} kind={selected}/>;
+  }
+  if ( query.get('quick') === '1') return <FirstSite starter={starter} />;
   return (
     <Workspace active="editor" studio>
       <section className="irie-entry">

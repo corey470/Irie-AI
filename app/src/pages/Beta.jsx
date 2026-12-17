@@ -12,11 +12,11 @@ export function BetaPage({children}) {
         <Brand />
         <nav className="home-nav" aria-label="Main navigation">
           <Link to="/templates">Templates</Link>
-          <Link to="/usage">Free beta</Link>
+          <Link to="/usage">Workspace guide</Link>
         </nav>
         <div className="home-account">
           <Link to={user ? '/projects' : '/login'}>{user ? 'My projects' : 'Sign in'}</Link>
-          <Link className="home-header-cta" to={user ? '/projects/new?quick=1' : '/signup?quick=1'}>{user ? 'New site' : 'Start free'}</Link>
+          <Link className="home-header-cta" to={user ? '/projects/new?quick=1' : '/signup?quick=1'}>{user ? 'New project' : 'Start building'}</Link>
         </div>
       </div>
     </header>
@@ -25,7 +25,7 @@ export function BetaPage({children}) {
       <Brand />
       <nav aria-label="Footer">
         <Link to="/templates">Templates</Link>
-        <Link to="/usage">Free beta</Link>
+        <Link to="/usage">Workspace guide</Link>
         <a href={supportLink}>Support</a>
         <Link to="/privacy">Privacy</Link>
         <Link to="/terms">Terms</Link>
@@ -38,12 +38,12 @@ export function BetaInfo() {
   const {user}=useSession();
   return <BetaPage>
     <article className="mx-auto max-w-2xl space-y-6 px-6 py-20">
-      <p className="home-label">IRiE AI · Free beta</p>
-      <h1 className="text-4xl font-semibold">What you can build for free</h1>
-      <p>Choose from 23 website templates. Add your business details, edit the page, then share a preview link or download your website. Anyone with the link can view the draft until you turn sharing off.</p>
-      <p>You get 50 IRiE credits once. Your first preview uses 6. You can keep editing saved drafts when your credits run out.</p>
+      <p className="home-label">IRiE AI · Workspace guide</p>
+      <h1 className="text-4xl font-semibold">What you can build</h1>
+      <p>Set up a receptionist, build a question-answering assistant or add Mia to any of 23 website layouts. Practice privately with scripted replies, on-device speech where supported and a test calendar. Add your business details, edit the page, then share a preview link or download your website. Anyone with the link can view the draft until you turn sharing off.</p>
+      <p>You get 50 IRiE credits once. A new website uses 6. Agent rehearsals use none. You can keep editing saved drafts when your credits run out.</p>
       <p>No card or subscription is required. Paid AI generation, live agents, publishing and billing are paused. We won’t enroll you in a paid plan.</p>
-      <BuildLink to={user ? '/projects/new?quick=1' : '/signup?quick=1'}>{user ? 'Build a new site' : 'Start free'}</BuildLink>
+      <BuildLink to={user ? '/projects/new?quick=1' : '/signup?quick=1'}>{user ? 'Start a project' : 'Start building'}</BuildLink>
     </article>
   </BetaPage>;
 }

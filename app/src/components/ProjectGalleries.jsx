@@ -5,7 +5,7 @@ import WebsitePreviewFrame from './WebsitePreviewFrame.jsx';
 import { Dialog, Icon, ProjectMark } from './WorkspaceTools.jsx';
 
 const presets = [
-  ['hvac', 'Plumbing & HVAC line', '24/7', ['housecall-pro.svg','google-sheets.png']],
+  ['hvac', 'Plumbing & HVAC line', 'Service', ['housecall-pro.svg','google-sheets.png']],
   ['salon', 'Salon booking', 'Booking', ['square.png']],
   ['law', 'Law firm intake', 'Intake', ['googlecalendar.png','hubspot.png']],
   ['business', 'AI agency demo line', 'Sales', ['cal-com.png','hubspot.png']],
@@ -61,29 +61,29 @@ export default function ProjectGalleries({ create, busy, error }) {
 
 
   return <>
-    {!freeBeta && <Shelf title="Agent Templates" agents>
+    <Shelf title={freeBeta?"Agent templates · Sample voices":"Agent Templates"} agents>
       {presets.map(([id, label, tag, icons], i) => {
         const preset = AGENT_TEMPLATES.find(item => item.id === id);
         return <article key={id} className="ws-agent">
           <button disabled={busy} aria-label={'Use the ' + label + ' template'}
             onClick={() => create({ kind: 'agent', name: label, agentPreset:id, industry: preset.industry, templateId: preset.template, business: { industry: preset.industry } })}>
             <span className="ws-art"><ProjectMark color={i} project={{kind:'agent'}} /><small>{tag}</small></span>
-            <strong>{label}</strong><span>{preset.blurb}</span>
+            <strong>{label}</strong><span>{freeBeta?{salon:'Practice a new client visit.',law:'Try a first inquiry.',hvac:'Rehearse a repair request.',business:'Test your business introduction.'}[id]:preset.blurb}</span>
           </button>
-          <footer>{icons.map(icon => <img key={icon} width="16" height="16" src={'/logos/' + icon} alt={icon.split('.')[0]} />)}
+          <footer>{!freeBeta && icons.map(icon => <img key={icon} width="16" height="16" src={'/logos/' + icon} alt={icon.split('.')[0]} />)}
             {id !== 'business' && <button type="button" aria-pressed={playing === id} onClick={() => listen(id)}>
               {playing === id ? 'Ⅱ Stop' : '▶ Listen'}
             </button>}
           </footer>
         </article>;
       })}
-    </Shelf>}
+    </Shelf>
     <audio ref={player} onEnded={() => setPlaying('')} />
     {audioError && <p role="alert">Couldn’t play this recording. Try again.</p>}
     {['website','both'].map(kind => {
-      const talking = !freeBeta && kind === 'both';
+      const talking = kind === 'both';
       const layouts = kind === 'both' ? talkingSites : websites;
-      return <Shelf key={kind} title={freeBeta && kind==='both' ? 'More layouts' : talking ? 'AI Talking Website Templates' : 'Website Templates'}>
+      return <Shelf key={kind} title={talking ? 'AI Talking Website Templates' : 'Website Templates'}>
         {layouts.map(([id, title], i) => {
           const color = (i + (talking ? 4 : 1)) % 6;
           return <button className="ws-template" key={id} aria-label={title} onClick={() => {
@@ -102,8 +102,8 @@ export default function ProjectGalleries({ create, busy, error }) {
     {preview && <Dialog label={preview.title} close={() => setPreview(null)} className="ws-template-dialog">
       <header>
         <ProjectMark color={preview.color} />
-        <div><h2>{preview.title}</h2><p>{preview.kind === 'both' ? 'Talking website · Add Mia in Agent settings' : 'Website'}</p></div>
-        <button type="button" className="ws-primary" disabled={busy} onClick={() => create({ kind:'website', studio:{ start:preview.id } })}>
+        <div><h2>{preview.title}</h2><p>{preview.kind === 'both' ? 'Talking website · Try Mia in your draft' : 'Website'}</p></div>
+        <button type="button" className="ws-primary" disabled={busy} onClick={() => create({ kind:freeBeta ? preview.kind : 'website', studio:{ start:preview.id } })}>
           {busy ? 'Opening…' : 'Use template'}
         </button>
         <button type="button" className="ws-icon" aria-label="Close" onClick={() => setPreview(null)}><Icon name="close" /></button>

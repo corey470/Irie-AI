@@ -1,3 +1,4 @@
+import {ProjectStart} from '../../components/ProjectStart.jsx';
 import { freeBeta } from '../../lib/beta.js';
 import React, { useEffect, useState } from 'react';
 import { Link, useQuery, useRouter } from '../../lib/router.jsx';
@@ -14,6 +15,7 @@ const FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'agent', label: 'Agents' },
   { id: 'website', label: 'Websites' },
+  { id: 'both', label: 'Talking websites' },
 ];
 
 const KIND_LABEL = {
@@ -74,6 +76,13 @@ export default function Projects() {
   }, [menuFor]);
 
   const create = async (payload) => {
+    if (freeBeta) {
+      const params=new URLSearchParams({kind:payload.kind});
+      if(payload.agentPreset) params.set('agent',payload.agentPreset);
+      if(payload.studio?.start) params.set('start',payload.studio.start);
+      navigate('/projects/new?'+params);
+      return;
+    }
     if (payload.kind === 'getdesign') {
       navigate(GETDESIGN_SETUP_PATH);
       return;
@@ -161,8 +170,9 @@ export default function Projects() {
 
   const shown = projects.filter((p) => {
     if (![p.name, p.business?.name, p.business?.city].some(value => value?.toLowerCase().includes(search.trim().toLowerCase()))) return false;
-    if (filter === 'agent') return p.kind === 'agent' || p.kind === 'both';
-    if (filter === 'website') return p.kind === 'website' || p.kind === 'both';
+    if (filter === 'both') return p.kind==='both';
+    if (filter === 'agent') return p.kind === 'agent' || (!freeBeta && p.kind === 'both');
+    if (filter === 'website') return p.kind === 'website' || (!freeBeta && p.kind === 'both');
     return true;
   });
 
@@ -173,12 +183,13 @@ export default function Projects() {
   return (
     <Workspace active="home" projects={projects} onCreate={createFromRail} studio>
       <div className="ws-home">
-        <header><h1>Home</h1><NewMenu onCreate={createFromRail} busy={starting} /></header>
+        <header><h1>{freeBeta?'What would you like to build?':'Home'}</h1><NewMenu onCreate={createFromRail} busy={starting} /></header>
+        {freeBeta && <ProjectStart />}
         <ProjectGalleries create={create} busy={starting} error={error} />
         <section className="ws-section" aria-labelledby="home-projects">
           <header className="ws-filters">
             <h2 id="home-projects">Projects</h2>
-            {FILTERS.filter(f=>!freeBeta || f.id!=='agent').map(f => <button key={f.id} aria-pressed={filter === f.id} onClick={() => {
+            {FILTERS.filter(f=>freeBeta || f.id!=='both').map(f => <button key={f.id} aria-pressed={filter === f.id} onClick={() => {
               setFilter(f.id);
               if (query.has('show')) navigate('/projects?show=' + f.id + '#home-projects', {replace:true, scroll:false});
             }}>{f.label}</button>)}
@@ -201,7 +212,7 @@ export default function Projects() {
               </form> : <>
                 <Link to={projectPath(p)}>
                   <ProjectMark project={p} />
-                  <span className="truncate">{p.name}<small>{p.getDesign ? 'GetDesign · Private Mia' : KIND_LABEL[p.kind]}</small></span>
+                  <span className="truncate">{p.name}<small>{p.getDesign ? 'GetDesign · Private Mia' : p.kind==='agent' && p.rehearsal?.role==='assistant'?'AI assistant':KIND_LABEL[p.kind]}</small></span>
                   <span className="ws-status">{p.status === 'published' ? 'Published' : 'Draft'}</span>
                 </Link>
                 <div className="ws-more" onMouseDown={e => e.stopPropagation()}
@@ -216,7 +227,7 @@ export default function Projects() {
                   {menuFor === p.id && <div className="ws-dropdown">
                     {p.status === 'published' && p.slug && <a href={'/s/' + p.slug} target="_blank" rel="noreferrer">View live site</a>}
                     {!p.getDesign && <>
-                      <button onClick={() => { setMenuFor(null); setShareFor(p); }} disabled={!p.site && !p.agent}>Share</button>
+                      <button onClick={() => { setMenuFor(null); setShareFor(p); }} disabled={!p.site && (freeBeta || !p.agent)}>Share</button>
                       {!freeBeta && <button onClick={() => togglePublish(p)} disabled={p.status !== 'published' && (p.site?.example || p.agent?.example || (!p.site && !p.agent))}>
                         {p.status === 'published' ? 'Unpublish' : 'Publish'}
                       </button>}

@@ -56,7 +56,7 @@ export default function WorkspaceUsage() {
   return (
     <Workspace active="usage" studio>
       <section className="irie-workspace-page">
-        <header><h1>Usage</h1>{freeBeta ? <Link className="studio-secondary" to="/usage">Free beta</Link> : <Link className="studio-secondary" to="/settings#billing">Plan and billing</Link>}</header>
+        <header><h1>Usage</h1>{freeBeta ? <Link className="studio-secondary" to="/usage">Workspace guide</Link> : <Link className="studio-secondary" to="/settings#billing">Plan and billing</Link>}</header>
         {error ? <p role="alert" className="studio-error">{error}</p> : null}
         {!data && !error ? <p className="studio-note" role="status">Loading usage…</p> : null}
         {data ? <>
