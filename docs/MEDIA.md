@@ -29,3 +29,11 @@ For future replacements, keep the earlier digest and update the current digest a
 ## Support
 
 Customers can write to irieai@irielaunch.com. Check Resend Receiving for that recipient and reply from the same address. This is a receiving route without a dedicated Resend Inbox or Gmail forwarding. Keep test threads free of customer information.
+
+## Template photo matching · December 16, 2026
+
+The free builder matches approved business details to a local image library. The selected layout controls the available image positions. The business and the section role control what appears there. Type and Nexus use typography or software graphics in their native examples. Without a match, leave the space to typography or use abstract art in a required frame. Uploaded images and approved project materials take priority.
+
+The 24 new WebP files under `app/public/library` came from four original text-only photo sheets made with the built-in image generator. Each sheet supplied six 610 by 400 crops. They cover brunch, product design, hospitality, wellness, furniture, pets, diner food and creative work. These illustrative assets do not identify a real business or its inventory. The previous 97 files still use the existing manifest. The matcher sends no customer data to an image provider.
+
+Run `node --test server/customerTemplates.test.js` and `node scripts/check-customer-sites.mjs` from `app`. Check the three dishes in the Bistro brief and the actual photos in both exports. Add future subjects to the local allowlist and the per-section rules, then add a regression case.

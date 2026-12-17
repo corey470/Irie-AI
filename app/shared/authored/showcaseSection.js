@@ -7,7 +7,7 @@ export {SHOWCASE_CSS};
 export function showcaseSection(site,assetUrl) {
   const work=site.sections.find(s=>s.type==='showcase' && !s.hidden);
   if (!work) return null;
-  const items=work.items.map(item=>({...item,image:showcaseMedia.has(item.image)
+  const items=work.items.map(item=>({...item,image:site.example && showcaseMedia.has(item.image)
     ? assetUrl(item.image.split('/').pop()) : item.image}));
   return {...work,html:renderToStaticMarkup(createElement(Showcase,{section:{...work,items}}))};
 }

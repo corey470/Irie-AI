@@ -215,6 +215,9 @@ try {
     assert.deepEqual(await visit.locator('.first-offers li').allTextContents(),['smash burgers','hand-cut fries','shakes']);
     await visit.getByRole('button',{name:'Edit list'}).click();
     await visit.getByLabel(/Offerings · one per line/).fill('Smash burgers: two patties\nHand-cut fries\nVanilla shakes');
+    const matches=visit.locator('.first-photos img');
+    assert.deepEqual(await matches.evaluateAll(items=>items.map(i=>i.getAttribute('src')).slice(0,4)),
+      ['/site-images/bistro/hero.webp','/site-images/bistro/1.webp','/library/sliders.webp','/library/shake.webp']);
     await visit.getByLabel('City (optional)').fill('Orlando');
     await visit.frameLocator('.first-frame iframe').locator('h1').first().waitFor();
     await shot('first');

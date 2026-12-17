@@ -14,6 +14,7 @@ import { useSession } from '../../lib/session.jsx';
 import WebsiteMedia from '../../components/WebsiteMedia.jsx';
 import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
 import MiaEmbedSettings from '../../components/MiaEmbedSettings.jsx';
+import { suggestedPhotos } from '../../../shared/templatePhotos.js';
 import { templateCover } from '../../../shared/websiteStudio.js';
 import { ANIMATION_LEVELS } from '../../../shared/templates.js';
 import { SITE_MOTION, SITE_STARTS, normaliseStudio, siteStarter } from '../../../shared/websiteStudio.js';
@@ -246,7 +247,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
     (ANIMATION_LEVELS.find(item=>item.level === setup.animation)?.credits || 1)));
   const hasApprovedPhoto = Boolean(facts?.photo && facts?.photoApproved);
   const cover = !hasApprovedPhoto && !project.site?.media?.image && !project.site?.media?.video &&
-    templateCover(layout.id);
+    (freeBeta && layout.hasSampleDraft && facts ? !facts.sourceMaterialApproved && suggestedPhotos(layout.id,facts)[0] : templateCover(layout.id));
 
   const missingCover = layout.needsPhoto && !hasApprovedPhoto && !(cover && coverChoice===setup.start);
   useEffect(() => {

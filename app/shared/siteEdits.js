@@ -75,7 +75,7 @@ export function editSite(site, changes) {
   if ('footerNote' in base) {
     design.footerNote=field(changes.footerNote ?? base.footerNote,100);
     if ((site.example || design.templateArt) && !site.media && changes.landscapes) {
-      design.roadPhotos=[0,1].map(i=>changes.landscapes[i] ? uploadedPhoto(changes.landscapes[i]) : design.roadPhotos?.[i] || null);
+      design.roadPhotos=[0,1].slice(0,design.roadPhotos?.length ?? 2).map(i=>changes.landscapes[i] ? uploadedPhoto(changes.landscapes[i]) : design.roadPhotos?.[i] || null);
     }
   }
   let media = site.media;

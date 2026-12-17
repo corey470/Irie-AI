@@ -3,6 +3,7 @@ import React, { useRef, useState } from 'react';
 import { Link, useRouter } from '../../lib/router.jsx';
 import { patch, post } from '../../lib/api.js';
 import { useSession } from '../../lib/session.jsx';
+import { suggestedPhotos } from '../../../shared/templatePhotos.js';
 import { businessBrief } from '../../../shared/businessBrief.js';
 import { SITE_STARTERS } from '../../../shared/websiteStudio.js';
 import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
@@ -22,6 +23,8 @@ export default function FirstSite({ starter }) {
   const [override,setOverride] = useState(null);
   const parsed = businessBrief(brief);
   const services = override===null ? parsed.services : [...new Set(override.split('\n').map(s=>s.trim()).filter(Boolean))];
+  const [business,setBusiness]=useState('');
+  const suggestions=brief.trim() ? suggestedPhotos(layout.id,{name:business,description:parsed.description,services}) : [];
   const lock = useRef(false);
   const move = delta => setIndex(i => (i + delta + layouts.length) % layouts.length);
 
@@ -67,7 +70,7 @@ export default function FirstSite({ starter }) {
         <h1>Make it yours.</h1>
         <p>Choose a layout and add your details. {freeBeta ? 'You can edit the page and share a preview next.' : 'You can replace sample photos and set up Mia next.'}</p>
         <fieldset disabled={!!stage}>
-          <label>Business name<input name="business" maxLength={100} required placeholder="Juniper Grill" /></label>
+          <label>Business name<input name="business" value={business} onChange={e=>setBusiness(e.target.value)} maxLength={100} required placeholder="Juniper Grill" /></label>
           <label>What do you offer?<textarea name="services" required rows={3} maxLength={1250} value={brief}
             onChange={e=>setBrief(e.target.value)} placeholder="We’re a neighborhood bistro serving smash burgers, hand-cut fries and shakes." /></label>
           {brief.trim() && <div className="first-offers">
@@ -79,6 +82,10 @@ export default function FirstSite({ starter }) {
               <label>Offerings · one per line<textarea rows={3} placeholder="Pancakes: ricotta and orange zest" value={override} onChange={e=>setOverride(e.target.value)} /></label>
               <button type="button" onClick={()=>setOverride(null)}>Use detected list</button>
             </>}
+          </div>}
+          {!!suggestions.length && <div className="first-photos">
+            <span>Suggested images · Replace in the editor</span>
+            <div>{suggestions.slice(0,6).map(src=><img key={src} alt="" src={src}/>)}</div>
           </div>}
           <label>City (optional)<input name="city" maxLength={80} placeholder="Orlando" /></label>
           <button className="first-build" disabled={user.credits < 6}>{stage || 'Build my preview'}</button>

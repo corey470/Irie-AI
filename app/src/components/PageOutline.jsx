@@ -144,8 +144,8 @@ export default function PageOutline({site,values,update,field,save,busy,dirty}) 
   const rows=orderedSections({...design,pageOrder},values.sections);
   const links=design.sourceTemplate ? [] : menuLinks({...site,design:{...design,frame:null}},values.sections);
   const cover=media?.image || design.business?.photo;
-  const landscapes='footerNote' in values && (site.example || design.templateArt) && !media ? roadPhotos.map((entry,i)=>({
-    ...entry,src:design.roadPhotos?.[i] || entry.src,replacement:values.landscapes?.[i],
+  const landscapes='footerNote' in values && (site.example || design.templateArt) && !media ? roadPhotos.slice(0,design.roadPhotos?.length ?? 2).map((entry,i)=>({
+    ...entry,title:design.roadPhotos && !site.example ? 'View '+(i+2) : entry.title,src:design.roadPhotos?.[i] || entry.src,replacement:values.landscapes?.[i],
   })) : [];
   const changeFrame=patch=>update({frame:{...frame,...patch}});
   const upload=(file,change)=>save(async()=>{

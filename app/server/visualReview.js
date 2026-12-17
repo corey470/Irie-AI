@@ -1,7 +1,9 @@
+import {publicAsset} from './publicAsset.js';
 import { FAL_ASSETS, FAL_ASSET_FILE } from './fal.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { siteImagesFor } from '../shared/siteImages.js';
+import { libraryPaths } from '../shared/photoLibrary.js';
 import { colors } from '../shared/artDirection.js';
 
 // Only local catalog files and saved project images are eligible for offline review.
@@ -19,11 +21,9 @@ export function withCover(site) {
   }
   const assets = siteImagesFor(design.catalog);
   const photo = design.business.photo;
-  if (!photo || ![assets?.hero,assets?.example,...(assets?.gallery || [])].includes(photo)) return site;
-  const built = path.join(process.cwd(),'dist',photo);
-  const file = fs.existsSync(built) ? built : new URL('../public'+photo,import.meta.url);
+  if (!photo || !libraryPaths.has(photo) && ![assets?.hero,assets?.example,...(assets?.gallery || [])].includes(photo)) return site;
   const mime = photo.endsWith('.jpg') ? 'jpeg' : 'webp';
-  const src = 'data:image/'+mime+';base64,'+fs.readFileSync(file).toString('base64');
+  const src = 'data:image/'+mime+';base64,'+publicAsset(photo).toString('base64');
   return {...site,design:{...design,business:{...design.business,photo:src}}};
 }
 

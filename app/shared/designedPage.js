@@ -291,7 +291,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
       key==='services' && section.body && h('p',{className:'designed-copy'},section.body));
     const slots = key==='about' ? {title,story:launch && business.chapter ?
         h('div',{className:'designed-chapter-media',key:'story'},
-          h('img',{src:business.chapter,alt:'A payload component inside an aerospace hangar',loading:'lazy'}),
+          h('img',{src:business.chapter,alt:site.example?'A payload component inside an aerospace hangar':'',loading:'lazy'}),
           h('p',null,section.body)) : h('p',{key:'story'},section.body)} : {
       title,items:h('ol',{className:'ir-items',key:'items'},offerings.map(({name,detail},i)=>
         h('li',{key:i,id:offeringId(i)},detail && servicesLayout==='accordion'
@@ -354,7 +354,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
       ? sectionPiece(section) : launch && section.type === 'about' && business.chapter
       ? h('section', { key: section.type, id: section.type, className: 'designed-section designed-wrap designed-chapter' },
         h('figure', { className: 'designed-chapter-media' },
-          h('img', { src: business.chapter, alt: 'A payload component inside an aerospace hangar', loading: 'lazy' })),
+          h('img', { src: business.chapter, alt: site.example?'A payload component inside an aerospace hangar':'', loading: 'lazy' })),
         h('div', { className: 'designed-chapter-copy' }, h('h2', null, section.heading), h('p', { className: 'designed-copy' }, section.body)))
       : standardSection(section,
       h('div', null, h('h2', null, section.heading), section.type !== 'about' && section.body && h('p', { className: 'designed-copy' }, section.body),

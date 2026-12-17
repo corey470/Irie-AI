@@ -1,37 +1,29 @@
 import {showcaseMedia} from '../shared/showcaseExamples.js';
 import {authoredTemplateFor} from '../shared/authored/index.js';
 import {exportSiteHtml} from '../shared/exportSite.js';
-import {LAUNCH_ART} from '../shared/websiteStudio.js';
-import fs from 'node:fs';
+import {libraryPaths} from '../shared/photoLibrary.js';
+import {publicAsset} from './publicAsset.js';
 import path from 'node:path';
 import { siteImagesFor } from '../shared/siteImages.js';
 import { withCover } from './visualReview.js';
 import {visibleSite} from '../shared/siteEdits.js';
 
-export function publicAsset(relative) {
-  const built=path.join(process.cwd(),'dist',relative);
-  return fs.readFileSync(fs.existsSync(built)?built:new URL('../public/'+relative.replace(/^\//,''),import.meta.url));
-}
+export {publicAsset};
 export function reviewPage(input) {
   const base=withCover(visibleSite(input));
-  const embed=src=>showcaseMedia.has(src)
+  const allowed=siteImagesFor(base.design.catalog)?.gallery || [];
+  const embed=src=>libraryPaths.has(src) || showcaseMedia.has(src) || allowed.includes(src)
     ? 'data:image/'+(src.endsWith('.jpg')?'jpeg':'webp')+';base64,'+publicAsset(src).toString('base64')
     : src;
-  const site={...base,sections:base.sections.map(s=>s.type!=='showcase'?s:{
-    ...s,photo:embed(s.photo),items:s.items.map(item=>({...item,image:embed(item.image)})),
-  })};
-  if (!site.design.catalog) {
-    const business={...site.design.business};
-    for(const [field,asset] of [...Object.entries(LAUNCH_ART),['photo','/templates/open-road/open-road.webp'],['photo','/showcase/tonys-treatment-room.webp'],['photo','/templates/open-road/north-cabin.webp']]) {
-      if(business[field]===asset) business[field]='data:image/webp;base64,'+publicAsset(asset).toString('base64');
-    }
-    return {...site,design:{...site.design,business}};
-  }
-  const allowed=siteImagesFor(site.design.catalog)?.gallery || [];
-  const sections=site.sections.map(section=>section.type!=='gallery'?section:{...section,
-    photos:(section.photos||[]).map(photo=>allowed.includes(photo)?
-      'data:image/'+(photo.endsWith('.jpg')?'jpeg':'webp')+';base64,'+publicAsset(photo).toString('base64'):photo)});
-  return {...site,sections};
+  const design={...base.design};
+  if(design.business?.chapter) design.business={...design.business,chapter:embed(design.business.chapter)};
+  if(design.roadPhotos) design.roadPhotos=design.roadPhotos.map(embed);
+  const sections=base.sections.map(s=>{
+    if(s.type==='gallery') return {...s,photos:(s.photos||[]).map(embed)};
+    if(s.type==='showcase') return {...s,photo:embed(s.photo),items:s.items.map(item=>({...item,image:embed(item.image)}))};
+    return s;
+  });
+  return {...base,design,sections};
 }
 
 export function reviewHtml(site) {

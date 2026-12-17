@@ -145,7 +145,8 @@ export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + 
   const { design, animation } = site;
   const { business } = design;
   const sample = site.example === true;
-  const landscapes=sample || design.templateArt;
+  const matched=Array.isArray(design.roadPhotos) && !sample;
+  const landscapes=sample || design.templateArt && (!matched || design.roadPhotos.length>0);
   const booking = publicHttps(site.booking);
   const phone = String(business.phone ?? '').replace(/[^+\d]/g, '');
   const phoneUrl = /^\+?\d{5,}$/.test(phone) ? `tel:${phone}` : '';
@@ -157,7 +158,7 @@ export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + 
   const video = heroVideo(site.media?.video);
   const book = booking ? design.action || 'Book now' : 'Contact us';
   const photoSources = landscapes && !site.media
-    ? scenes.map(({file,...scene},i)=>{
+    ? scenes.slice(0,matched?1+design.roadPhotos.length:3).map(({file,...scene},i)=>{
       const custom=i===0 ? photo : design.roadPhotos?.[i-1];
       return custom ? {...scene,alt:'',src:custom} : {...scene,src:assetUrl(file)};
     })
@@ -175,8 +176,8 @@ export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + 
     ? `<video aria-label="Hero video" src="${escapeHtml(video)}"${photo ? ` poster="${escapeHtml(photo)}"` : ''} controls muted playsinline preload="metadata"></video>`
     : images;
   const controls = landscapes && !site.media
-    ? `<div class="road-scenes" role="group" aria-label="Switch the landscape" hidden>${scenes.map(({ title }, i) =>
-      `<button type="button" aria-pressed="${i === 0}">${title}</button>`).join('')}</div>`
+    ? `<div class="road-scenes" role="group" aria-label="Switch the landscape" hidden>${photoSources.map(({ title }, i) =>
+      `<button type="button" aria-pressed="${i === 0}">${matched ? 'View '+(i+1) : title}</button>`).join('')}</div>`
     : '';
   const linkTarget = frame ? ' target="_blank" rel="noopener"' : '';
   const contact = [
