@@ -153,10 +153,12 @@ export const DESIGNED_PAGE_CSS = `
   .designed-site[data-template="launch"] .designed-nav{min-height:4rem;display:flex;align-items:center;justify-content:space-between}
   .designed-site[data-template="launch"] .designed-nav nav{gap:.55rem;justify-content:flex-end}
   .designed-site[data-template="launch"] .designed-nav nav a{font-size:.74rem}
-  .designed-hero[data-layout="launch"]{min-height:clamp(33rem,78svh,43rem)}
-  .designed-hero[data-layout="launch"] .designed-hero-media :is(img,video){object-position:72% 50%}
-  .designed-hero[data-layout="launch"] .designed-hero-media::after{background:linear-gradient(0deg,rgba(12,17,29,.98),rgba(12,17,29,.78) 40%,rgba(12,17,29,.22) 67%,transparent 88%)}
-  .designed-hero[data-layout="launch"] .designed-hero-copy{margin-bottom:2rem;padding-top:12rem}
+  /* Keep the full product in frame, even with long copy or camera motion. */
+  .designed-hero[data-layout="launch"]{min-height:0;grid-template-columns:minmax(0,1fr);background:#10151d}
+  .designed-hero[data-layout="launch"] .designed-hero-media{position:relative;order:-1;height:auto;z-index:auto}
+  .designed-site .designed-hero[data-layout="launch"] .designed-hero-media :is(img,video){position:static;height:auto;max-height:60svh;object-fit:contain;object-position:center;animation:none}
+  .designed-hero[data-layout="launch"] .designed-hero-media::after{background:linear-gradient(transparent 88%,#10151d)}
+  .designed-hero[data-layout="launch"] .designed-hero-copy{margin:0 auto 2rem;padding:1.5rem 0 0}
   .designed-hero[data-layout="launch"] h1{font-size:clamp(2.75rem,12.5vw,5.2rem)}
   .designed-site[data-template="launch"] .designed-chapter#about,.designed-section[data-variant="numbered"]{grid-template-columns:1fr}
   .designed-chapter-media img{aspect-ratio:16/10}

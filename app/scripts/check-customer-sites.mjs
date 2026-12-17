@@ -40,6 +40,16 @@ try {
             scrollTo({top:0,behavior:'instant'});
           });
           if(outputs)await page.screenshot({path:outputs+'/'+id+'-'+kind+'-'+width+'.jpg',quality:75,fullPage:true});
+          if(id==='launch' && width===390){
+            const framed=await page.locator('.designed-hero-media img').first().evaluate(img=>{
+              const box=img.getBoundingClientRect();
+              const title=document.querySelector('.designed-hero h1').getBoundingClientRect();
+              return img.naturalWidth>0 && box.width>0 && box.height>0 &&
+                getComputedStyle(img).objectFit==='contain' && box.left>=0 &&
+                box.right<=innerWidth && box.bottom<=title.top;
+            });
+            assert(framed,kind+' Launch phone crop');
+          }
           if(kind==='gallery')continue;
           assert.equal(await page.locator('.work').getAttribute('data-mode'),sampleWork.mode);
           const text=(await page.locator('body').innerText()).toLowerCase().replace(/\s+/g,' ');
