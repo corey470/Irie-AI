@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createHash,createHmac,randomBytes} from 'node:crypto';
 import {
-  applyReceptionEvent,matchesPrivatePhone,privatePhoneWindow,publicReceptionRecord,retellReceptionTools,
+  applyReceptionEvent,matchesPrivatePhone,privatePhoneWindow,publicReceptionRecord,retellMessageTools,retellReceptionTools,
   runReceptionTool,verifyBrowserToolToken,verifyRetellSignature,
 } from './retellReception.js';
 
@@ -29,6 +29,10 @@ test('Retell warm transfers use a fixed destination and are absent from browser 
   assert.equal(transfer.transfer_option.type,'warm_transfer');
   assert(!retellReceptionTools(dest,true).some(tool=>tool.type==='transfer_call'));
   assert.throws(()=>retellReceptionTools('{{caller_supplied}}'));
+});
+
+test('the private message-only tools cannot dial a transfer destination',()=>{
+  assert.deepEqual(retellMessageTools().map(tool=>tool.name),['prepare_staff_message','save_staff_message','end_call']);
 });
 
 test('Retell callbacks require an authentic fresh signature over the original bytes',()=>{

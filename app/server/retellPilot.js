@@ -6,7 +6,7 @@ import { projectById } from './store.js';
 import { readProtected, writeProtected } from './protectedData.js';
 import {
   applyReceptionEvent, isCallId, isPhoneNumber, privateRetellOrigin, privateRetellPath,
-  matchesPrivatePhone, privatePhoneWindow, publicReceptionRecord, retellReceptionTools, runReceptionTool,
+  matchesPrivatePhone, privatePhoneWindow, publicReceptionRecord, retellMessageTools, retellReceptionTools, runReceptionTool,
   verifyBrowserToolToken, verifyRetellSignature,
 } from './retellReception.js';
 
@@ -90,9 +90,10 @@ export function installRetellPilot(app,auth) {
     }
     // The number has no default inbound agent. If admission fails, Retell disconnects.
     return res.json({call_inbound:{override_agent_id:pilot.agentId,override_agent_version:pilot.phone.agentVersion,
-      dynamic_variables:{irie_channel:'phone',irie_tool_token:token},
+      dynamic_variables:{irie_channel:'message-only',irie_tool_token:token},
       agent_override:{agent:{data_storage_setting:'basic_attributes_only'},
-        retell_llm:{general_tools:retellReceptionTools(row.transferNumber)}},
+        retell_llm:{begin_message:'Hi, this is Mia. I can take a message for the team. How can I help?',
+          general_tools:retellMessageTools()}},
     }});
   });
 

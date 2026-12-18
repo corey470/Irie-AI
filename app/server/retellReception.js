@@ -49,8 +49,11 @@ export function retellReceptionTools(number, web=false) {
     transfer_destination:{type:'predefined',number},
     transfer_option:{type:'warm_transfer',agent_detection_timeout_ms:12000,transfer_ring_duration_ms:15000},
   };
+  return [transfer,...retellMessageTools()];
+}
+
+export function retellMessageTools() {
   return [
-    transfer,
     custom('prepare_staff_message',
       'After the caller gives their name and message, prepare a message for staff. A phone number or email is optional. Read the returned details back and ask for a separate yes before saving.',
       {name:{type:'string',description:'Name the caller gave'},callback:{type:'string',description:'Optional callback number or email the caller gave'},

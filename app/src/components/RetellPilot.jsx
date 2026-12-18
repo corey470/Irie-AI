@@ -100,7 +100,7 @@ export default function RetellPilot(){
     <h2>Private Retell pilot</h2>
     <p>{pilot.business} · Staging</p>
     <p>Use fictional details. Confirm any message aloud before Mia saves it.</p>
-    <p>{pilot.phoneConfigured ? 'A staging phone route is configured.' : 'Phone routing is disabled. Browser callers can leave a message.'}</p>
+    <p>{pilot.phoneConfigured ? 'The private staging phone line takes messages.' : 'Phone routing is disabled. Browser callers can leave a message.'}</p>
     {!busy ? <>
       <label className="agent-function-check"><input type="checkbox" checked={consent}
         onChange={event=>setConsent(event.target.checked)}/> Use my microphone for this private test</label>
