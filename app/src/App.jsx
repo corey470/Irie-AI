@@ -1,4 +1,5 @@
 import Workspace from './components/Workspace.jsx';
+import RetellPilot from './components/RetellPilot.jsx';
 import {Link} from './lib/router.jsx';
 import { freeBeta } from './lib/beta.js';
 import { BetaInfo, BetaPage } from './pages/Beta.jsx';
@@ -136,7 +137,8 @@ function Shell() {
       <div className="irie-workspace-page connections">
         <h1>Connections</h1>
         <p>Practice in a private draft. Live services are paused. No keys are needed.</p>
-        <h2>Voice · Retell</h2><p>Use an installed English voice to hear scripted answers. Phone calls and live voice are off.</p>
+        <h2>Voice · Retell</h2><p>Use an installed English voice to hear scripted answers. Public live voice is off.</p>
+        <RetellPilot />
         <h2>Booking · Cal.com</h2><p>Try sample openings on your project’s test calendar. Test bookings never reach a customer calendar.</p>
         <h2>Models and media</h2><p>Template layouts and saved images work without a model. Paid model selection, generation and provider setup are paused.</p>
         <Link to="/projects/new?kind=agent">Set up a receptionist →</Link>

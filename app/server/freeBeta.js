@@ -23,6 +23,9 @@ export function installBeta(app) {
     // portal, provider setup, generation or live voice endpoints are exposed.
     if (req.method==='POST' && req.path==='/billing/webhook') return next();
     if (publicApi.test(req.path) || draftApi.test(req.path)) return next();
+    if (req.hostname==='stage-irie-ai.coreysteward.com' &&
+        process.env.IRIE_PUBLIC_ORIGIN?.replace(/\/$/,'')==='https://stage-irie-ai.coreysteward.com' &&
+        /^\/retell-pilot(?:\/(?:tool|event|start|refresh|stop))?\/?$/.test(req.path)) return next();
     return paused(res);
   });
   app.use((req,res,next)=>{

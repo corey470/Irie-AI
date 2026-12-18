@@ -1,3 +1,4 @@
+import { installRetellPilot } from './retellPilot.js';
 import { installCallRehearsal } from './callRehearsal.js';
 import {templateIssues} from './templateQuality.js';
 import {cleanProfile, profileFor, demoFor, canBook, canCancel} from '../shared/rehearsal.js';
@@ -224,6 +225,7 @@ app.use('/api/admin',express.json({limit:'4kb'}));
 app.use('/api/billing/webhook',express.raw({type:'application/json',limit:'1mb'}));
 addMiaTranscriptRoutes(app, auth);
 addMiaCallHistoryRoutes(app, auth);
+installRetellPilot(app, auth);
 app.use('/api/operator/businesses/:id/build', auth, express.json({ limit: '21mb' }));
 app.use(express.json({ limit: '2mb' }));
 
