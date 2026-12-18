@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from '../lib/router.jsx';
+import '../styles/brand.css';
 
 export function Button({ variant = 'primary', size = 'md', className = '', as = 'button', children, ...rest }) {
   const base =
@@ -137,9 +138,9 @@ export function Modal({ open, onClose, children, className = '' }) {
 
 export function Logo({ className = 'size-7', withWord = true }) {
   return (
-    <span className="flex items-center gap-2.5">
-      <img src="/irie-icon.svg" alt="" className={`${className} shrink-0 rounded-lg`} />
-      {withWord ? <span className="text-heading">Irie AI</span> : null}
+    <span className="irie-brand-lockup">
+      <img src="/irie-icon.svg?v=2" alt="" width="28" height="28" className={className} />
+      {withWord && <span className="irie-brand-name">IRiE <span className="irie-brand-ai">AI</span></span>}
     </span>
   );
 }

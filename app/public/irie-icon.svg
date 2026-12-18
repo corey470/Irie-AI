@@ -1,24 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Irie AI">
-  <defs>
-    <linearGradient id="irie" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#31c8df"/>
-      <stop offset="100%" stop-color="#7c5cff"/>
-    </linearGradient>
-  </defs>
-
-  <rect width="512" height="512" rx="112" fill="url(#irie)"/>
-
-  <!-- A voice mark: a stem with a rising wave, for a product that talks. -->
-  <g fill="none" stroke="#ffffff" stroke-width="26" stroke-linecap="round">
-    <path d="M150 316V196"/>
-    <path d="M150 256h44"/>
-  </g>
-  <g fill="none" stroke="#ffffff" stroke-width="24" stroke-linecap="round" opacity="0.95">
-    <path d="M256 316V196"/>
-    <path d="M256 256h44"/>
-  </g>
-  <g fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round" opacity="0.72">
-    <path d="M358 316V196"/>
-    <path d="M358 256h22"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="IRiE AI">
+  <rect width="64" height="64" rx="15" fill="#492C53"/>
+  <!-- The R's counter ends in a speech-bubble tail. -->
+  <path fill="#FFF9F5" fill-rule="evenodd" d="M16 13.5h17.3c8.5 0 14.7 4.4 14.7 11.6 0 6-4 10-10 11.4 2.2 1.1 4 2.7 5.6 4.8l7 9.2H40.5l-7.3-9.6c-1.7-2.2-3.8-3.3-6.4-3.3H25v12.9h-9v-37Zm9 7.5v10h7.2l4.5 3.5v-4c2.6-.7 4.2-2.4 4.2-4.9 0-3-2.6-4.6-6.8-4.6H25Z"/>
 </svg>

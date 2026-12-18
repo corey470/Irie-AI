@@ -1,5 +1,6 @@
 import ProductGallery from '../components/ProductGallery.jsx';
 import {ProjectStart} from '../components/ProjectStart.jsx';
+import {Logo} from '../components/Ui.jsx';
 import { customerWorkspace, freeBeta } from '../lib/beta.js';
 import { supportLink } from '../lib/support.js';
 import React, { useEffect, useState } from 'react';
@@ -24,8 +25,7 @@ function Arrow({ diagonal = false }) {
 export function Brand() {
   return (
     <Link to="/" className="home-brand" aria-label="Irie AI home">
-      <img src="/irie-icon.svg" alt="" width="29" height="29" />
-      <span>Irie AI</span>
+      <Logo />
     </Link>
   );
 }

@@ -10,7 +10,7 @@
 .adm-head,.adm-title,.adm-meta,.adm-toolbar,.adm-bottom{justify-content:space-between}
 .adm-head{height:74px;border-bottom:1px solid var(--border);font-size:13px}
 .adm-head>div{font-size:17px;letter-spacing:-.04em;font-weight:650;gap:9px}
-.adm-head span{margin-left:6px;padding:3px 9px;border-radius:6px;background:#e9dfe5;font-size:12px;letter-spacing:0;font-weight:500}
+.adm-owner-badge{margin-left:6px;padding:3px 9px;border-radius:6px;background:#e9dfe5;font-size:12px;letter-spacing:0;font-weight:500}
 .adm-head :is(button,a){color:var(--dim)}
 .adm-head :is(button,a):hover,.adm-empty a:hover{text-decoration:underline}
 .adm-title{margin:42px 0 24px;align-items:end}

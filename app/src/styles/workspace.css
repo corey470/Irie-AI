@@ -20,7 +20,6 @@
   display:flex; align-items:center; justify-content:space-between; gap:10px;
 }
 .ws-brand { height:65px; flex:none; border-bottom:1px solid var(--border); margin:0 4px 16px }
-.ws-brand .text-heading { font:600 15px Geist,sans-serif; letter-spacing:-.03em }
 .ws-icon, .ws-primary, .ws-upgrade, .ws-agent footer button {
   display:inline-flex; align-items:center; justify-content:center; gap:6px; border-radius:8px;
 }

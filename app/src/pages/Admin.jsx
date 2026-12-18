@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {api,post} from '../lib/api.js';
 import {Confirm,History,Member,Rules,SystemBar} from './OwnerControls.jsx';
 import {firstCustomerCampaign} from '../../shared/signupCampaign.js';
+import {Logo} from '../components/Ui.jsx';
 import '../styles/admin.css';
 
 const tz='America/New_York';
@@ -13,7 +14,7 @@ const groups=[['all','Everyone'],['review','Needs review'],['suspended','Suspend
 
 function Header({exit}) {
   return <header className="adm-head">
-    <div><img alt="" src="/irie-icon.svg" width="28" height="28"/>IRiE AI <span>Owner</span></div>
+    <div><Logo /><span className="adm-owner-badge">Owner</span></div>
     {exit ? <button onClick={exit}>Sign out</button> : <a href="/">Back to IRiE AI ↗</a>}
   </header>;
 }
