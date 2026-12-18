@@ -92,6 +92,8 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
     project.websiteFacts = { name: project.name, hoursText: 'Daily 8 am to 4 pm', approved: true, reviewedForWebsite: true, reviewedJobId: null };
     setRetellSettings(project.userId, { apiKey: 'fake-provider-key', voiceId: 'test-voice' });
   }
+  // Older manual approvals have no research job and omit the revision field.
+  delete second.websiteFacts.reviewedJobId;
 
   const prompts = [];
   const calls = new Map();

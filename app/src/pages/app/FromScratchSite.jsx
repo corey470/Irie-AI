@@ -193,7 +193,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const building = designing || pending === 'build' || pending === 'check' || project.websiteBuilding;
   const checking = pending === 'check' || (project.websiteBuilding && activity?.operation === 'check');
   const locked = Boolean(pending || reading || building);
-  const reviewed = facts?.approved && facts?.reviewedForWebsite && facts.reviewedJobId === (job?.id || null);
+  const reviewed = facts?.approved && facts?.reviewedForWebsite && (facts.reviewedJobId ?? null) === (job?.id ?? null);
   const motion = SITE_MOTION.find(({ value }) => value === setup.animation);
   const layout = siteStarter(setup.start) || SITE_STARTS[0];
   const buildCost = Math.max(1,Math.round((project.site && !project.site.example ? 5 : 10) *

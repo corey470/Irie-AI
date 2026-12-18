@@ -132,6 +132,9 @@ function Shell() {
   const { path } = useRouter();
   // Strip the query and hash — routing is by pathname only.
   const clean = path.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+  const privateMia = clean.match(/^\/mia\/private\/(prj_[\w-]{12})$/);
+  if (privateMia && (!freeBeta || document.documentElement.hasAttribute('data-staging-mia-rehearsal')))
+    return <MiaEmbed key={clean} projectId={privateMia[1]} />;
   if (freeBeta) {
     if (clean === '/projects/keys') return <Workspace active="keys">
       <div className="irie-workspace-page connections">
@@ -152,8 +155,6 @@ function Shell() {
   if (clientSite) return <OperatorPreview key={clean} previewKey={clientSite[1]} live />;
   const operatorPreview = clean.match(/^\/client-preview\/([\w-]{43}|biz_[\w-]{12})$/);
   if (operatorPreview) return <OperatorPreview key={clean} previewKey={operatorPreview[1]} />;
-  const privateMia = clean.match(/^\/mia\/private\/(prj_[\w-]{12})$/);
-  if (privateMia) return <MiaEmbed key={clean} projectId={privateMia[1]} />;
   const miaEmbed = clean.match(/^\/mia\/([\w-]+)\/([\w-]{43})$/);
   if (miaEmbed) return <MiaEmbed key={clean} projectId={miaEmbed[1]} token={miaEmbed[2]} />;
 

@@ -25,7 +25,7 @@ function httpsOrigin(value) {
 function reviewedBusiness(project) {
   const facts = project?.websiteFacts;
   if (project?.kind !== 'both' || !facts?.name || !facts.approved || !facts.reviewedForWebsite
-    || facts.reviewedJobId !== (project.websiteResearchJob?.id || null)) return null;
+    || (facts.reviewedJobId ?? null) !== (project.websiteResearchJob?.id ?? null)) return null;
   const { name, description, phone, city, address, hoursText, services, pricingNotes } = facts;
   return { name, description, phone, city, address, hours: hoursText, services, pricingNotes };
 }

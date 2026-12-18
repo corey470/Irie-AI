@@ -2,7 +2,7 @@ import { installRetellPilot } from './retellPilot.js';
 import { installCallRehearsal } from './callRehearsal.js';
 import {templateIssues} from './templateQuality.js';
 import {cleanProfile, profileFor, demoFor, canBook, canCancel} from '../shared/rehearsal.js';
-import {customerWorkspace, freeBeta, installBeta, paused} from './freeBeta.js';
+import {customerWorkspace, freeBeta, installBeta, isStagingMiaRehearsal, paused} from './freeBeta.js';
 import { aiRoutes, requireAI, reserveAI } from './aiBudget.js';
 import { recordVisit } from './betaActivity.js';
 import { adminRoutes } from './admin.js';
@@ -1006,7 +1006,7 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
   const jobKey = p.kind === 'both' ? 'websiteResearchJob' : 'researchJob';
   if (websiteBuilds.has(p.id) || p[jobKey]?.state === 'running') return res.status(409).json({ error: 'Wait for the current work to finish.' });
   const approved = p[factsKey];
-  if (!approved?.approved || !approved.name || !approved.reviewedForWebsite || approved.reviewedJobId !== (p[jobKey]?.id || null)) {
+  if (!approved?.approved || !approved.name || !approved.reviewedForWebsite || (approved.reviewedJobId ?? null) !== (p[jobKey]?.id ?? null)) {
     return res.status(409).json({ error: 'Review and approve the business details before building.' });
   }
   const { model, direction } = req.body || {};
@@ -2345,9 +2345,11 @@ const workspaceIndex = customerWorkspace && fs.existsSync(path.join(dist,'index.
       .replaceAll('Irie AI — Websites with a receptionist','IRiE AI | Talking websites and AI receptionists')
       .replace(/content="Build a business website[^"]*"/g,'content="Create a website, set up a receptionist and rehearse customer questions and appointments with Mia."')
   : null;
-function sendWorkspace(_req,res) {
+function sendWorkspace(req,res) {
   if (!workspaceIndex) return freeBeta ? res.sendStatus(503) : res.type('text').send('IRiE AI API running. Start Vite on 5173 for the app.');
-  res.set('Cache-Control','no-store').type('html').send(workspaceIndex);
+  const rehearsal = freeBeta && /^\/mia\/private\/prj_[\w-]{12}\/?$/.test(req.path) && isStagingMiaRehearsal(req);
+  const page = rehearsal ? workspaceIndex.replace('<html ', '<html data-staging-mia-rehearsal ') : workspaceIndex;
+  res.set('Cache-Control','no-store').type('html').send(page);
 }
 if (customerWorkspace) app.get('/index.html',sendWorkspace);
 app.use(express.static(dist, {
