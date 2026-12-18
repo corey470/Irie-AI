@@ -5,6 +5,7 @@ import {cleanProfile, profileFor, demoFor, canBook, canCancel} from '../shared/r
 import {customerWorkspace, freeBeta, installBeta, isStagingMiaRehearsal, paused} from './freeBeta.js';
 import { aiRoutes, requireAI, reserveAI } from './aiBudget.js';
 import { recordVisit } from './betaActivity.js';
+import { signupCampaign } from '../shared/signupCampaign.js';
 import { adminRoutes } from './admin.js';
 import {billingRoutes} from './billing.js';
 import {recoveryRoutes} from './recovery.js';
@@ -268,7 +269,8 @@ app.post('/api/auth/signup', (req, res) => {
   recordVisit(user,persist);
   const token = createSession(user.id);
   res.cookie(COOKIE, token, { httpOnly: true, secure: req.secure, sameSite: 'lax', maxAge: sessionLifetime });
-  addEvent(user.id, 'signup', { entry: req.body.entry === 'quick' ? 'quick' : 'other' });
+  const campaign = signupCampaign(req.body.campaign);
+  addEvent(user.id, 'signup', { entry: req.body.entry === 'quick' ? 'quick' : 'other', ...(campaign ? {campaign} : {}) });
   ok(res, { user: publicUser(user) });
 });
 

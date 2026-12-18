@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {StripePanel,stripeLabels} from './StripePanel.jsx';
 import {post} from '../lib/api.js';
+import {firstCustomerCampaign} from '../../shared/signupCampaign.js';
 
 const date=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
 export const stamp=ms=>ms?date.format(ms)+' ET':'—';
@@ -129,7 +130,7 @@ export function Member({row:r,system:s,onAction,close,reload,expired}) {
     <StripePanel key={r.id} row={r} mode={s.stripeMode} reload={reload} expired={expired}/>
     <section><h3>Websites &amp; activity</h3>
       {r.sites.map((p,j)=><p key={j}>{p.name} · {p.status}</p>)}
-      {facts([['Signed up',stamp(r.joined)],['Last visit',stamp(r.lastVisit)],['First website build',stamp(r.firstBuild)],['Latest build',stamp(r.lastBuild)],['First return after 24h',r.firstReturn?stamp(r.firstReturn):r.returned?'Date unavailable':'—'],['Workspace days',r.visitDays],['Signup path',r.quick?'Start free':'Other'],['Saved websites',r.drafts]])}
+      {facts([['Signed up',stamp(r.joined)],['Last visit',stamp(r.lastVisit)],['First website build',stamp(r.firstBuild)],['Latest build',stamp(r.lastBuild)],['First return after 24h',r.firstReturn?stamp(r.firstReturn):r.returned?'Date unavailable':'—'],['Workspace days',r.visitDays],['Signup path',r.campaign===firstCustomerCampaign.id?firstCustomerCampaign.label:r.quick?'Start free':'Other'],['Saved websites',r.drafts]])}
     </section>
     <section><h3>Recent owner actions</h3><History items={r.history}/></section>
   </dialog>;

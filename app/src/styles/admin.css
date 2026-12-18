@@ -19,6 +19,7 @@
 .adm :is(input,select),.adm-actions button,.adm-bottom button,.adm-empty button,.adm-gate button{border:1px solid #d8ccd1;background:var(--paper);padding:9px 13px;border-radius:10px;min-width:0}
 .adm select{appearance:auto}
 .adm-actions{gap:8px}
+.adm-title .adm-actions{flex-wrap:wrap}
 .adm-actions>button,.adm-gate button.adm-primary,.adm-filters [aria-pressed=true]{background:var(--foreground);color:white;border-color:var(--foreground)}
 .adm-actions>button:hover,.adm-gate button.adm-primary:hover{background:#503357}
 .adm-card{border:1px solid var(--border);background:var(--paper);border-radius:18px}

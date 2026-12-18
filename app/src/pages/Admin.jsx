@@ -1,13 +1,14 @@
 import React, {useEffect, useState} from 'react';
 import {api,post} from '../lib/api.js';
 import {Confirm,History,Member,Rules,SystemBar} from './OwnerControls.jsx';
+import {firstCustomerCampaign} from '../../shared/signupCampaign.js';
 import '../styles/admin.css';
 
 const tz='America/New_York';
 const dates=new Intl.DateTimeFormat('en-US',{timeZone:tz,month:'short',day:'numeric',year:'numeric'});
 const times=new Intl.DateTimeFormat('en-US',{timeZone:tz,hour:'numeric',minute:'2-digit'});
 const pct=(n,total)=>total?Math.round(n*100/total)+'%':'—';
-const defaultView={days:0,filter:'all',sort:'new',page:1,search:''};
+const defaultView={days:0,filter:'all',sort:'new',page:1,search:'',campaign:''};
 const groups=[['all','Everyone'],['review','Needs review'],['suspended','Suspended'],['waiting','No builds'],['built','Built'],['returned','Returned']];
 
 function Header({exit}) {
@@ -148,6 +149,9 @@ export default function Admin() {
             {tab==='Members' && <select aria-label="Signup period"  value={view.days} onChange={e=>change({days:Number(e.target.value)})}>
               <option value={0}>All signups</option><option value={7}>Joined in last 7 days</option><option value={30}>Joined in last 30 days</option>
             </select>}
+            {tab==='Members' && <select aria-label="Signup campaign" value={view.campaign} onChange={e=>change({campaign:e.target.value})}>
+              <option value="">All campaigns</option><option value={firstCustomerCampaign.id}>{firstCustomerCampaign.label}</option>
+            </select>}
             <button onClick={reload} disabled={busy}>{busy?'Updating…':'Refresh'}</button>
           </div>
         </div>
@@ -178,7 +182,7 @@ export default function Admin() {
           </div>
           <div className="adm-line adm-labels" aria-hidden="true"><span>Customer</span><span>Access</span><span>Payment</span><span>Websites</span><span>Last visit</span><span>Return</span></div>
           {data.count ? <ul>{data.rows.map(r=><Person key={r.id} row={r} open={()=>{setSaved('');select(r.id);}} beta={data.system.freeBeta}/>)}</ul>:
-            <div className="adm-empty">{data.totals.accounts || view.days || view.filter==='test' ? <><h2>No matching customers</h2><button onClick={()=>{setTerm('');setView(defaultView);}}>Show all signups</button></>:
+            <div className="adm-empty">{data.totals.accounts || view.days || view.campaign || view.filter==='test' ? <><h2>No matching customers</h2><button onClick={()=>{setTerm('');setView(defaultView);}}>Show all signups</button></>:
               <><h2>No signups yet</h2><p>Select a member to manage access, preview links and build credits.</p><a href="/signup?quick=1">View signup page ↗</a></>}</div>}
           <div className="adm-bottom"><span role="status">{data.count} {data.count===1?'customer':'customers'} · Times in Eastern</span>
             {data.pages>1 && <div><button disabled={data.page<=1} onClick={()=>change({page:data.page-1})}>Previous</button>

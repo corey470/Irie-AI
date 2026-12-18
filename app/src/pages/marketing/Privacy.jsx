@@ -19,7 +19,7 @@ export default function Privacy() {
           <h2 className="text-subtitle font-semibold">Your account and browser</h2>
           <p>We store your name, email, salted password hash, preferences, sign-in sessions, subscription status and credit activity. We use these records to provide access, apply plan limits and answer support requests. The owner can see your name and email alongside your signup date and entry path, completed website builds, draft and preview link counts, the number of days you used the workspace, your latest visit and your first return at least 24 hours after signup. We use that activity to understand where people stop and improve the beta.</p>
           <p>We use a sign-in cookie for up to 30 days. Signing out ends that session. Resetting your password ends all sessions. We use IP addresses to limit repeated sign-in, signup and reset attempts. Our hosting services process network addresses and request details to serve and protect the app.</p>
-          <p>Your browser can remember the theme, sidebar, project setup and whether you dismissed a prompt. Clearing site data removes those preferences and signs you out on that browser.</p>
+          <p>Your browser can remember the theme, sidebar, project setup and whether you dismissed a prompt. If you open an IRiE AI invitation link, we remember its campaign in that tab and record it at signup to measure signups and first builds from the invitation. Clearing site data removes browser preferences and signs you out on that browser.</p>
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Projects and AI providers</h2>

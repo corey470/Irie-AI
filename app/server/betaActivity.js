@@ -1,5 +1,6 @@
 import {memberState} from './ownerControls.js';
 import {recordReturn} from './freePreview.js';
+import {signupCampaign} from '../shared/signupCampaign.js';
 
 const dayMs=86400000;
 const eastern=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -36,14 +37,17 @@ export function activityReport({users,events,projects}, query={}, now=Date.now()
       email:u.email, joined, eligible:now-joined>=dayMs, returned:!!u.returnedToProjects,
       firstReturn:activity?.firstReturnAt || null, lastVisit:activity?.lastAt || null,
       visitDays:activity?.days || 0, firstBuild:null,lastBuild:null, builds:0, websites:0,
-      drafts:0, shares:0, quick:false,
+      drafts:0, shares:0, quick:false, campaign:'',
     });
   }
   const seen=new Set();
   for (const {userId,kind,detail,at} of events) {
     const row=records.get(userId);
     if (!row) continue;
-    if (kind==='signup') row.quick=detail?.entry==='quick';
+    if (kind==='signup') {
+      row.quick=detail?.entry==='quick';
+      row.campaign=signupCampaign(detail?.campaign);
+    }
     if (kind!=='build' || !website(detail?.kind) || !detail.project) continue;
     const stamp=Date.parse(at);
     if (!Number.isFinite(stamp) || stamp<row.joined || stamp>now) continue;
@@ -59,7 +63,8 @@ export function activityReport({users,events,projects}, query={}, now=Date.now()
     row.drafts++;
     if (project.shareToken && project.site && !project.site.example) row.shares++;
   }
-  const rows=[...records.values()];
+  const campaign=signupCampaign(query.campaign);
+  const rows=[...records.values()].filter(row=>!campaign || row.campaign===campaign);
   const totals={accounts:rows.length,built:0,eligible:0,returned:0,websites:0,builds:0};
   for (const row of rows) {
     if (row.websites) totals.built++;

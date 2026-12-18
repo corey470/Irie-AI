@@ -2,9 +2,10 @@ import ProductGallery from '../components/ProductGallery.jsx';
 import {ProjectStart} from '../components/ProjectStart.jsx';
 import { customerWorkspace, freeBeta } from '../lib/beta.js';
 import { supportLink } from '../lib/support.js';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import MiaAppointmentDemo from '../components/MiaAppointmentDemo.jsx';
-import { Link, useRouter } from '../lib/router.jsx';
+import { Link, useQuery, useRouter } from '../lib/router.jsx';
+import { captureSignupCampaign } from '../lib/signupCampaign.js';
 import { operatorEntry } from '../lib/projectEntry.js';
 import { useSession } from '../lib/session.jsx';
 import DentalHeroFilm from './site/DentalHeroFilm.jsx';
@@ -79,6 +80,8 @@ function HomeProjectStart({ user }) {
 
 export default function Home() {
   const { user } = useSession();
+  const query = useQuery();
+  useEffect(() => { if (!user) captureSignupCampaign(query); }, [query, user]);
   const start = user ? '/projects/new?quick=1' : '/signup?quick=1';
   return (
     <div className="irie-home">

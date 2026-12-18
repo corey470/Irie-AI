@@ -1,9 +1,10 @@
 import { customerWorkspace, freeBeta } from '../../lib/beta.js';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useRouter, useQuery } from '../../lib/router.jsx';
 import { post } from '../../lib/api.js';
 import { projectQuery, operatorEntry } from '../../lib/projectEntry.js';
 import { useSession } from '../../lib/session.jsx';
+import { campaignForSignup, captureSignupCampaign, clearSignupCampaign } from '../../lib/signupCampaign.js';
 import { Logo } from '../../components/Ui.jsx';
 
 export default function Signup() {
@@ -21,13 +22,17 @@ export default function Signup() {
   const operatorSource = { source: query.get('source'), business: query.get('business') };
   const operatorDestination = operatorEntry(true, operatorSource);
   const plan = !freeBeta && query.get('plan');
+  useEffect(() => { captureSignupCampaign(query); }, [query]);
 
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError('');
     try {
-      await post('/api/auth/signup', { email, password, name, entry:customerWorkspace || query.get('quick')==='1'?'quick':'other' });
+      const campaign=campaignForSignup(query);
+      await post('/api/auth/signup', { email, password, name, entry:customerWorkspace || query.get('quick')==='1'?'quick':'other',
+        ...(campaign ? {campaign} : {}) });
+      clearSignupCampaign();
       await refresh();
       if (operator) {
         navigate(operatorDestination);

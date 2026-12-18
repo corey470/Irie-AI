@@ -7,6 +7,7 @@ import {randomBytes,randomUUID} from 'node:crypto';
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
 import net from 'node:net';
+import {firstCustomerCampaign} from '../shared/signupCampaign.js';
 
 const root=mkdtempSync(join(tmpdir(),'irie-owner-'));
 const cwd=process.cwd(),dist=resolve(process.env.IRIE_TEST_DIST || 'dist');
@@ -68,10 +69,13 @@ try{
     return r.json();
   };
   const login={email:'sample@example.org',password:randomUUID()};
-  const signed=await call('auth/signup',login);
+  const signed=await call('auth/signup',{...login,campaign:firstCustomerCampaign.id});
   assert(!signed.user.workspaceActivity);
   const u=db.users[0];
   assert.equal(u.workspaceActivity.days,1);
+  await page.getByLabel('Signup campaign').selectOption(firstCustomerCampaign.id);
+  await page.getByText(login.email,{exact:true}).waitFor();
+  assert.match(await page.locator('.adm-person .adm-built').textContent(),/No builds/);
   const {project}=await call('projects',{kind:'website',studio:{start:'bistro',manual:true}});
   const path='projects/'+project.id;
   const saved=await call(path+'/facts',{mode:'from-scratch',name:'Juniper Cafe',services:['Coffee'],updatedAt:project.updatedAt},'PATCH');
@@ -82,9 +86,16 @@ try{
   assert(u.returnedToProjects);
   assert(!(await call('session')).user.workspaceActivity);
   await page.getByText('Refresh').click();
-  await page.getByText(login.email,{exact:true}).waitFor();
+  await page.locator('.adm-person .yes').waitFor();
   assert.equal(await page.locator('.adm-person .yes').count(),1);
   assert.equal(await page.locator('.adm-person .adm-built b').textContent(),'1 site');
+  await page.getByText(login.email,{exact:true}).click();
+  await page.getByRole('dialog').getByText(firstCustomerCampaign.label,{exact:true}).waitFor();
+  const firstBuild=page.getByRole('dialog').locator('dt').filter({hasText:'First website build'});
+  assert.match(await firstBuild.locator('..').locator('dd').textContent(),/ ET$/);
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  if(process.env.QA) await shot('campaign');
+  await page.getByLabel('Signup campaign').selectOption('');
   const button=name=>page.getByRole('button',{name,exact:true});
   async function change(label,global=false){
     if(!global)await page.getByText(login.email,{exact:true}).first().click();

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {activityReport,recordVisit} from './betaActivity.js';
+import {firstCustomerCampaign} from '../shared/signupCampaign.js';
 
 const now=Date.parse('2026-12-16T16:00:00Z');
 const hour=3600000;
@@ -57,4 +58,19 @@ test('period covers signup dates in Eastern time, retains lifetime progress and 
   assert.equal(result.rows.length,5);
   assert.equal(activityReport(db,{days:7,sort:'websites'},now).rows[0].name,'Owner boundary');
   assert.equal(activityReport(db,{days:30},now).count,26);
+});
+
+test('campaign totals count invited signups and first sites while keeping test accounts separate',()=>{
+  const campaign=firstCustomerCampaign.id;
+  const users=[user('invited',4),user('waiting',5),user('direct',6),{...user('test',7),email:'test@example.invalid'}];
+  const signup=(userId,value)=>({userId,kind:'signup',at:at(3),detail:{entry:'quick',campaign:value}});
+  const db={users,projects:[],events:[signup('invited',campaign),signup('waiting',campaign),signup('test',campaign),
+    signup('direct','unrecognized'),build('invited','a',2,'both'),build('invited','a',1,'both'),build('waiting','agent',1,'agent')]};
+  const report=activityReport(db,{campaign},now);
+  assert.deepEqual(report.totals,{accounts:2,eligible:0,returned:0,built:1,websites:1,builds:2});
+  assert.equal(report.rows[0].campaign,campaign);
+  assert.equal(report.rows[0].firstBuild,now-2*hour);
+  assert.deepEqual(activityReport(db,{campaign,filter:'waiting'},now).rows.map(row=>row.id),['waiting']);
+  assert.deepEqual(activityReport(db,{campaign,filter:'test'},now).rows.map(row=>row.id),['test']);
+  assert.equal(activityReport(db,{},now).totals.accounts,3);
 });

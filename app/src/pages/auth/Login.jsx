@@ -3,6 +3,7 @@ import { Link, useQuery, useRouter } from '../../lib/router.jsx';
 import { post } from '../../lib/api.js';
 import { GETDESIGN_SETUP_PATH, miaCallHistoryPath, projectPath, projectQuery, operatorEntry } from '../../lib/projectEntry.js';
 import { useSession } from '../../lib/session.jsx';
+import { clearSignupCampaign } from '../../lib/signupCampaign.js';
 import { Logo } from '../../components/Ui.jsx';
 
 export default function Login() {
@@ -30,6 +31,7 @@ export default function Login() {
     setError('');
     try {
       await post('/api/auth/login', { email, password });
+      clearSignupCampaign();
       await refresh();
       if (operator) {
         navigate(operatorDestination);
