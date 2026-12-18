@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect,useRef,useState} from 'react';
 import {api,patch,post} from '../lib/api.js';
 
 const labels = {
@@ -30,7 +30,7 @@ function CallRecord({call, deleting, requestDelete, cancelDelete, remove, busy})
   </li>;
 }
 
-export default function CallRehearsal({projectId,profile}) {
+export default function CallRehearsal({projectId,profile,handoff}) {
   const path = '/api/projects/'+projectId+'/call-rehearsal';
   const [active,setActive] = useState(null);
   const [calls,setCalls] = useState(null);
@@ -43,6 +43,13 @@ export default function CallRehearsal({projectId,profile}) {
   const [message,setMessage] = useState(false);
   const [deleting,setDeleting] = useState('');
   const receptionist = profile.role==='receptionist';
+  const section = useRef(null);
+  useEffect(()=>{
+    if (!handoff) return;
+    setTransfer(handoff.action==='transfer');
+    setMessage(handoff.action==='message');
+    section.current?.scrollIntoView({block:'nearest'});
+  },[handoff]);
 
   async function refresh() {
     const response=await api(path);
@@ -65,8 +72,7 @@ export default function CallRehearsal({projectId,profile}) {
       const {call}=await post(path,{});
       setActive(call);
       setNotice('');
-      setMessage(false);
-      setTransfer(false);
+      if (call.transfer) setTransfer(false);
       if (open) await refresh();
     });
   }
@@ -82,6 +88,7 @@ export default function CallRehearsal({projectId,profile}) {
           ? 'Simulated transfer answered by '+call.transfer.destination+'.'
           : 'No answer from '+call.transfer.destination+'.');
       } else {
+        setTransfer(false);
         setMessage(false);
         setNotice(action==='message' ? 'Test message saved in the call log.' : 'Test call ended.');
       }
@@ -99,7 +106,7 @@ export default function CallRehearsal({projectId,profile}) {
     if (!open) run(refresh);
   }
 
-  return <section className="call-rehearsal" aria-label="Test calls">
+  return <section ref={section} className="call-rehearsal" aria-label="Test calls">
     <div className="agent-functions-title"><h2>Test calls</h2>
       <button type="button" aria-expanded={open} onClick={showLog} disabled={busy}>{open ? 'Hide call log' : 'View call log'}</button>
     </div>

@@ -51,6 +51,12 @@ export function cleanProfile(input, standalone) {
   return {profile:settings,business:{name:business,description,services:list,city:location,hoursText:hours}};
 }
 
+export function callIntent(question) {
+  if (/\b(?:leave|take)\s+(?:a|my)\s+message\b/i.test(question)) return 'message';
+  if (/\b(?:transfer|connect)\s+(?:me|my call|this call)\b|\b(?:speak|talk)\s+(?:to|with)\s+(?:a\s+)?(?:person|human|someone|staff|the front desk)\b/i.test(question)) return 'transfer';
+  return null;
+}
+
 export function welcome(p) {
   if (p.greeting) return p.greeting;
   const who = p.business || 'your business';

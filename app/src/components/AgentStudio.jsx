@@ -2,7 +2,7 @@ import {examples,sampleServices} from '../../shared/agentExamples.js';
 import React, {useState,useEffect,useRef} from 'react';
 import {Link,useRouter} from '../lib/router.jsx';
 import {post,patch} from '../lib/api.js';
-import {profileFor,welcome,reply,canBook,canCancel} from '../../shared/rehearsal.js';
+import {profileFor,welcome,reply,canBook,canCancel,callIntent} from '../../shared/rehearsal.js';
 import {AGENT_TEMPLATES} from '../../shared/templates.js';
 import {businessBrief} from '../../shared/businessBrief.js';
 import AppointmentTest from './AppointmentTest.jsx';
@@ -14,6 +14,7 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
   const [messages,setMessages]=useState([]);
   const [question,setQuestion]=useState('');
   const [booking,setBooking]=useState(false);
+  const [handoff,setHandoff]=useState(null);
   const [voiceError,setVoiceError]=useState('');
   const [voices,setVoices]=useState([]);
   const [voiceId,setVoiceId]=useState('');
@@ -44,9 +45,21 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
   }
   function ask(value){
     if (!value.trim()) return;
-    setMessages(m=>[...m.slice(-9),{question:value,answer:reply(profile,value)}]);
+    const action = !shared && projectId && callProfile.role === 'receptionist' ? callIntent(value) : null;
+    let answer = reply(profile,value);
+    if (action === 'transfer') {
+      answer = callProfile.transferTarget ? 'I can try '+callProfile.transferTarget+'. Use Test calls below.' :
+        'The transfer destination is off for this agent.';
+    }
+    if (action === 'message') {
+      answer = callProfile.takeMessages ? 'I can take a test message. Use Test calls below.' :
+        'Message taking is off for this agent.';
+    }
+    if (action === 'transfer' && callProfile.transferTarget || action === 'message' && callProfile.takeMessages)
+      setHandoff({action});
+    setMessages(m=>[...m.slice(-9),{question:value,answer}]);
     setQuestion('');
-    setBooking(canBook(profile) && /\b(book|appointment|reserve|schedule|booking)\b/i.test(value));
+    setBooking(!action && canBook(profile) && /\b(book|appointment|reserve|schedule|booking)\b/i.test(value));
   }
   return <div className="agent-conversation">
     <div className="agent-heading"><span className="agent-orb" aria-hidden="true"/><div><strong>{profile.name} · {profile.role}</strong><small>{shared?'Shared demo':'Private simulation'} · No live calls</small></div></div>
@@ -72,7 +85,7 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
       <button type="button" onClick={()=>{setMessages([]);setBooking(false);setQuestion('');window.speechSynthesis?.cancel()}}>Restart</button>
     </div>
     {voiceError && <small role="status">{voiceError}</small>}
-    {!shared && projectId && <CallRehearsal key={projectId} profile={callProfile} projectId={projectId}/>}
+    {!shared && projectId && <CallRehearsal key={projectId} profile={callProfile} projectId={projectId} handoff={handoff}/>}
   </div>;
 }
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cleanProfile,profileFor,welcome,reply} from '../shared/rehearsal.js';
+import {cleanProfile,profileFor,welcome,reply,callIntent} from '../shared/rehearsal.js';
 const input={name:'June',role:'assistant',tone:'Warm',business:'Iris Studio',hours:'Monday 10–6',
   services:'Haircuts\nColor',note:'Use the side entrance.',activation:true,model:'remote'};
 
@@ -57,4 +57,11 @@ test('every agent example carries a relevant cover into its recommended layout',
     const services=sampleServices(id);
     assert.equal(suggestedPhotos(template,{services,description:''})[0],photos[covers[id]],id);
   }
+});
+
+test('caller requests map to handoff steps without treating ordinary questions as transfers',()=>{
+  assert.equal(callIntent('Could you transfer me to reception?'),'transfer');
+  assert.equal(callIntent('Can I speak with someone?'),'transfer');
+  assert.equal(callIntent('Can I leave a message?'),'message');
+  assert.equal(callIntent('When are you open?'),null);
 });
