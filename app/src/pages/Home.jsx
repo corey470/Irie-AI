@@ -103,13 +103,13 @@ export default function Home() {
           <div className="home-hero-copy">
             <p className="home-label">{customerWorkspace ? 'Websites · AI receptionists · Assistants' : 'Websites for local businesses'}</p>
             <h1 id="home-title">Build Your First{' '}<em>Talking Website.</em></h1>
-            <p className="home-description">{customerWorkspace ? 'Build a website with Mia, your AI receptionist. Give her your business details, try a conversation, then share a preview.' : 'Start with a template and your business details. Add Mia to answer visitors’ questions and help them book appointments.'}</p>
+            <p className="home-description">{customerWorkspace ? 'Build a site from one of 23 templates. Give Mia your business details and practice answering questions, booking a visit, or taking a message.' : 'Start with a template and your business details. Add Mia to answer visitors’ questions and help them book appointments.'}</p>
             {customerWorkspace && <ProjectStart/>}
             <div className="home-actions">
-              {customerWorkspace ? <a className="home-text-link" href="#demo">Try Mia <Arrow /></a> : <BuildLink to={start}>{user ? 'Build a new site' : 'Start free'}</BuildLink>}
+              {customerWorkspace ? <a className="home-text-link" href="#demo">Try Mia without signing up <Arrow /></a> : <BuildLink to={start}>{user ? 'Build a new site' : 'Start free'}</BuildLink>}
               {customerWorkspace ? <Link className="home-text-link" to="/templates">View templates <Arrow /></Link> : <a className="home-text-link" href="#demo">Try Mia <Arrow /></a>}
             </div>
-            <p className="home-free-note">{freeBeta ? 'Private previews use scripted replies. Live calls and publishing are paused.' : <>{user ? 'Build a private preview with your credits.' : '50 template credits. No card needed.'} AI generation and publishing require a paid plan.</>}</p>
+            <p className="home-free-note">{freeBeta ? 'No card needed. Share a preview link or download your website. Live voice, hosted publishing and paid AI are paused.' : <>{user ? 'Build a private preview with your credits.' : '50 template credits. No card needed.'} AI generation and publishing require a paid plan.</>}</p>
           </div>
           <div className="home-feature">
             <div className="home-feature-media">
@@ -130,7 +130,7 @@ export default function Home() {
             <div className="home-demo-copy">
               <p className="home-label">Try a guided appointment</p>
               <h2 id="home-demo-title">Meet Mia at<br className="home-desktop-break" /> the front desk.</h2>
-              <p className="home-description">Ask about whitening, choose an opening, and confirm a sample visit. {freeBeta ? 'This guided demo uses sample data. Live agents are paused.' : 'This is what booking can feel like on your site.'}</p>
+              <p className="home-description">Ask about whitening and confirm a sample visit. {freeBeta ? 'Mia uses scripted replies, which you can hear on your device. The demo uses a practice calendar.' : 'This is what booking can feel like on your site.'}</p>
               <Link to={CLINIC} className="home-text-link">Visit the full clinic demo <Arrow diagonal /></Link>
             </div>
             <div className="home-appointment">
@@ -143,9 +143,9 @@ export default function Home() {
           <div className="home-how-copy">
             <h2 id="home-how-title">{customerWorkspace?'From idea to conversation.':'From prospect to client.'}</h2>
             {customerWorkspace ? <ol className="home-steps">
-              <li><strong>Describe your business.</strong><p>Choose a standalone agent, a website or both.</p></li>
-              <li><strong>Set up Mia.</strong><p>Edit the greeting, business details and visitor instructions.</p></li>
-              <li><strong>Share a demo.</strong><p>Choose what visitors can try. Send a link to your site, your agent or both.</p></li>
+              <li><strong>Start with a template.</strong><p>Build a website, set up an agent, or create a website with Mia.</p></li>
+              <li><strong>Try your receptionist.</strong><p>Give Mia your services and hours. Rehearse questions, bookings, cancellations and messages.</p></li>
+              <li><strong>Share your work.</strong><p>Send a website preview with or without Mia’s scripted demo, or download your site.</p></li>
             </ol> : <ol className="home-steps">
               <li><strong>Add a business.</strong><p>Save its website, review what it offers, and keep a follow-up date.</p></li>
               <li><strong>Build a talking preview.</strong><p>Pick a GetDesign.md template and give Mia the business’s details and test calendar.</p></li>

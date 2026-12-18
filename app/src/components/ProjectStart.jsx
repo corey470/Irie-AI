@@ -23,7 +23,7 @@ export function ProjectStart(){
     <div className="start-line"><textarea aria-label="Describe your business" rows="2" maxLength={450}
       placeholder={kind==='website'?'A bakery selling sourdough and pastries in Tampa…':'A salon offering haircuts and color, open Tuesday to Saturday…'}
       value={brief} onChange={e=>setBrief(e.target.value)}/>
-      <button type="submit" aria-label="Start project">Continue →</button></div>
-    <small>{kind==='both'?'Design your site and try Mia with your business details.':kind==='agent'?'Practice customer questions and bookings on a test calendar.':kind==='website'?'Choose a layout, edit the page and share a preview.':'Answer visitor questions using your business details.'}</small>
+      <button type="submit" aria-label="Start project">Start project →</button></div>
+    <small>{kind==='both'?'Build your site and practice a visitor conversation with Mia.':kind==='agent'?'Set up a standalone receptionist and rehearse questions, appointments and messages.':kind==='website'?'Choose a layout, edit the page and share a preview.':'Set up a standalone assistant to answer questions about your business.'}</small>
   </form>;
 }
