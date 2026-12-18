@@ -5,9 +5,9 @@ import {cleanProfile, profileFor, demoFor, canBook, canCancel} from '../shared/r
 import {customerWorkspace, freeBeta, installBeta, isStagingMiaRehearsal, paused} from './freeBeta.js';
 import { aiRoutes, requireAI, reserveAI } from './aiBudget.js';
 import { recordVisit } from './betaActivity.js';
-import { signupCampaign } from '../shared/signupCampaign.js';
+import { firstCustomerCampaign, signupCampaign } from '../shared/signupCampaign.js';
 import { adminRoutes } from './admin.js';
-import {billingRoutes} from './billing.js';
+import {billingRoutes, publicOrigin} from './billing.js';
 import {recoveryRoutes} from './recovery.js';
 import {activePlan, limitFor, accrue} from './entitlements.js';
 import {designTeam,falDesignStatus} from './falDesign.js';
@@ -2347,10 +2347,25 @@ const workspaceIndex = customerWorkspace && fs.existsSync(path.join(dist,'index.
       .replaceAll('Irie AI — Websites with a receptionist','IRiE AI | Talking websites and AI receptionists')
       .replace(/content="Build a business website[^"]*"/g,'content="Create a website, set up a receptionist and rehearse customer questions and appointments with Mia."')
   : null;
+const inviteOrigin = publicOrigin();
+const inviteIndex = workspaceIndex && inviteOrigin
+  ? workspaceIndex.replace(/\s*<meta property="og:[^"]+"[^>]*>/g, '').replace('</head>', `    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="IRiE AI" />
+    <meta property="og:url" content="${inviteOrigin}/?campaign=${firstCustomerCampaign.id}&amp;preview=2" />
+    <meta property="og:title" content="IRiE AI | Build a website with Mia" />
+    <meta property="og:description" content="Build a website draft from a template. Try Mia with scripted replies, sample appointments and test messages." />
+    <meta property="og:image" content="${inviteOrigin}/share/irie-ai-v1-invite-v2.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The plum IRiE AI logo. Build a website with Mia. Try scripted replies and sample appointments." />
+  </head>`)
+  : null;
 function sendWorkspace(req,res) {
   if (!workspaceIndex) return freeBeta ? res.sendStatus(503) : res.type('text').send('IRiE AI API running. Start Vite on 5173 for the app.');
   const rehearsal = freeBeta && /^\/mia\/private\/prj_[\w-]{12}\/?$/.test(req.path) && isStagingMiaRehearsal(req);
-  const page = rehearsal ? workspaceIndex.replace('<html ', '<html data-staging-mia-rehearsal ') : workspaceIndex;
+  const html = inviteIndex && req.path==='/' && signupCampaign(req.query.campaign) ? inviteIndex : workspaceIndex;
+  const page = rehearsal ? html.replace('<html ', '<html data-staging-mia-rehearsal ') : html;
   res.set('Cache-Control','no-store').type('html').send(page);
 }
 if (customerWorkspace) app.get('/index.html',sendWorkspace);

@@ -12,7 +12,7 @@ Hi [First name],
 
 I’d like you to try IRiE AI with your own business. Pick a template, add your services and build a website preview. Then try Mia with a question customers ask you. You can also rehearse an appointment or leave a test message. The demo is open before signup, and building a preview takes no card.
 
-[Try IRiE AI with your business](https://ai.irielaunch.com/?campaign=v1-first-customers)
+[Try IRiE AI with your business](https://ai.irielaunch.com/?campaign=v1-first-customers&preview=2)
 
 Corey
 

@@ -23,7 +23,7 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   });
   process.chdir(tmp);
   mkdirSync('dist');
-  writeFileSync('dist/index.html','<!doctype html><html lang="en"><title>Workspace</title></html>');
+  writeFileSync('dist/index.html','<!doctype html><html lang="en"><head><title>Workspace</title><meta property="og:image" content="/ordinary-preview.png" /></head></html>');
   Object.assign(process.env,{
     IRIE_DATA_KEY:randomBytes(32).toString('base64'),IRIE_V1_WORKSPACE:'1',
     IRIE_FREE_BETA:'0',IRIE_LAUNCH_HOLD:'0',IRIE_STRIPE_LIVE:'0',IRIE_PUBLIC_VOICE_ENABLED:'0',
@@ -55,6 +55,14 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   const entry=await (await fetch(origin+'/projects')).text();
   assert.match(entry,/<html data-customer-workspace /);
   assert.doesNotMatch(entry,/data-free-beta/);
+  const invite=await (await fetch(origin+'/?campaign=v1-first-customers&preview=2')).text();
+  assert.match(invite,/content="https:\/\/irie-v1\.example\.test\/\?campaign=v1-first-customers&amp;preview=2"/);
+  assert.match(invite,/content="https:\/\/irie-v1\.example\.test\/share\/irie-ai-v1-invite-v2\.png"/);
+  assert.equal((invite.match(/property="og:image"/g) || []).length,1);
+  assert.doesNotMatch(invite,/ordinary-preview\.png/);
+  const untagged=await (await fetch(origin+'/?campaign=unknown')).text();
+  assert.match(untagged,/ordinary-preview\.png/);
+  assert.doesNotMatch(untagged,/irie-ai-v1-invite/);
 
   async function call(path, {body, method=body ? 'POST' : 'GET', cookie, headers={}}={}) {
     const response=await fetch(origin+'/api/'+path,{
