@@ -537,6 +537,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
 
   app.post(`${base}/tools/:action`, async (req, res) => {
     const current = config(req);
+    if (req.stagingMiaRehearsal && (!embed || !current?.ownerOnly)) return res.sendStatus(404);
     const call = req.body?.call;
     const session = sessionFor(req, call?.call_id);
     const settings = session?.operatorLive ? activeOperatorLive(session.operatorLive)?.mia : current;

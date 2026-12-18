@@ -149,14 +149,15 @@ export function addMiaEmbedSetup(app, auth, template, createAgent, fallbackVoice
       return res.status(400).json({ error: error.message });
     }
     const liveEnabled = input?.liveEnabled === true;
-    const ownerOnly = input?.ownerOnly === true;
+    const ownerOnly = req.stagingMiaRehearsal || input?.ownerOnly === true;
     const hostedOnly = !ownerOnly && input?.hostedOnly === true;
     if (hostedOnly && !publicMiaEnabled()) return res.status(409).json({ error: 'Public voice is paused.' });
     const takeMessages = input?.takeMessages === true;
     if (liveEnabled && !event) return res.status(400).json({ error: 'Enter the Cal.com event link to allow real bookings.' });
     const previous = project.miaEmbed;
     const retell = getRetellSettings(project.userId);
-    const voice = previous?.voiceId || retell?.voiceId || fallbackVoice(project.userId);
+    const voice = previous?.voiceId || retell?.voiceId
+      || (req.stagingMiaRehearsal ? project.miaPreview?.voiceId : null) || fallbackVoice(project.userId);
     if (!retell?.apiKey || !voice) return res.status(409).json({ error: 'Connect Retell and select a voice first.' });
     const fingerprint = signature(business, timeZone, serviceOrigin);
     saving.add(project.id);

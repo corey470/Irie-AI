@@ -8,6 +8,28 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createServer} from 'node:net';
+import {isStagingMiaRehearsal} from './freeBeta.js';
+
+test('held Mia rehearsal opens only the selected private staging project before expiry',t=>{
+  const keys=['IRIE_STAGING_MIA_REHEARSAL','IRIE_PUBLIC_ORIGIN'];
+  const previous=keys.map(key=>process.env[key]);
+  t.after(()=>keys.forEach((key,i)=>{if(previous[i]===undefined) delete process.env[key]; else process.env[key]=previous[i];}));
+  const now=Date.now();
+  const project='prj_123456789012';
+  const hostname='stage-irie-ai.coreysteward.com';
+  process.env.IRIE_PUBLIC_ORIGIN='https://'+hostname;
+  process.env.IRIE_STAGING_MIA_REHEARSAL=project+':'+(now+60_000);
+  const check=(path,method,host=hostname,time=now)=>isStagingMiaRehearsal({path,method,hostname:host},time);
+  assert(check('/mia/private/'+project+'/call','POST'));
+  assert(check('/mia/agents/'+project+'/tools/save_staff_message','POST'));
+  assert(check('/projects/'+project+'/mia-embed','PUT'));
+  assert(!check('/mia/private/prj_ABCDEFGHIJKL/call','POST'));
+  assert(!check('/mia/private/'+project+'/call','POST','ai.irielaunch.com'));
+  assert(!check('/mia/private/'+project+'/call','POST',hostname,now+60_000));
+  assert(!check('/mia/embed/'+project+'/token/call','POST'));
+  assert(!check('/sites/test/mia/call','POST'));
+  assert(!check('/billing','POST'));
+});
 
 test('production hold serves the announcement and health only, leaving the signed webhook route in place',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'launch-hold-'));
