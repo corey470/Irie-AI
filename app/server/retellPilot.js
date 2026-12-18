@@ -1,12 +1,13 @@
 import express from 'express';
-import {createHash,randomBytes} from 'node:crypto';
+import {createHash,createHmac,randomBytes} from 'node:crypto';
 import path from 'node:path';
 import { getRetellSettings, retellCall } from './retell.js';
 import { projectById } from './store.js';
 import { readProtected, writeProtected } from './protectedData.js';
 import {
   applyReceptionEvent, isCallId, isPhoneNumber, privateRetellOrigin, privateRetellPath,
-  publicReceptionRecord, retellReceptionTools, runReceptionTool, verifyBrowserToolToken, verifyRetellSignature,
+  matchesPrivatePhone, privatePhoneWindow, publicReceptionRecord, retellReceptionTools, runReceptionTool,
+  verifyBrowserToolToken, verifyRetellSignature,
 } from './retellReception.js';
 
 export const retellPilotFile = path.resolve('data','retell-pilot.json');
@@ -33,12 +34,6 @@ function validPilot(pilot) {
 
 function ownedRecord(pilot,id) {
   return pilot.calls.find(row=>row.id===id && row.agentId===pilot.agentId && row.ownerId===pilot.ownerId && row.projectId===pilot.projectId);
-}
-
-function scopedPhone(pilot,call) {
-  return isPhoneNumber(pilot.phone?.line) && isPhoneNumber(pilot.phone?.caller) &&
-    call.call_type==='phone_call' && call.direction==='inbound' &&
-    call.to_number===pilot.phone.line && call.from_number===pilot.phone.caller;
 }
 
 function appendCall(pilot,providerCall,channel) {
@@ -69,13 +64,44 @@ export function installRetellPilot(app,auth) {
     return next();
   }
   const apiKey = pilot=>getRetellSettings(pilot.credentialOwnerId || pilot.ownerId)?.apiKey;
+  const signingKey = pilot=>pilot.signingKey || apiKey(pilot);
 
-  // This endpoint accepts provider-signed requests. It is never a call entry point.
+  app.post(privateRetellPath+'/inbound',stagingOnly,raw,(req,res)=>{
+    const pilot=readRetellPilot();
+    const reject=()=>res.json({call_inbound:{reject:true}});
+    if (!validPilot(pilot) || !privatePhoneWindow(pilot.phone)) return reject();
+    const key=signingKey(pilot);
+    if (!verifyRetellSignature(req.body,req.get('x-retell-signature'),key)) return reject();
+    let payload;
+    try {payload=JSON.parse(req.body.toString('utf8'));} catch {return reject();}
+    const call=payload?.call_inbound;
+    if (payload?.event!=='call_inbound' || !isCallId(call?.call_id) ||
+        (call.agent_id && call.agent_id!==pilot.agentId) || !matchesPrivatePhone(pilot.phone,call)) return reject();
+    let row=ownedRecord(pilot,call.call_id);
+    if (row && (row.channel!=='phone_call' || row.endedAt || row.phoneWindow!==pilot.phone.expiresAt)) return reject();
+    const calls=pilot.calls.filter(record=>record.channel==='phone_call' && record.phoneWindow===pilot.phone.expiresAt);
+    if (!row && (calls.length>=2 || calls.some(record=>!record.endedAt && Date.now()-record.createdAt<150_000))) return reject();
+    const token=createHmac('sha256',key).update('irie-retell-phone:'+call.call_id).digest('base64url');
+    if (!row) {
+      row=appendCall(pilot,call,'phone_call');
+      row.phoneWindow=pilot.phone.expiresAt;
+      row.toolDigest=createHash('sha256').update(token).digest('hex');
+      writeRetellPilot(pilot);
+    }
+    // The number has no default inbound agent. If admission fails, Retell disconnects.
+    return res.json({call_inbound:{override_agent_id:pilot.agentId,override_agent_version:pilot.phone.agentVersion,
+      dynamic_variables:{irie_channel:'phone',irie_tool_token:token},
+      agent_override:{agent:{data_storage_setting:'basic_attributes_only'},
+        retell_llm:{general_tools:retellReceptionTools(row.transferNumber)}},
+    }});
+  });
+
+  // Only the provider signature can authorize lifecycle events.
   app.post(privateRetellPath+'/:handler(tool|event)',stagingOnly,raw,(req,res)=>{
     const pilot=readRetellPilot();
     if (!validPilot(pilot)) return res.sendStatus(404);
     const event=req.params.handler==='event';
-    const providerSigned=verifyRetellSignature(req.body,req.get('x-retell-signature'),pilot.signingKey || apiKey(pilot));
+    const providerSigned=verifyRetellSignature(req.body,req.get('x-retell-signature'),signingKey(pilot));
     const sentToken=/^Bearer ([\w-]{43})$/.exec(req.get('authorization') || '')?.[1];
     if (!providerSigned && (event || !sentToken)) return res.sendStatus(401);
     let payload;
@@ -83,13 +109,12 @@ export function installRetellPilot(app,auth) {
     const call=payload?.call;
     if (!isCallId(call?.call_id)) return res.sendStatus(404);
     const transferEvent=event && ['transfer_started','transfer_bridged','transfer_cancelled','transfer_ended'].includes(payload.event);
-    let record=ownedRecord(pilot,call.call_id);
-    // The tool credential is issued per browser call and stored only as a digest.
+    const record=ownedRecord(pilot,call.call_id);
+    // The tool credential is issued per admitted call and stored only as a digest.
     // It cannot authorize lifecycle events or another call's tool invocation.
-    if (!providerSigned && !(record?.channel==='web_call' && verifyBrowserToolToken(sentToken,record.toolDigest)))
+    if (!providerSigned && !verifyBrowserToolToken(sentToken,record?.toolDigest))
       return res.sendStatus(401);
     if (call.agent_id!==pilot.agentId && !(transferEvent && record && !call.agent_id)) return res.sendStatus(404);
-    if (!record && event && payload.event==='call_started' && scopedPhone(pilot,call)) record=appendCall(pilot,call,'phone_call');
     if (!record || (record.channel!==call.call_type && !(transferEvent && !call.call_type))) return res.sendStatus(404);
     if (event) {
       if (applyReceptionEvent(record,payload)) {
@@ -110,7 +135,7 @@ export function installRetellPilot(app,auth) {
   app.get(privateRetellPath,stagingOnly,auth,owner,(req,res)=>{
     const pilot=req.retellPilot;
     const calls=pilot.calls.filter(row=>ownedRecord(pilot,row.id)).map(publicReceptionRecord);
-    res.json({business:projectById(pilot.projectId).name,phoneConfigured:Boolean(pilot.phone),calls});
+    res.json({business:projectById(pilot.projectId).name,phoneConfigured:privatePhoneWindow(pilot.phone),calls});
   });
 
   app.post(privateRetellPath+'/:action(start|refresh|stop)',stagingOnly,express.json({limit:'2kb'}),auth,owner,async(req,res)=>{

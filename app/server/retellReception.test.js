@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createHash,createHmac,randomBytes} from 'node:crypto';
 import {
-  applyReceptionEvent,publicReceptionRecord,retellReceptionTools,runReceptionTool,verifyBrowserToolToken,verifyRetellSignature,
+  applyReceptionEvent,matchesPrivatePhone,privatePhoneWindow,publicReceptionRecord,retellReceptionTools,
+  runReceptionTool,verifyBrowserToolToken,verifyRetellSignature,
 } from './retellReception.js';
 
 const dest='+12025550107';
@@ -10,6 +11,17 @@ const now=Date.now();
 const phone={id:'call_a',status:'registered',channel:'phone_call',transferNumber:dest,events:[]};
 const web={...phone,channel:'web_call'};
 const speech=(...lines)=>({call_type:'web_call',transcript_object:lines.map(content=>({role:'user',content}))});
+
+test('a private phone route requires a version, a bounded window and both approved phone numbers',()=>{
+  const route={line:'+12025550108',caller:'+12025550109',agentVersion:0,expiresAt:now+900_000};
+  assert(privatePhoneWindow(route,now));
+  assert(!privatePhoneWindow(route,route.expiresAt));
+  assert(!privatePhoneWindow({...route,expiresAt:now+31*60_000},now));
+  assert(!privatePhoneWindow({...route,agentVersion:undefined},now));
+  assert(matchesPrivatePhone(route,{to_number:route.line,from_number:route.caller}));
+  assert(!matchesPrivatePhone(route,{to_number:route.line,from_number:dest}));
+  assert(!matchesPrivatePhone(route,{to_number:dest,from_number:route.caller}));
+});
 
 test('Retell warm transfers use a fixed destination and are absent from browser tools',()=>{
   const transfer=retellReceptionTools(dest).find(tool=>tool.type==='transfer_call');

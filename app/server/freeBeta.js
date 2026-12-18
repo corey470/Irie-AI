@@ -25,7 +25,7 @@ export function installBeta(app) {
     if (publicApi.test(req.path) || draftApi.test(req.path)) return next();
     if (req.hostname==='stage-irie-ai.coreysteward.com' &&
         process.env.IRIE_PUBLIC_ORIGIN?.replace(/\/$/,'')==='https://stage-irie-ai.coreysteward.com' &&
-        /^\/retell-pilot(?:\/(?:tool|event|start|refresh|stop))?\/?$/.test(req.path)) return next();
+        /^\/retell-pilot(?:\/(?:tool|event|inbound|start|refresh|stop))?\/?$/.test(req.path)) return next();
     return paused(res);
   });
   app.use((req,res,next)=>{

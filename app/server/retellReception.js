@@ -8,6 +8,16 @@ export const retellEvents = [
 export const isPhoneNumber = value => typeof value === 'string' && /^\+[1-9]\d{7,14}$/.test(value);
 export const isCallId = value => typeof value === 'string' && /^[\w-]{1,100}$/.test(value);
 
+export function privatePhoneWindow(phone,now=Date.now()) {
+  return isPhoneNumber(phone?.line) && isPhoneNumber(phone?.caller) &&
+    Number.isSafeInteger(phone.agentVersion) && phone.agentVersion>=0 &&
+    Number.isSafeInteger(phone.expiresAt) && phone.expiresAt>now && phone.expiresAt<=now+30*60_000;
+}
+
+export function matchesPrivatePhone(phone,call) {
+  return Boolean(phone && call && call.to_number===phone.line && call.from_number===phone.caller);
+}
+
 export function verifyRetellSignature(raw,header,key,now=Date.now()) {
   if (!Buffer.isBuffer(raw) || typeof header !== 'string' || typeof key !== 'string' || !key) return false;
   const signature = /^v=(\d{13}),d=([a-f\d]{64})$/i.exec(header);
