@@ -1,3 +1,13 @@
+export const appointmentModes = ['off', 'book', 'book-and-cancel'];
+
+export function canBook(profile) {
+  return profile.role === 'receptionist' && profile.appointments !== 'off';
+}
+
+export function canCancel(profile) {
+  return canBook(profile) && profile.appointments === 'book-and-cancel';
+}
+
 // Owner rehearsal settings stay private. No transcript, provider or generated claims.
 export function profileFor(project) {
   const saved = project.rehearsal || {};
@@ -7,6 +17,7 @@ export function profileFor(project) {
     name: saved.name || project.agent?.persona || 'Mia',
     greeting: saved.greeting || '',
     tone: saved.tone || 'Warm',
+    appointments: saved.appointments || 'book',
     note: saved.note || '',
     business: business.name || project.name || '',
     description: business.description || '',
@@ -20,7 +31,9 @@ export function cleanProfile(input, standalone) {
   const fields = {name:50, greeting:240, note:500};
   if (standalone) Object.assign(fields,{business:100,description:450,services:1250,location:150,hours:200});
   if (!['receptionist','assistant'].includes(input?.role) || !['Warm','Direct','Formal'].includes(input.tone)) return null;
-  const profile = {role:input.role,tone:input.tone};
+  const appointments = input.appointments ?? 'book';
+  if (!appointmentModes.includes(appointments)) return null;
+  const profile = {role:input.role,tone:input.tone,appointments};
   for (const [key,max] of Object.entries(fields)) {
     const value = input[key] ?? '';
     if (typeof value !== 'string' || value.length>max) return null;
@@ -46,7 +59,7 @@ export function reply(p, question) {
   const q=question.toLowerCase();
   const unknown='I don’t have that information yet.';
   if (/\b(book|appointment|reserve|schedule|booking)\b/.test(q))
-    return p.role==='receptionist' ? 'Choose a sample time below. This won’t reserve a real appointment.' : 'I can answer questions, but I don’t book visits.';
+    return canBook(p) ? 'Choose a sample time below. This won’t reserve a real appointment.' : 'I can answer questions, but I don’t book visits.';
   if (/\b(hours|open|closed?|when)\b/.test(q)) return p.hours || unknown;
   if (/\b(where|address|located|location)\b/.test(q)) return p.location || unknown;
   if (/\b(notes?|policy|policies|know|prepare)\b/.test(q)) return p.note || unknown;
@@ -62,7 +75,7 @@ export function reply(p, question) {
 export function demoFor(p) {
   if (p.status!=='draft' || p.getDesign || !p.agent ||
       !(p.kind==='both' && p.site && !p.site.example || p.kind==='agent' && p.rehearsal)) return null;
-  const {name,role,tone,business,services,hours,location}=profileFor(p);
+  const {name,role,tone,appointments,business,services,hours,location}=profileFor(p);
   if (![name,role,tone,business,services,hours,location].every(v=>typeof v==='string')) return null;
-  return {name,role,tone,business,services,hours,location};
+  return {name,role,tone,appointments,business,services,hours,location};
 }

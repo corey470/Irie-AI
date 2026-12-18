@@ -1,5 +1,5 @@
 import {templateIssues} from './templateQuality.js';
-import {cleanProfile, profileFor, demoFor} from '../shared/rehearsal.js';
+import {cleanProfile, profileFor, demoFor, canBook, canCancel} from '../shared/rehearsal.js';
 import {freeBeta, installBeta, paused} from './freeBeta.js';
 import { aiRoutes, requireAI, reserveAI } from './aiBudget.js';
 import { recordVisit } from './betaActivity.js';
@@ -355,10 +355,7 @@ app.post('/api/projects', auth, (req, res) => {
     name: name || business.name || (kind === 'agent' ? 'Untitled agent' : kind === 'both' ? 'Untitled talking website' : 'Untitled website'),
     step: 'start',
   });
-  if (sourceAgent) {
-    const {role,name,tone}=sourceAgent.rehearsal;
-    project.rehearsal={role,name,tone};
-  }
+  if (sourceAgent) project.agentSourceId = sourceAgent.id;
   if (websiteStudio) {
     project.studio = { ...normaliseStudio({ ...studio, booking: '' }), source: source || '', manual: studio.manual === true };
     const starter = siteStarter(project.studio.start);
@@ -402,7 +399,7 @@ app.get('/api/projects/:id/draft', auth, (req, res) => {
     if (!proposal || proposal.id !== req.query.proposal) return res.status(409).json({error:'This proposal is no longer available.'});
     draft = compose(draft,proposal.overrides);
   }
-  ok(res, { rehearsal: freeBeta && p.kind==='both' && p.agent && !draft.example ? profileFor(p) : null,
+  ok(res, { rehearsal: freeBeta && p.kind==='both' && p.agent && !draft.example ? profileFor(withLinkedRehearsal(p)) : null,
     site: visibleSite(withReviewedPortraits(draft, p)), miaPreview: Boolean(p.miaPreview?.agentId), agent: p.kind === 'both' && p.agent ? {
     name: p.agent.name, persona: p.agent.persona,
   } : null });
@@ -430,6 +427,25 @@ app.patch('/api/projects/:id/content', auth, (req, res) => {
   ok(res, { project: projectPublic(p) });
 });
 
+function linkedAgent(project) {
+  const source = project.agentSourceId && projectById(project.agentSourceId);
+  return source?.kind === 'agent' && source.userId === project.userId && source.status === 'draft' &&
+    source.rehearsal && !source.getDesign ? source : null;
+}
+
+function withLinkedRehearsal(project) {
+  const source = freeBeta && linkedAgent(project);
+  if (!source) return project;
+  // The website remains the source for business facts. Custom instructions or
+  // greetings can contain client-specific details and stay with the source.
+  const {name,role,tone,appointments} = source.rehearsal;
+  return {...project, rehearsal:{name,role,tone,appointments}};
+}
+
+function touchDraft(project) {
+  project.updatedAt = new Date(Math.max(Date.now(), Date.parse(project.updatedAt || 0) + 1)).toISOString();
+}
+
 // Store only approved preview fields. Live credentials, capabilities and activation
 // cannot be set through this route, and rehearsals never change a published agent.
 function saveRehearsal(p,data) {
@@ -442,7 +458,12 @@ function saveRehearsal(p,data) {
     p.agent.greeting=p.agent.introduction;
     p.step='business';
   }
-  p.updatedAt=new Date().toISOString();
+  touchDraft(p);
+  if (p.kind === 'agent') {
+    for (const site of projectsFor(p.userId)) {
+      if (site.status === 'draft' && site.agentSourceId === p.id) touchDraft(site);
+    }
+  }
   persist();
 }
 
@@ -453,30 +474,46 @@ app.patch('/api/projects/:id/rehearsal',auth,(req,res)=>{
     return res.status(404).json({error:'Private agent draft not found.'});
   if (req.body?.updatedAt!==p.updatedAt || websiteBuilds.has(p.id))
     return res.status(409).json({error:'Draft changed. Reload before saving.'});
+  if (linkedAgent(p)) return res.status(409).json({error:'Edit this agent in its own project to update linked drafts.'});
   const data=cleanProfile(req.body?.rehearsal,p.kind==='agent');
   if (!data) return res.status(400).json({error:'Check the agent name and business details. Use up to 12 services of 100 characters each.'});
   saveRehearsal(p,data);
   ok(res,{project:projectPublic(p)});
 });
 
-// A website can prepare a receptionist without connecting or deploying it.
-// Copy configuration only. Never carry another business's facts or credentials.
+// Link a draft to an owned agent. Website facts and provider connections are independent.
 app.post('/api/projects/:id/web-agent', auth, (req, res) => {
   const p = projectById(req.params.id);
-  if (!p || p.userId !== req.user.id || p.kind !== 'website' || p.getDesign) return res.status(404).json({ error:'Website not found.' });
+  if (!p || p.userId !== req.user.id || !(p.kind === 'website' || freeBeta && p.kind === 'both') || p.getDesign)
+    return res.status(404).json({ error:'Website not found.' });
   if (websiteBuilds.has(p.id) || p.researchJob?.state === 'running' || p.status === 'published') {
     return res.status(409).json({ error:'Finish work on a private draft before adding an agent.' });
   }
   if (freeBeta && (db_().ownerSettings?.buildsPaused || req.user.access?.buildsBlocked || !p.site || p.site.example || !p.facts?.reviewedForWebsite || !p.facts.approved))
     return res.status(403).json({error:'Adding an agent requires a finished, approved draft and enabled builds.'});
+  if (p.kind === 'both') {
+    if (req.body?.updatedAt !== p.updatedAt) return res.status(409).json({error:'Draft changed. Reload before saving.'});
+    if (req.body?.unlink === true && p.agentSourceId) {
+      p.rehearsal = withLinkedRehearsal(p).rehearsal;
+      delete p.agentSourceId;
+      touchDraft(p);
+      persist();
+      return ok(res,{project:projectPublic(p)});
+    }
+    if (!req.body?.sourceId) return res.status(400).json({error:'Choose the agent to link.'});
+  }
   const source = req.body?.sourceId && projectById(req.body.sourceId);
-  if (req.body?.sourceId && (!source || source.userId !== req.user.id || source.kind !== 'agent' || !source.agent)) {
+  if (req.body?.sourceId && (!source || source.userId !== req.user.id || source.kind !== 'agent' || !source.agent || freeBeta && !demoFor(source))) {
     return res.status(404).json({ error:'Agent not found.' });
   }
   const agent = source?.agent;
-  if (freeBeta && source?.rehearsal) {
-    const {role,tone,name}=source.rehearsal;
-    p.rehearsal={role,tone,name};
+  if (freeBeta && source) {
+    p.agentSourceId = source.id;
+    if (p.kind === 'both') {
+      touchDraft(p);
+      persist();
+      return ok(res,{project:projectPublic(p)});
+    }
   }
   p.kind = 'both';
   p.websiteFacts = p.facts || null;
@@ -525,12 +562,17 @@ app.put('/api/projects/:id/studio', auth, (req, res) => {
 app.get('/api/projects/:id/appointment-test', auth, async (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id || !(['website','both'].includes(p.kind) || (freeBeta && p.kind==='agent' && p.rehearsal))) return res.status(404).json({ error: 'Draft not found.' });
+  if (freeBeta && p.kind !== 'website' && !canBook(profileFor(withLinkedRehearsal(p))))
+    return res.status(403).json({error:'This agent does not book test appointments.'});
   const sandboxNamespace = p.appointmentSandbox || (p.appointmentSandbox = crypto.randomUUID());
   persist();
   const days = Array.from({ length: 5 }, (_, i) => new Date(Date.now() + 864e5 * (i + 1)).toISOString().slice(0, 10));
   try {
     const options = await Promise.all(days.map((date) => checkAvailability(req.user.id, { date, sandboxNamespace })));
-    res.json({ slots: options.flatMap(({ slots }) => slots).slice(0, 15) });
+    const bookings = sandboxBookings(req.user.id, sandboxNamespace)
+      .filter(booking => booking.status === 'confirmed' && Date.parse(booking.start) > Date.now())
+      .map(({id,start}) => ({id,start}));
+    res.json({ slots: options.flatMap(({ slots }) => slots).slice(0, 15), bookings });
   } catch {
     res.status(502).json({ error: 'Could not read the test calendar.' });
   }
@@ -539,6 +581,8 @@ app.get('/api/projects/:id/appointment-test', auth, async (req, res) => {
 app.post('/api/projects/:id/appointment-test', auth, async (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id || !p.appointmentSandbox) return res.status(404).json({ error: 'Test calendar not found.' });
+  if (freeBeta && p.kind !== 'website' && !canBook(profileFor(withLinkedRehearsal(p))))
+    return res.status(403).json({error:'This agent does not book test appointments.'});
   const start = req.body?.start;
   if (typeof start !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(start)
     || !(Date.parse(start) > Date.now() && Date.parse(start) < Date.now() + 6 * 864e5)) return res.status(400).json({ error: 'Choose a time from the test calendar.' });
@@ -550,6 +594,23 @@ app.post('/api/projects/:id/appointment-test', auth, async (req, res) => {
     ok(res, { booking: { id: booking.id, start: booking.start } });
   } catch (error) {
     res.status(error.code === 'calendar_conflict' ? 409 : 502).json({ error: error.message });
+  }
+});
+
+app.delete('/api/projects/:id/appointment-test', auth, async (req,res) => {
+  const p = projectById(req.params.id);
+  if (!p || p.userId !== req.user.id || !p.appointmentSandbox)
+    return res.status(404).json({error:'Test calendar not found.'});
+  if (!canCancel(profileFor(withLinkedRehearsal(p))))
+    return res.status(403).json({error:'Cancellation is off for this agent.'});
+  const id = req.body?.id;
+  if (typeof id !== 'string' || id.length > 100)
+    return res.status(400).json({error:'Choose a test appointment to cancel.'});
+  try {
+    await cancelAppointment(req.user.id, {id, sandboxNamespace:p.appointmentSandbox});
+    ok(res,{cancelled:true});
+  } catch (error) {
+    res.status(error.code === 'calendar_not_found' ? 404 : 502).json({error:'Could not cancel that test appointment.'});
   }
 });
 
@@ -587,6 +648,8 @@ app.put('/api/projects/:id/story', auth, (req, res) => {
 app.delete('/api/projects/:id', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
+  if (projectsFor(p.userId).some(site => site.agentSourceId === p.id))
+    return res.status(409).json({error:'Unlink this agent from its websites before deleting it.'});
   const db = db_();
   websiteBuilds.get(p.id)?.abort();
   db.projects = db.projects.filter((project) => project.id !== p.id);
@@ -1067,7 +1130,7 @@ app.get('/api/projects/:id/share', auth, (req, res) => {
   if (!p || p.userId !== req.user.id || p.getDesign) return res.status(404).json({ error:'Project not found.' });
   res.setHeader('Cache-Control', 'private, no-store');
   const origin = `${req.protocol}://${req.get('host')}`;
-  ok(res, { ...(freeBeta ? {demo:p.shareToken ? p.sharedDemo || null : demoFor(p),updatedAt:p.updatedAt} : {}),
+  ok(res, { ...(freeBeta ? {demo:p.shareToken ? p.sharedDemo || null : demoFor(withLinkedRehearsal(p)),updatedAt:p.updatedAt} : {}),
     share:p.shareToken ? { url:`${origin}/preview/${p.shareToken}`, createdAt:p.sharedAt } : null });
 });
 
@@ -1082,9 +1145,9 @@ app.post('/api/projects/:id/share', auth, (req, res) => {
   if (p.getDesign) return res.status(409).json({ error: 'GetDesign setups are private.' });
   const includeDemo=freeBeta && req.body?.includeDemo===true;
   if (freeBeta && !p.site && !includeDemo) return paused(res);
-  if (includeDemo && (p.shareToken || !demoFor(p) || !p.updatedAt || p.updatedAt!==req.body.updatedAt))
+  if (includeDemo && (p.shareToken || !demoFor(withLinkedRehearsal(p)) || !p.updatedAt || p.updatedAt!==req.body.updatedAt))
     return res.status(409).json({error:'Review the latest saved details before creating a new demo link.'});
-  if (!p.shareToken) p.sharedDemo=includeDemo ? demoFor(p) : null;
+  if (!p.shareToken) p.sharedDemo=includeDemo ? demoFor(withLinkedRehearsal(p)) : null;
   if (!p.site && !p.agent) return res.status(400).json({ error: 'Build it first.' });
   if (!p.shareToken) p.shareToken = crypto.randomBytes(18).toString('base64url');
   p.sharedAt = new Date().toISOString();
@@ -1123,7 +1186,7 @@ app.post('/api/projects/:id/duplicate', auth, (req, res) => {
   });
   copy.agentSetup = structuredClone(src.agentSetup);
   copy.agentPreset = src.agentPreset;
-  copy.rehearsal = structuredClone(src.rehearsal);
+  copy.rehearsal = structuredClone(withLinkedRehearsal(src).rehearsal);
   copy.site = src.site ? structuredClone(src.site) : null;
   copy.agent = src.agent ? structuredClone(src.agent) : null;
   copy.facts = src.facts ? structuredClone(src.facts) : null;
@@ -2218,10 +2281,15 @@ app.post('/api/projects/:id/talk', auth, async (req, res) => {
 });
 
 function projectPublic(p) {
+  const source = freeBeta && linkedAgent(p);
   const proposal = currentProposal(p);
   const {screens,...comparison} = proposal?.comparison || {};
   return {
-    rehearsal:p.rehearsal,
+    rehearsal:withLinkedRehearsal(p).rehearsal,
+    linkedAgent:source ? {id:source.id,name:source.rehearsal.name,projectName:source.name} : null,
+    linkedWebsites:freeBeta && p.kind === 'agent' ? projectsFor(p.userId)
+      .filter(site => site.agentSourceId === p.id)
+      .map(site => ({id:site.id,name:site.name})) : [],
     proposal:proposal ? {id:proposal.id,comparison:screens?comparison:null,changes:proposal.changes,checks:proposal.checks,repairs:proposal.repairs,source:proposal.source} : null,
     id: p.id, kind: p.kind, name: p.name, templateId: p.templateId, industry: p.industry, agentPreset:p.agentPreset,
     business: p.business, tone: p.tone, status: p.status, slug: p.slug, site: withReviewedPortraits(p.site, p), agent: p.agent,

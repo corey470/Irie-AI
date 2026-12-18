@@ -72,7 +72,7 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
         <p className="first-kicker">{product==='both'?'Talking website':'Website'} · Private draft</p>
         <h1>Make it yours.</h1>
         <p>Choose a layout and add your details. {freeBeta ? 'Preview your site and edit it in the workspace.' : 'You can replace sample photos and set up Mia next.'}</p>
-        {sourceAgent && <p>Review the saved details below before building. Your site can use {sourceAgent.rehearsal.name}’s name, role and style. The original agent stays separate.</p>}
+        {sourceAgent && <p>Review the saved details below before building. This website stays linked to {sourceAgent.rehearsal.name}. The agent uses the business details you approve for this site.</p>}
         <fieldset disabled={!!stage}>
           {freeBeta && <label>Project type<select value={product} disabled={!!draft} onChange={e=>setProduct(e.target.value)}>
             <option value="both">Talking website with {sourceAgent?.rehearsal.name || 'Mia'}</option><option value="website">Website only</option>

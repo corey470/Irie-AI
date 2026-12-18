@@ -9,10 +9,10 @@ export function draftCommand(project, text) {
     const field=match[1].toLowerCase(), value=match[2].trim().replace(/^["“](.+)["”]$/,'$1');
     if(!value) return;
     if(field==='greeting'||field==='agent name'){
-      if(project.kind!=='both'||!project.agent) return;
+      if(project.kind!=='both'||!project.agent||project.linkedAgent) return;
       const key=field==='greeting'?'greeting':'name';
-      const {name,tone,role,note,greeting}=profileFor(project);
-      return {label:field+' → '+value,route:'rehearsal',body:{rehearsal:{name,tone,role,note,greeting,[key]:value}}};
+      const {name,tone,role,note,greeting,appointments}=profileFor(project);
+      return {label:field+' → '+value,route:'rehearsal',body:{rehearsal:{name,tone,role,note,greeting,appointments,[key]:value}}};
     }
     const changes=editableSite(project.site);
     if(!changes)return;

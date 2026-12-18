@@ -478,8 +478,8 @@ export async function cancelAppointment(userId, { id, reason, sandboxNamespace }
 }
 
 /** The test bookings recorded so far, for the builder's test panel. */
-export function sandboxBookings(userId) {
-  const store = sandboxStore();
+export function sandboxBookings(userId, sandboxNamespace) {
+  const store = sandboxStore(sandboxNamespace);
   return store.bookings.slice(-20).reverse();
 }
 

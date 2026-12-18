@@ -30,7 +30,7 @@ import {draftCommand} from '../shared/draftCommand.js';
 test('share review omits private instructions and excludes old live agents',()=>{
   const {profile,business}=cleanProfile({...input,greeting:'secret greeting'},true);
   const project={agent:{},status:'draft',kind:'agent',rehearsal:profile,business};
-  assert.deepEqual(Object.keys(demoFor(project)).sort(),['business','hours','location','name','role','services','tone']);
+  assert.deepEqual(Object.keys(demoFor(project)).sort(),['appointments','business','hours','location','name','role','services','tone']);
   assert.equal(demoFor({...project,rehearsal:null}),null);
   assert.equal(demoFor({...project,status:'published'}),null);
 });

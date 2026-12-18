@@ -142,13 +142,24 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
       setChanges(null); onProject(result.project); onSaved();
     });
   }
-  function attach(sourceId) {
+  function attach(sourceId,unlink = false) {
     save(async () => {
-      const result = await post(path + '/web-agent', {sourceId});
+      const result = await post(path + '/web-agent', {sourceId,unlink,updatedAt:project.updatedAt});
       onProject(result.project);
       setAgents(null);
     });
   }
+  function chooseAgent() {
+    save(async () => {
+      const result = await api('/api/projects');
+      setAgents(result.projects.filter(p => p.kind === 'agent' && p.agent &&
+        (!freeBeta || p.rehearsal && p.status === 'draft') && p.id !== project.linkedAgent?.id));
+    });
+  }
+  const agentChoices = agents && <>
+    {agents.map(a => <button key={a.id} className="studio-secondary" disabled={busy || dirty} onClick={() => attach(a.id)}>{freeBeta ? 'Link ' : 'Use settings from '}{a.name}</button>)}
+    {agents.length === 0 && <p>No other saved agents. <Link to="/projects/new?kind=agent">Create an agent</Link>.</p>}
+  </>;
   return <section className="ws-settings irie-canvas" aria-label="Website settings">
     <nav>{['Content','Look','Business','Agent','Site'].map(t =>
       <button key={t} disabled={pending || businessDirty && tab!==t} aria-pressed={tab === t} onClick={() => selectTab(t)}><Icon name={t}/>{t}</button>)}</nav>
@@ -217,20 +228,22 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
         </div>
       </>}
       {tab === 'Agent' && (project.kind === 'both' ? <>
-        <p>{project.agent ? 'Configure your agent and try a private conversation.' : 'Finish the business review and build the website to create your agent.'}</p>
-        {project.agent && <button className="studio-primary" disabled={dirty || busy} onClick={onAgentSettings}>Configure agent</button>}
+        {project.linkedAgent ? <p>Linked to <Link to={'/projects/'+project.linkedAgent.id}>{project.linkedAgent.name}</Link>. This site supplies the business facts.</p> :
+          <p>{project.agent ? 'Configure your agent and try a private conversation.' : 'Finish the business review and build the website to create your agent.'}</p>}
+        {project.agent && <button className="studio-primary" disabled={dirty || busy} onClick={onAgentSettings}>{project.linkedAgent ? 'View agent and functions' : 'Configure agent'}</button>}
+        {freeBeta && project.status === 'draft' && site && !site.example && <>
+          <button className="studio-secondary" disabled={dirty || busy} onClick={chooseAgent}>{project.linkedAgent ? 'Change linked agent' : 'Link an existing agent'}</button>
+          {project.linkedAgent && <button className="studio-secondary" disabled={dirty || busy} onClick={()=>attach(null,true)}>Unlink and keep settings</button>}
+          {agentChoices}
+        </>}
         <button className="studio-secondary" disabled={dirty || busy} onClick={() => quickActions('booking')}>Appointments</button>
       </> : <>
         <p>Prepare a web agent for this draft. Your agent will use the website’s business details.</p>
         <div className="irie-actions">
           <button className="studio-primary" disabled={busy || dirty || !site || (freeBeta && site.example) || project.status === 'published'} onClick={() => attach()}>{freeBeta?'Add Mia':'Web Agent'}</button>
-          <button className="studio-secondary" disabled={busy || dirty || (freeBeta && site?.example) || project.status === 'published'} onClick={() => save(async () => {
-            const result = await api('/api/projects');
-            setAgents(result.projects.filter(p => p.kind === 'agent' && p.agent));
-          })}>Existing Agent</button>
+          <button className="studio-secondary" disabled={busy || dirty || (freeBeta && site?.example) || project.status === 'published'} onClick={chooseAgent}>Existing Agent</button>
         </div>
-        {agents?.map(a => <button key={a.id} className="studio-secondary" disabled={busy || dirty} onClick={() => attach(a.id)}>Use settings from {a.name}</button>)}
-        {agents?.length === 0 && <p>Build an agent first.</p>}
+        {agentChoices}
         {project.status === 'published' && <p>Duplicate the live site to set up an agent in a private draft.</p>}
         <Link to="/projects/keys">Manage connections ↗</Link>
       </>)}

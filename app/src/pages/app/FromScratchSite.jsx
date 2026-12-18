@@ -1,3 +1,4 @@
+import {profileFor,canBook,canCancel} from '../../../shared/rehearsal.js';
 import {draftCommand} from '../../../shared/draftCommand.js';
 import AppointmentTest from '../../components/AppointmentTest.jsx';
 import { freeBeta } from '../../lib/beta.js';
@@ -755,7 +756,9 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                       <p>Manage the Cal.com event or try a voice booking in your draft preview.</p>
                       <a className="studio-primary" href={`/draft/${project.id}`} target="_blank" rel="noreferrer">Open Mia preview ↗</a>
                     </>
-                  ) : <AppointmentTest path={`${projectPath}/appointment-test`} />}
+                  ) : !freeBeta || !talking || canBook(profileFor(project)) ?
+                    <AppointmentTest path={`${projectPath}/appointment-test`} allowCancel={freeBeta && talking && canCancel(profileFor(project))}/> :
+                    <p>Booking is off for this agent. Open Functions to change it.</p>}
                   {!freeBeta && <Link className="irie-quiet irie-connection-link" to="/projects/keys#calendar">Calendar connections ↗</Link>}
                 </>
               ) : null}

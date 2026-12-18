@@ -2,10 +2,11 @@ import {examples,sampleServices} from '../../shared/agentExamples.js';
 import React, {useState,useEffect,useRef} from 'react';
 import {Link,useRouter} from '../lib/router.jsx';
 import {post,patch} from '../lib/api.js';
-import {profileFor,welcome,reply} from '../../shared/rehearsal.js';
+import {profileFor,welcome,reply,canBook,canCancel} from '../../shared/rehearsal.js';
 import {AGENT_TEMPLATES} from '../../shared/templates.js';
 import {businessBrief} from '../../shared/businessBrief.js';
 import AppointmentTest from './AppointmentTest.jsx';
+import AgentFunctions from './AgentFunctions.jsx';
 import '../styles/platform.css';
 
 export function Conversation({profile,projectId,shared=false}) {
@@ -44,7 +45,7 @@ export function Conversation({profile,projectId,shared=false}) {
     if (!value.trim()) return;
     setMessages(m=>[...m.slice(-9),{question:value,answer:reply(profile,value)}]);
     setQuestion('');
-    setBooking(profile.role==='receptionist' && /\b(book|appointment|reserve|schedule|booking)\b/i.test(value));
+    setBooking(canBook(profile) && /\b(book|appointment|reserve|schedule|booking)\b/i.test(value));
   }
   return <div className="agent-conversation">
     <div className="agent-heading"><span className="agent-orb" aria-hidden="true"/><div><strong>{profile.name} · {profile.role}</strong><small>{shared?'Shared demo':'Private simulation'} · No live calls</small></div></div>
@@ -53,11 +54,11 @@ export function Conversation({profile,projectId,shared=false}) {
       {messages.map((m,i)=><React.Fragment key={i}><p className="question">{m.question}</p><p>{m.answer}</p></React.Fragment>)}
     </div>
     <div className="agent-chips">
-      {['Services','Hours','Location',profile.note && 'What should I know?',profile.role==='receptionist' && 'Book a visit'].filter(Boolean).map(q=>
+      {['Services','Hours','Location',profile.note && 'What should I know?',canBook(profile) && 'Book a visit'].filter(Boolean).map(q=>
         <button key={q} type="button" onClick={()=>ask(q)}>{q}</button>)}
     </div>
     {booking && shared && <SampleVisit/>}
-    {booking && !shared && (projectId ? <AppointmentTest path={'/api/projects/'+projectId+'/appointment-test'}/> : <small>Save this draft to try the test calendar.</small>)}
+    {booking && !shared && (projectId ? <AppointmentTest path={'/api/projects/'+projectId+'/appointment-test'} allowCancel={canCancel(profile)}/> : <small>Save this draft to try the test calendar.</small>)}
     <form onSubmit={e=>{e.preventDefault();ask(question)}}>
       <input aria-label="Visitor question" placeholder="Ask as a visitor…" maxLength={250} value={question} onChange={e=>setQuestion(e.target.value)}/>
       <button type="submit" disabled={!question.trim()}>Ask</button>
@@ -96,7 +97,7 @@ export default function AgentStudio({project,onProject,preset,role,brief=''}) {
   const standalone=!project || project.kind==='agent';
   const [agentId,setAgentId]=useState(project?.agentPreset || preset?.id || 'business');
   const [profile,setProfile]=useState(()=>project ? profileFor(project) : {
-    ...profileFor({}),role:role || 'receptionist',description:brief,services:businessBrief(brief).services.join('\n')
+    ...profileFor({}),appointments:'book-and-cancel',role:role || 'receptionist',description:brief,services:businessBrief(brief).services.join('\n')
   });
   const [busy,setBusy]=useState(false);
   const [status,setStatus]=useState('');
@@ -117,6 +118,8 @@ export default function AgentStudio({project,onProject,preset,role,brief=''}) {
       setStatus('Saved to this draft');
     }catch(err){setError(err.message)}finally{setBusy(false)}
   }
+  const linked = project?.linkedAgent;
+  const linkedSites = project?.linkedWebsites || [];
   function field(key,label,maxLength,placeholder,rows){
     const Tag=rows?'textarea':'input';
     return <label>{label}<Tag {...{rows,placeholder,maxLength}} required={['name','business'].includes(key)}
@@ -126,6 +129,11 @@ export default function AgentStudio({project,onProject,preset,role,brief=''}) {
     {standalone && <div className="agent-top"><Link to="/projects">← Projects</Link><h1>{project?.name || (role==='assistant'?'New AI assistant':'New AI receptionist')}</h1></div>}
     <div className="agent-columns">
       <form onSubmit={save} className="agent-fields"><fieldset disabled={busy}>
+        {linked ? <>
+          <p>This draft answers with this website’s details.</p>
+          <AgentFunctions profile={profile} linkedAgent={linked}/>
+          <Link className="studio-secondary" to={'/projects/'+linked.id}>Open linked agent</Link>
+        </> : <>
         {standalone && <>
           {!project && <label>Agent template<select value={agentId} onChange={e=>setAgentId(e.target.value)}>
             {AGENT_TEMPLATES.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>}
@@ -145,9 +153,15 @@ export default function AgentStudio({project,onProject,preset,role,brief=''}) {
           {['Warm','Direct','Formal'].map(t=><option key={t}>{t}</option>)}</select></label>
         {field('greeting','Custom greeting (optional)',240,'Use the selected style',2)}
         {field('note','What should visitors know?',500,'Parking, policies or preparation',2)}
+        <AgentFunctions profile={profile} onChange={change}/>
+        {linkedSites.length > 0 && <section className="agent-links">
+          <h2>Linked websites</h2>
+          <ul>{linkedSites.map(site=><li key={site.id}><Link to={'/projects/'+site.id}>{site.name}</Link></li>)}</ul>
+        </section>}
         <button className="agent-save" type="submit">{busy?'Saving…':project?'Save agent':'Create agent'}</button>
         {status && <small role="status">{status}</small>}{error && <p role="alert">{error}</p>}
         <small>Uses saved facts and scripted replies. No credits spent. <Link to="/projects/keys">Connections</Link></small>
+        </>}
       </fieldset></form>
       <Conversation key={JSON.stringify(profile)} profile={profile} projectId={project?.id}/>
     </div>

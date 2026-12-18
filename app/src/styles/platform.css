@@ -54,3 +54,26 @@
 .shared-agent h1 {font-size:28px;font-weight:600;margin-bottom:16px;overflow-wrap:anywhere}
 .shared-agent .agent-conversation {position:static}
 .agent-chips select {min-width:0;max-width:100%;font-size:13px}
+
+.agent-functions {
+  border: 1px solid var(--ws-line, #38353f);
+  border-radius: 10px;
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+}
+
+.agent-functions-title, .agent-functions dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+
+.agent-functions h2, .agent-links h2 { margin: 0; font-size: 1rem; }
+.agent-functions p, .agent-functions dl, .agent-functions dd { margin: 0; }
+.agent-functions dl { display: grid; gap: 8px; }
+.agent-functions dd { font-size: .8rem; opacity: .8; }
+.agent-functions summary { cursor: pointer; }
+.agent-functions details dl { margin-block-start: 10px; }
