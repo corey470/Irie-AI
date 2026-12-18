@@ -14,10 +14,14 @@ assert(!readRetellPilot().agentId,'Remove or reassign the existing pilot before 
 const project=projectById(projectId), credentialProject=projectById(credentialProjectId);
 assert(project?.status==='draft' && credentialProject?.status==='draft');
 const settings=getRetellSettings(credentialProject.userId);
-const voice=settings?.voiceId || credentialProject.miaPreview?.voiceId;
-assert(settings?.apiKey && voice,'Approved staging Retell connection is unavailable');
+assert(settings?.apiKey,'Approved staging Retell connection is unavailable');
 const key=settings.apiKey;
 const call=(url,body,method=body?'POST':'GET')=>retellCall(url,{method,body,apiKey:key,timeout:13000});
+
+const savedVoice=settings.voiceId || credentialProject.miaPreview?.voiceId;
+const sourceAgent=credentialProject.miaPreview?.agentId;
+const voice=savedVoice || (sourceAgent ? (await call('/get-agent/'+sourceAgent)).voice_id : '');
+assert(voice,'No Retell voice was found for the approved staging connection.');
 
 let engine,agent;
 try {

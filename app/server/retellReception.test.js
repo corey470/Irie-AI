@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {createHmac} from 'node:crypto';
+import {createHash,createHmac,randomBytes} from 'node:crypto';
 import {
-  applyReceptionEvent,publicReceptionRecord,retellReceptionTools,runReceptionTool,verifyRetellSignature,
+  applyReceptionEvent,publicReceptionRecord,retellReceptionTools,runReceptionTool,verifyBrowserToolToken,verifyRetellSignature,
 } from './retellReception.js';
 
 const dest='+12025550107';
@@ -65,4 +65,13 @@ test('only phone events can report a bridge and late callbacks keep the outcome'
   assert.equal(row.events.length,5);
   assert(!JSON.stringify(row).includes('private audio transcript'));
   assert(!JSON.stringify(row).includes('https://'));
+});
+
+test('a browser tool credential only authorizes its matching call digest',()=>{
+  const token=randomBytes(32).toString('base64url');
+  const other=randomBytes(32).toString('base64url');
+  const digest=createHash('sha256').update(token).digest('hex');
+  assert(verifyBrowserToolToken(token,digest));
+  assert(!verifyBrowserToolToken(other,digest));
+  assert(!verifyBrowserToolToken(token,'0000'));
 });

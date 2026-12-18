@@ -1,4 +1,4 @@
-import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import {createHash,createHmac,randomUUID,timingSafeEqual} from 'node:crypto';
 
 export const privateRetellOrigin = 'https://stage-irie-ai.coreysteward.com';
 export const privateRetellPath = '/api/retell-pilot';
@@ -19,8 +19,15 @@ export function verifyRetellSignature(raw,header,key,now=Date.now()) {
 function custom(name, description, properties={}, required=[]) {
   return {
     type:'custom',name,description,method:'POST',url:privateRetellOrigin+privateRetellPath+'/tool',
+    headers:{Authorization:'Bearer {{irie_tool_token}}'},
     timeout_ms:6500,parameters:{type:'object',properties,required},
   };
+}
+
+export function verifyBrowserToolToken(token,digest) {
+  return typeof token==='string' && /^[\w-]{43}$/.test(token) && typeof digest==='string' &&
+    /^[a-f\d]{64}$/.test(digest) &&
+    timingSafeEqual(createHash('sha256').update(token).digest(),Buffer.from(digest,'hex'));
 }
 
 export function retellReceptionTools(number, web=false) {

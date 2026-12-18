@@ -67,7 +67,12 @@ export default function RetellPilot(){
       voice.current=client;
       client.on('call_started',()=>{if(stillHere.current)setState('live')});
       client.on('call_ready',()=>{client.startAudioPlayback().catch(()=>{})});
-      client.on('call_ended',()=>{if(stillHere.current)setState('ended')});
+      client.on('call_ended',()=>{
+        if(stillHere.current){
+          setState('ended');
+          void refresh(options.callId,true);
+        }
+      });
       client.on('error',()=>{if(stillHere.current){setState('ended');setError('Retell ended the browser call.')}});
       await client.startCall(options);
       if(!stillHere.current)client.stopCall();
@@ -76,12 +81,19 @@ export default function RetellPilot(){
     }
   }
 
-  async function refresh(id){
+  async function refresh(id,waitForEnd=false){
     setError('');
     try{
-      await post(path+'/refresh',{id});
-      setPilot(await api(path));
-    }catch{setError('Could not refresh this call from Retell.');}
+      for(let attempt=0;attempt<(waitForEnd?4:1)&&stillHere.current;attempt++){
+        if(attempt)await new Promise(resolve=>setTimeout(resolve,2000));
+        if(!stillHere.current)return;
+        const response=await post(path+'/refresh',{id});
+        if(stillHere.current)setPilot(await api(path));
+        if(response.call?.endedAt)break;
+      }
+    }catch{
+      if(stillHere.current&&!waitForEnd)setError('Could not refresh this call from Retell.');
+    }
   }
   if(!pilot)return null;
   return <section className="call-rehearsal" aria-label="Private Retell pilot">

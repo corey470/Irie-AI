@@ -1,11 +1,12 @@
 import express from 'express';
+import {createHash,randomBytes} from 'node:crypto';
 import path from 'node:path';
 import { getRetellSettings, retellCall } from './retell.js';
 import { projectById } from './store.js';
 import { readProtected, writeProtected } from './protectedData.js';
 import {
   applyReceptionEvent, isCallId, isPhoneNumber, privateRetellOrigin, privateRetellPath,
-  publicReceptionRecord, retellReceptionTools, runReceptionTool, verifyRetellSignature,
+  publicReceptionRecord, retellReceptionTools, runReceptionTool, verifyBrowserToolToken, verifyRetellSignature,
 } from './retellReception.js';
 
 export const retellPilotFile = path.resolve('data','retell-pilot.json');
@@ -73,14 +74,20 @@ export function installRetellPilot(app,auth) {
   app.post(privateRetellPath+'/:handler(tool|event)',stagingOnly,raw,(req,res)=>{
     const pilot=readRetellPilot();
     if (!validPilot(pilot)) return res.sendStatus(404);
-    if (!verifyRetellSignature(req.body,req.get('x-retell-signature'),apiKey(pilot))) return res.sendStatus(401);
+    const event=req.params.handler==='event';
+    const providerSigned=verifyRetellSignature(req.body,req.get('x-retell-signature'),pilot.signingKey || apiKey(pilot));
+    const sentToken=/^Bearer ([\w-]{43})$/.exec(req.get('authorization') || '')?.[1];
+    if (!providerSigned && (event || !sentToken)) return res.sendStatus(401);
     let payload;
     try {payload=JSON.parse(req.body.toString('utf8'));} catch {return res.sendStatus(400);}
     const call=payload?.call;
     if (!isCallId(call?.call_id)) return res.sendStatus(404);
-    const event=req.params.handler==='event';
     const transferEvent=event && ['transfer_started','transfer_bridged','transfer_cancelled','transfer_ended'].includes(payload.event);
     let record=ownedRecord(pilot,call.call_id);
+    // The tool credential is issued per browser call and stored only as a digest.
+    // It cannot authorize lifecycle events or another call's tool invocation.
+    if (!providerSigned && !(record?.channel==='web_call' && verifyBrowserToolToken(sentToken,record.toolDigest)))
+      return res.sendStatus(401);
     if (call.agent_id!==pilot.agentId && !(transferEvent && record && !call.agent_id)) return res.sendStatus(404);
     if (!record && event && payload.event==='call_started' && scopedPhone(pilot,call)) record=appendCall(pilot,call,'phone_call');
     if (!record || (record.channel!==call.call_type && !(transferEvent && !call.call_type))) return res.sendStatus(404);
@@ -131,6 +138,10 @@ export function installRetellPilot(app,auth) {
           if (!updated.endedViaWebhook)
             updated.events=updated.events.filter(event=>event!=='call_ended');
           writeRetellPilot(latest);
+        } else if (details.call_status==='ongoing' && updated.status==='registered') {
+          updated.status='ongoing';
+          if (Number.isSafeInteger(details.start_timestamp) && details.start_timestamp>0) updated.startedAt=details.start_timestamp;
+          writeRetellPilot(latest);
         }
         return res.json({call:publicReceptionRecord(updated)});
       }
@@ -138,10 +149,11 @@ export function installRetellPilot(app,auth) {
         pilot.calls.filter(row=>row.createdAt>Date.now()-hour).length>=8)
         return res.status(429).json({error:'Wait for the previous test call to finish before starting another.'});
       starting=true;
+      const toolToken=randomBytes(32).toString('base64url');
       try {
         const call=await retellCall('/v3/create-web-call',{apiKey:key,method:'POST',timeout:10000,body:{
           agent_id:pilot.agentId,agent_version:'latest',
-          retell_llm_dynamic_variables:{irie_channel:'browser'},
+          retell_llm_dynamic_variables:{irie_channel:'browser',irie_tool_token:toolToken},
           agent_override:{agent:{data_storage_setting:'basic_attributes_only'},
             retell_llm:{general_tools:retellReceptionTools(pilot.transferNumber,true)}},
         }});
@@ -149,7 +161,7 @@ export function installRetellPilot(app,auth) {
         const latest=readRetellPilot();
         if (latest.agentId!==pilot.agentId || latest.ownerId!==pilot.ownerId || latest.projectId!==pilot.projectId)
           return res.sendStatus(409);
-        appendCall(latest,call,'web_call');
+        appendCall(latest,call,'web_call').toolDigest=createHash('sha256').update(toolToken).digest('hex');
         writeRetellPilot(latest);
         return res.json({callId:call.call_id,accessToken:call.access_token,transport:call.transport,iceServers:call.ice_servers});
       } finally {starting=false;}
