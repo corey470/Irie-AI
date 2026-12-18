@@ -39,6 +39,7 @@ export function publishedWithinLimit(user, projects) {
 // Included credits reset at midnight UTC on the first. Preserve all other
 // credits and remember usage through retries, upgrades and resubscriptions.
 export function accrue(user, record, now = Date.now()) {
+  if (freeBeta) return;
   const month = new Date(now).toISOString().slice(0,7);
   const allowance = plans[activePlan(user,now)]?.credits || 0;
   const previous = user.included;

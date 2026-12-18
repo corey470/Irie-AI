@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
 import { Link } from '../lib/router.jsx';
+import MiaMessageInbox from './MiaMessageInbox.jsx';
 
 export default function MiaEmbedSettings({ projectId }) {
   const endpoint = `/api/projects/${encodeURIComponent(projectId)}/mia-embed`;
@@ -23,17 +24,17 @@ export default function MiaEmbedSettings({ projectId }) {
     setPending(true);
     setError('');
     try {
-      const { calendarUrl, timeZone, siteOrigin, liveEnabled, ownerOnly } = setup;
+      const { calendarUrl, timeZone, siteOrigin, liveEnabled, ownerOnly, takeMessages, hostedOnly } = setup;
       setSetup(await api(endpoint, {
-        method, body: method === 'PUT' ? { calendarUrl, timeZone, siteOrigin, liveEnabled, ownerOnly } : undefined,
+        method, body: method === 'PUT' ? { calendarUrl, timeZone, siteOrigin, liveEnabled, ownerOnly, takeMessages, hostedOnly } : undefined,
       }));
     } catch (failure) { setError(failure.message); }
     finally { setPending(false); }
   }
 
   return <section className="irie-stack" aria-labelledby="mia-embed-title">
-    <h3 id="mia-embed-title">Mia on another website</h3>
-    <p>Mia uses this project's reviewed business details. Add her voice link to a GetDesign button, or use the iframe on your site.</p>
+    <h3 id="mia-embed-title">Mia voice setup</h3>
+    <p>Mia uses this project’s reviewed business details.</p>
     <Link className="irie-quiet" to="/settings#keys">Retell connection ↗</Link>
     {error ? <p className="studio-error" role="alert">{error}</p> : null}
     {!setup && !error ? <p role="status">Loading voice setup…</p> : null}
@@ -50,20 +51,27 @@ export default function MiaEmbedSettings({ projectId }) {
         </label>
         <label className="mia-check"><input type="checkbox" checked={setup.ownerOnly} disabled={pending}
           onChange={(event) => update('ownerOnly', event.target.checked)} /> Require Irie AI owner sign-in</label>
-        {!setup.ownerOnly ? <label className="studio-field">Website origin for iframe (optional)
+        {!setup.ownerOnly && setup.allowHosted ? <label className="mia-check">
+          <input type="checkbox" checked={setup.hostedOnly} disabled={pending}
+            onChange={(event) => update('hostedOnly', event.target.checked)} /> Only allow voice on this published IRiE AI website
+        </label> : null}
+        {!setup.ownerOnly && !setup.hostedOnly ? <label className="studio-field">Website origin for iframe (optional)
           <input type="url" value={setup.siteOrigin} placeholder="https://your-website.example" disabled={pending}
             onChange={(event) => update('siteOrigin', event.target.value)} />
         </label> : null}
         <label className="mia-check"><input type="checkbox" checked={setup.liveEnabled} disabled={pending}
           onChange={(event) => update('liveEnabled', event.target.checked)} /> Allow real appointments through this link</label>
-        <p>The link uses sample appointments unless you enable real bookings. {setup.ownerOnly
-          ? 'Open the private link in its own tab.' : 'Anyone with the link can start a voice call.'}</p>
+        <label className="mia-check"><input type="checkbox" checked={setup.takeMessages} disabled={pending}
+          onChange={(event) => update('takeMessages', event.target.checked)} /> Let Mia save confirmed messages to this project’s inbox</label>
+        <p>{setup.ownerOnly ? 'Open the private link in its own tab to rehearse.'
+          : setup.hostedOnly ? 'Choose Publish with Mia to let visitors call. Real appointments require a connected calendar.'
+            : 'Anyone with the link can start a voice call. The link uses sample appointments unless you enable real bookings.'}</p>
         <div className="irie-actions">
           <button type="submit" className="studio-primary" disabled={pending}>
-            {pending ? 'Saving…' : setup.ready || setup.needsRefresh ? 'Save voice setup' : 'Create voice link'}
+            {pending ? 'Saving…' : 'Save voice setup'}
           </button>
           {setup.ready || setup.needsRefresh ? <button type="button" className="studio-secondary" disabled={pending}
-            onClick={() => save('DELETE')}>Revoke voice link</button> : null}
+            onClick={() => save('DELETE')}>Turn off voice</button> : null}
         </div>
       </form>
       {setup.link ? <label className="studio-field">Voice link
@@ -74,5 +82,6 @@ export default function MiaEmbedSettings({ projectId }) {
         <textarea rows={3} readOnly value={setup.iframe} onFocus={(event) => event.target.select()} />
       </label> : null}
     </> : null}
+    <MiaMessageInbox key={projectId} projectId={projectId}/>
   </section>;
 }

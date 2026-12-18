@@ -76,7 +76,10 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
     try {
       const { RetellWebClient } = await import('retell-client-js-sdk');
       if (attempt.current !== current) return;
-      const options = await post(`${endpoint}/call`, { live: useLive, ...(transcriptRequested ? { saveTranscript: true } : {}) });
+      const options = await post(`${endpoint}/call`, {
+        live: useLive, ...(settings.published ? {voiceConsent:true} : {}), ...(transcriptRequested ? { saveTranscript: true } : {}),
+        ...(settings.takeMessages ? { messageNotice: true } : {}),
+      });
       if (attempt.current !== current) return;
       const voice = new RetellWebClient();
       client.current = voice;
@@ -155,12 +158,13 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
     {open ? (
       <div className="mia-panel">
         <header>
-          <div><h1>Talk to Mia</h1><p>{businessName} · {useLive ? 'Cal.com' : 'Test calendar'}</p></div>
+          <div><h1>Talk to Mia</h1><p>{businessName} · {useLive ? 'Cal.com' : settings.published ? 'AI receptionist' : 'Test calendar'}</p></div>
           <button type="button" className="mia-close" aria-label="Close Mia" onClick={close}>×</button>
         </header>
         <p role="status">{state === 'ready'
           ? useVoiceBooking ? 'Ask Mia for a time and book by voice.'
-            : useLive ? 'Ask Mia for an appointment time.' : settings.demoOnly ? 'Ask a question about the business or try scheduling a practice visit.' : 'Start a call and ask Mia for a test appointment.'
+            : useLive ? 'Ask Mia for an appointment time.' : settings.published ? 'Ask a question about the business.'
+              : settings.demoOnly ? 'Ask a question about the business or try scheduling a practice visit.' : 'Start a call and ask Mia for a test appointment.'
           : statusCopy[state]}</p>
         {rideBookingUrl ? (
           <a className="mia-text" href={rideBookingUrl} target="_blank" rel="noreferrer">Request a ride ↗</a>
@@ -216,6 +220,9 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
         {!busy && <label className="mia-check">
           <input type="checkbox" checked={voiceConsent} onChange={event=>setVoiceConsent(event.target.checked)} />
           I agree to let Retell process my microphone audio for this call with Mia, an AI assistant. IRiE AI asks Retell to keep only basic call details. Close this panel to decline.
+          {settings.takeMessages && (settings.privatePreview
+            ? ' A confirmed message goes to the project’s private inbox. Use fictional test details.'
+            : ' If I confirm a message with Mia, IRiE AI shares it and any callback details I provide with this business.')}
         </label>}
         {settings.testTranscripts && !useLive && !busy ? <label className="mia-check">
           <input type="checkbox" checked={saveTranscript} onChange={(event) => setSaveTranscript(event.target.checked)} />

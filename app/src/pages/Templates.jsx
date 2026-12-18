@@ -1,4 +1,4 @@
-import { freeBeta } from '../lib/beta.js';
+import { customerWorkspace } from '../lib/beta.js';
 import React, {useState} from 'react';
 import {useSession} from '../lib/session.jsx';
 import {projectEntry} from '../lib/projectEntry.js';
@@ -8,12 +8,12 @@ import { Link } from '../lib/router.jsx';
 
 export default function Templates() {
   const {user}=useSession();
-  const [product,setProduct]=useState(freeBeta?'both':'website');
+  const [product,setProduct]=useState(customerWorkspace?'both':'website');
   return (
     <div className="irie-public-layouts">
       <header className="irie-layout-heading">
-        <h1>{freeBeta?'Templates':'Website layouts'}</h1>
-        {freeBeta && <div className="start-options catalog-options">
+        <h1>{customerWorkspace?'Templates':'Website layouts'}</h1>
+        {customerWorkspace && <div className="start-options catalog-options">
           {Object.entries({both:'Talking websites',agent:'Agents',website:'Websites'}).map(([id,label])=>
             <button key={id} aria-pressed={product===id} onClick={()=>setProduct(id)}>{label}</button>)}
         </div>}

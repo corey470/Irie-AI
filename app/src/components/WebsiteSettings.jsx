@@ -1,4 +1,4 @@
-import { freeBeta } from '../lib/beta.js';
+import { customerWorkspace, freeBeta } from '../lib/beta.js';
 import PageOutline, { GalleryPhotos } from './PageOutline.jsx';
 import React, { useEffect, useState } from 'react';
 import { Link, useRouter } from '../lib/router.jsx';
@@ -31,7 +31,14 @@ export function ShareWebsite({ project, close }) {
         await del(path + '/share'); setUrl(''); setInclude(false); setCopied(false); setReview(null);
         setReview(await api(path+'/share'));
       }
-      else setUrl((await post(path + '/share', include ? {includeDemo:true,updatedAt:review.updatedAt} : {})).share.url);
+      else {
+        const result = await post(path + '/share', include ? {includeDemo:true,updatedAt:review.updatedAt} : {});
+        setUrl(result.share.url);
+        setReview(null);
+        const saved = await api(path + '/share');
+        setReview(saved);
+        setUrl(saved.share?.url || '');
+      }
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
@@ -39,21 +46,23 @@ export function ShareWebsite({ project, close }) {
     <section className="ws-share irie-stack">
       <header><h2>Share {project.name}</h2><button className="ws-icon" onClick={close} aria-label="Close"><Icon name="close" /></button></header>
       <p>Anyone with the link can see {project.site?'the latest website draft':'the agent demo'} until you stop sharing.</p>
-      {freeBeta && review?.demo && <div className="demo-review">
+      {customerWorkspace && !url && project.site && <h3>Choose what the link opens</h3>}
+      {customerWorkspace && review?.demo && <div className="demo-review">
         {!url ? <label><input type="checkbox" checked={include} onChange={e=>setInclude(e.target.checked)}/> Include a scripted demo of {review.demo.name}</label>
           : <strong>Includes a scripted demo of {review.demo.name}</strong>}
         <p>{review.demo.business} · {review.demo.role} · {review.demo.tone}</p>
         <p>{[review.demo.services,review.demo.hours,review.demo.location].filter(Boolean).join(' · ')}</p>
         <small>The demo uses only these saved details. Custom greetings, notes and messages stay private. To update the demo, stop sharing and create a new link.</small>
       </div>}
-      {freeBeta && url && !review?.demo && <p>Website only. To include an agent, stop sharing and create a new link.</p>}
+      {customerWorkspace && url && review && !review.demo && <p>Website only. To include Mia, stop sharing and create a new link.</p>}
       {url && <><input aria-label="Preview link" readOnly value={url} onFocus={e => e.target.select()} />
         <div className="irie-actions"><button className="studio-primary" onClick={async () => {
           try { await navigator.clipboard.writeText(url); setCopied(true); }
           catch { setError('Select the link and copy it.'); }
         }}>{copied ? 'Copied' : 'Copy link'}</button><a href={url} target="_blank" rel="noreferrer">Open preview ↗</a></div></>}
-      <button className="studio-secondary" disabled={busy || loading || (!url && freeBeta && (!review || !project.site && !include))} onClick={change}>{loading ? 'Checking link…' : url ? 'Stop sharing' : 'Get preview link'}</button>
+      <button className="studio-secondary" disabled={busy || loading || (!url && customerWorkspace && (!review || !project.site && !include))} onClick={change}>{loading ? 'Checking link…' : url ? 'Stop sharing' : 'Get preview link'}</button>
       {project.site && <>
+        <h3>Export website files</h3>
         <a className="studio-primary" href={path + '/export?format=zip'}>Download website ZIP</a>
         <p>{project.site.design?.catalog && !project.site.media?.scene
           ? 'Includes React components, editable content, local assets and an offline build script.'
@@ -153,11 +162,11 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
     save(async () => {
       const result = await api('/api/projects');
       setAgents(result.projects.filter(p => p.kind === 'agent' && p.agent &&
-        (!freeBeta || p.rehearsal && p.status === 'draft') && p.id !== project.linkedAgent?.id));
+        (!customerWorkspace || p.rehearsal && p.status === 'draft') && p.id !== project.linkedAgent?.id));
     });
   }
   const agentChoices = agents && <>
-    {agents.map(a => <button key={a.id} className="studio-secondary" disabled={busy || dirty} onClick={() => attach(a.id)}>{freeBeta ? 'Link ' : 'Use settings from '}{a.name}</button>)}
+    {agents.map(a => <button key={a.id} className="studio-secondary" disabled={busy || dirty} onClick={() => attach(a.id)}>{customerWorkspace ? 'Link ' : 'Use settings from '}{a.name}</button>)}
     {agents.length === 0 && <p>No other saved agents. <Link to="/projects/new?kind=agent">Create an agent</Link>.</p>}
   </>;
   return <section className="ws-settings irie-canvas" aria-label="Website settings">
@@ -231,7 +240,7 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
         {project.linkedAgent ? <p>Linked to <Link to={'/projects/'+project.linkedAgent.id}>{project.linkedAgent.name}</Link>. This site supplies the business facts.</p> :
           <p>{project.agent ? 'Configure your agent and try a private conversation.' : 'Finish the business review and build the website to create your agent.'}</p>}
         {project.agent && <button className="studio-primary" disabled={dirty || busy} onClick={onAgentSettings}>{project.linkedAgent ? 'View agent and functions' : 'Configure agent'}</button>}
-        {freeBeta && project.status === 'draft' && site && !site.example && <>
+        {customerWorkspace && project.status === 'draft' && site && !site.example && <>
           <button className="studio-secondary" disabled={dirty || busy} onClick={chooseAgent}>{project.linkedAgent ? 'Change linked agent' : 'Link an existing agent'}</button>
           {project.linkedAgent && <button className="studio-secondary" disabled={dirty || busy} onClick={()=>attach(null,true)}>Unlink and keep settings</button>}
           {agentChoices}
@@ -240,8 +249,8 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
       </> : <>
         <p>Prepare a web agent for this draft. Your agent will use the website’s business details.</p>
         <div className="irie-actions">
-          <button className="studio-primary" disabled={busy || dirty || !site || (freeBeta && site.example) || project.status === 'published'} onClick={() => attach()}>{freeBeta?'Add Mia':'Web Agent'}</button>
-          <button className="studio-secondary" disabled={busy || dirty || (freeBeta && site?.example) || project.status === 'published'} onClick={chooseAgent}>Existing Agent</button>
+          <button className="studio-primary" disabled={busy || dirty || !site || (customerWorkspace && site.example) || project.status === 'published'} onClick={() => attach()}>{customerWorkspace?'Add Mia':'Web Agent'}</button>
+          <button className="studio-secondary" disabled={busy || dirty || (customerWorkspace && site?.example) || project.status === 'published'} onClick={chooseAgent}>{customerWorkspace?'Link an existing agent':'Existing Agent'}</button>
         </div>
         {agentChoices}
         {project.status === 'published' && <p>Duplicate the live site to set up an agent in a private draft.</p>}

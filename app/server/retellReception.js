@@ -94,7 +94,7 @@ function callerReplies(call) {
   return transcript.filter(turn=>turn.role==='user' && typeof turn.content==='string').map(turn=>turn.content.trim()).filter(Boolean);
 }
 
-export function runReceptionTool(record,pending,{name,args,call},now=Date.now()) {
+export function runReceptionTool(record,pending,{name,args,call},now=Date.now(),storeMessage) {
   if (name==='check_browser_transfer' && call.call_type==='web_call') {
     record.webHandoffRequested = true;
     return {status:'browser_transfer_unavailable',offer_message:true};
@@ -117,7 +117,9 @@ export function runReceptionTool(record,pending,{name,args,call},now=Date.now())
   if (!draft || args?.confirmation_id!==draft.id || args.confirmed!==true || draft.expires<=now ||
     turns.length<=draft.turns || !/^(?:yes\b|yeah\b|please do\b|save it\b)/i.test(last) || /\b(?:no|don.t|do not|cancel|stop)\b/i.test(last))
     return {status:'confirmation_required'};
-  record.message={...draft.message,savedAt:now};
+  const message={...draft.message,savedAt:now};
+  storeMessage?.(message);
+  record.message=message;
   record.messagePrepared=false;
   pending.delete(record.id);
   return {status:'saved'};

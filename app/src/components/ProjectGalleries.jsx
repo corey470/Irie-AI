@@ -1,4 +1,4 @@
-import { freeBeta } from '../lib/beta.js';
+import { customerWorkspace, freeBeta } from '../lib/beta.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { AGENT_TEMPLATES } from '../../shared/templates.js';
 import WebsitePreviewFrame from './WebsitePreviewFrame.jsx';
@@ -61,14 +61,14 @@ export default function ProjectGalleries({ create, busy, error }) {
 
 
   return <>
-    <Shelf title={freeBeta?"Agent templates · Sample voices":"Agent Templates"} agents>
+    <Shelf title={customerWorkspace?"Agent templates · Sample voices":"Agent Templates"} agents>
       {presets.map(([id, label, tag, icons], i) => {
         const preset = AGENT_TEMPLATES.find(item => item.id === id);
         return <article key={id} className="ws-agent">
           <button disabled={busy} aria-label={'Use the ' + label + ' template'}
             onClick={() => create({ kind: 'agent', name: label, agentPreset:id, industry: preset.industry, templateId: preset.template, business: { industry: preset.industry } })}>
             <span className="ws-art"><ProjectMark color={i} project={{kind:'agent'}} /><small>{tag}</small></span>
-            <strong>{label}</strong><span>{freeBeta?{salon:'Practice a new client visit.',law:'Try a first inquiry.',hvac:'Rehearse a repair request.',business:'Test your business introduction.'}[id]:preset.blurb}</span>
+            <strong>{label}</strong><span>{customerWorkspace?{salon:'Practice a new client visit.',law:'Try a first inquiry.',hvac:'Rehearse a repair request.',business:'Test your business introduction.'}[id]:preset.blurb}</span>
           </button>
           <footer>{!freeBeta && icons.map(icon => <img key={icon} width="16" height="16" src={'/logos/' + icon} alt={icon.split('.')[0]} />)}
             {id !== 'business' && <button type="button" aria-pressed={playing === id} onClick={() => listen(id)}>
@@ -103,7 +103,7 @@ export default function ProjectGalleries({ create, busy, error }) {
       <header>
         <ProjectMark color={preview.color} />
         <div><h2>{preview.title}</h2><p>{preview.kind === 'both' ? 'Talking website · Try Mia in your draft' : 'Website'}</p></div>
-        <button type="button" className="ws-primary" disabled={busy} onClick={() => create({ kind:freeBeta ? preview.kind : 'website', studio:{ start:preview.id } })}>
+        <button type="button" className="ws-primary" disabled={busy} onClick={() => create({ kind:customerWorkspace ? preview.kind : 'website', studio:{ start:preview.id } })}>
           {busy ? 'Opening…' : 'Use template'}
         </button>
         <button type="button" className="ws-icon" aria-label="Close" onClick={() => setPreview(null)}><Icon name="close" /></button>

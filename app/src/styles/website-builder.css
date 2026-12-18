@@ -116,7 +116,6 @@
 .studio-test button { margin-top: 8px; }
 .studio-error { color: var(--destructive); margin-top: 8px; font-size: .8rem; }
 .studio-note { color: var(--muted-foreground); margin-top: 8px; }
-.irie-compact-tabs, .irie-compact-only { display: none; }
 
 .irie-entry { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.5fr); align-items: center; gap: clamp(2rem, 5vw, 6rem); min-height: calc(100dvh - 25px); padding: clamp(24px, 5vw, 76px); }
 .irie-entry h1 { font-size: clamp(2.4rem, 4.4vw, 4.8rem); max-width: 11ch; line-height: 1.02; letter-spacing: -.037em; font-weight: 650; }
@@ -156,8 +155,6 @@ section.getdesign-panel { margin-top: 24px; }
   .irie-entry { grid-template-columns: 1fr; align-content: start; padding: 30px 20px; }
   .irie-entry h1 { max-width: none; }
   .irie-entry-sample { display: none; }
-  .irie-compact-tabs { display: flex; border-radius: 0; justify-content: center; border-bottom: 1px solid var(--border); }
-  .irie-compact-tabs button { flex: 1; max-width: 230px; min-height: 28px; }
   .irie-edit-body { grid-template-columns: minmax(0, 1fr); }
   .irie-edit-body[data-pane="builder"] .irie-canvas, .irie-edit-body[data-pane="preview"] .irie-conversation, .irie-resize, .irie-wide-only { display: none; }
   .irie-canvas-bar { padding: 6px 9px; }

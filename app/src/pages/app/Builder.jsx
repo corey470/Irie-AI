@@ -1,6 +1,6 @@
 import {ShareWebsite} from '../../components/WebsiteSettings.jsx';
 import AgentStudio from '../../components/AgentStudio.jsx';
-import { freeBeta } from '../../lib/beta.js';
+import { customerWorkspace, freeBeta } from '../../lib/beta.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useRouter, useQuery } from '../../lib/router.jsx';
 import { api, post } from '../../lib/api.js';
@@ -210,11 +210,17 @@ export default function Builder({ id }) {
   const autoPrompt = useRef(query.get('prompt'));
   const hasWebsite = ['website', 'both'].includes(project?.kind);
   const scratchByDefault = hasWebsite;
-  const tab = chosenTab || (scratchByDefault ? 'website' : 'details');
+  const tab = customerWorkspace && hasWebsite
+    ? project.kind === 'both' && query.get('view') === 'agent' ? 'agent' : 'website'
+    : chosenTab || (scratchByDefault ? 'website' : 'details');
 
   useEffect(() => {
-    if (ready && !user) navigate('/login');
-  }, [ready, user, navigate]);
+    if (!ready || user) return;
+    const view = query.get('view');
+    const returnTo = new URLSearchParams({ project:id });
+    if (view === 'agent' || view === 'preview') returnTo.set('view', view);
+    navigate(customerWorkspace && /^prj_[\w-]{12}$/.test(id) ? '/login?' + returnTo : '/login');
+  }, [ready, user, navigate, id, query]);
 
   const load = useCallback(async () => {
     try {
@@ -421,10 +427,16 @@ export default function Builder({ id }) {
     } finally { setSavingAgent(false); }
   };
 
-  const publish = async () => {
+  const publish = async (mode) => {
     setPublishing(true);
     try {
-      const data = await post(`/api/projects/${id}/publish`, {});
+      if (mode === 'unpublish') {
+        const data = await post(`/api/projects/${id}/unpublish`, {});
+        setProject(data.project);
+        setToast({tone:'good', message:'Website unpublished.'});
+        return;
+      }
+      const data = await post(`/api/projects/${id}/publish`, typeof mode === 'string' ? { mode } : {});
       setProject(data.project);
       setToast({
         tone: 'good',
@@ -472,12 +484,12 @@ export default function Builder({ id }) {
 
   if (!project) return null;
 
-  if (freeBeta && (project.kind==='agent' || tab==='agent')) return (
+  if (customerWorkspace && (tab==='agent' || project.kind==='agent' && (freeBeta || project.rehearsal))) return (
     <Workspace active="agent" currentProject={project}>
       {project.kind==='agent' && !project.rehearsal ?
         <div className="irie-workspace-page"><h1>{project.name}</h1><p>Live agent settings are paused. Start a private rehearsal without changing this agent.</p><Link to="/projects/new?kind=agent">Create rehearsal</Link></div>
         : <div className="agent-page">
-          {project.kind==='both' && <button className="ws-primary" onClick={()=>setTab('website')}>← Back to website</button>}
+          {project.kind==='both' && <Link className="ws-primary" to={`/projects/${id}?view=preview`}>← Back to website</Link>}
           {project.kind==='agent' && <div className="irie-actions">
             <button className="ws-primary" onClick={()=>setAgentShare(true)}>Share agent demo</button>
             <Link className="ws-primary" to={'/projects/new?kind=both&fromAgent='+project.id}>Build a site from this agent</Link>
@@ -494,7 +506,7 @@ export default function Builder({ id }) {
           initialDirection={query.get('prompt') || ''} initialUrl={project.studio?.source || query.get('source') || ''}
           manual={project.studio?.manual || query.get('entry') === 'manual'}
           publishing={publishing} onPublish={publish}
-          onAgentSettings={() => setTab('agent')} />
+          onAgentSettings={() => customerWorkspace ? navigate(`/projects/${id}?view=agent`) : setTab('agent')} />
         <Toast toast={toast} onDone={clearToast} />
       </Workspace>
     );

@@ -5,6 +5,7 @@ import Stripe from 'stripe';
 import { randomInt } from 'node:crypto';
 import { plans, accrue, activePlan, paidPlan, publishedWithinLimit } from './entitlements.js';
 import { db_, persistNow, addEvent } from './store.js';
+import { freeBeta } from './freeBeta.js';
 
 export function publicOrigin() {
   try {
@@ -91,11 +92,13 @@ export function applySubscription(user, subscription) {
   user.plan = activePlan(user);
   accrue(user,addEvent);
   if (previous !== user.plan) addEvent(user.id,'plan',{plan:user.plan});
-  const allowed = new Set(publishedWithinLimit(user,db_().projects));
-  for (const p of db_().projects) {
-    if (p.userId === user.id && p.status === 'published' && !allowed.has(p)) {
-      p.status = 'draft';
-      addEvent(user.id,'unpublish',{project:p.id,reason:'subscription'});
+  if (!freeBeta) {
+    const allowed = new Set(publishedWithinLimit(user,db_().projects));
+    for (const p of db_().projects) {
+      if (p.userId === user.id && p.status === 'published' && !allowed.has(p)) {
+        p.status = 'draft';
+        addEvent(user.id,'unpublish',{project:p.id,reason:'subscription'});
+      }
     }
   }
   persistNow();

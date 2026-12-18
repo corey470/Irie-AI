@@ -28,12 +28,13 @@ export function syncWebsiteAgent(project) {
     project.agent.name = old.name;
 }
 
-export function freezePublication(p) {
+export function freezePublication(p, {websiteOnly = false, miaRevision = null} = {}) {
   syncWebsiteAgent(p);
   p.publishedSite = structuredClone(p.site || null);
   p.publishedIdentity = structuredClone({
-    agent:p.agent || null, business:p.business, name:p.site?.design?.business?.name || p.name,
-    kind:p.kind, templateId:p.templateId,
+    agent:websiteOnly ? null : p.agent || null, business:p.business, name:p.site?.design?.business?.name || p.name,
+    kind:miaRevision ? 'both' : websiteOnly ? 'website' : p.kind, templateId:p.templateId,
+    ...(miaRevision ? {miaRevision} : {}),
     facts:{approved:Boolean(p.facts?.approved),conflicts:p.facts?.conflicts?.map(()=>true) || []},
   });
 }

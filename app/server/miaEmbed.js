@@ -2,14 +2,17 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { parseBusinessHours } from '../shared/businessHours.js';
 import { calEventLink, liveMiaSlots, miaTimeZone, miaToday, normaliseMiaTimeZone } from './miaCal.js';
 import { getRetellSettings, retellCall } from './retell.js';
-import { persist, projectById } from './store.js';
+import { retellMessageTools } from './retellReception.js';
+import { persist, projectById, siteBySlug } from './store.js';
+import { freeBeta } from './freeBeta.js';
 
 export const miaEmbedEngineApi = '/api/mia/agents/:projectId';
 export const miaEmbedVisitorApi = '/api/mia/embed/:projectId/:embedToken';
 export const miaEmbedPrivateApi = '/api/mia/private/:projectId';
 const ownerApi = '/api/projects/:projectId/mia-embed';
 const tokenPattern = /^[\w-]{43}$/;
-const promptVersion = 3;
+const promptVersion = 5;
+const saving = new Set();
 
 function httpsOrigin(value) {
   try {
@@ -42,27 +45,52 @@ export function miaEmbedConfig(projectId) {
   return activeSettings(projectById(projectId));
 }
 
+export const publicMiaEnabled = () => !freeBeta && process.env.IRIE_LAUNCH_HOLD !== '1'
+  && process.env.IRIE_PUBLIC_VOICE_ENABLED === '1';
+
+export function miaForPublication(project) {
+  const settings = activeSettings(project);
+  if (!publicMiaEnabled() || !settings?.agentId || saving.has(project.id) || !settings.hostedOnly || settings.ownerOnly
+    || settings.promptVersion !== promptVersion
+    || !getRetellSettings(project.userId)?.apiKey) return null;
+  return settings;
+}
+
+export function miaOnPublishedSite(slug) {
+  const project = siteBySlug(slug);
+  const revision = project?.publishedIdentity?.miaRevision;
+  const settings = revision && miaForPublication(project);
+  if (!settings || settings.revision !== revision) return null;
+  return { projectId: project.id, settings };
+}
+
 export function miaEmbedVisitor(req) {
   const settings = miaEmbedConfig(req.params.projectId);
   const token = req.params.embedToken;
-  if (!settings || settings.ownerOnly || !tokenPattern.test(token) || !timingSafeEqual(Buffer.from(token), Buffer.from(settings.embedToken))) return null;
+  if (!settings || settings.ownerOnly || settings.hostedOnly || !tokenPattern.test(token)
+    || !timingSafeEqual(Buffer.from(token), Buffer.from(settings.embedToken))) return null;
   return settings;
 }
 
 function describe(project) {
   const settings = project.miaEmbed;
   const active = activeSettings(project);
-  const link = active ? active.serviceOrigin + (active.ownerOnly ? `/mia/private/${encodeURIComponent(project.id)}`
+  const link = active && !active.hostedOnly ? active.serviceOrigin + (active.ownerOnly ? `/mia/private/${encodeURIComponent(project.id)}`
     : `/mia/${encodeURIComponent(project.id)}/${active.embedToken}`) : '';
   return {
     ready: Boolean(active), needsRefresh: Boolean(settings?.embedToken && !active),
     link, siteOrigin: settings?.siteOrigin || '', timeZone: settings?.timeZone || miaTimeZone,
     calendarUrl: settings?.calendarUrl || '', liveEnabled: settings?.liveEnabled === true, ownerOnly: settings ? settings.ownerOnly === true : true,
+    takeMessages: settings?.takeMessages === true && !project.getDesign, hostedOnly: settings?.hostedOnly === true,
+    allowHosted: publicMiaEnabled() && !project.getDesign,
     iframe: link && !active.ownerOnly && active.siteOrigin ? `<iframe src="${link}" title="Talk to Mia" allow="microphone" referrerpolicy="no-referrer" width="100%" height="560" style="border:0"></iframe>` : '',
   };
 }
 
-function responseEngine(base, business, timeZone, template) {
+function responseEngine(base, business, timeZone, template, takeMessages) {
+  const messageTools = takeMessages ? retellMessageTools().filter(tool => tool.type === 'custom').map(tool => ({
+    ...tool, url: `${base}/tools/${tool.name}`, headers: { Authorization: 'Bearer {{irie_test_tool_token}}' },
+  })) : [];
   return {
     ...template,
     general_prompt: [
@@ -72,22 +100,25 @@ function responseEngine(base, business, timeZone, template) {
       'Handle reception and scheduling. Refer requests for a diagnosis or professional advice to the business.',
       JSON.stringify(business),
       `Interpret dates in ${timeZone}. Today is {{irie_today}}. The calendar mode is {{irie_calendar_mode}}. In test mode use sample appointments and label any confirmation as a test.`,
-      'For an appointment, call check_appointment_times with a local YYYY-MM-DD date, or omit the date for upcoming options. Offer up to three returned times. Read back the selected time and wait for the caller to say yes. Then call select_appointment_time with the exact returned start.',
+      'In calendar mode off, say online scheduling is unavailable. Otherwise, for an appointment, call check_appointment_times with a local YYYY-MM-DD date, or omit the date for upcoming options. Offer up to three returned times. Read back the selected time and wait for the caller to say yes. Then call select_appointment_time with the exact returned start.',
       'In live mode, selecting a time opens the appointment form. Ask the visitor to confirm there. Do not collect contact or payment data by voice. After they submit, use check_booking_status. Say the appointment is confirmed only if the tool returns confirmed true. For pending bookings say the request was sent. If a time is taken, check for another time. End the call if asked.',
+      ...(takeMessages ? [
+        'If the visitor asks to leave a message or speak with the team, explain that you can save a message for this business to read. Ask for their name and what to tell the team. Offer a callback as optional. Do not collect payment or sensitive details.',
+        'Call prepare_staff_message. Read the returned details back, ask whether to save them for the team, and wait for a separate affirmative reply. Then call save_staff_message with the exact confirmation ID. Say the message was saved only when the tool confirms it. If the inbox is full or saving is unavailable, tell the caller and offer the listed business contact details. Do not promise a reply or transfer.',
+      ] : []),
     ].join('\n'),
     begin_message: `Hi, I’m Mia, the AI receptionist for ${business.name}. How can I help?`,
-    general_tools: template.general_tools.map((tool) => tool.type === 'custom' ? {
+    general_tools: [...template.general_tools.map((tool) => tool.type === 'custom' ? {
       ...tool,
       url: `${base}/tools/${new URL(tool.url).pathname.split('/').pop()}`,
       ...(tool.name === 'check_appointment_times' ? {
         parameters: { ...tool.parameters, properties: { date: { type: 'string', description: `Optional local date in ${timeZone}, formatted YYYY-MM-DD.` } } },
       } : {}),
-    } : tool),
+    } : tool), ...messageTools],
   };
 }
 
 export function addMiaEmbedSetup(app, auth, template, createAgent, fallbackVoice) {
-  const saving = new Set();
   const owned = (req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
     const project = projectById(req.params.projectId);
@@ -119,6 +150,9 @@ export function addMiaEmbedSetup(app, auth, template, createAgent, fallbackVoice
     }
     const liveEnabled = input?.liveEnabled === true;
     const ownerOnly = input?.ownerOnly === true;
+    const hostedOnly = !ownerOnly && input?.hostedOnly === true;
+    if (hostedOnly && !publicMiaEnabled()) return res.status(409).json({ error: 'Public voice is paused.' });
+    const takeMessages = input?.takeMessages === true;
     if (liveEnabled && !event) return res.status(400).json({ error: 'Enter the Cal.com event link to allow real bookings.' });
     const previous = project.miaEmbed;
     const retell = getRetellSettings(project.userId);
@@ -136,11 +170,12 @@ export function addMiaEmbedSetup(app, auth, template, createAgent, fallbackVoice
         const last = new Date(Date.parse(`${first}T00:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10);
         await liveMiaSlots(event, first, last, timeZone);
       }
-      if (!llmId || previous.signature !== fingerprint || previous.promptVersion !== promptVersion) {
+      if (!llmId || previous.signature !== fingerprint || previous.promptVersion !== promptVersion ||
+        Boolean(previous.takeMessages) !== takeMessages) {
         const base = serviceOrigin + miaEmbedEngineApi.replace(':projectId', encodeURIComponent(project.id));
         const result = await retellCall(llmId ? `/update-retell-llm/${encodeURIComponent(llmId)}` : '/create-retell-llm', {
           method: llmId ? 'PATCH' : 'POST', apiKey: retell.apiKey, timeout: 10_000,
-          body: responseEngine(base, business, timeZone, template),
+          body: responseEngine(base, business, timeZone, template, takeMessages),
         });
         if (!result?.llm_id) throw new Error('Retell did not return the response engine.');
         newEngine = !llmId;
@@ -159,9 +194,9 @@ export function addMiaEmbedSetup(app, auth, template, createAgent, fallbackVoice
       // The fingerprint prevents the link from serving the previous facts.
       project.miaEmbed = {
         agentId, llmId, voiceId: voice, serviceOrigin, siteOrigin, timeZone,
-        calendarUrl: event?.url || '', liveEnabled, ownerOnly, signature: fingerprint, promptVersion,
+        calendarUrl: event?.url || '', liveEnabled, ownerOnly, hostedOnly, takeMessages, signature: fingerprint, promptVersion,
         sandboxNamespace: previous?.sandboxNamespace || randomUUID(),
-        embedToken: previous?.embedToken && Boolean(previous.ownerOnly) === ownerOnly
+        embedToken: previous?.embedToken && Boolean(previous.ownerOnly) === ownerOnly && Boolean(previous.hostedOnly) === hostedOnly
           ? previous.embedToken : randomBytes(32).toString('base64url'),
         revision: randomUUID(),
       };

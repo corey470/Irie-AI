@@ -1,9 +1,10 @@
 // npm run build first. No customer account, Stripe or email provider is used.
 // --ollama asks the local Gemma model to answer the same question twice.
 import {chromium} from 'playwright-core';
+import {unzipSync} from 'fflate';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import {mkdtempSync,symlinkSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,symlinkSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {randomBytes,randomUUID} from 'node:crypto';
@@ -13,7 +14,10 @@ const run=mkdtempSync(join(tmpdir(),'irie-journey-'));
 const original=process.cwd();
 const dist=resolve(process.env.IRIE_TEST_DIST || 'dist');
 const beta=process.argv.includes('--beta');
+const v1=process.argv.includes('--v1');
+const customerWorkspace=beta || v1;
 const useModel=process.argv.includes('--ollama');
+assert(!(beta && v1) && !(customerWorkspace && useModel));
 for (const key of Object.keys(process.env)) {
   if (/^(?:IRIE_|STRIPE_|LLM_|FAL_|RESEND_|OPENAI_|ANTHROPIC_)/.test(key)) delete process.env[key];
 }
@@ -21,19 +25,28 @@ Object.assign(process.env,{IRIE_DATA_KEY:randomBytes(32).toString('base64'),IRIE
   IRIE_PUBLIC_ORIGIN:'https://example.invalid',IRIE_RECOVERY_FROM:'noreply@example.invalid',RESEND_API_KEY:randomUUID(),
   STRIPE_PRICE_STARTER_MONTHLY:'fixture'});
 if (beta) {
-  assert(!useModel);
   Object.assign(process.env,{IRIE_LAUNCH_HOLD:'1',IRIE_FREE_BETA:'1',IRIE_TRUST_PROXY:'1'});
 }
+if (v1) process.env.IRIE_V1_WORKSPACE='1';
 if (useModel) Object.assign(process.env,{LLM_PROVIDER:'ollama',LLM_MODEL:'gemma3:4b',LLM_BASE_URL:'http://127.0.0.1:11434'});
 const http=fetch;
-let email,server,browser;
+let email,server,browser,syntheticKey;
+const unexpectedOrigins=new Set();
 globalThis.fetch=async (url,init)=>{
   if (url==='https://api.resend.com/emails') {
     email=JSON.parse(init.body);
     return {ok:true};
   }
-  if (useModel && new URL(url).origin==='http://127.0.0.1:11434') return http(url,init);
-  if (beta) process.exitCode=1;
+  const {origin,pathname}=new URL(url);
+  if (useModel && origin==='http://127.0.0.1:11434') return http(url,init);
+  if (syntheticKey && origin==='https://openrouter.ai' && !init?.method &&
+      ['/api/v1/models','/api/v1/endpoints/zdr'].includes(pathname)) return Response.json({data:[]});
+  if (syntheticKey && origin==='https://api.retellai.com' && init?.headers?.authorization===`Bearer ${syntheticKey}`) {
+    if (init.method==='GET' && pathname==='/list-voices') return Response.json([]);
+    if (init.method==='POST' && ['/v2/list-agents','/v2/list-phone-numbers'].includes(pathname))
+      return Response.json({items:[],has_more:false});
+  }
+  unexpectedOrigins.add(origin);
   throw Error('Unexpected provider during launch check');
 };
 const listen=net.Server.prototype.listen;
@@ -49,6 +62,7 @@ try {
   const {applySubscription}=await import('../server/billing.js');
   const {editableSite}=await import('../shared/siteEdits.js');
   const {agentContext}=await import('../server/agent-context.js');
+  const {takeMiaMessage}=await import('../server/miaMessages.js');
   const {publishedView}=await import('../server/publication.js');
   let cookie;
   const call=async(path,body,method=body?'POST':'GET',visitor=false)=>{
@@ -307,10 +321,10 @@ try {
       if(process.env.QA) await visit.screenshot({path:join(process.env.QA,name+width+'.png')});
       assert(await visit.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflow');
     };
-    const begin=beta?visit.getByRole('button',{name:'Start project'}):visit.locator('.home-actions').getByText('Start free');
+    const begin=customerWorkspace?visit.getByRole('button',{name:'Start project'}):visit.locator('.home-actions').getByText('Start free');
     await begin.waitFor();
     await shot('home');
-    if(beta) {
+    if(customerWorkspace) {
       const gallery=visit.locator('.home-gallery');
       await gallery.scrollIntoViewIfNeeded();
       assert.equal(await gallery.locator('option').count(),8);
@@ -323,16 +337,17 @@ try {
       assert.match(await gallery.getByText('Build with Mia',{exact:false}).getAttribute('href'),/kind=both&start=bistro/);
       await shot('layouts');
     }
-    if(beta) await visit.getByLabel('Describe your business').fill('We serve fresh pancakes.');
+    if(customerWorkspace) await visit.getByLabel('Describe your business').fill('We serve fresh pancakes.');
     await begin.click();
-    await visit.waitForURL(beta?'**/signup?kind=both&quick=1&idea=*':'**/signup?quick=1');
+    await visit.waitForURL(customerWorkspace?'**/signup?kind=both&quick=1&idea=*':'**/signup?quick=1');
     const customer=randomUUID()+'@example.invalid';
+    const password=randomUUID();
     await visit.locator('input[autocomplete=name]').fill('Demo Customer');
     await visit.locator('input[type=email]').fill(customer);
-    await visit.locator('input[type=password]').fill(randomUUID());
+    await visit.locator('input[type=password]').fill(password);
     await visit.getByRole('button',{name:'Create account'}).click();
-    await visit.waitForURL(beta?'**/projects/new?kind=both&quick=1&idea=*':'**/projects/new?quick=1');
-    if(beta) assert.equal(await visit.getByLabel('What do you offer?').inputValue(),'We serve fresh pancakes.');
+    await visit.waitForURL(customerWorkspace?'**/projects/new?kind=both&quick=1&idea=*':'**/projects/new?quick=1');
+    if(customerWorkspace) assert.equal(await visit.getByLabel('What do you offer?').inputValue(),'We serve fresh pancakes.');
     const selector=visit.getByLabel('Website layout');
     assert.equal(await selector.locator('option').count(),23);
     await visit.getByLabel('Next layout').click();
@@ -374,7 +389,7 @@ try {
     assert(!owner.billing);
     assert.equal(store.db_().projects.filter(x=>x.userId===owner.id).length,1);
     assert(!external.some(host=>/fal\.|stripe\./.test(host)));
-    if (beta) {
+    if (customerWorkspace) {
       assert.equal(project.kind,'both');
       const preview=visit.frameLocator('.website-builder-frame iframe').first();
       await preview.getByRole('button',{name:'Try Mia'}).click();
@@ -396,10 +411,36 @@ try {
       await visit.getByRole('button',{name:'Save agent'}).click();
       await visit.getByText('Saved to this draft').waitFor();
       await visit.reload();
+      await visit.getByLabel('Agent name').waitFor();
+      assert.equal(await visit.getByLabel('Agent name').inputValue(),'June');
+      const inbox=visit.getByRole('region',{name:'Mia message inbox'});
+      await inbox.getByRole('button',{name:'Open inbox'}).click();
+      await inbox.getByText('No messages yet.').waitFor();
+      const savedProject=store.projectById(project.id);
+      const messageSession={miaMessages:{record:{id:randomUUID()},pending:new Map(),test:true}};
+      const practiceMessage='Please call me about a menu for eight.';
+      const caller={call_type:'web_call',transcript_object:[{role:'user',content:'I want to leave a message.'}]};
+      const sendMessage=(action,args)=>takeMiaMessage(savedProject,messageSession,action,caller,args);
+      const queued=sendMessage('prepare_staff_message',{name:'Taylor QA',callback:'taylor@example.invalid',message:practiceMessage});
+      assert.equal(queued.status,'awaiting_confirmation');
+      const confirmation={confirmation_id:queued.confirmation_id,confirmed:true};
+      assert.equal(sendMessage('save_staff_message',confirmation).status,'confirmation_required');
+      caller.transcript_object.push({role:'user',content:'Yes, please save it.'});
+      assert.equal(sendMessage('save_staff_message',confirmation).status,'saved');
+      await inbox.getByRole('button',{name:'Refresh messages'}).click();
+      await inbox.getByText('Taylor QA · Private test',{exact:true}).waitFor();
+      await inbox.getByText(practiceMessage,{exact:true}).waitFor();
+      await inbox.scrollIntoViewIfNeeded();
+      await shot('inbox');
+      await inbox.getByRole('button',{name:'Remove message'}).click();
+      await inbox.getByRole('button',{name:'Delete message'}).click();
+      await inbox.getByText('No messages yet.').waitFor();
+      assert.deepEqual(savedProject.miaMessages,[]);
+      await visit.getByRole('link',{name:'Back to website'}).click();
       await preview.getByRole('button',{name:'Try June'}).waitFor();
-      assert.equal(await visit.getByText('Publish',{exact:true}).count(),0);
-      const demoLink=async(standalone)=>{
-        await visit.getByRole('button',{name:standalone?'Share agent demo':'Share',exact:true}).click();
+      if(beta) assert.equal(await visit.getByRole('button',{name:/^Publish(?: website)?$/}).count(),0);
+      const demoLink=async({standalone=false,agentName='June',service=/Vanilla shakes/,evidence='sharedSite',privateText='Private note for testing'}={})=>{
+        await visit.getByRole('button',{name:standalone?'Share agent demo':'Share & export',exact:true}).click();
         const consent=visit.getByRole('checkbox',{name:/Include a scripted demo/});
         await consent.waitFor();
         assert(!await consent.isChecked());
@@ -416,23 +457,23 @@ try {
           const response=await publicContext.request.get(endpoint);
           const data=await response.json();
           assert(!data.agent && !data.voiceDemo && !data.rehearsal && data.demo);
-          assert(!JSON.stringify(data).includes('Private note for testing'));
+          assert(!JSON.stringify(data).includes(privateText));
           await viewer.goto(link);
-          if(!standalone)await viewer.getByRole('button',{name:'Try June'}).click();
+          if(!standalone)await viewer.getByRole('button',{name:'Try '+agentName}).click();
           await viewer.getByRole('button',{name:'Services',exact:true}).click();
-          await viewer.locator('.agent-log').getByText(standalone?/Haircuts/:/Vanilla shakes/).waitFor();
+          await viewer.locator('.agent-log').getByText(service).waitFor();
           await viewer.getByRole('button',{name:'Book a visit'}).click();
           await viewer.getByRole('button',{name:'Tuesday at 10 AM'}).click();
           await viewer.getByText(/No appointment was made/).waitFor();
           assert(await viewer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-          if(process.env.QA)await viewer.screenshot({path:join(process.env.QA,(standalone?'sharedAgent':'sharedSite')+width+'.png')});
+          if(process.env.QA)await viewer.screenshot({path:join(process.env.QA,evidence+width+'.png')});
           await visit.getByRole('button',{name:'Stop sharing'}).click();
           await visit.getByRole('button',{name:'Get preview link'}).waitFor();
           assert.equal((await publicContext.request.get(endpoint)).status(),404);
           await visit.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
         }finally{await publicContext.close()}
       };
-      await demoLink(false);
+      await demoLink();
       await visit.locator('.ws-open-settings').click();
       await visit.getByText('Content',{exact:true}).first().waitFor();
       await visit.goto(origin+'/projects');
@@ -452,23 +493,152 @@ try {
       await visit.getByText('See test times',{exact:true}).click();
       await visit.getByText('Confirm test appointment',{exact:true}).click();
       await visit.getByText(/Test appointment confirmed/).waitFor();
-      await demoLink(true);
+      await demoLink({standalone:true,service:/Haircuts/,evidence:'sharedAgent'});
+      const sourceAgentUrl=visit.url();
+      const sourceAgentId=new URL(sourceAgentUrl).pathname.split('/').at(-1);
       await visit.getByText('Build a site from this agent',{exact:true}).click();
       assert.equal(await visit.getByLabel('Business name').inputValue(),'Blue Salon');
       assert.equal(await visit.getByLabel('Hours (optional)').inputValue(),'Monday to Friday');
       assert.equal(await visit.getByLabel('Project type').inputValue(),'both');
       await shot('handoff');
+      const [linkedBuild]=await Promise.all([
+        visit.waitForResponse(r=>r.url().endsWith('/design-site') && r.request().method()==='POST',{timeout:60000}),
+        visit.getByRole('button',{name:'Build my preview'}).click(),
+      ]);
+      assert.equal(linkedBuild.status(),200);
+      const {project:linkedSite}=await linkedBuild.json();
+      assert.equal(linkedSite.linkedAgent.id,sourceAgentId);
+      await visit.waitForURL('**/projects/'+linkedSite.id+'?view=preview');
+      const linkedSiteUrl=visit.url();
+      await visit.frameLocator('.website-builder-frame iframe').first().getByRole('button',{name:'Try Mia'}).waitFor();
+
+      // A source edit must reach the website without rebuilding it or exposing internal notes.
+      await visit.goto(sourceAgentUrl);
+      await visit.getByRole('heading',{name:'Linked websites'}).waitFor();
+      assert.equal(new URL(await visit.locator('.agent-links').getByRole('link',{name:'Blue Salon',exact:true}).getAttribute('href'),origin).pathname,
+        '/projects/'+linkedSite.id);
+      const privateNote='Private client handoff note';
+      await visit.getByLabel('Agent name').fill('Robin');
+      await visit.getByLabel('Hours',{exact:true}).fill('Internal office hours');
+      await visit.getByLabel('What should visitors know?').fill(privateNote);
+      await visit.getByRole('button',{name:'Save agent'}).click();
+      await visit.getByText('Saved to this draft').waitFor();
+      await visit.goto(linkedSiteUrl);
+      const linkedPreview=visit.frameLocator('.website-builder-frame iframe').first();
+      await linkedPreview.getByRole('button',{name:'Try Robin'}).click();
+      await linkedPreview.getByRole('button',{name:'Hours',exact:true}).click();
+      await linkedPreview.locator('.agent-log').getByText(/Monday to Friday/).waitFor();
+      assert(!await linkedPreview.locator('.agent-log').getByText('Internal office hours').count());
+      await shot('linkedAgent');
+
+      // Test a fresh login rather than relying on the previous page or an open iframe.
+      await fresh.clearCookies();
+      await visit.goto(linkedSiteUrl);
+      await visit.waitForURL(url=>url.pathname==='/login' && url.searchParams.get('project')===linkedSite.id &&
+        url.searchParams.get('view')==='preview');
+      await visit.locator('input[type=email]').fill(customer);
+      await visit.locator('input[type=password]').fill(password);
+      await visit.getByRole('button',{name:'Log in'}).click();
+      await visit.waitForURL(linkedSiteUrl);
+      await linkedPreview.getByRole('button',{name:'Try Robin'}).waitFor();
+      await visit.getByRole('button',{name:'Share & export',exact:true}).click();
+      const websiteShare=visit.getByRole('dialog');
+      assert(!await websiteShare.getByRole('checkbox',{name:/Include a scripted demo/}).isChecked());
+      await websiteShare.getByRole('button',{name:'Get preview link'}).click();
+      await websiteShare.getByText(/Website only/).waitFor();
+      const websiteLink=await websiteShare.getByLabel('Preview link').inputValue();
+      const anonymousPreview=await browser.newContext();
+      try {
+        const address=websiteLink.replace('/preview/','/api/preview/');
+        const response=await anonymousPreview.request.get(address);
+        assert.equal(response.status(),200);
+        const page=await response.json();
+        assert(page.site && !page.demo && !page.agent);
+        await websiteShare.getByRole('button',{name:'Stop sharing'}).click();
+        await websiteShare.getByRole('button',{name:'Get preview link'}).waitFor();
+        assert.equal((await anonymousPreview.request.get(address)).status(),404);
+      } finally {await anonymousPreview.close();}
+      await websiteShare.getByRole('button',{name:'Close',exact:true}).click();
+      await demoLink({agentName:'Robin',service:/Haircuts/,evidence:'linkedClient',privateText:privateNote});
+      await visit.getByRole('button',{name:'Share & export',exact:true}).click();
+      const dialog=visit.getByRole('dialog');
+      const download=visit.waitForEvent('download');
+      await dialog.getByRole('link',{name:'Download website ZIP',exact:true}).click();
+      const files=unzipSync(readFileSync(await (await download).path()));
+      const exportPath=await dialog.getByRole('link',{name:'Download HTML',exact:true}).getAttribute('href');
+      const html=await fresh.request.get(origin+exportPath);
+      assert.equal(html.status(),200);
+      assert.deepEqual(Buffer.from(files['index.html']),await html.body());
+      assert.match(Buffer.from(files['index.html']).toString(),/Blue Salon/);
+      assert.doesNotMatch(Buffer.from(files['index.html']).toString(),/Private client handoff note|Internal office hours/);
+      const outsider=await browser.newContext();
+      try {
+        assert.equal((await outsider.request.get(origin+exportPath)).status(),401);
+        const account=await outsider.request.post(origin+'/api/auth/signup',{data:{
+          email:randomUUID()+'@example.invalid',password:randomUUID(),
+        }});
+        assert.equal(account.status(),200);
+        for (const endpoint of [exportPath,
+          '/api/projects/'+linkedSite.id+'/draft',
+          '/api/projects/'+linkedSite.id+'/share',
+          '/api/projects/'+sourceAgentId,
+        ]) assert.equal((await outsider.request.get(origin+endpoint)).status(),404);
+      } finally {await outsider.close();}
+      await dialog.getByRole('button',{name:'Close',exact:true}).click();
+      if (v1) {
+        const publish=async () => {
+          await visit.getByRole('button',{name:'Publish website',exact:true}).click();
+          const review=visit.getByRole('dialog',{name:'Review website publication'});
+          const posted=visit.waitForResponse(r=>r.url().endsWith('/api/projects/'+linkedSite.id+'/publish'));
+          await review.getByRole('button',{name:'Publish website pages',exact:true}).click();
+          const response=await posted;
+          assert.deepEqual(response.request().postDataJSON(),{mode:'website'});
+          return response;
+        };
+        assert.equal((await publish()).status(),402);
+        owner.billing={live:false,plan:'starter',subscription:'local-fixture',paidUntil:Date.now()+60000};
+        await visit.reload();
+        const published=await publish();
+        assert.equal(published.status(),200);
+        const {url,project:publicProject}=await published.json();
+        assert.equal(publicProject.publishedKind,'website');
+        assert.equal(new URL(url).origin,origin);
+        assert.equal(new URL(url).pathname,'/s/'+publicProject.slug);
+        const publicSite=await browser.newContext({viewport:{width,height:900}});
+        try {
+          await publicSite.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+          const visitor=await publicSite.newPage();
+          const publicPath=origin+'/api/sites/'+publicProject.slug;
+          const visitorResponse=await publicSite.request.get(publicPath);
+          assert.equal(visitorResponse.status(),200);
+          const visitorData=await visitorResponse.json();
+          assert.equal(visitorData.agent,null);
+          assert.equal(visitorData.project.kind,'website');
+          await visitor.goto(url);
+          await visitor.getByText('Blue Salon',{exact:false}).first().waitFor();
+          assert.equal(await visitor.getByRole('button',{name:/Talk to|Try Robin/}).count(),0);
+          assert.equal((await publicSite.request.post(publicPath+'/talk',{data:{message:'Hello'}})).status(),404);
+          if(process.env.QA)await visitor.screenshot({path:join(process.env.QA,'publishedWebsite'+width+'.png')});
+          assert.equal((await fresh.request.post(origin+'/api/projects/'+linkedSite.id+'/unpublish',{data:{}})).status(),200);
+          assert.equal((await publicSite.request.get(publicPath)).status(),404);
+        } finally {
+          delete owner.billing;
+          await publicSite.close();
+        }
+      }
       await visit.goto(origin+'/projects/new?kind=assistant');
       assert.equal(await visit.getByLabel('Role',{exact:true}).inputValue(),'assistant');
       assert.equal(await visit.getByText('Book a visit',{exact:true}).count(),0);
-      await visit.goto(origin+'/projects/keys');
-      await visit.getByText('Models and media',{exact:true}).waitFor();
-      assert.equal(await visit.locator('input').count(),0);
-      assert.equal(owner.credits,44);
+      assert.equal(owner.credits,38);
       assert.equal(external.length,0);
-      await visit.goto(origin+'/pricing');
-      await visit.getByText('What you can build').waitFor();
-      assert.equal(await visit.getByText('Get Starter').count(),0);
+      if (beta) {
+        await visit.goto(origin+'/projects/keys');
+        await visit.getByText('Models and media',{exact:true}).waitFor();
+        assert.equal(await visit.locator('input').count(),0);
+        await visit.goto(origin+'/pricing');
+        await visit.getByText('What you can build').waitFor();
+        assert.equal(await visit.getByText('Get Starter').count(),0);
+      }
       await visit.goto(origin+'/templates');
       await visit.locator('.irie-layout-card').first().waitFor();
       assert.equal(await visit.locator('.irie-layout-card').count(),23);
@@ -493,7 +663,7 @@ try {
       assert.equal(await visit.getByLabel('Project type').inputValue(),'website');
       await visit.getByLabel('Website layout').waitFor();
       await fresh.close();
-      console.log('Passed beta signup, template, editor, saved projects and gallery at',width);
+      console.log('Passed '+(beta?'held':'V1')+' signup, linked agent and site, private handoff, ZIP, saved projects and gallery at',width);
       continue;
     }
     await visit.goto(origin+'/settings#ai-budget');
@@ -586,7 +756,7 @@ try {
     }
     console.log('Passed phone and desktop privacy, terms, usage, integrations and pricing checks');
     await page.setViewportSize({width:390,height:844});
-    const marker=randomUUID();
+    const marker=syntheticKey=randomUUID();
     const {writeProtected}=await import('../server/protectedData.js');
     for (const [id,provider] of [['llm','openai'],['retell','retell'],['tts','elevenlabs'],['calendar','calcom']]) {
       writeProtected('data/'+id+'-settings.json',{[user.id]:{provider,apiKey:marker,enabled:false}});
@@ -622,6 +792,7 @@ try {
   assert(!(await call('session')).user);
   assert.equal((await call('auth/login',{email:address,password})).status,200);
   assert.equal(errors.length,0);
+  assert.deepEqual([...unexpectedOrigins],[], 'Unexpected outbound request origins');
   console.log('Passed recovery form, session revocation and login checks');
 } finally {
   net.Server.prototype.listen=listen;

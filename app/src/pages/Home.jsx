@@ -1,6 +1,6 @@
 import ProductGallery from '../components/ProductGallery.jsx';
 import {ProjectStart} from '../components/ProjectStart.jsx';
-import { freeBeta } from '../lib/beta.js';
+import { customerWorkspace, freeBeta } from '../lib/beta.js';
 import { supportLink } from '../lib/support.js';
 import React, { useState } from 'react';
 import MiaAppointmentDemo from '../components/MiaAppointmentDemo.jsx';
@@ -101,13 +101,13 @@ export default function Home() {
       <main id="main">
         <section className="home-wrap home-hero" aria-labelledby="home-title">
           <div className="home-hero-copy">
-            <p className="home-label">{freeBeta ? 'Websites · AI receptionists · Assistants' : 'Websites for local businesses'}</p>
+            <p className="home-label">{customerWorkspace ? 'Websites · AI receptionists · Assistants' : 'Websites for local businesses'}</p>
             <h1 id="home-title">Build Your First{' '}<em>Talking Website.</em></h1>
-            <p className="home-description">{freeBeta ? 'Give Mia your business details. Try visitor questions and practice booking a visit on your own site.' : 'Start with a template and your business details. Add Mia to answer visitors’ questions and help them book appointments.'}</p>
-            {freeBeta && <ProjectStart/>}
+            <p className="home-description">{customerWorkspace ? 'Build a website with Mia, your AI receptionist. Give her your business details, try a conversation, then share a preview.' : 'Start with a template and your business details. Add Mia to answer visitors’ questions and help them book appointments.'}</p>
+            {customerWorkspace && <ProjectStart/>}
             <div className="home-actions">
-              {freeBeta ? <a className="home-text-link" href="#demo">Try Mia <Arrow /></a> : <BuildLink to={start}>{user ? 'Build a new site' : 'Start free'}</BuildLink>}
-              {freeBeta ? <Link className="home-text-link" to="/templates">View templates <Arrow /></Link> : <a className="home-text-link" href="#demo">Try Mia <Arrow /></a>}
+              {customerWorkspace ? <a className="home-text-link" href="#demo">Try Mia <Arrow /></a> : <BuildLink to={start}>{user ? 'Build a new site' : 'Start free'}</BuildLink>}
+              {customerWorkspace ? <Link className="home-text-link" to="/templates">View templates <Arrow /></Link> : <a className="home-text-link" href="#demo">Try Mia <Arrow /></a>}
             </div>
             <p className="home-free-note">{freeBeta ? 'Private previews use scripted replies. Live calls and publishing are paused.' : <>{user ? 'Build a private preview with your credits.' : '50 template credits. No card needed.'} AI generation and publishing require a paid plan.</>}</p>
           </div>
@@ -123,7 +123,7 @@ export default function Home() {
           </div>
         </section>
 
-        {freeBeta ? <ProductGallery user={user}/> : <HomeProjectStart user={user} />}
+        {customerWorkspace ? <ProductGallery user={user}/> : <HomeProjectStart user={user} />}
 
         <section id="demo" className="home-demo-band" aria-labelledby="home-demo-title">
           <div className="home-wrap home-demo">
@@ -141,8 +141,8 @@ export default function Home() {
 
         <section id="how-it-works" className="home-wrap home-how" aria-labelledby="home-how-title">
           <div className="home-how-copy">
-            <h2 id="home-how-title">{freeBeta?'From idea to conversation.':'From prospect to client.'}</h2>
-            {freeBeta ? <ol className="home-steps">
+            <h2 id="home-how-title">{customerWorkspace?'From idea to conversation.':'From prospect to client.'}</h2>
+            {customerWorkspace ? <ol className="home-steps">
               <li><strong>Describe your business.</strong><p>Choose a standalone agent, a website or both.</p></li>
               <li><strong>Set up Mia.</strong><p>Edit the greeting, business details and visitor instructions.</p></li>
               <li><strong>Share a demo.</strong><p>Choose what visitors can try. Send a link to your site, your agent or both.</p></li>
@@ -164,8 +164,8 @@ export default function Home() {
 
         <section className="home-close" aria-labelledby="home-close-title">
           <div className="home-wrap home-close-inner">
-            <h2 id="home-close-title">{freeBeta ? 'What will you build?' : 'Build a demo for your next prospect.'}</h2>
-            {freeBeta ? <BuildLink to={start}>{user ? 'New project' : 'Start building'}</BuildLink> : <BuildLink to={operatorEntry(user)} />}
+            <h2 id="home-close-title">{customerWorkspace ? 'What will you build?' : 'Build a demo for your next prospect.'}</h2>
+            {customerWorkspace ? <BuildLink to={start}>{user ? 'New project' : 'Start building'}</BuildLink> : <BuildLink to={operatorEntry(user)} />}
           </div>
         </section>
       </main>

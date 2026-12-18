@@ -1,5 +1,5 @@
 import {choices} from './ProjectStart.jsx';
-import { freeBeta } from '../lib/beta.js';
+import { customerWorkspace } from '../lib/beta.js';
 import React, { useEffect, useRef, useState } from 'react';
 
 const paths = {
@@ -59,7 +59,7 @@ export function NewMenu({ onCreate, compact = false, busy }) {
       <Icon name="plus" />{!compact && 'New project'}
     </button>
     {open && <div className="ws-dropdown">
-      {(freeBeta ? choices : [['agent','Agent'],['website','Website']]).map(([kind,label], i) => <button type="button" key={kind} onClick={() => { setOpen(false); onCreate(kind); }}>
+      {(customerWorkspace ? choices : [['agent','Agent'],['website','Website']]).map(([kind,label], i) => <button type="button" key={kind} onClick={() => { setOpen(false); onCreate(kind); }}>
         <ProjectMark project={{kind}} color={i} />{label}
       </button>)}
     </div>}

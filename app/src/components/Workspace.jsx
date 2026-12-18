@@ -1,4 +1,4 @@
-import { freeBeta } from '../lib/beta.js';
+import { customerWorkspace, freeBeta } from '../lib/beta.js';
 import { supportLink } from '../lib/support.js';
 import React, { useEffect, useState } from 'react';
 import { Link, useRouter } from '../lib/router.jsx';
@@ -76,7 +76,7 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
 
   const start = async (kind) => {
     setDrawerOpen(false);
-    if(freeBeta){navigate('/projects/new?kind='+kind);return;}
+    if(customerWorkspace && kind !== 'getdesign'){navigate('/projects/new?kind='+kind);return;}
     if (kind === 'getdesign') {
       navigate(GETDESIGN_SETUP_PATH);
       return;
@@ -99,10 +99,10 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
 
   const groups = [
     { id: 'agent', label: 'Agents', items: projects.filter((p) => p.kind === 'agent') },
-    { id: 'website', label: 'Websites', items: projects.filter((p) => p.kind === 'website' || (!freeBeta && p.kind === 'both')) },
+    { id: 'website', label: 'Websites', items: projects.filter((p) => p.kind === 'website' || (!customerWorkspace && p.kind === 'both')) },
   ];
 
-  if(freeBeta) groups.splice(1,0,{id:'both',label:'Talking websites',items:projects.filter(p=>p.kind==='both')});
+  if(customerWorkspace) groups.splice(1,0,{id:'both',label:'Talking websites',items:projects.filter(p=>p.kind==='both')});
   function toggleRail() {
     if (matchMedia('(max-width: 63.999rem)').matches) setDrawerOpen(!drawerOpen);
     else {
@@ -130,7 +130,7 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
             <button className="ws-link" aria-expanded={!folded[g.id]} onClick={() => setFolded({...folded, [g.id]:!folded[g.id]})}>
               <Icon name="folder" />{g.label}
             </button>
-            {freeBeta && !folded[g.id] && !g.items.length && <button className="ws-link" onClick={()=>start(g.id)}>+ {g.id==='both'?'Talking website':g.id==='agent'?'New agent':'New website'}</button>}
+            {customerWorkspace && !folded[g.id] && !g.items.length && <button className="ws-link" onClick={()=>start(g.id)}>+ {g.id==='both'?'Talking website':g.id==='agent'?'New agent':'New website'}</button>}
             {!folded[g.id] && g.items.slice(0, 6).map(p => <Link key={p.id} to={projectPath(p)} className="ws-link"
               aria-current={p.id === currentProject?.id ? 'page' : undefined}>
               <ProjectMark project={p} /><span className="truncate">{p.name}</span>

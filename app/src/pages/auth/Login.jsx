@@ -17,6 +17,8 @@ export default function Login() {
   const draft = query.get('draft');
   const mia = query.get('mia');
   const getDesign = query.get('getdesign');
+  const project = query.get('project');
+  const projectView = query.get('view');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -48,6 +50,11 @@ export default function Login() {
       }
       if (draft && /^prj_[A-Za-z0-9_-]{12}$/.test(draft)) {
         navigate(`/draft/${draft}`);
+        return;
+      }
+      if (project && /^prj_[\w-]{12}$/.test(project)) {
+        const view = projectView === 'agent' || projectView === 'preview' ? '?view=' + projectView : '';
+        navigate(projectPath({ id:project }) + view);
         return;
       }
       navigate(miaPreview === 'mia-calendar' ? '/irie-transportation-mia?calendar=1' : miaPreview === 'mia' ? '/irie-transportation-mia' : entry ? `/projects/new${entry}` : '/projects');

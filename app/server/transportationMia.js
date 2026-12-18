@@ -8,8 +8,9 @@ import { bookAppointment, checkAvailability } from './calendar.js';
 import { bookLiveMia, calEventLink, liveMiaSlots, miaAttendee, miaTimeZone, miaToday } from './miaCal.js';
 import { getRetellSettings, retellCall } from './retell.js';
 import { db_, persist, projectById } from './store.js';
-import { addMiaEmbedSetup, miaEmbedConfig, miaEmbedEngineApi, miaEmbedPrivateApi, miaEmbedVisitor, miaEmbedVisitorApi } from './miaEmbed.js';
+import { addMiaEmbedSetup, miaEmbedConfig, miaEmbedEngineApi, miaEmbedPrivateApi, miaEmbedVisitor, miaEmbedVisitorApi, miaOnPublishedSite } from './miaEmbed.js';
 import { canSaveMiaTranscript, captureMiaTranscript, miaTranscriptOverride, recordMiaTranscriptBooking } from './miaTranscripts.js';
+import { addMiaMessageRoutes, miaMessageActions, takeMiaMessage } from './miaMessages.js';
 
 export const miaConfigPath = path.resolve('data', 'transportation-mia.json');
 export const MIA_API = '/api/transportation-mia';
@@ -236,6 +237,7 @@ function enableSharedMia(app, auth) {
 
 export function addTransportationMiaRoutes(app, auth) {
   enableSharedMia(app, auth);
+  addMiaMessageRoutes(app, auth);
   addMiaEmbedSetup(app, auth, miaResponseEngine, miaAgent, (userId) => {
     const config = transportationMiaConfig();
     return config?.ownerId === userId ? config.voiceId : null;
@@ -283,6 +285,8 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     if (embed && config(req)?.revision !== session.embedRevision) return null;
     if (session.operatorShare && !activeOperatorShare(session.operatorShare)) return null;
     if (session.operatorLive && activeOperatorLive(session.operatorLive)?.mia.calendarUrl !== session.calendarUrl) return null;
+    if (session.publishedMia && miaOnPublishedSite(session.publishedMia)?.settings.revision !== session.embedRevision) return null;
+    if ((req.publishedMia || session.publishedMia) && req.publishedMia !== session.publishedMia && !req.params.action) return null;
     if ((req.operatorLive || session.operatorLive) && req.operatorLive !== session.operatorLive && !req.params.action) return null;
     if ((req.operatorShare || session.operatorShare) && req.operatorShare !== session.operatorShare && !req.params.action) return null;
     return session;
@@ -364,6 +368,9 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
 
   const startCall = async (req, res) => {
     if (!req.is('application/json')) return res.status(415).json({ error: 'Send a JSON request.' });
+    if (req.publishedMia && req.body?.voiceConsent !== true) {
+      return res.status(400).json({ error: 'Review and accept the microphone notice before starting a call.' });
+    }
     if (embed && req.body?.live === true && !req.mia.liveEnabled) {
       return res.status(409).json({ error: 'This voice link uses the test calendar.' });
     }
@@ -386,6 +393,7 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     limits.set(scope, limit);
     const requestedLive = Boolean(req.operatorLive) || !req.demoProjectId && !req.mia.shareDemo && req.body?.live === true;
     const calendarUrl = requestedLive && req.mia.bookingProvider !== 'book-rides' ? req.mia.calendarUrl : null;
+    const calendarOff = Boolean(req.publishedMia && !calendarUrl);
     const timeZone = req.mia.timeZone || miaTimeZone;
     const token = randomBytes(32).toString('base64url');
     const transcriptProject = embed && !requestedLive && req.body?.saveTranscript === true && canSaveMiaTranscript(req.mia)
@@ -403,13 +411,19 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
               : 'Hi, I’m Mia, an AI receptionist. How can I help?' },
           },
           retell_llm_dynamic_variables: {
-            irie_today: miaToday(timeZone), irie_calendar_mode: calendarUrl ? 'live' : 'test', irie_test_tool_token: token,
+            irie_today: miaToday(timeZone), irie_calendar_mode: calendarUrl ? 'live' : calendarOff ? 'off' : 'test', irie_test_tool_token: token,
           } },
       });
       if (!result?.access_token || !result.call_id || result.transport !== 'gateway') throw new Error('Invalid web call response.');
+      if (req.publishedMia && miaOnPublishedSite(req.publishedMia)?.settings.revision !== req.mia.revision)
+        return res.status(409).json({ error: 'Mia’s voice setup changed. Refresh the site before trying again.' });
       const session = { scope, token, calendarUrl, shareToken: req.demoShareToken, operatorShare: req.operatorShare, operatorLive: req.operatorLive, voiceBooking: Boolean(calendarUrl && req.mia.voiceBooking),
-        timeZone, embedRevision: req.mia.revision, expires: Date.now() + 15 * 60_000, offered: new Set(), toolCount: 0,
+        timeZone, embedRevision: req.mia.revision, publishedMia:req.publishedMia, calendarOff,
+        expires: Date.now() + 15 * 60_000, offered: new Set(), toolCount: 0,
         saveTranscript: Boolean(transcriptProject) };
+      if (embed && req.mia.takeMessages && req.body?.messageNotice === true && !req.operatorShare && !req.operatorLive) {
+        session.miaMessages = { record: { id: result.call_id }, pending: new Map(), test: req.mia.ownerOnly === true };
+      }
       sessions.set(result.call_id, session);
       if (transcriptProject) captureMiaTranscript(transcriptProject, result.call_id, req.mia.agentId, apiKey, callDuration, () => session.booking);
       res.json({ accessToken: result.access_token, callId: result.call_id, transport: result.transport, iceServers: result.ice_servers });
@@ -468,7 +482,8 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     };
     const metadata = (req, res) => res.json({
       businessName: req.mia.businessName, calendarUrl: req.mia.liveEnabled ? req.mia.calendarUrl : '',
-      demoOnly: !req.mia.liveEnabled, embedded: true,
+      demoOnly: !req.mia.liveEnabled && !req.publishedMia, embedded: true, published: Boolean(req.publishedMia),
+      takeMessages: req.mia.takeMessages === true, privatePreview: req.mia.ownerOnly === true,
       ...(canSaveMiaTranscript(req.mia) ? { testTranscripts: true } : {}),
     });
     const operatorPreview = '/api/operator/preview/:token/mia';
@@ -496,6 +511,20 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
     app.post(operatorLivePath + '/call', operatorLiveVisitor, startCall);
     app.get(operatorLivePath + '/booking/:callId', operatorLiveVisitor, currentBooking);
     app.post(operatorLivePath + '/booking/:callId', operatorLiveVisitor, confirmBooking);
+    const publishedPath = '/api/sites/:slug/mia';
+    const publishedVisitor = (req, res, next) => {
+      res.set('Cache-Control', 'private, no-store');
+      const access = miaOnPublishedSite(req.params.slug);
+      if (!access) return res.status(404).json({ error: 'Mia is unavailable for this website.' });
+      req.params.projectId = access.projectId;
+      req.mia = access.settings;
+      req.publishedMia = req.params.slug;
+      next();
+    };
+    app.get(publishedPath, publishedVisitor, metadata);
+    app.post(publishedPath + '/call', publishedVisitor, startCall);
+    app.get(publishedPath + '/booking/:callId', publishedVisitor, currentBooking);
+    app.post(publishedPath + '/booking/:callId', publishedVisitor, confirmBooking);
     app.get(miaEmbedVisitorApi, visitor, metadata);
     app.post(`${miaEmbedVisitorApi}/call`, visitor, startCall);
     app.get(`${miaEmbedVisitorApi}/booking/:callId`, visitor, currentBooking);
@@ -517,6 +546,16 @@ function addMiaRoutes(app, auth, { base, config, save, unavailable, website = fa
       return res.sendStatus(401);
     }
     res.set('Cache-Control', 'no-store');
+    if (embed && miaMessageActions.includes(req.params.action)) {
+      if (!settings.takeMessages || !session.miaMessages) return res.sendStatus(404);
+      if (++session.toolCount > 20) return res.status(429).json({ status: 'call_limit' });
+      try {
+        return res.json(takeMiaMessage(projectById(req.params.projectId), session, req.params.action, call, req.body.args));
+      } catch {
+        return res.status(503).json({ status: 'message_unavailable' });
+      }
+    }
+    if (session.calendarOff) return res.json({ slots: [], confirmed: false, error: 'Online scheduling is unavailable.' });
     if (++session.toolCount > 20) return res.status(429).json({ error: 'This call reached its test calendar limit.' });
     const { ownerId, sandboxNamespace } = settings;
     const { timeZone } = session;

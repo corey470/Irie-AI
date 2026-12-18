@@ -1,4 +1,4 @@
-import {freeBeta} from '../../lib/beta.js';
+import {customerWorkspace,freeBeta} from '../../lib/beta.js';
 import {DraftAgent} from '../../components/AgentStudio.jsx';
 import React, { useEffect, useState } from 'react';
 import SiteRenderer from '../../components/SiteRenderer.jsx';
@@ -60,8 +60,8 @@ export default function OwnerSitePreview({ id }) {
         settings={miaSettings} open={talkOpen} setOpen={setTalkOpen} />
     ) : null}
     {miaError ? <p className="mia-dock" role="alert">{miaError}</p> : null}
-    {freeBeta && draft.rehearsal && <DraftAgent profile={draft.rehearsal} id={id}/>}
-    {!freeBeta && !draft.miaPreview && draft.agent ? <TalkWidget agent={draft.agent} brand={site.brand} projectId={id} open={talkOpen} setOpen={setTalkOpen} /> : null}
+    {customerWorkspace && draft.rehearsal && !miaSettings && <DraftAgent profile={draft.rehearsal} id={id}/>}
+    {!freeBeta && !draft.miaPreview && !draft.rehearsal && draft.agent ? <TalkWidget agent={draft.agent} brand={site.brand} projectId={id} open={talkOpen} setOpen={setTalkOpen} /> : null}
   </>;
   return (
     <main className="grid min-h-screen place-items-center bg-background px-6 text-sm text-muted-foreground" role="status">

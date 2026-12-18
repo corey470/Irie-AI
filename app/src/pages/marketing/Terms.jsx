@@ -7,9 +7,9 @@ export default function Terms() {
       <div className="mx-auto max-w-3xl space-y-8">
         <header className="space-y-3">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Terms of Service</h1>
-          <p className="text-sm text-muted-foreground">Updated December 16, 2026</p>
+          <p className="text-sm text-muted-foreground">Updated December 18, 2026</p>
         </header>
-        {freeBeta && <p className="rounded-xl border border-border p-4">You can share website drafts. If you include an agent demo, anyone with the link can see the agent and business details shown when you create it. We store saved agent settings and business details. Rehearsal messages stay in the page. Test bookings use a separate sample calendar. Billing, publishing, live agents and paid AI are paused. Sections about those features apply only if you choose them when available.</p>}
+        {freeBeta && <p className="rounded-xl border border-border p-4">You can share website drafts. If you include an agent demo, anyone with the link can see the agent and business details shown when you create it. Use fictional information in practice calls and sample messages. Test bookings use a separate sample calendar. Billing, publishing, live agents and paid AI are paused. Sections about those features apply only if you choose them when available.</p>}
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Agreement</h2>
           <p>Corey Steward, an individual based in Florida, operates IRiE AI. These terms govern your agreement with Corey Steward. Creating an account or using Irie AI means you agree to them, and to the <a className="font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground" href="/usage">usage and refunds</a> page, which is part of this agreement.</p>
@@ -45,7 +45,7 @@ export default function Terms() {
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Websites Irie AI hosts</h2>
-          <p>When you publish an AI talking website, Irie AI hosts it for you at an Irie AI address. You are responsible for everything on it: the business details, words, reviews, and images must be accurate and yours (or your client&#x27;s) to use. Do not publish sites that impersonate a business you don&#x27;t represent, mislead visitors, collect payment or login details, or break the law. We may take down any hosted site that breaks these rules, with or without notice. A hosted site is offline while its project is unpublished, paused, or without an active plan, and is removed when you delete its project. You can download a copy of your site at any time.</p>
+          <p>When you publish a website, Irie AI hosts it for you at an Irie AI address. You are responsible for everything on it. The business details, words, reviews, and images must be accurate and yours (or your client&#x27;s) to use. Do not publish sites that impersonate a business you don&#x27;t represent, mislead visitors, collect payment or login details, or break the law. We may take down any hosted site that breaks these rules, with or without notice. A hosted site is offline while its project is unpublished, paused, or without an active plan, and is removed when you delete its project. You can download a copy of your site at any time.</p>
         </section>
         <section className="space-y-4">
           <h2 className="text-subtitle font-semibold">Claims from your agents</h2>

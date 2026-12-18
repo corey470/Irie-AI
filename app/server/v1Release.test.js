@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict';
+import {randomBytes,randomUUID} from 'node:crypto';
+import {once} from 'node:events';
+import {mkdirSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {Server} from 'node:net';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import test from 'node:test';
+import {editableSite} from '../shared/siteEdits.js';
+
+test('V1 preserves linked agents and scopes published voice to the owner-approved site',async t=>{
+  const originalCwd=process.cwd(), originalEnv={...process.env}, http=globalThis.fetch;
+  const tmp=mkdtempSync(join(tmpdir(),'irie-v1-'));
+  let server,persist;
+  t.after(async()=>{
+    if (server?.listening) await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+    persist?.();
+    globalThis.fetch=http;
+    process.chdir(originalCwd);
+    for(const key of Object.keys(process.env)) if(!Object.hasOwn(originalEnv,key)) delete process.env[key];
+    Object.assign(process.env,originalEnv);
+    rmSync(tmp,{recursive:true,force:true});
+  });
+  process.chdir(tmp);
+  mkdirSync('dist');
+  writeFileSync('dist/index.html','<!doctype html><html lang="en"><title>Workspace</title></html>');
+  Object.assign(process.env,{
+    IRIE_DATA_KEY:randomBytes(32).toString('base64'),IRIE_V1_WORKSPACE:'1',
+    IRIE_FREE_BETA:'0',IRIE_LAUNCH_HOLD:'0',IRIE_STRIPE_LIVE:'0',IRIE_PUBLIC_VOICE_ENABLED:'0',
+    IRIE_PUBLIC_ORIGIN:'https://irie-v1.example.test',
+    IRIE_HOSTED_PREVIEW:'1',IRIE_AI_BIND_HOST:'127.0.0.1',PORT:'0',
+  });
+  let voiceRequest;
+  globalThis.fetch=async(input,options)=>{
+    const url=new URL(input instanceof Request ? input.url : input);
+    if (url.origin==='https://api.retellai.com') {
+      if (url.pathname==='/create-retell-llm') return Response.json({llm_id:'llm_v1'});
+      if (url.pathname==='/create-agent') return Response.json({agent_id:'agent_v1'});
+      if (url.pathname==='/v3/create-web-call') {
+        voiceRequest=JSON.parse(options.body);
+        return Response.json({access_token:'fixture-token',call_id:'fixture-call',transport:'gateway'});
+      }
+    }
+    assert.equal(url.hostname,'127.0.0.1','Provider fetches are forbidden in this fixture.');
+    return http(input,options);
+  };
+  const listen=Server.prototype.listen;
+  Server.prototype.listen=function(...args){server=this;return listen.apply(this,args);};
+  try { await import('./index.js'); } finally {Server.prototype.listen=listen;}
+  if(!server.listening) await once(server,'listening');
+  const origin='http://127.0.0.1:'+server.address().port;
+  const {findUserByEmail,projectById,persistNow}=await import('./store.js');
+  const {setRetellSettings}=await import('./retell.js');
+  persist=persistNow;
+  const entry=await (await fetch(origin+'/projects')).text();
+  assert.match(entry,/<html data-customer-workspace /);
+  assert.doesNotMatch(entry,/data-free-beta/);
+
+  async function call(path, {body, method=body ? 'POST' : 'GET', cookie, headers={}}={}) {
+    const response=await fetch(origin+'/api/'+path,{
+      method,headers:{'Content-Type':'application/json',...(cookie ? {cookie} : {}),...headers},
+      body:body === undefined ? undefined : JSON.stringify(body),
+    });
+    const raw=await response.text();
+    return {status:response.status, data:response.headers.get('content-type')?.startsWith('application/json') ? JSON.parse(raw) : raw,
+      cookie:response.headers.get('set-cookie')?.split(';')[0]};
+  }
+  const email='release@example.invalid';
+  const {cookie}=await call('auth/signup',{body:{email,name:'Release Test',password:randomUUID()}});
+  const customer=(path,body,method)=>call(path,{body,method,cookie});
+  const {data:{project:agent}}=await customer('projects',{kind:'agent',rehearsal:{
+    name:'Mia',role:'receptionist',tone:'Warm',business:'Public Works Studio',services:'Design reviews',
+    note:'A private intake note',takeMessages:true,
+  }});
+  assert(agent.rehearsal);
+  const {data:{project:draft}}=await customer('projects',{kind:'both',studio:{start:'bistro'},
+    fromAgent:{id:agent.id,updatedAt:agent.updatedAt}});
+  const projectPath='projects/'+draft.id;
+  assert.equal((await customer(projectPath+'/facts',{
+    mode:'from-scratch',name:'Lake Orange Café',description:'A neighborhood café.',
+    services:['Citrus cake','Coffee'],city:'Orlando',hoursText:'Saturday 9 am to noon',
+  },'PATCH')).status,200);
+  const built=await customer(projectPath+'/design-site',{model:'irie-template',animation:1,templatePhoto:true});
+  assert.equal(built.status,200);
+  assert.equal(built.data.project.linkedAgent.id,agent.id);
+  const preview=(await customer(projectPath+'/draft')).data;
+  assert.equal(preview.rehearsal.business,'Lake Orange Café');
+  assert.equal(preview.rehearsal.note,'');
+  assert.equal((await customer(projectPath+'/publish',{mode:'website'})).status,402);
+
+  const owner=findUserByEmail(email);
+  owner.access={extension:{plan:'starter',live:false,until:Date.now()+60000}};
+  persistNow();
+  assert.equal((await customer(projectPath+'/publish',{mode:'project'})).status,409);
+  const release=await customer(projectPath+'/publish',{mode:'website'});
+  assert.equal(release.status,200);
+  const siteRoute='sites/'+release.data.project.slug;
+  assert.equal(release.data.project.publishedKind,'website');
+  const publicSite=await call(siteRoute);
+  assert.equal(publicSite.status,200);
+  assert.equal(publicSite.data.agent,null);
+  assert.equal(publicSite.data.project.kind,'website');
+  assert.equal((await call(siteRoute+'/talk',{body:{message:'Hello'}})).status,404);
+  assert.equal((await customer(projectPath+'/publish',{mode:'talking'})).status,409);
+  assert.equal((await call(siteRoute+'/mia')).status,404);
+  const changes=editableSite(release.data.project.site);
+  changes.headline='A saved draft update';
+  assert.equal((await customer(projectPath+'/content',{updatedAt:release.data.project.updatedAt,changes},'PATCH')).status,200);
+  assert.notEqual((await call(siteRoute)).data.site.design.headline,changes.headline);
+
+  process.env.IRIE_PUBLIC_VOICE_ENABLED='1';
+  setRetellSettings(owner.id,{apiKey:'fixture-provider-key',voiceId:'fixture-voice'});
+  const privateSetup={ownerOnly:true,takeMessages:true,timeZone:'America/New_York'};
+  assert.equal((await customer(projectPath+'/mia-embed',privateSetup,'PUT')).status,200);
+  assert.equal((await customer(projectPath+'/publish',{mode:'talking'})).status,409);
+  const setup=await customer(projectPath+'/mia-embed',{...privateSetup,ownerOnly:false,hostedOnly:true},'PUT');
+  assert.equal(setup.status,200);
+  assert.equal(setup.data.link,'');
+  const token=projectById(draft.id).miaEmbed.embedToken;
+  assert.equal((await call('mia/embed/'+draft.id+'/'+token)).status,404);
+  assert.equal((await call(siteRoute+'/mia')).status,404);
+  const talking=await customer(projectPath+'/publish',{mode:'talking'});
+  assert.equal(talking.status,200);
+  assert.equal((await call(siteRoute)).data.voice,true);
+  assert.equal((await call(siteRoute)).data.agent,null);
+  const voice=await call(siteRoute+'/mia');
+  assert.equal(voice.data.published,true);
+  assert.equal(voice.data.takeMessages,true);
+  assert.equal(voice.data.calendarUrl,'');
+  assert.equal((await call(siteRoute+'/mia/call',{body:{}})).status,400);
+  const start=await call(siteRoute+'/mia/call',{body:{voiceConsent:true,messageNotice:true}});
+  assert.equal(start.status,200);
+  assert.equal(voiceRequest.retell_llm_dynamic_variables.irie_calendar_mode,'off');
+  const tools='mia/agents/'+draft.id+'/tools/';
+  const callback={body:{call:{call_id:'fixture-call',agent_id:'agent_v1'}},
+    headers:{authorization:'Bearer '+voiceRequest.retell_llm_dynamic_variables.irie_test_tool_token}};
+  assert.deepEqual((await call(tools+'times',callback)).data.slots,[]);
+  await customer(projectPath+'/unpublish',{});
+  assert.equal((await call(siteRoute)).status,404);
+  assert.equal((await call(siteRoute+'/mia')).status,404);
+  assert.equal((await call(tools+'times',callback)).status,401);
+});

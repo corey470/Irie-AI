@@ -1,5 +1,5 @@
 import {ProjectStart} from '../../components/ProjectStart.jsx';
-import { freeBeta } from '../../lib/beta.js';
+import { customerWorkspace, freeBeta } from '../../lib/beta.js';
 import React, { useEffect, useState } from 'react';
 import { Link, useQuery, useRouter } from '../../lib/router.jsx';
 import { api, del, patch, post } from '../../lib/api.js';
@@ -76,7 +76,7 @@ export default function Projects() {
   }, [menuFor]);
 
   const create = async (payload) => {
-    if (freeBeta) {
+    if (customerWorkspace && payload.kind !== 'getdesign') {
       const params=new URLSearchParams({kind:payload.kind});
       if(payload.agentPreset) params.set('agent',payload.agentPreset);
       if(payload.studio?.start) params.set('start',payload.studio.start);
@@ -171,25 +171,27 @@ export default function Projects() {
   const shown = projects.filter((p) => {
     if (![p.name, p.business?.name, p.business?.city].some(value => value?.toLowerCase().includes(search.trim().toLowerCase()))) return false;
     if (filter === 'both') return p.kind==='both';
-    if (filter === 'agent') return p.kind === 'agent' || (!freeBeta && p.kind === 'both');
-    if (filter === 'website') return p.kind === 'website' || (!freeBeta && p.kind === 'both');
+    if (filter === 'agent') return p.kind === 'agent' || (!customerWorkspace && p.kind === 'both');
+    if (filter === 'website') return p.kind === 'website' || (!customerWorkspace && p.kind === 'both');
     return true;
   });
 
   const createFromRail = (kind) => create({ kind });
+  const browseFirst = !customerWorkspace || !projects.length;
+  const gallery = <ProjectGalleries create={create} busy={starting} error={error} />;
 
   if (!ready || !user) return null;
 
   return (
     <Workspace active="home" projects={projects} onCreate={createFromRail} studio>
       <div className="ws-home">
-        <header><h1>{freeBeta?'What would you like to build?':'Home'}</h1><NewMenu onCreate={createFromRail} busy={starting} /></header>
-        {freeBeta && <ProjectStart />}
-        <ProjectGalleries create={create} busy={starting} error={error} />
+        <header><h1>{customerWorkspace ? projects.length ? 'Your projects' : 'What would you like to build?' : 'Home'}</h1><NewMenu onCreate={createFromRail} busy={starting} /></header>
+        {customerWorkspace && !loading && !projects.length && <ProjectStart />}
+        {browseFirst && gallery}
         <section className="ws-section" aria-labelledby="home-projects">
           <header className="ws-filters">
             <h2 id="home-projects">Projects</h2>
-            {FILTERS.filter(f=>freeBeta || f.id!=='both').map(f => <button key={f.id} aria-pressed={filter === f.id} onClick={() => {
+            {FILTERS.filter(f=>customerWorkspace || f.id!=='both').map(f => <button key={f.id} aria-pressed={filter === f.id} onClick={() => {
               setFilter(f.id);
               if (query.has('show')) navigate('/projects?show=' + f.id + '#home-projects', {replace:true, scroll:false});
             }}>{f.label}</button>)}
@@ -227,9 +229,12 @@ export default function Projects() {
                   {menuFor === p.id && <div className="ws-dropdown">
                     {p.status === 'published' && p.slug && <a href={'/s/' + p.slug} target="_blank" rel="noreferrer">View live site</a>}
                     {!p.getDesign && <>
-                      <button onClick={() => { setMenuFor(null); setShareFor(p); }} disabled={!p.site && (freeBeta ? !p.rehearsal : !p.agent)}>Share</button>
-                      {!freeBeta && <button onClick={() => togglePublish(p)} disabled={p.status !== 'published' && (p.site?.example || p.agent?.example || (!p.site && !p.agent))}>
-                        {p.status === 'published' ? 'Unpublish' : 'Publish'}
+                      <button onClick={() => { setMenuFor(null); setShareFor(p); }} disabled={!p.site && (customerWorkspace ? !p.rehearsal : !p.agent)}>Share</button>
+                      {!freeBeta && <button onClick={() => {
+                        if (customerWorkspace && p.site && p.status !== 'published') navigate(projectPath(p)+'?view=preview');
+                        else togglePublish(p);
+                      }} disabled={p.status !== 'published' && (p.site?.example || p.agent?.example && !(customerWorkspace && p.site) || (!p.site && !p.agent))}>
+                        {p.status === 'published' ? 'Unpublish' : customerWorkspace && p.site ? 'Review for publishing' : 'Publish'}
                       </button>}
                     </>}
                     <button onClick={() => beginRename(p)}>Rename</button>
@@ -241,6 +246,13 @@ export default function Projects() {
             </article>
           ))}
         </section>
+        {!browseFirst && <>
+          <details className="ws-section ws-start-again">
+            <summary>Start from a description</summary>
+            <ProjectStart />
+          </details>
+          {gallery}
+        </>}
       </div>
       {shareFor && <ShareWebsite project={shareFor} close={() => setShareFor(null)} />}
 

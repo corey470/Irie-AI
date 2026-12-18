@@ -2,7 +2,7 @@ import { installRetellPilot } from './retellPilot.js';
 import { installCallRehearsal } from './callRehearsal.js';
 import {templateIssues} from './templateQuality.js';
 import {cleanProfile, profileFor, demoFor, canBook, canCancel} from '../shared/rehearsal.js';
-import {freeBeta, installBeta, paused} from './freeBeta.js';
+import {customerWorkspace, freeBeta, installBeta, paused} from './freeBeta.js';
 import { aiRoutes, requireAI, reserveAI } from './aiBudget.js';
 import { recordVisit } from './betaActivity.js';
 import { adminRoutes } from './admin.js';
@@ -51,6 +51,7 @@ import { addMiaCallHistoryRoutes } from './miaCallHistory.js';
 import { addOperatorBusinessRoutes, businessForProject } from './operatorBusinesses.js';
 import { addGetDesignProjectRoutes } from './getDesignProjects.js';
 import { addTransportationMiaRoutes, canShareMia } from './transportationMia.js';
+import { miaForPublication, miaOnPublishedSite, publicMiaEnabled } from './miaEmbed.js';
 import { reviewWebsiteFacts } from './websiteFacts.js';
 import { FAL_ASSETS, FAL_ASSET_FILE } from './fal.js';
 import { businessWebsiteUrl } from './publicSite.js';
@@ -327,7 +328,7 @@ app.get('/api/projects', auth, (req, res) => {
 
 app.post('/api/projects', auth, (req, res) => {
   const { kind = 'agent', templateId = null, business = {}, industry = null, name, studio } = req.body || {};
-  if (freeBeta && kind==='agent') {
+  if (customerWorkspace && kind==='agent' && (freeBeta || req.body?.rehearsal)) {
     const data=cleanProfile(req.body?.rehearsal,true);
     if (!data || studio || !req.body.kind) return paused(res);
     if (db_().ownerSettings?.buildsPaused || req.user.access?.buildsBlocked)
@@ -341,7 +342,7 @@ app.post('/api/projects', auth, (req, res) => {
     return ok(res,{project:projectPublic(project)});
   }
   if (freeBeta && (!['website','both'].includes(kind) || !siteStarter(studio?.start)?.hasSampleDraft || studio.source)) return paused(res);
-  const fromAgent=freeBeta && req.body?.fromAgent;
+  const fromAgent=customerWorkspace && req.body?.fromAgent;
   const sourceAgent=fromAgent && projectById(fromAgent.id);
   if (fromAgent && (kind!=='both' || !sourceAgent || sourceAgent.userId!==req.user.id ||
       sourceAgent.kind!=='agent' || !sourceAgent.rehearsal || !demoFor(sourceAgent) ||
@@ -402,7 +403,7 @@ app.get('/api/projects/:id/draft', auth, (req, res) => {
     if (!proposal || proposal.id !== req.query.proposal) return res.status(409).json({error:'This proposal is no longer available.'});
     draft = compose(draft,proposal.overrides);
   }
-  ok(res, { rehearsal: freeBeta && p.kind==='both' && p.agent && !draft.example ? profileFor(withLinkedRehearsal(p)) : null,
+  ok(res, { rehearsal: customerWorkspace && p.kind==='both' && p.agent && !draft.example ? profileFor(withLinkedRehearsal(p)) : null,
     site: visibleSite(withReviewedPortraits(draft, p)), miaPreview: Boolean(p.miaPreview?.agentId), agent: p.kind === 'both' && p.agent ? {
     name: p.agent.name, persona: p.agent.persona,
   } : null });
@@ -437,7 +438,7 @@ function linkedAgent(project) {
 }
 
 function withLinkedRehearsal(project) {
-  const source = freeBeta && linkedAgent(project);
+  const source = customerWorkspace && linkedAgent(project);
   if (!source) return project;
   // The website remains the source for business facts. Custom instructions or
   // greetings can contain client-specific details and stay with the source.
@@ -470,14 +471,14 @@ function saveRehearsal(p,data) {
   persist();
 }
 
-if (freeBeta) installCallRehearsal(app, auth, {
+if (customerWorkspace) installCallRehearsal(app, auth, {
   sourceFor: linkedAgent,
   profileFor: project => profileFor(withLinkedRehearsal(project)),
 });
 
 app.patch('/api/projects/:id/rehearsal',auth,(req,res)=>{
   const p=projectById(req.params.id);
-  if (!freeBeta || !p || p.userId!==req.user.id || p.status!=='draft' || p.getDesign ||
+  if (!customerWorkspace || !p || p.userId!==req.user.id || p.status!=='draft' || p.getDesign ||
       !(p.kind==='agent' && p.rehearsal || p.kind==='both' && p.agent && !p.site?.example))
     return res.status(404).json({error:'Private agent draft not found.'});
   if (req.body?.updatedAt!==p.updatedAt || websiteBuilds.has(p.id))
@@ -492,12 +493,12 @@ app.patch('/api/projects/:id/rehearsal',auth,(req,res)=>{
 // Link a draft to an owned agent. Website facts and provider connections are independent.
 app.post('/api/projects/:id/web-agent', auth, (req, res) => {
   const p = projectById(req.params.id);
-  if (!p || p.userId !== req.user.id || !(p.kind === 'website' || freeBeta && p.kind === 'both') || p.getDesign)
+  if (!p || p.userId !== req.user.id || !(p.kind === 'website' || customerWorkspace && p.kind === 'both') || p.getDesign)
     return res.status(404).json({ error:'Website not found.' });
   if (websiteBuilds.has(p.id) || p.researchJob?.state === 'running' || p.status === 'published') {
     return res.status(409).json({ error:'Finish work on a private draft before adding an agent.' });
   }
-  if (freeBeta && (db_().ownerSettings?.buildsPaused || req.user.access?.buildsBlocked || !p.site || p.site.example || !p.facts?.reviewedForWebsite || !p.facts.approved))
+  if (customerWorkspace && (db_().ownerSettings?.buildsPaused || req.user.access?.buildsBlocked || !p.site || p.site.example || !p.facts?.reviewedForWebsite || !p.facts.approved))
     return res.status(403).json({error:'Adding an agent requires a finished, approved draft and enabled builds.'});
   if (p.kind === 'both') {
     if (req.body?.updatedAt !== p.updatedAt) return res.status(409).json({error:'Draft changed. Reload before saving.'});
@@ -511,11 +512,11 @@ app.post('/api/projects/:id/web-agent', auth, (req, res) => {
     if (!req.body?.sourceId) return res.status(400).json({error:'Choose the agent to link.'});
   }
   const source = req.body?.sourceId && projectById(req.body.sourceId);
-  if (req.body?.sourceId && (!source || source.userId !== req.user.id || source.kind !== 'agent' || !source.agent || freeBeta && !demoFor(source))) {
+  if (req.body?.sourceId && (!source || source.userId !== req.user.id || source.kind !== 'agent' || !source.agent || customerWorkspace && !demoFor(source))) {
     return res.status(404).json({ error:'Agent not found.' });
   }
   const agent = source?.agent;
-  if (freeBeta && source) {
+  if (customerWorkspace && source) {
     p.agentSourceId = source.id;
     if (p.kind === 'both') {
       touchDraft(p);
@@ -569,8 +570,8 @@ app.put('/api/projects/:id/studio', auth, (req, res) => {
 
 app.get('/api/projects/:id/appointment-test', auth, async (req, res) => {
   const p = projectById(req.params.id);
-  if (!p || p.userId !== req.user.id || !(['website','both'].includes(p.kind) || (freeBeta && p.kind==='agent' && p.rehearsal))) return res.status(404).json({ error: 'Draft not found.' });
-  if (freeBeta && p.kind !== 'website' && !canBook(profileFor(withLinkedRehearsal(p))))
+  if (!p || p.userId !== req.user.id || !(['website','both'].includes(p.kind) || (customerWorkspace && p.kind==='agent' && p.rehearsal))) return res.status(404).json({ error: 'Draft not found.' });
+  if (customerWorkspace && p.kind !== 'website' && !canBook(profileFor(withLinkedRehearsal(p))))
     return res.status(403).json({error:'This agent does not book test appointments.'});
   const sandboxNamespace = p.appointmentSandbox || (p.appointmentSandbox = crypto.randomUUID());
   persist();
@@ -589,7 +590,7 @@ app.get('/api/projects/:id/appointment-test', auth, async (req, res) => {
 app.post('/api/projects/:id/appointment-test', auth, async (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id || !p.appointmentSandbox) return res.status(404).json({ error: 'Test calendar not found.' });
-  if (freeBeta && p.kind !== 'website' && !canBook(profileFor(withLinkedRehearsal(p))))
+  if (customerWorkspace && p.kind !== 'website' && !canBook(profileFor(withLinkedRehearsal(p))))
     return res.status(403).json({error:'This agent does not book test appointments.'});
   const start = req.body?.start;
   if (typeof start !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(start)
@@ -1096,16 +1097,27 @@ function integrationName(idOrName) {
 app.post('/api/projects/:id/publish', auth, async (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
+  const mode = req.body?.mode;
+  if (mode !== undefined && mode !== 'website' && mode !== 'talking' && mode !== 'project')
+    return res.status(400).json({error:'Choose what to publish.'});
+  const talking = mode === 'talking';
+  const websiteOnly = mode === 'website' || talking;
   if (p.getDesign) return res.status(409).json({ error: 'GetDesign setups are private.' });
-  if (p.agent?.example) return res.status(409).json({ error:'Build the agent with your business details before publishing.' });
+  if (websiteOnly && !p.site) return res.status(409).json({error:'Build the website before publishing it.'});
+  if (!websiteOnly && p.agent?.example) return res.status(409).json({ error:'Build the agent with your business details before publishing.' });
   if (p.site?.example) return res.status(409).json({ error: 'Build the template with your business details before publishing.' });
   if (!p.site && !p.agent) return res.status(400).json({ error: 'Build it first.' });
   if (!limitFor(req.user)) {
     return res.status(402).json({ error: 'Publishing needs a plan. Plans start at $20 a month.', code: 'plan' });
   }
+  const mia = talking ? miaForPublication(p) : null;
+  if (talking && !mia) return res.status(409).json({
+    code:'voice_not_ready',
+    error:publicMiaEnabled() ? 'Save Mia’s voice setup for this published website before publishing with Mia.' : 'Public voice is paused.',
+  });
   const revision = p.updatedAt;
-  if (p.kind==='both' && !p.agent) return res.status(409).json({error:'Build the receptionist before publishing.'});
-  if (p.agent && !(await resolveConfig(req.user.id)).ok)
+  if (!websiteOnly && p.kind==='both' && !p.agent) return res.status(409).json({error:'Build the receptionist before publishing.'});
+  if (!websiteOnly && p.agent && !(await resolveConfig(req.user.id)).ok)
     return res.status(409).json({code:'agent_offline',error:'Connect a working model in Settings before publishing a receptionist.'});
   if (projectById(p.id)!==p || revision!==p.updatedAt || websiteBuilds.has(p.id))
     return res.status(409).json({error:'The draft changed. Review it before publishing.'});
@@ -1113,7 +1125,7 @@ app.post('/api/projects/:id/publish', auth, async (req, res) => {
   if (others.length >= limitFor(req.user))
     return res.status(409).json({code:'project_limit',error:'Your plan has no open publishing slots. Unpublish another project or change your plan.'});
   p.slug = p.slug || uniqueSlug(slugify(p.business.name || p.name));
-  freezePublication(p);
+  freezePublication(p,{websiteOnly,miaRevision:mia?.revision});
   p.status = 'published';
   p.publishedAt = new Date().toISOString();
   p.updatedAt = p.publishedAt;
@@ -1129,7 +1141,7 @@ app.post('/api/projects/:id/unpublish', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
   p.status = 'draft';
-  persist();
+  persistNow();
   ok(res, { project: projectPublic(p) });
 });
 
@@ -1138,7 +1150,7 @@ app.get('/api/projects/:id/share', auth, (req, res) => {
   if (!p || p.userId !== req.user.id || p.getDesign) return res.status(404).json({ error:'Project not found.' });
   res.setHeader('Cache-Control', 'private, no-store');
   const origin = `${req.protocol}://${req.get('host')}`;
-  ok(res, { ...(freeBeta ? {demo:p.shareToken ? p.sharedDemo || null : demoFor(withLinkedRehearsal(p)),updatedAt:p.updatedAt} : {}),
+  ok(res, { ...(customerWorkspace ? {demo:p.shareToken ? p.sharedDemo || null : demoFor(withLinkedRehearsal(p)),updatedAt:p.updatedAt} : {}),
     share:p.shareToken ? { url:`${origin}/preview/${p.shareToken}`, createdAt:p.sharedAt } : null });
 });
 
@@ -1151,8 +1163,10 @@ app.post('/api/projects/:id/share', auth, (req, res) => {
   const p = projectById(req.params.id);
   if (!p || p.userId !== req.user.id) return res.status(404).json({ error: 'not found' });
   if (p.getDesign) return res.status(409).json({ error: 'GetDesign setups are private.' });
-  const includeDemo=freeBeta && req.body?.includeDemo===true;
-  if (freeBeta && !p.site && !includeDemo) return paused(res);
+  const includeDemo=customerWorkspace && req.body?.includeDemo===true;
+  if (customerWorkspace && !p.site && !includeDemo) return freeBeta
+    ? paused(res)
+    : res.status(409).json({error:'Choose which receptionist details to share.'});
   if (includeDemo && (p.shareToken || !demoFor(withLinkedRehearsal(p)) || !p.updatedAt || p.updatedAt!==req.body.updatedAt))
     return res.status(409).json({error:'Review the latest saved details before creating a new demo link.'});
   if (!p.shareToken) p.sharedDemo=includeDemo ? demoFor(withLinkedRehearsal(p)) : null;
@@ -1302,6 +1316,7 @@ app.get('/api/sites/:slug', (req, res) => {
   if (!site && !p.agent) return res.status(404).json({ error: 'not a site' });
   ok(res, {
     site: visibleSite(site) || null,
+    voice: Boolean(p.miaRevision && miaOnPublishedSite(p.slug)),
     agent: p.agent
       ? {
           name: p.agent.name,
@@ -1322,6 +1337,7 @@ app.get('/api/sites/:slug', (req, res) => {
  * published site, and it stops working the moment sharing is turned off.
  */
 app.get('/api/preview/:token', (req, res) => {
+  res.set({'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'});
   const p = db_().projects.find((x) => x.shareToken && x.shareToken === req.params.token);
   const owner=p && db_().users.find(u=>u.id===p.userId);
   if (!owner || owner.access?.suspended || owner.access?.sharesBlocked) return res.status(404).json({ error: 'This preview link is no longer active.' });
@@ -1329,7 +1345,7 @@ app.get('/api/preview/:token', (req, res) => {
   ok(res, {
     site: visibleSite(withReviewedPortraits(p.site, p)) || null,
     ...(p.sharedDemo ? {demo:p.sharedDemo} : {}),
-    agent: !freeBeta && !p.sharedDemo && p.agent
+    agent: !customerWorkspace && !p.sharedDemo && p.agent
       ? {
           name: p.agent.name,
           persona: p.agent.persona,
@@ -1337,8 +1353,8 @@ app.get('/api/preview/:token', (req, res) => {
           faqs: p.agent.faqs,
         }
       : null,
-    project: { name: p.name, kind: p.kind, templateId: p.templateId, business: freeBeta || p.sharedDemo ? {} : p.business },
-    voiceDemo: !freeBeta && !p.sharedDemo && canShareMia(p),
+    project: { name: p.name, kind: p.kind, templateId: p.templateId, business: customerWorkspace || p.sharedDemo ? {} : p.business },
+    voiceDemo: !customerWorkspace && !p.sharedDemo && canShareMia(p),
   });
 });
 
@@ -2289,19 +2305,21 @@ app.post('/api/projects/:id/talk', auth, async (req, res) => {
 });
 
 function projectPublic(p) {
-  const source = freeBeta && linkedAgent(p);
+  const source = customerWorkspace && linkedAgent(p);
   const proposal = currentProposal(p);
   const {screens,...comparison} = proposal?.comparison || {};
   return {
     rehearsal:withLinkedRehearsal(p).rehearsal,
     linkedAgent:source ? {id:source.id,name:source.rehearsal.name,projectName:source.name} : null,
-    linkedWebsites:freeBeta && p.kind === 'agent' ? projectsFor(p.userId)
+    linkedWebsites:customerWorkspace && p.kind === 'agent' ? projectsFor(p.userId)
       .filter(site => site.agentSourceId === p.id)
       .map(site => ({id:site.id,name:site.name})) : [],
     proposal:proposal ? {id:proposal.id,comparison:screens?comparison:null,changes:proposal.changes,checks:proposal.checks,repairs:proposal.repairs,source:proposal.source} : null,
     id: p.id, kind: p.kind, name: p.name, templateId: p.templateId, industry: p.industry, agentPreset:p.agentPreset,
     business: p.business, tone: p.tone, status: p.status, slug: p.slug, site: withReviewedPortraits(p.site, p), agent: p.agent,
     chat: p.chat, step: p.step, createdAt: p.createdAt, updatedAt: p.updatedAt, publishedAt: p.publishedAt || null,
+    publishedKind: p.status === 'published' ? p.publishedIdentity?.kind || null : null,
+    publicMiaEnabled: p.kind === 'both' && publicMiaEnabled(),
     retell: p.retell || null,
     facts: p.facts || null,
     researchJob: p.researchJob || null,
@@ -2321,17 +2339,17 @@ function projectPublic(p) {
 }
 
 const dist = path.join(process.cwd(), 'dist');
-const betaIndex = freeBeta && fs.existsSync(path.join(dist,'index.html'))
+const workspaceIndex = customerWorkspace && fs.existsSync(path.join(dist,'index.html'))
   ? fs.readFileSync(path.join(dist,'index.html'),'utf8')
-      .replace('<html ', '<html data-free-beta ')
+      .replace('<html ', freeBeta ? '<html data-free-beta data-customer-workspace ' : '<html data-customer-workspace ')
       .replaceAll('Irie AI — Websites with a receptionist','IRiE AI | Talking websites and AI receptionists')
       .replace(/content="Build a business website[^"]*"/g,'content="Create a website, set up a receptionist and rehearse customer questions and appointments with Mia."')
   : null;
-function sendBeta(_req,res) {
-  if (!betaIndex) return res.sendStatus(503);
-  res.set('Cache-Control','no-store').type('html').send(betaIndex);
+function sendWorkspace(_req,res) {
+  if (!workspaceIndex) return freeBeta ? res.sendStatus(503) : res.type('text').send('IRiE AI API running. Start Vite on 5173 for the app.');
+  res.set('Cache-Control','no-store').type('html').send(workspaceIndex);
 }
-if (freeBeta) app.get('/index.html',sendBeta);
+if (customerWorkspace) app.get('/index.html',sendWorkspace);
 app.use(express.static(dist, {
   index: false,
   setHeaders(res, file) {
@@ -2340,11 +2358,11 @@ app.use(express.static(dist, {
     }
   },
 }));
-if (freeBeta) app.get(/.*/,sendBeta);
 app.get('/client-preview/:key', (_req, res, next) => {
   res.set({ 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' });
   next();
 });
+if (customerWorkspace) app.get(/.*/,sendWorkspace);
 app.get(/^\/(s|share)\//, (req, res) => res.sendFile(path.join(dist, 'index.html')));
 app.get(/.*/, (req, res) => {
   const index = path.join(dist, 'index.html');

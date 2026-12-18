@@ -4,6 +4,7 @@ import SiteRenderer from '../../components/SiteRenderer.jsx';
 import AgentInvitation from '../../components/AgentInvitation.jsx';
 import { speak, speechAvailable, stopSpeaking } from '../../lib/speech.js';
 import { Spinner } from '../../components/Ui.jsx';
+import MiaCallPanel from './MiaCallPanel.jsx';
 
 // The talking-site widget. It talks to the real model through the API —
 // the agent's own prompt is the system message, so the reply comes from that
@@ -438,6 +439,7 @@ export default function PublishedSite({ slug }) {
   return (
     <div className="min-h-screen" style={{ background: site.theme?.bg || '#fff' }}>
       <SiteRenderer site={site} brand={brand} />
+      {data.voice && <PublishedVoice slug={slug} />}
       {data.agent ? (
         <>
           <TalkWidget
@@ -456,4 +458,17 @@ export default function PublishedSite({ slug }) {
       ) : null}
     </div>
   );
+}
+
+function PublishedVoice({ slug }) {
+  const [settings, setSettings] = useState(null);
+  const [open, setOpen] = useState(false);
+  const endpoint = `/api/sites/${encodeURIComponent(slug)}/mia`;
+  useEffect(() => {
+    let active = true;
+    api(endpoint).then(value => { if (active) setSettings(value); }).catch(() => {});
+    return () => { active = false; };
+  }, [endpoint]);
+  return settings && <MiaCallPanel endpoint={endpoint} businessName={settings.businessName}
+    settings={settings} open={open} setOpen={setOpen} />;
 }

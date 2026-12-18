@@ -1,6 +1,7 @@
 // Keep the full hold set during the beta. Removing the beta flag or deploying
 // the previous image restores the original holding page.
 export const freeBeta = process.env.IRIE_FREE_BETA === '1';
+export const customerWorkspace = freeBeta || process.env.IRIE_V1_WORKSPACE === '1';
 
 const publicApi = /^\/(?:health|session|usage|admin\/(?:request|verify|report|change|logout)|auth\/(?:signup|login|logout|forgot|reset)|starters\/[\w-]+|preview\/[\w-]+|templates|projects)\/?$/;
 const draftApi = /^\/projects\/prj_[\w-]{12}(?:\/(?:draft|content|web-agent|rehearsal|studio|facts|story|share|export|duplicate|appointment-test|call-rehearsal|design-activity|design-site(?:\/stop)?|check-design|redesign(?:\/[\w-]+(?:\/screens\/\d+\/[\w-]+)?)?|reviews\/[\w-]+\/[\w.-]+|design-history\/[\w-]+\/copy))?\/?$/;
@@ -23,6 +24,8 @@ export function installBeta(app) {
     // portal, provider setup, generation or live voice endpoints are exposed.
     if (req.method==='POST' && req.path==='/billing/webhook') return next();
     if (publicApi.test(req.path) || draftApi.test(req.path)) return next();
+    if (['GET', 'HEAD', 'DELETE'].includes(req.method) && /^\/projects\/prj_[\w-]{12}\/mia-messages\/?$/.test(req.path))
+      return next();
     if (req.hostname==='stage-irie-ai.coreysteward.com' &&
         process.env.IRIE_PUBLIC_ORIGIN?.replace(/\/$/,'')==='https://stage-irie-ai.coreysteward.com' &&
         /^\/retell-pilot(?:\/(?:tool|event|inbound|start|refresh|stop))?\/?$/.test(req.path)) return next();

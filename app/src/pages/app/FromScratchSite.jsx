@@ -1,7 +1,7 @@
 import {profileFor,canBook,canCancel} from '../../../shared/rehearsal.js';
 import {draftCommand} from '../../../shared/draftCommand.js';
 import AppointmentTest from '../../components/AppointmentTest.jsx';
-import { freeBeta } from '../../lib/beta.js';
+import { customerWorkspace, freeBeta } from '../../lib/beta.js';
 import {reviewCostLabel} from '../../../shared/reviewCosts.js';
 import {isFalModel} from '../../../shared/studioModels.js';
 import {specialDesign} from '../../../shared/specialDesign.js';
@@ -11,7 +11,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from '../../lib/router.jsx';
 import { api, post } from '../../lib/api.js';
 import WebsiteModelConnection from '../../components/WebsiteModelConnection.jsx';
-import { Icon, ProjectMark } from '../../components/WorkspaceTools.jsx';
+import { Dialog, Icon, ProjectMark } from '../../components/WorkspaceTools.jsx';
 import WebsiteSettings, { ShareWebsite, TemplatePicker } from '../../components/WebsiteSettings.jsx';
 import { useSession } from '../../lib/session.jsx';
 import WebsiteMedia from '../../components/WebsiteMedia.jsx';
@@ -71,7 +71,7 @@ function draftStage(project, facts, job, manual) {
 
 const showcase = ['mono','terra','katachi','fizz','essence','spacex','stillness','optimus'];
 
-function Canvas({ cycle, choose, locked, project, mobile, setMobile, version, setVersion, starter, reading, building, onShowChat }) {
+function Canvas({ cycle, choose, locked, project, mobile, setMobile, version, setVersion, starter, reading, building }) {
   const [reload, setReload] = useState(0);
   const site = project.site;
   const current = showcase.indexOf(starter);
@@ -83,7 +83,6 @@ function Canvas({ cycle, choose, locked, project, mobile, setMobile, version, se
     <section className="irie-canvas" aria-label="Website preview">
       <header className="irie-canvas-bar">
         <div className="irie-canvas-title">
-          <button className="irie-compact-only irie-quiet" type="button" onClick={onShowChat}>Builder</button>
           {site ? (
             <select aria-label="Preview version" value={version} onChange={(event) => setVersion(event.target.value)}>
               <option value="draft">{site.example ? 'Template draft' : 'Draft preview'}</option>
@@ -161,6 +160,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const [agentTab, setAgentTab] = useState(0);
   const [settings, setSettings] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [reviewPublication, setReviewPublication] = useState(false);
   const [picker, setPicker] = useState(false);
   const [changes, setChanges] = useState(null);
   const [businessEdit,setBusinessEdit] = useState(null);
@@ -314,17 +314,19 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
     event.preventDefault();
     const value = typed.trim();
     if (!value || locked) return;
-    if (freeBeta && phase==='done') {
-      setError(''); setStatus('');
+    if (customerWorkspace && phase==='done') {
       const proposed=draftCommand(project,value);
-      if (!proposed) {
+      if (proposed) {
+        setError(''); setStatus('');
+        setSuggestion({...proposed,updatedAt:project.updatedAt});
+        setTyped('');
+        return;
+      }
+      if (freeBeta || !canRedesign) {
         setSuggestion(null);
         setError('Try “Headline: Your new title” or “Hide gallery” if your layout has one. Open Edit page for other changes.');
         return;
       }
-      setSuggestion({...proposed,updatedAt:project.updatedAt});
-      setTyped('');
-      return;
     }
     if (isWebsiteAddress(value)) {
       read(value);
@@ -582,27 +584,53 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   return (
     <section className="irie-editor" aria-label="Website builder">
       <header className="irie-editor-bar">
-        <div className="irie-project-name"><ProjectMark project={project} /><strong>{project.name}</strong></div>
-        <div className="ws-view-tabs">
-          <button className="ws-icon" type="button" aria-label="Project" title="Project" disabled={dirty} aria-pressed={!settings}
-            onClick={() => { setSettings(false); setPane('preview'); }}><ProjectMark project={project} /></button>
-          <button className="ws-icon ws-open-settings" type="button" aria-label="Settings" title="Edit page and settings" aria-pressed={settings}
-            onClick={() => { setAgentTab(false); setSettings(true); setPane('preview'); }}><Icon name="settings" /><span>{project.site ? 'Edit page' : 'Settings'}</span></button>
+        <div className="irie-project-name"><ProjectMark project={project} /><strong>{project.name}</strong><span>{project.status === 'published' ? 'Published' : 'Draft'}</span></div>
+        <div className="ws-view-tabs" role="group" aria-label="Website workspace">
+          <button className="irie-workspace-action irie-editor-builder" type="button" disabled={dirty} aria-pressed={pane === 'builder'}
+            onClick={() => setPane('builder')}>Builder</button>
+          <button className="irie-workspace-action" type="button" disabled={dirty} aria-pressed={!settings && pane === 'preview'}
+            onClick={() => { setSettings(false); setPane('preview'); }}>Preview</button>
+          <button className="irie-workspace-action ws-open-settings" type="button" aria-pressed={settings && !agentTab}
+            onClick={() => { setAgentTab(false); setSettings(true); setPane('preview'); }}>{project.site ? 'Edit page' : 'Settings'}</button>
+          {customerWorkspace && project.site && !project.site.example && <button className="irie-workspace-action agent-open" type="button"
+            disabled={dirty || locked} aria-pressed={settings && !!agentTab}
+            onClick={() => { if (talking && project.agent) onAgentSettings(); else { setAgentTab(value => Number(value) + 1); setPane('preview'); setSettings(true); } }}>
+            {talking ? 'Set up Mia' : 'Add Mia'}
+          </button>}
+          <button className="irie-workspace-action irie-share-action" type="button" disabled={!project.site || dirty || locked}
+            onClick={() => setSharing(true)}>Share &amp; export</button>
         </div>
         <div className="irie-editor-actions">
-          {freeBeta && project.site && !project.site.example && <button className="ws-primary agent-open" type="button" disabled={dirty || locked} onClick={()=>{if(talking && project.agent) onAgentSettings();else {setAgentTab(v=>Number(v)+1);setPane('preview');setSettings(true);}}}>{talking?'Agent':'Add Mia'}</button>}
-          <button className="ws-icon" aria-label="Share"  title="Share" disabled={!project.site || dirty || locked} onClick={() => setSharing(true)}><Icon name="share" /></button>
-          {!freeBeta && <button type="button" className="studio-primary" onClick={onPublish} disabled={publishing || dirty || locked || !project.site || project.site.example}>
-            {publishing ? 'Publishing…' : 'Publish'}
+          {!freeBeta && <button type="button" className="studio-primary" onClick={() => customerWorkspace ? setReviewPublication(true) : onPublish()}
+            disabled={publishing || dirty || locked || !project.site || project.site.example}>
+            {publishing ? 'Publishing…' : customerWorkspace ? project.status === 'published' ? 'Publish changes' : 'Publish website' : 'Publish'}
           </button>}
         </div>
       </header>
+      {reviewPublication && <Dialog label="Review website publication" close={() => setReviewPublication(false)}>
+        <section className="ws-share irie-stack">
+          <header><h2>Publish {project.name}</h2><button className="ws-icon" aria-label="Close" onClick={() => setReviewPublication(false)}><Icon name="close" /></button></header>
+          <p>The latest saved website pages will be available at a public address.</p>
+          {project.publicMiaEnabled && <p>To publish with Mia, first save her voice setup for this website.</p>}
+          <div className="irie-actions">
+            <button className="studio-primary" type="button" onClick={() => { setReviewPublication(false); onPublish('website'); }}>Publish website pages</button>
+            {project.publicMiaEnabled && <button className="studio-secondary" type="button" onClick={() => {
+              setReviewPublication(false);
+              onPublish('talking');
+            }}>Publish with Mia</button>}
+            <button className="studio-secondary" type="button" onClick={() => setReviewPublication(false)}>Keep editing</button>
+          </div>
+          {project.status === 'published' && <>
+            <p>Unpublishing takes the public site and its Mia voice widget offline. The draft stays in your workspace.</p>
+            <button className="studio-secondary" type="button" onClick={() => {
+              setReviewPublication(false);
+              onPublish('unpublish');
+            }}>Unpublish website</button>
+          </>}
+        </section>
+      </Dialog>}
       {sharing && <ShareWebsite project={project} close={() => setSharing(false)} />}
       {picker && <TemplatePicker current={setup.start} choose={chooseStart} busy={locked} close={() => setPicker(false)} />}
-      <div className="irie-compact-tabs studio-switch" role="group" aria-label="Workspace pane">
-        <button type="button" disabled={dirty} aria-pressed={pane === 'builder'} onClick={() => setPane('builder')}>Builder</button>
-        <button type="button" aria-pressed={pane === 'preview'} onClick={() => setPane('preview')}>{settings ? 'Settings' : 'Preview'}</button>
-      </div>
       <div className="irie-edit-body" data-pane={pane} style={{ '--irie-chat-width': `${chatWidth}px` }}>
         <section className="irie-conversation" inert={dirty} aria-label="Build conversation">
           <div className="irie-conversation-head">
@@ -614,7 +642,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
               {!freeBeta && <button type="button" className="irie-quiet" aria-pressed={phase === 'media'} onClick={() => quickActions('media')}>fal visuals</button>}
               <button type="button" className="irie-quiet" aria-pressed={phase === 'booking'} onClick={() => quickActions('booking')}>Appointments</button>
               {!freeBeta && talking && reviewed ? <button type="button" className="irie-quiet" aria-expanded={showMiaEmbed}
-                onClick={() => setShowMiaEmbed((visible) => !visible)}>Voice embed</button> : null}
+                onClick={() => setShowMiaEmbed((visible) => !visible)}>Voice setup</button> : null}
             </div>
           </div>
           <div className="irie-transcript" ref={transcript}>
@@ -693,7 +721,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
               ) : null}
               {!reading && !building && phase === 'done' ? (
                 <>
-                  {freeBeta ? <>
+                  {customerWorkspace ? <>
                     <p>Type a new headline, intro or site title below. You can also hide or show a section{talking?' and edit the agent’s greeting':''}.</p>
                     <div className="irie-actions">
                       {['Headline: ',talking?'Greeting: ':'Intro: ',project.site.sections?.some(s=>s.type==='gallery')?'Hide gallery':'Site title: '].map(example=>
@@ -806,7 +834,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
           {phase!=='redesign' && <form className="irie-composer"  onSubmit={send}>
             <div className="irie-compose-box">
               <input ref={composer} aria-label="Message the builder" value={typed} onChange={(event) => {setSuggestion(null);setTyped(event.target.value)}}
-                placeholder={freeBeta && phase==='done'?'Headline: Fresh every morning':phase === 'source' ? ai ? 'Paste a website or type a business name' : 'Type a business name' : 'Tell the builder what to change'} maxLength={600} disabled={locked} />
+                placeholder={customerWorkspace && phase==='done'?'Headline: Fresh every morning':phase === 'source' ? ai ? 'Paste a website or type a business name' : 'Type a business name' : 'Tell the builder what to change'} maxLength={600} disabled={locked} />
               <button className="studio-primary" type="submit" disabled={locked || !typed.trim()} aria-label="Send message">Send</button>
             </div>
             <div className="irie-composer-foot">
@@ -840,7 +868,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
           locked={locked} onChoose={chooseStart} onMotion={chooseMotion} quickActions={quickActions}
           onClose={() => { if (!dirty) setSettings(false); }} onSaved={() => { setVersion('draft'); setSettings(false); }} />
           : <Canvas cycle={setSampleStart} choose={chooseStart} locked={locked} project={project} mobile={mobile} setMobile={setMobile} version={version==='proposal' && !project.proposal ? 'draft' : version} setVersion={setVersion} starter={starter}
-          reading={reading} building={building} onShowChat={() => setPane('builder')} />}
+          reading={reading} building={building} />}
       </div>
     </section>
   );

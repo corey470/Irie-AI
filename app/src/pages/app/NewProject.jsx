@@ -1,6 +1,6 @@
 import AgentStudio from '../../components/AgentStudio.jsx';
 import {useBrief,choices} from '../../components/ProjectStart.jsx';
-import { freeBeta } from '../../lib/beta.js';
+import { customerWorkspace } from '../../lib/beta.js';
 import React, { useEffect, useState } from 'react';
 import { Link, useQuery, useRouter } from '../../lib/router.jsx';
 import { api, post } from '../../lib/api.js';
@@ -60,7 +60,7 @@ export default function NewProject() {
     }
   }
 
-  const from=freeBeta && requested==='both' && query.get('fromAgent');
+  const from=customerWorkspace && requested==='both' && query.get('fromAgent');
   const [sourceAgent,setSourceAgent]=useState(null);
   useEffect(()=>{
     if(!from || !user)return;
@@ -75,7 +75,7 @@ export default function NewProject() {
   },[from,user?.id]);
   const initialBrief=useBrief(query.get('idea'));
   if (!user) return null;
-  if (freeBeta) {
+  if (customerWorkspace) {
     const selected=presetAgent?'agent':choices.some(([id])=>id===requested)?requested:'both';
     if (['agent','assistant'].includes(selected)) return <Workspace active="new">
       <AgentStudio key={selected+(presetAgent?.id||'')} brief={initialBrief} preset={presetAgent} role={selected==='assistant'?'assistant':'receptionist'} />
@@ -83,7 +83,7 @@ export default function NewProject() {
     if(from && from!==sourceAgent?.id)return <Workspace><p>{error||'Opening saved agent…'}</p></Workspace>;
     const agent=from?sourceAgent:null;
     const recommended=agent && AGENT_TEMPLATES.find(t=>t.id===agent.agentPreset)?.template;
-    return <FirstSite key={selected+(from||'')} sourceAgent={agent} starter={starter || siteStarter(recommended)} initialBrief={initialBrief} kind={selected}/>;
+    return <FirstSite key={[selected,from,starter?.id].join(':')} sourceAgent={agent} starter={starter || siteStarter(recommended)} initialBrief={initialBrief} kind={selected}/>;
   }
   if ( query.get('quick') === '1') return <FirstSite starter={starter} />;
   return (

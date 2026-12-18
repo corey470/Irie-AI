@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -163,7 +163,7 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   const ownerPath = (p) => `/api/projects/${p.id}/mia-embed`;
   const a = { 'x-test-owner': first.userId };
   const b = { 'x-test-owner': second.userId };
-  const configure = { timeZone: 'America/Chicago', siteOrigin: 'https://clinic.example.test', calendarUrl: 'https://cal.com/oak/visit' };
+  const configure = { timeZone: 'America/Chicago', siteOrigin: 'https://clinic.example.test', calendarUrl: 'https://cal.com/oak/visit', takeMessages: true };
   assert.equal((await http(ownerPath(first), 'PUT', configure, b)).status, 404);
   const firstDraft = await http(ownerPath(first), 'PUT', configure, a);
   const secondDraft = await http(ownerPath(second), 'PUT', {
@@ -173,6 +173,10 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.equal(secondDraft.status, 200);
   assert.match(prompts[0].general_prompt, /Oak Dental/);
   assert.doesNotMatch(prompts[0].general_prompt, /Harbor Studio|Irie Transportation/);
+  assert.match(prompts[0].general_prompt, /wait for a separate affirmative reply/);
+  assert.equal(prompts[0].general_tools.find(tool => tool.name === 'save_staff_message').url,
+    `https://voice.example.test/api/mia/agents/${first.id}/tools/save_staff_message`);
+  assert.equal(prompts[0].general_tools.some(tool => tool.type === 'transfer_call'), false);
   assert.match(prompts[1].general_prompt, /Harbor Studio/);
   assert.match(prompts[1].general_prompt, /Europe\/London/);
   const firstPage = new URL(firstDraft.data.link).pathname;
@@ -183,10 +187,10 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.equal((await http(`${firstApi}/call`, 'POST', { live: true })).status, 409);
 
   const sampleCall = (await http(`${firstApi}/call`, 'POST', {})).data.callId;
-  const tool = (project, callId, action, args = {}) => {
+  const tool = (project, callId, action, args = {}, turns = []) => {
     const callOptions = calls.get(callId);
     return http(`/api/mia/agents/${project.id}/tools/${action}`, 'POST', {
-      call: { call_id: callId, agent_id: callOptions.agent_id }, args,
+      call: { call_id: callId, agent_id: callOptions.agent_id, call_type: 'web_call', transcript_object: turns }, args,
     }, { Authorization: `Bearer ${callOptions.retell_llm_dynamic_variables.irie_test_tool_token}` });
   };
   assert.equal((await tool(second, sampleCall, 'times')).status, 401);
@@ -195,6 +199,49 @@ test('Mia voice links isolate business facts, call sessions, and calendars', asy
   assert.ok(sampleSlots.length);
   assert.equal((await tool(first, sampleCall, 'book', { start: sampleSlots[0].start })).data.booking.test, true);
   assert.equal(bookings.length, 0);
+  const inbox = (project) => `/api/projects/${project.id}/mia-messages`;
+  const messageArgs = { name: 'Taylor QA', callback: 'taylor@example.test', message: 'Fictional follow-up request.' };
+  const initial = [{ role: 'user', content: 'I would like to leave a fictional message.' }];
+  assert.equal((await tool(first, sampleCall, 'prepare_staff_message', messageArgs, initial)).status, 404);
+  assert.equal((await http(firstApi)).data.takeMessages, true);
+  const messageCall = (await http(`${firstApi}/call`, 'POST', { messageNotice: true })).data.callId;
+  assert.equal((await tool(second, messageCall, 'prepare_staff_message', messageArgs, initial)).status, 401);
+  assert.equal((await http(inbox(first))).status, 401);
+  assert.equal((await http(inbox(first), 'GET', undefined, b)).status, 404);
+  const draft = (await tool(first, messageCall, 'prepare_staff_message', messageArgs, initial)).data;
+  assert.equal(draft.status, 'awaiting_confirmation');
+  assert.deepEqual((await http(inbox(first), 'GET', undefined, a)).data.messages, []);
+  const confirmation = { confirmation_id: draft.confirmation_id, confirmed: true };
+  assert.equal((await tool(first, messageCall, 'save_staff_message', confirmation, initial)).data.status, 'confirmation_required');
+  const yes = [...initial, { role: 'user', content: 'Yes, please save it.' }];
+  assert.equal((await tool(first, messageCall, 'save_staff_message', confirmation, yes)).data.status, 'saved');
+  assert.equal((await tool(first, messageCall, 'save_staff_message', confirmation, yes)).data.status, 'saved');
+  const messages = (await http(inbox(first), 'GET', undefined, a)).data.messages;
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].text, messageArgs.message);
+  assert.equal(messages[0].test, false);
+  assert.equal(messages[0].transcript, undefined);
+  assert.equal((await readFile(join(scratch, 'data/db.json'))).includes(messageArgs.message), false);
+  assert.equal((await http(inbox(first), 'DELETE', { id: messages[0].id }, b)).status, 404);
+  assert.equal((await http(inbox(first), 'DELETE', { id: messages[0].id }, a)).data.deleted, true);
+  assert.equal((await tool(first, messageCall, 'save_staff_message', confirmation, yes)).data.status, 'saved');
+  assert.deepEqual((await http(inbox(first), 'GET', undefined, a)).data.messages, []);
+  first.miaMessages = Array.from({ length: 27 }, (_, position) => ({
+    id: randomUUID(), name: 'Practice sender', text: `Practice message ${position}`, savedAt: Date.now() - position, test: true,
+  }));
+  const recent = (await http(inbox(first), 'GET', undefined, a)).data;
+  assert.equal(recent.messages.length, 25);
+  const older = (await http(inbox(first) + '?before=' + recent.next, 'GET', undefined, a)).data;
+  assert.deepEqual(older.messages.map(message => message.id), first.miaMessages.slice(25).map(message => message.id));
+  assert.equal(older.next, null);
+  first.miaMessages = Array.from({ length: 250 }, (_, i) => ({
+    id: randomUUID(), name: 'Practice sender', text: `Practice message ${i}`, savedAt: Date.now() - i, test: true,
+  }));
+  const fullCall = (await http(`${firstApi}/call`, 'POST', { messageNotice: true })).data.callId;
+  assert.equal((await tool(first, fullCall, 'prepare_staff_message', messageArgs, initial)).data.status, 'inbox_full');
+  assert.equal((await http(inbox(first), 'GET', undefined, a)).data.full, true);
+  assert.equal(first.miaMessages.at(-1).text, 'Practice message 249');
+  first.miaMessages = [];
 
   const enabled = await http(ownerPath(first), 'PUT', { ...configure, liveEnabled: true }, a);
   assert.equal(enabled.data.link, firstDraft.data.link);

@@ -8,6 +8,7 @@ import {businessBrief} from '../../shared/businessBrief.js';
 import AppointmentTest from './AppointmentTest.jsx';
 import AgentFunctions from './AgentFunctions.jsx';
 import CallRehearsal from './CallRehearsal.jsx';
+import MiaMessageInbox from './MiaMessageInbox.jsx';
 import '../styles/platform.css';
 
 export function Conversation({profile,callProfile=profile,projectId,shared=false}) {
@@ -178,7 +179,10 @@ export default function AgentStudio({project,onProject,preset,role,brief=''}) {
         <small>Uses saved facts and scripted replies. No credits spent. <Link to="/projects/keys">Connections</Link></small>
         </>}
       </fieldset></form>
-      <Conversation key={JSON.stringify(profile)} profile={profile} callProfile={project ? profileFor(project) : profile} projectId={project?.id}/>
+      <div>
+        <Conversation key={JSON.stringify(profile)} profile={profile} callProfile={project ? profileFor(project) : profile} projectId={project?.id}/>
+        {project?.kind === 'both' && <MiaMessageInbox key={project.id} projectId={project.id}/>}
+      </div>
     </div>
   </div>;
 }

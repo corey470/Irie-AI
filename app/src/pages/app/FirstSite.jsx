@@ -1,4 +1,4 @@
-import { freeBeta } from '../../lib/beta.js';
+import { customerWorkspace, freeBeta } from '../../lib/beta.js';
 import React, { useRef, useState } from 'react';
 import { Link, useRouter } from '../../lib/router.jsx';
 import { patch, post } from '../../lib/api.js';
@@ -70,11 +70,11 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
     <section>
       <form onSubmit={build}>
         <p className="first-kicker">{product==='both'?'Talking website':'Website'} · Private draft</p>
-        <h1>Make it yours.</h1>
+        <h1>{customerWorkspace ? product === 'both' ? 'Build your talking website' : 'Build your website' : 'Make it yours.'}</h1>
         <p>Choose a layout and add your details. {freeBeta ? 'Preview your site and edit it in the workspace.' : 'You can replace sample photos and set up Mia next.'}</p>
         {sourceAgent && <p>Review the saved details below before building. This website stays linked to {sourceAgent.rehearsal.name}. The agent uses the business details you approve for this site.</p>}
         <fieldset disabled={!!stage}>
-          {freeBeta && <label>Project type<select value={product} disabled={!!draft} onChange={e=>setProduct(e.target.value)}>
+          {customerWorkspace && <label>Project type<select value={product} disabled={!!draft} onChange={e=>setProduct(e.target.value)}>
             <option value="both">Talking website with {sourceAgent?.rehearsal.name || 'Mia'}</option><option value="website">Website only</option>
           </select></label>}
           <label>Business name<input name="business" value={business} onChange={e=>setBusiness(e.target.value)} maxLength={100} required placeholder="Juniper Grill" /></label>
@@ -103,7 +103,7 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
           'Uses 6 of your '+ user.credits +' IRiE credits. No paid model calls.')}</p>
         {error && <p role="alert">{error}</p>}
         {draft && !stage ? <Link to={'/projects/'+draft.id}>Continue in your saved draft →</Link> :
-          !stage && (freeBeta ? <Link to="/projects">Explore all project types</Link> : <Link to="/projects/new">Open the full builder instead</Link>)}
+          !stage && (customerWorkspace ? <Link to="/projects">Explore all project types</Link> : <Link to="/projects/new">Open the full builder instead</Link>)}
       </form>
       <div className="first-layout">
         <div className="first-picker">
