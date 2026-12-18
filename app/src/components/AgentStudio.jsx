@@ -7,9 +7,10 @@ import {AGENT_TEMPLATES} from '../../shared/templates.js';
 import {businessBrief} from '../../shared/businessBrief.js';
 import AppointmentTest from './AppointmentTest.jsx';
 import AgentFunctions from './AgentFunctions.jsx';
+import CallRehearsal from './CallRehearsal.jsx';
 import '../styles/platform.css';
 
-export function Conversation({profile,projectId,shared=false}) {
+export function Conversation({profile,callProfile=profile,projectId,shared=false}) {
   const [messages,setMessages]=useState([]);
   const [question,setQuestion]=useState('');
   const [booking,setBooking]=useState(false);
@@ -71,6 +72,7 @@ export function Conversation({profile,projectId,shared=false}) {
       <button type="button" onClick={()=>{setMessages([]);setBooking(false);setQuestion('');window.speechSynthesis?.cancel()}}>Restart</button>
     </div>
     {voiceError && <small role="status">{voiceError}</small>}
+    {!shared && projectId && <CallRehearsal key={projectId} profile={callProfile} projectId={projectId}/>}
   </div>;
 }
 
@@ -131,7 +133,7 @@ export default function AgentStudio({project,onProject,preset,role,brief=''}) {
       <form onSubmit={save} className="agent-fields"><fieldset disabled={busy}>
         {linked ? <>
           <p>This draft answers with this website’s details.</p>
-          <AgentFunctions profile={profile} linkedAgent={linked}/>
+          <AgentFunctions profile={profile} linkedAgent={linked} savedProject/>
           <Link className="studio-secondary" to={'/projects/'+linked.id}>Open linked agent</Link>
         </> : <>
         {standalone && <>
@@ -153,7 +155,7 @@ export default function AgentStudio({project,onProject,preset,role,brief=''}) {
           {['Warm','Direct','Formal'].map(t=><option key={t}>{t}</option>)}</select></label>
         {field('greeting','Custom greeting (optional)',240,'Use the selected style',2)}
         {field('note','What should visitors know?',500,'Parking, policies or preparation',2)}
-        <AgentFunctions profile={profile} onChange={change}/>
+        <AgentFunctions profile={profile} onChange={change} savedProject={Boolean(project)}/>
         {linkedSites.length > 0 && <section className="agent-links">
           <h2>Linked websites</h2>
           <ul>{linkedSites.map(site=><li key={site.id}><Link to={'/projects/'+site.id}>{site.name}</Link></li>)}</ul>
@@ -163,7 +165,7 @@ export default function AgentStudio({project,onProject,preset,role,brief=''}) {
         <small>Uses saved facts and scripted replies. No credits spent. <Link to="/projects/keys">Connections</Link></small>
         </>}
       </fieldset></form>
-      <Conversation key={JSON.stringify(profile)} profile={profile} projectId={project?.id}/>
+      <Conversation key={JSON.stringify(profile)} profile={profile} callProfile={project ? profileFor(project) : profile} projectId={project?.id}/>
     </div>
   </div>;
 }

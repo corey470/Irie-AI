@@ -1,3 +1,4 @@
+import { installCallRehearsal } from './callRehearsal.js';
 import {templateIssues} from './templateQuality.js';
 import {cleanProfile, profileFor, demoFor, canBook, canCancel} from '../shared/rehearsal.js';
 import {freeBeta, installBeta, paused} from './freeBeta.js';
@@ -438,8 +439,8 @@ function withLinkedRehearsal(project) {
   if (!source) return project;
   // The website remains the source for business facts. Custom instructions or
   // greetings can contain client-specific details and stay with the source.
-  const {name,role,tone,appointments} = source.rehearsal;
-  return {...project, rehearsal:{name,role,tone,appointments}};
+  const {name,role,tone,appointments,transferTarget,takeMessages} = source.rehearsal;
+  return {...project, rehearsal:{name,role,tone,appointments,transferTarget,takeMessages}};
 }
 
 function touchDraft(project) {
@@ -466,6 +467,11 @@ function saveRehearsal(p,data) {
   }
   persist();
 }
+
+if (freeBeta) installCallRehearsal(app, auth, {
+  sourceFor: linkedAgent,
+  profileFor: project => profileFor(withLinkedRehearsal(project)),
+});
 
 app.patch('/api/projects/:id/rehearsal',auth,(req,res)=>{
   const p=projectById(req.params.id);

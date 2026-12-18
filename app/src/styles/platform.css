@@ -77,3 +77,23 @@
 .agent-functions dd { font-size: .8rem; opacity: .8; }
 .agent-functions summary { cursor: pointer; }
 .agent-functions details dl { margin-block-start: 10px; }
+
+.agent-fields .agent-function-check { display: flex; align-items: center; gap: 9px; }
+.agent-fields .agent-function-check input { width: auto; accent-color: var(--primary); }
+.call-rehearsal { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+.call-rehearsal h2, .call-rehearsal h3 { margin: 0; font-size: 1rem; }
+.call-rehearsal p { margin: 0; }
+.call-rehearsal .call-rehearsal-fields { display: grid; gap: 8px; }
+.call-rehearsal-fields label { display: grid; gap: 4px; }
+.call-rehearsal-fields textarea {
+  border: 1px solid var(--border-strong); border-radius: 10px; padding: 9px;
+  background: var(--card); color: var(--foreground); resize: vertical;
+}
+.call-rehearsal-fields button { justify-self: start; }
+.call-records { display: grid; gap: 10px; list-style: none; padding: 0; max-height: 360px; overflow: auto; }
+.call-records li { display: grid; gap: 8px; border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+.call-records li > button { justify-self: start; }
+.call-record-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; }
+.call-record-heading time { color: var(--muted-foreground); font-size: 12px; }
+.call-record-message { background: var(--secondary); padding: 8px 10px; border-radius: 10px; }
+.call-record-message p { margin-top: 4px; white-space: pre-wrap; }

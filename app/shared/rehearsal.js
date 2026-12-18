@@ -18,6 +18,8 @@ export function profileFor(project) {
     greeting: saved.greeting || '',
     tone: saved.tone || 'Warm',
     appointments: saved.appointments || 'book',
+    transferTarget: saved.transferTarget || '',
+    takeMessages: saved.takeMessages === true,
     note: saved.note || '',
     business: business.name || project.name || '',
     description: business.description || '',
@@ -28,12 +30,14 @@ export function profileFor(project) {
 }
 
 export function cleanProfile(input, standalone) {
-  const fields = {name:50, greeting:240, note:500};
+  const fields = {name:50, greeting:240, note:500, transferTarget:80};
   if (standalone) Object.assign(fields,{business:100,description:450,services:1250,location:150,hours:200});
   if (!['receptionist','assistant'].includes(input?.role) || !['Warm','Direct','Formal'].includes(input.tone)) return null;
   const appointments = input.appointments ?? 'book';
   if (!appointmentModes.includes(appointments)) return null;
-  const profile = {role:input.role,tone:input.tone,appointments};
+  const takeMessages = input.takeMessages ?? false;
+  if (typeof takeMessages !== 'boolean') return null;
+  const profile = {role:input.role,tone:input.tone,appointments,takeMessages};
   for (const [key,max] of Object.entries(fields)) {
     const value = input[key] ?? '';
     if (typeof value !== 'string' || value.length>max) return null;

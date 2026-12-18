@@ -11,8 +11,8 @@ export function draftCommand(project, text) {
     if(field==='greeting'||field==='agent name'){
       if(project.kind!=='both'||!project.agent||project.linkedAgent) return;
       const key=field==='greeting'?'greeting':'name';
-      const {name,tone,role,note,greeting,appointments}=profileFor(project);
-      return {label:field+' → '+value,route:'rehearsal',body:{rehearsal:{name,tone,role,note,greeting,appointments,[key]:value}}};
+      const {name,tone,role,note,greeting,appointments,transferTarget,takeMessages}=profileFor(project);
+      return {label:field+' → '+value,route:'rehearsal',body:{rehearsal:{name,tone,role,note,greeting,appointments,transferTarget,takeMessages,[key]:value}}};
     }
     const changes=editableSite(project.site);
     if(!changes)return;
