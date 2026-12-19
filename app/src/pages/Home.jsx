@@ -133,7 +133,7 @@ export default function Home() {
             <div className="home-demo-copy">
               <p className="home-label">Try a guided appointment</p>
               <h2 id="home-demo-title">Meet Mia at<br className="home-desktop-break" /> the front desk.</h2>
-              <p className="home-description">Ask about whitening and confirm a sample visit. {freeBeta ? 'Mia uses scripted replies, which you can hear on your device. The demo uses a practice calendar.' : 'This is what booking can feel like on your site.'}</p>
+              <p className="home-description">Ask about whitening, hear Mia’s recorded replies, and confirm a sample visit on the practice calendar.</p>
               <Link to={CLINIC} className="home-text-link">Visit the full clinic demo <Arrow diagonal /></Link>
             </div>
             <div className="home-appointment">

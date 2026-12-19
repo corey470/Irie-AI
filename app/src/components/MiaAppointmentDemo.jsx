@@ -1,10 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { speak, speechAvailable, stopSpeaking } from '../lib/speech.js';
+import { greeting, openings, whitening } from '../lib/dentalDemoScript.js';
 import '../styles/dental-demo.css';
-
-const TIMES = ['Monday at 9:00 a.m.', 'Monday at 10:30 a.m.'];
-const GREETING = 'Hi, I’m Mia. What can I help you with today?';
-const ANSWER = 'We offer whitening consultations. Here are two sample openings for Monday.';
 
 export function Waveform() {
   return (
@@ -19,42 +15,58 @@ export default function MiaAppointmentDemo({ panelId, onClose, hidden = false })
   const heading = useRef(null);
   const conversation = useRef(null);
   const nextAction = useRef(null);
+  const playing = useRef(null);
   const [asked, setAsked] = useState(false);
-  const [time, setTime] = useState('');
+  const [opening, setOpening] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
   const [voice, setVoice] = useState(false);
   const [voiceError, setVoiceError] = useState(false);
-  const confirmation = `Your sample whitening consultation is set for ${time}`;
-  const latestReply = confirmed ? confirmation : asked ? ANSWER : GREETING;
+  const latestReply = confirmed ? opening.confirmation : asked ? whitening : greeting;
+
+  function stopAudio() {
+    playing.current?.pause();
+    playing.current = null;
+  }
 
   useEffect(() => {
     if (!hidden && panelId) heading.current?.focus({ preventScroll: true });
     if (hidden) {
-      stopSpeaking();
+      stopAudio();
       setVoice(false);
+      setVoiceError(false);
     }
   }, [hidden, panelId]);
 
   useEffect(() => {
     if (conversation.current) conversation.current.scrollTop = conversation.current.scrollHeight;
-  }, [asked, time, confirmed]);
+  }, [asked, opening, confirmed]);
 
   useEffect(() => {
     if (asked || confirmed) nextAction.current?.focus({ preventScroll: true });
   }, [asked, confirmed]);
 
-  useEffect(() => () => stopSpeaking(), []);
+  useEffect(() => stopAudio, []);
 
   function readReply(reply) {
+    stopAudio();
     setVoiceError(false);
-    speak(reply, { voiceId: 'brynne', onError: () => setVoiceError(true) });
+    const audio = new Audio(reply.audio);
+    playing.current = audio;
+    function onError() {
+      if (playing.current !== audio) return;
+      stopAudio();
+      setVoice(false);
+      setVoiceError(true);
+    }
+    audio.addEventListener('error', onError, { once: true });
+    audio.play().catch(onError);
   }
 
   function restart() {
     setAsked(false);
-    setTime('');
+    setOpening(null);
     setConfirmed(false);
-    if (voice) readReply(GREETING);
+    if (voice) readReply(greeting);
     requestAnimationFrame(() => nextAction.current?.focus({ preventScroll: true }));
   }
 
@@ -64,7 +76,7 @@ export default function MiaAppointmentDemo({ panelId, onClose, hidden = false })
         <span className="dental-talk-icon"><Waveform /></span>
         <div>
           <h2 id={panelTitle} ref={heading} tabIndex={-1}>Mia, the receptionist</h2>
-          <p>Guided demo · Sample appointments</p>
+          <p>Recorded replies · Sample appointments</p>
         </div>
         {onClose ? (
           <button className="dental-close" type="button" aria-label="Close conversation" onClick={onClose}>
@@ -73,9 +85,9 @@ export default function MiaAppointmentDemo({ panelId, onClose, hidden = false })
         ) : null}
       </header>
       <div className="dental-conversation" ref={conversation} role="log" aria-label="Demo transcript">
-        <p><span className="sr-only">Mia: </span>{GREETING}</p>
-        {asked && <><p className="dental-visitor"><span className="sr-only">You: </span>Do you offer whitening consultations?</p><p><span className="sr-only">Mia: </span>{ANSWER}</p></>}
-        {confirmed && <p className="dental-confirmation"><span className="sr-only">Mia: </span>{latestReply} This time is for the demo only.</p>}
+        <p><span className="sr-only">Mia: </span>{greeting.text}</p>
+        {asked && <><p className="dental-visitor"><span className="sr-only">You: </span>Do you offer whitening consultations?</p><p><span className="sr-only">Mia: </span>{whitening.text}</p></>}
+        {confirmed && <p className="dental-confirmation"><span className="sr-only">Mia: </span>{latestReply.text}</p>}
       </div>
       <div className="dental-options">
         {confirmed ? (
@@ -83,28 +95,26 @@ export default function MiaAppointmentDemo({ panelId, onClose, hidden = false })
         ) : !asked ? (
           <button className="dental-option" ref={nextAction} type="button" onClick={() => {
             setAsked(true);
-            if (voice) readReply(ANSWER);
+            if (voice) readReply(whitening);
           }}>Ask about whitening</button>
         ) : (
           <>
             <div className="dental-times" aria-label="Sample openings" role="group">
-              {TIMES.map((slot, index) => (
-                <button className="dental-option" ref={index === 0 ? nextAction : undefined} key={slot} type="button" aria-pressed={time === slot} onClick={() => setTime(slot)}>{slot}</button>
+              {openings.map((slot, index) => (
+                <button className="dental-option" ref={index === 0 ? nextAction : undefined} key={slot.label} type="button" aria-pressed={opening === slot} onClick={() => setOpening(slot)}>{slot.label}</button>
               ))}
             </div>
-            <button className="dental-button" type="button" disabled={!time} onClick={() => {
+            <button className="dental-button" type="button" disabled={!opening} onClick={() => {
               setConfirmed(true);
-              if (voice) readReply(confirmation);
+              if (voice) readReply(opening.confirmation);
             }}>Confirm sample appointment</button>
           </>
         )}
-        {speechAvailable() && (
-          <button className="dental-audio" type="button" aria-pressed={voice} onClick={() => {
-            setVoice(!voice);
-            if (voice) stopSpeaking();
-            else readReply(latestReply);
-          }}><Waveform /> {voice ? 'Mute Mia' : 'Hear Mia'}</button>
-        )}
+        <button className="dental-audio" type="button" aria-pressed={voice} onClick={() => {
+          setVoice(!voice);
+          if (voice) stopAudio();
+          else readReply(latestReply);
+        }}><Waveform /> {voice ? 'Mute Mia' : 'Hear Mia'}</button>
         {voiceError && <p className="dental-audio-error" role="status">Audio is unavailable. You can read the conversation above.</p>}
       </div>
     </section>
