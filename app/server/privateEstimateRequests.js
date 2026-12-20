@@ -9,7 +9,7 @@ const store = path.resolve('data', 'private-estimate-requests.json');
 export const estimateInstructions = [
   'When the caller asks for an estimate, collect the rooms and surfaces to be painted and ask about repairs, colors and timing. Carry forward details they already gave. Do not request personal contact information.',
   'Call prepare_estimate_request with only the project details they gave. Read back the returned details and ask, “Should I save this estimate request in your private preview?” Wait for a separate yes.',
-  'After the next caller response explicitly approves saving those details, call save_estimate_request with that confirmation ID. If they change anything or ask you to repeat it, prepare and review again.',
+  'After the next caller response explicitly approves saving those details, call save_estimate_request with that confirmation ID. If they ask you to repeat, read back the same pending details and ask again. If they change anything, prepare and review the revised request.',
   'Only when the tool returns saved, tell the caller the request is in Estimate requests in their private preview. It is a rehearsal. Say the request stays in the preview. Never tell them it was delivered to the business.',
 ].join(' ');
 
@@ -49,6 +49,19 @@ function confirmedReply(text) {
     !/\b(?:no|but|except|instead|change|wait|don.t|do not|cancel|stop)\b/i.test(text);
 }
 
+function askedToRepeat(text) {
+  return /\b(?:repeat|read (?:it|that|the (?:details|estimate|summary|request)) back|say (?:that|it) again)\b/i.test(text) &&
+    !/\b(?:but|except|instead|change|update|add|remove|don.t|do not|cancel|stop)\b/i.test(text);
+}
+
+function requestedPermission(call) {
+  const spoken = call.transcript_object.filter(turn =>
+    ['user', 'agent'].includes(turn.role) && typeof turn.content === 'string' && turn.content.trim());
+  const [review, response] = spoken.slice(-2);
+  return response?.role === 'user' && review?.role === 'agent' &&
+    /\b(?:should|shall|may|can|would you like|do you want)\b[^?.!]*\bsave\b/i.test(review.content);
+}
+
 export function runEstimateTool(project, session, { name, args, call }, now = Date.now()) {
   if (!['prepare_estimate_request', 'save_estimate_request'].includes(name)) return { status: 'unavailable' };
 
@@ -71,9 +84,11 @@ export function runEstimateTool(project, session, { name, args, call }, now = Da
   }
 
   const pending = session.estimate;
+  const followup = pending ? replies.slice(pending.turns) : [];
   if (!pending || pending.id !== args?.confirmation_id || pending.expires <= now ||
-      args.confirmed !== true || replies.length !== pending.turns + 1 || !confirmedReply(replies.at(-1) || '')) {
-    return { status: 'confirmation_required' };
+      args.confirmed !== true || !confirmedReply(followup.at(-1) || '') ||
+      !followup.slice(0, -1).every(askedToRepeat) || !requestedPermission(call)) {
+    return { status: 'confirmation_required', instruction: 'Read back the prepared request and ask if you should save it. Prepare a fresh request if any details changed.' };
   }
 
   if (records.length >= 250) return { status: 'inbox_full' };

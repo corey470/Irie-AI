@@ -143,7 +143,7 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   const requestTool=(name,args,replies,{token=estimateToken,id='fixture-call',target=projectPath}={})=>
     call(target+'/draft/voice/estimate-tool',{
       body:{name,args,call:{call_id:id,agent_id:'agent_private_preview',call_type:'web_call',
-        transcript_object:replies.map(content=>({role:'user',content}))}},
+        transcript_object:replies.map(turn=>typeof turn==='string'?{role:'user',content:turn}:turn)}},
       headers:{authorization:'Bearer '+token},
     });
   const details={rooms:'Living room and hallway',surfaces:'Walls and trim',colors:'Sage green'};
@@ -160,7 +160,11 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   assert.equal((await requestTool('save_estimate_request',confirmation,[firstReply,'Yes, but change the color.'])).data.status,'confirmation_required');
   assert.equal((await requestTool('save_estimate_request',{...confirmation,confirmation_id:'wrong'},[firstReply,'Yes.'])).data.status,'confirmation_required');
   assert.deepEqual((await customer(estimatesPath)).data.requests,[]);
-  const saved=(await requestTool('save_estimate_request',confirmation,[firstReply,'Yes, save it.'])).data;
+  assert.equal((await requestTool('save_estimate_request',confirmation,[firstReply,'Yes, save it.'])).data.status,'confirmation_required');
+  const readback={role:'agent',content:'Living room and hallway, walls and trim in sage green. Should I save this estimate request?'};
+  assert.equal((await requestTool('save_estimate_request',confirmation,[firstReply,readback,'Make it blue instead.',readback,'Yes.'])).data.status,'confirmation_required');
+  const repeated=[firstReply,readback,'Can you read it back again?',readback,'Yes, save it.'];
+  const saved=(await requestTool('save_estimate_request',confirmation,repeated)).data;
   assert.equal(saved.status,'saved');
   assert.deepEqual((await requestTool('save_estimate_request',confirmation,[firstReply,'Yes, save it.'])).data,saved);
   const inbox=(await customer(estimatesPath)).data.requests;
