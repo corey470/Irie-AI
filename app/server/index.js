@@ -39,6 +39,7 @@ import { agentContext } from './agent-context.js';
 import { buildAgent, buildSite, detectIndustry, slugify } from '../shared/generate.js';
 import { reviewDesign } from './designReview.js';
 import { privateDraftPreview } from './privateDraftPreview.js';
+import { hasPrivateDraftVoice, installPrivateDraftVoice } from './privateDraftVoice.js';
 import { sourceArchive } from './sourceArchive.js';
 import { exportSiteHtml } from '../shared/exportSite.js';
 import { withReviewedPortraits } from '../shared/websiteCuration.js';
@@ -396,6 +397,8 @@ app.get('/api/projects/:id', auth, (req, res) => {
   ok(res, { project: projectPublic(p) });
 });
 
+installPrivateDraftVoice(app, auth);
+
 app.get('/api/projects/:id/draft', auth, (req, res) => {
   const p = projectById(req.params.id);
   res.setHeader('Cache-Control', 'private, no-store');
@@ -417,7 +420,8 @@ app.get('/api/projects/:id/draft', auth, (req, res) => {
     if (!proposal || proposal.id !== req.query.proposal) return res.status(409).json({error:'This proposal is no longer available.'});
     draft = compose(draft,proposal.overrides);
   }
-  ok(res, { rehearsal: customerWorkspace && p.kind==='both' && p.agent && !draft.example ? profileFor(withLinkedRehearsal(p)) : null,
+  ok(res, { privateDemo: !!privateDraftPreview(p), privateDemoVoice: hasPrivateDraftVoice(p), name: p.name,
+    rehearsal: customerWorkspace && p.kind==='both' && p.agent && !draft.example ? profileFor(withLinkedRehearsal(p)) : null,
     site: visibleSite(withReviewedPortraits(draft, p)), miaPreview: Boolean(p.miaPreview?.agentId), agent: p.kind === 'both' && p.agent ? {
     name: p.agent.name, persona: p.agent.persona,
   } : null });
@@ -2333,6 +2337,7 @@ function projectPublic(p) {
     business: p.business, tone: p.tone, status: p.status, slug: p.slug, site: withReviewedPortraits(p.site, p), agent: p.agent,
     chat: p.chat, step: p.step, createdAt: p.createdAt, updatedAt: p.updatedAt, publishedAt: p.publishedAt || null,
     privateDemo: Boolean(privateDraftPreview(p)),
+    privateDemoVoice: hasPrivateDraftVoice(p),
     publishedKind: p.status === 'published' ? p.publishedIdentity?.kind || null : null,
     publicMiaEnabled: p.kind === 'both' && publicMiaEnabled(),
     retell: p.retell || null,

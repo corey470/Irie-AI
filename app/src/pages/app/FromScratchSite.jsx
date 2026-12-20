@@ -16,6 +16,7 @@ import WebsiteSettings, { ShareWebsite, TemplatePicker } from '../../components/
 import { useSession } from '../../lib/session.jsx';
 import WebsiteMedia from '../../components/WebsiteMedia.jsx';
 import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
+import PrivateDraftDemo from '../../components/PrivateDraftDemo.jsx';
 import MiaEmbedSettings from '../../components/MiaEmbedSettings.jsx';
 import { suggestedPhotos } from '../../../shared/templatePhotos.js';
 import { templateCover } from '../../../shared/websiteStudio.js';
@@ -82,7 +83,7 @@ function Canvas({ cycle, choose, locked, project, mobile, setMobile, version, se
   const proposed = version === 'proposal' && project.proposal;
   const isDraft = Boolean(site && version === 'draft');
   const revision = encodeURIComponent(project.updatedAt || site?.generation?.createdAt);
-  const preview = privateDemo ? `/api/projects/${project.id}/draft?view=private-demo` : proposed ? `/draft/${project.id}?v=${revision}&proposal=${project.proposal.id}` : isDraft ? `/draft/${project.id}?v=${revision}` : `/starter/${starter}?v=1`;
+  const preview = privateDemo ? `/draft/${project.id}?view=private-demo` : proposed ? `/draft/${project.id}?v=${revision}&proposal=${project.proposal.id}` : isDraft ? `/draft/${project.id}?v=${revision}` : `/starter/${starter}?v=1`;
   return (
     <section className="irie-canvas" aria-label="Website preview">
       <header className="irie-canvas-bar">
@@ -106,7 +107,8 @@ function Canvas({ cycle, choose, locked, project, mobile, setMobile, version, se
         </div>
       </header>
       <div className="irie-canvas-bed">
-        <WebsitePreviewFrame src={`${preview}&r=${reload}`} mobile={mobile} responsive={privateDemo} sandbox={privateDemo ? 'allow-scripts allow-forms' : undefined} />
+        {privateDemo ? <PrivateDraftDemo id={project.id} name={project.name} voice={project.privateDemoVoice} mobile={mobile} reload={reload} />
+          : <WebsitePreviewFrame src={`${preview}&r=${reload}`} mobile={mobile} />}
       </div>
       <footer className="irie-canvas-foot" aria-live="polite">
         {building ? 'Checking your website' : proposed ? 'Private proposal · Awaiting your approval' : reading ? 'Reading the source website' : privateDemo ? 'Private demo · Try Mia on the site' : isDraft

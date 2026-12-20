@@ -30,7 +30,7 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
     IRIE_PUBLIC_ORIGIN:'https://irie-v1.example.test',
     IRIE_HOSTED_PREVIEW:'1',IRIE_AI_BIND_HOST:'127.0.0.1',PORT:'0',
   });
-  let voiceRequest;
+  let voiceRequest, privateVoiceCalls=0;
   globalThis.fetch=async(input,options)=>{
     const url=new URL(input instanceof Request ? input.url : input);
     if (url.origin==='https://api.retellai.com') {
@@ -38,6 +38,7 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
       if (url.pathname==='/create-agent') return Response.json({agent_id:'agent_v1'});
       if (url.pathname==='/v3/create-web-call') {
         voiceRequest=JSON.parse(options.body);
+        if (voiceRequest.agent_id==='agent_private_preview') privateVoiceCalls++;
         return Response.json({access_token:'fixture-token',call_id:'fixture-call',transport:'gateway'});
       }
     }
@@ -114,6 +115,26 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   assert.equal((await customer(projectPath+'/publish',{mode:'website'})).status,402);
 
   const owner=findUserByEmail(email);
+  const {writeProtected}=await import('./protectedData.js');
+  const voicePath=projectPath+'/draft/voice/call';
+  const startVoice=(session, consent=true, requestOrigin='https://irie-v1.example.test')=>
+    call(voicePath,{body:{voiceConsent:consent},cookie:session,headers:{origin:requestOrigin}});
+  assert.equal((await startVoice(cookie)).status,404);
+  writeProtected(join(process.cwd(),'data/private-draft-voice.json'),{
+    [draft.id]:{ownerId:owner.id,agentId:'agent_private_preview',agentVersion:0,apiKey:'fixture-private-voice'},
+  });
+  assert.equal((await customer(projectPath)).data.project.privateDemoVoice,true);
+  assert.equal((await startVoice()).status,401);
+  assert.equal((await startVoice(otherCookie)).status,404);
+  assert.equal((await startVoice(cookie,false)).status,403);
+  assert.equal((await startVoice(cookie,true,'https://outside.example.test')).status,403);
+  assert.equal(privateVoiceCalls,0);
+  assert.equal((await startVoice(cookie)).data.accessToken,'fixture-token');
+  assert.equal(voiceRequest.agent_override.agent.data_storage_setting,'basic_attributes_only');
+  assert.equal(voiceRequest.agent_version,0);
+  assert.equal((await startVoice(cookie)).status,429);
+  assert.equal(privateVoiceCalls,1);
+
   owner.access={extension:{plan:'starter',live:false,until:Date.now()+60000}};
   persistNow();
   assert.equal((await customer(projectPath+'/publish',{mode:'project'})).status,409);
@@ -122,6 +143,7 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   const siteRoute='sites/'+release.data.project.slug;
   assert.equal(release.data.project.publishedKind,'website');
   assert.equal(release.data.project.privateDemo,false);
+  assert.equal((await startVoice(cookie)).status,404);
   assert.equal((await customer(privatePath)).status,404);
   const publicSite=await call(siteRoute);
   assert.equal(publicSite.status,200);

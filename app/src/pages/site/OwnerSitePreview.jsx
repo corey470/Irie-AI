@@ -3,6 +3,7 @@ import {DraftAgent} from '../../components/AgentStudio.jsx';
 import React, { useEffect, useState } from 'react';
 import SiteRenderer from '../../components/SiteRenderer.jsx';
 import MiaCallPanel from './MiaCallPanel.jsx';
+import PrivateDraftDemo from '../../components/PrivateDraftDemo.jsx';
 import { Link } from '../../lib/router.jsx';
 import { useSession } from '../../lib/session.jsx';
 import { api } from '../../lib/api.js';
@@ -16,6 +17,7 @@ export default function OwnerSitePreview({ id }) {
   const [talkOpen, setTalkOpen] = useState(false);
   const [error, setError] = useState('');
   const site = draft?.site;
+  const privateDemo = new URLSearchParams(window.location.search).get('view') === 'private-demo';
   const projectPath = `/api/projects/${encodeURIComponent(id)}`;
   const miaPath = `${projectPath}/mia`;
 
@@ -30,13 +32,13 @@ export default function OwnerSitePreview({ id }) {
   }, [user, projectPath]);
 
   useEffect(() => {
-    if (freeBeta || !user || !draft?.miaPreview) return;
+    if (freeBeta || !user || privateDemo || !draft?.miaPreview) return;
     let active = true;
     api(miaPath)
       .then((value) => { if (active) setMiaSettings(value); })
       .catch((failure) => { if (active) setMiaError(failure.message); });
     return () => { active = false; };
-  }, [user, draft?.miaPreview, miaPath]);
+  }, [user, privateDemo, draft?.miaPreview, miaPath]);
 
   useEffect(() => {
     if (!site) return;
@@ -49,7 +51,14 @@ export default function OwnerSitePreview({ id }) {
     <main className="mia-access">
       <h1>Website preview</h1>
       <p>Sign in to Irie AI to open your draft.</p>
-      <Link className="mia-primary" to={`/login?draft=${encodeURIComponent(id)}`}>Sign in to preview</Link>
+      <Link className="mia-primary" to={`/login?draft=${encodeURIComponent(id)}${privateDemo ? '&view=private-demo' : ''}`}>Sign in to preview</Link>
+    </main>
+  );
+
+  if (draft && user && privateDemo) return (
+    <main style={{ height: '100dvh' }}>
+      {draft.privateDemo ? <PrivateDraftDemo id={id} name={draft.name} voice={draft.privateDemoVoice} />
+        : <p role="status">This private demo is unavailable.</p>}
     </main>
   );
 

@@ -29,15 +29,20 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
   const [saveTranscript, setSaveTranscript] = useState(false);
   const [transcriptCallId, setTranscriptCallId] = useState('');
   const client = useRef(null);
+  const consent = useRef(null);
   const attempt = useRef(0);
   const busy = state === 'starting' || state === 'live';
   const useLive = Boolean(calendarUrl && !testCall);
   const useVoiceBooking = useLive && settings.voiceBooking;
 
+  useEffect(() => {
+    if (open && settings.estimatePreview) consent.current?.focus();
+  }, [open, settings.estimatePreview]);
+
   useEffect(() => () => { ++attempt.current; client.current?.stopCall(); }, []);
 
   useEffect(() => {
-    if (!callId) return;
+    if (!callId || settings.estimatePreview) return;
     let active = true;
     async function update() {
       try {
@@ -56,7 +61,7 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
     const timer = busy || useVoiceBooking ? setInterval(update, 2000) : null;
     const cutoff = busy ? null : setTimeout(() => clearInterval(timer), 12_000);
     return () => { active = false; clearInterval(timer); clearTimeout(cutoff); };
-  }, [endpoint, callId, busy, useVoiceBooking]);
+  }, [endpoint, callId, busy, useVoiceBooking, settings.estimatePreview]);
 
   async function start() {
     if (!voiceConsent) return;
@@ -77,7 +82,7 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
       const { RetellWebClient } = await import('retell-client-js-sdk');
       if (attempt.current !== current) return;
       const options = await post(`${endpoint}/call`, {
-        live: useLive, ...(settings.published ? {voiceConsent:true} : {}), ...(transcriptRequested ? { saveTranscript: true } : {}),
+        live: useLive, ...(settings.published || settings.estimatePreview ? {voiceConsent:true} : {}), ...(transcriptRequested ? { saveTranscript: true } : {}),
         ...(settings.takeMessages ? { messageNotice: true } : {}),
       });
       if (attempt.current !== current) return;
@@ -158,11 +163,12 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
     {open ? (
       <div className="mia-panel">
         <header>
-          <div><h1>Talk to Mia</h1><p>{businessName} · {useLive ? 'Cal.com' : settings.published ? 'AI receptionist' : 'Test calendar'}</p></div>
+          <div><h1>Talk to Mia</h1><p>{businessName} · {useLive ? 'Cal.com' : settings.estimatePreview ? 'Private voice preview' : settings.published ? 'AI receptionist' : 'Test calendar'}</p></div>
           <button type="button" className="mia-close" aria-label="Close Mia" onClick={close}>×</button>
         </header>
         <p role="status">{state === 'ready'
-          ? useVoiceBooking ? 'Ask Mia for a time and book by voice.'
+          ? settings.estimatePreview ? 'Ask about painting or say “I’d like to try an estimate.” Use sample project details.'
+            : useVoiceBooking ? 'Ask Mia for a time and book by voice.'
             : useLive ? 'Ask Mia for an appointment time.' : settings.published ? 'Ask a question about the business.'
               : settings.demoOnly ? 'Ask a question about the business or try scheduling a practice visit.' : 'Start a call and ask Mia for a test appointment.'
           : statusCopy[state]}</p>
@@ -218,7 +224,7 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
           });
         }}>Enable audio</button> : null}
         {!busy && <label className="mia-check">
-          <input type="checkbox" checked={voiceConsent} onChange={event=>setVoiceConsent(event.target.checked)} />
+          <input ref={consent} type="checkbox" checked={voiceConsent} onChange={event=>setVoiceConsent(event.target.checked)} />
           I agree to let Retell process my microphone audio for this call with Mia, an AI assistant. IRiE AI asks Retell to keep only basic call details. Close this panel to decline.
           {settings.takeMessages && (settings.privatePreview
             ? ' A confirmed message goes to the project’s private inbox. Use fictional test details.'

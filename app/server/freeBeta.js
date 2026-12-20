@@ -39,6 +39,7 @@ export function installBeta(app) {
     // Preserve signature verification for Stripe deliveries. No checkout,
     // portal, provider setup, generation or live voice endpoints are exposed.
     if (req.method==='POST' && req.path==='/billing/webhook') return next();
+    if (req.method==='POST' && /^\/projects\/prj_[\w-]{12}\/draft\/voice\/call\/?$/.test(req.path)) return next();
     if (publicApi.test(req.path) || draftApi.test(req.path)) return next();
     if (['GET', 'HEAD', 'DELETE'].includes(req.method) && /^\/projects\/prj_[\w-]{12}\/mia-messages\/?$/.test(req.path))
       return next();

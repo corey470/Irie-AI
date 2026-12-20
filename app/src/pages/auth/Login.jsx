@@ -51,7 +51,7 @@ export default function Login() {
         return;
       }
       if (draft && /^prj_[A-Za-z0-9_-]{12}$/.test(draft)) {
-        navigate(`/draft/${draft}`);
+        navigate(`/draft/${draft}${projectView === 'private-demo' ? '?view=private-demo' : ''}`);
         return;
       }
       if (project && /^prj_[\w-]{12}$/.test(project)) {
