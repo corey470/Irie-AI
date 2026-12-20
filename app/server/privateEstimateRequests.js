@@ -95,7 +95,8 @@ export function runEstimateTool(project, session, { name, args, call }, now = Da
   const id = randomUUID();
   const entries = readProtected(store, {});
   entries[project.id] = { ownerId: project.userId,
-    records: [{ id, callId: call.call_id, savedAt: now, details: pending.details }, ...records] };
+    records: [{ id, callId: call.call_id, savedAt: now, details: pending.details,
+      ...(session.inviteId && { source: 'guest' }) }, ...records] };
   writeProtected(store, entries);
   delete session.estimate;
   return { status: 'saved', request_id: id };

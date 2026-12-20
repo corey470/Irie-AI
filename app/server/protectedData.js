@@ -8,7 +8,7 @@ const header = Buffer.from('IRIE1');
 const root = path.resolve('data');
 const fixed = new Set(['db.json', 'llm-settings.json', 'retell-settings.json', 'tts-settings.json',
   'calendar-settings.json', 'transportation-mia.json', 'calendar-sandbox.json', 'retell-pilot.json', 'private-draft-voice.json',
-  'private-estimate-requests.json']);
+  'private-estimate-requests.json', 'private-draft-invites.json']);
 const protectedName = name => fixed.has(name) || /^calendar-sandbox-[a-f0-9-]{36}\.json$/.test(name)
   || /^fal-connections\/[\w-]+\.json$/.test(name);
 

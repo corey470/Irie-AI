@@ -41,6 +41,9 @@ export function installBeta(app) {
     if (req.method==='POST' && req.path==='/billing/webhook') return next();
     if (req.method==='POST' && /^\/projects\/prj_[\w-]{12}\/draft\/voice\/(?:call|estimate-tool)\/?$/.test(req.path)) return next();
     if (['GET','HEAD'].includes(req.method) && /^\/projects\/prj_[\w-]{12}\/draft\/estimates\/?$/.test(req.path)) return next();
+    if (['GET','HEAD','POST','DELETE'].includes(req.method) && /^\/projects\/prj_[\w-]{12}\/draft\/invite\/?$/.test(req.path)) return next();
+    if (['GET','HEAD'].includes(req.method) && /^\/guest-preview\/prj_[\w-]{12}\/(?:session|html)\/?$/.test(req.path)) return next();
+    if (req.method==='POST' && /^\/guest-preview\/prj_[\w-]{12}\/(?:session|voice\/call)\/?$/.test(req.path)) return next();
     if (publicApi.test(req.path) || draftApi.test(req.path)) return next();
     if (['GET', 'HEAD', 'DELETE'].includes(req.method) && /^\/projects\/prj_[\w-]{12}\/mia-messages\/?$/.test(req.path))
       return next();
@@ -54,7 +57,7 @@ export function installBeta(app) {
     return paused(res);
   });
   app.use((req,res,next)=>{
-    if (/^\/(?:admin|preview|draft|projects|reset-password|signup|login)(?:\/|$)/i.test(req.path))
+    if (/^\/(?:admin|preview|private-preview|draft|projects|reset-password|signup|login)(?:\/|$)/i.test(req.path))
       res.set({'X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'});
     next();
   });

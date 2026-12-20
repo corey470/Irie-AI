@@ -39,7 +39,9 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
       if (url.pathname==='/v3/create-web-call') {
         voiceRequest=JSON.parse(options.body);
         if (voiceRequest.agent_id==='agent_private_preview') privateVoiceCalls++;
-        return Response.json({access_token:'fixture-token',call_id:'fixture-call',transport:'gateway'});
+        const callId=voiceRequest.agent_id==='agent_private_preview' && privateVoiceCalls>1
+          ? 'fixture-guest-'+privateVoiceCalls : 'fixture-call';
+        return Response.json({access_token:'fixture-token',call_id:callId,transport:'gateway'});
       }
     }
     assert.equal(url.hostname,'127.0.0.1','Provider fetches are forbidden in this fixture.');
@@ -115,7 +117,7 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   assert.equal((await customer(projectPath+'/publish',{mode:'website'})).status,402);
 
   const owner=findUserByEmail(email);
-  const {writeProtected}=await import('./protectedData.js');
+  const {readProtected,writeProtected}=await import('./protectedData.js');
   const voicePath=projectPath+'/draft/voice/call';
   const startVoice=(session, consent=true, requestOrigin='https://irie-v1.example.test')=>
     call(voicePath,{body:{voiceConsent:consent},cookie:session,headers:{origin:requestOrigin}});
@@ -171,6 +173,57 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   assert.equal(inbox.length,1);
   assert.deepEqual(inbox[0].details,details);
   assert.deepEqual(Object.keys(inbox[0]).sort(),['details','id','savedAt']);
+
+  const invitation=projectPath+'/draft/invite';
+  const guestPath='guest-preview/'+draft.id;
+  const originHeaders={origin:'https://irie-v1.example.test'};
+  const ownerInvite=method=>call(invitation,{method,cookie,headers:originHeaders});
+  assert.deepEqual((await ownerInvite('GET')).data,{invite:null});
+  assert.equal((await call(invitation,{method:'POST',cookie:otherCookie,headers:originHeaders})).status,404);
+  assert.equal((await call(invitation,{method:'POST',cookie})).status,403);
+  const guestLink=(await ownerInvite('POST')).data.invite;
+  const url=new URL(guestLink.url);
+  assert.equal(url.pathname,'/private-preview/'+draft.id);
+  assert.equal(guestLink.callsRemaining,5);
+  assert.deepEqual((await ownerInvite('POST')).data.invite,guestLink);
+  const body={token:url.hash.slice(1)};
+  assert.equal((await call(guestPath+'/session',{body})).status,403);
+  assert.equal((await call(guestPath+'/html')).status,404);
+  const guest=(await call(guestPath+'/session',{body,headers:originHeaders})).cookie;
+  assert(guest.startsWith('irie_private_preview='));
+  assert.deepEqual((await call(guestPath+'/session',{cookie:guest})).data,{name:projectById(draft.id).name});
+  assert.equal((await call(guestPath+'/html',{cookie:guest})).data,privateHtml);
+  assert.equal((await call(estimatesPath,{cookie:guest})).status,401);
+  assert.equal((await call('guest-preview/'+agent.id+'/html',{cookie:guest})).status,404);
+
+  const voiceFile=join(process.cwd(),'data/private-draft-voice.json');
+  const bypassCooldown=()=>{
+    const voice=readProtected(voiceFile,{});
+    voice[draft.id].starts=[];
+    writeProtected(voiceFile,voice);
+  };
+  const guestCall=()=>call(guestPath+'/voice/call',{body:{voiceConsent:true},cookie:guest,headers:originHeaders});
+  bypassCooldown();
+  const started=(await guestCall()).data;
+  const guestEstimate={token:voiceRequest.retell_llm_dynamic_variables.irie_estimate_token,id:started.callId};
+  const guestPrepared=(await requestTool('prepare_estimate_request',details,[firstReply],guestEstimate)).data;
+  assert.equal(guestPrepared.status,'awaiting_confirmation');
+  assert.equal((await requestTool('save_estimate_request',{confirmation_id:guestPrepared.confirmation_id,confirmed:true},
+    [firstReply,readback,'Yes, save it.'],guestEstimate)).data.status,'saved');
+  assert.equal((await customer(estimatesPath)).data.requests[0].source,'guest');
+  assert.equal((await ownerInvite('GET')).data.invite.callsRemaining,4);
+  for (let n=0; n<4; n++) {
+    bypassCooldown();
+    assert.equal((await guestCall()).status,200);
+  }
+  bypassCooldown();
+  assert.equal((await guestCall()).status,429);
+  assert.equal((await ownerInvite('DELETE')).status,204);
+  assert.equal((await call(guestPath+'/html',{cookie:guest})).status,404);
+  assert.equal((await requestTool('prepare_estimate_request',details,[firstReply],guestEstimate)).status,404);
+  assert.equal((await call(guestPath+'/session',{body,headers:originHeaders})).status,404);
+  const fresh=(await ownerInvite('POST')).data.invite;
+  assert.notEqual(fresh.url,guestLink.url);
 
   owner.access={extension:{plan:'starter',live:false,until:Date.now()+60000}};
   persistNow();

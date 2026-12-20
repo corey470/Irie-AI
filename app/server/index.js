@@ -38,7 +38,8 @@ import {freezePublication, publishedView, syncWebsiteAgent} from './publication.
 import { agentContext } from './agent-context.js';
 import { buildAgent, buildSite, detectIndustry, slugify } from '../shared/generate.js';
 import { reviewDesign } from './designReview.js';
-import { privateDraftPreview } from './privateDraftPreview.js';
+import { privateDraftPreview, sendPrivateDraftPreview } from './privateDraftPreview.js';
+import { revokeDraftInvite } from './privateDraftInvites.js';
 import { hasPrivateDraftVoice, installPrivateDraftVoice } from './privateDraftVoice.js';
 import { removePrivateEstimateRequests } from './privateEstimateRequests.js';
 import { sourceArchive } from './sourceArchive.js';
@@ -404,17 +405,7 @@ app.get('/api/projects/:id/draft', auth, (req, res) => {
   const p = projectById(req.params.id);
   res.setHeader('Cache-Control', 'private, no-store');
   if (!p || p.userId !== req.user.id || !p.site) return res.status(404).json({ error: 'Website draft not found.' });
-  if (req.query.view === 'private-demo') {
-    const html = privateDraftPreview(p, true);
-    if (!html) return res.status(404).json({ error: 'Private demo not found.' });
-    res.set({
-      'Content-Security-Policy': "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts allow-forms",
-      'X-Robots-Tag': 'noindex, nofollow, noarchive',
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'no-referrer',
-    });
-    return res.type('html').send(html);
-  }
+  if (req.query.view === 'private-demo') return sendPrivateDraftPreview(p, res);
   let draft = p.site;
   if (req.query.proposal !== undefined) {
     const proposal = currentProposal(p);
@@ -681,6 +672,7 @@ app.delete('/api/projects/:id', auth, (req, res) => {
   const db = db_();
   websiteBuilds.get(p.id)?.abort();
   removePrivateEstimateRequests(p);
+  revokeDraftInvite(p);
   db.projects = db.projects.filter((project) => project.id !== p.id);
   pruneArtifacts(p,true);
   persist();

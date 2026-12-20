@@ -18,6 +18,7 @@ import Templates from './pages/Templates.jsx';
 import DemoSite from './pages/site/DemoSite.jsx';
 import SharedPreview from './pages/site/SharedPreview.jsx';
 import OwnerSitePreview from './pages/site/OwnerSitePreview.jsx';
+import GuestDraftPreview from './pages/site/GuestDraftPreview.jsx';
 import MiaEmbed from './pages/site/MiaEmbed.jsx';
 import TransportationMia from './pages/site/TransportationMia.jsx';
 import StudioStarter from './pages/site/StudioStarter.jsx';
@@ -132,6 +133,8 @@ function Shell() {
   const { path } = useRouter();
   // Strip the query and hash — routing is by pathname only.
   const clean = path.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+  const guestPreview = clean.match(/^\/private-preview\/(prj_[\w-]{12})$/);
+  if (guestPreview) return <GuestDraftPreview key={clean} id={guestPreview[1]} />;
   const privateMia = clean.match(/^\/mia\/private\/(prj_[\w-]{12})$/);
   if (privateMia && (!freeBeta || document.documentElement.hasAttribute('data-staging-mia-rehearsal')))
     return <MiaEmbed key={clean} projectId={privateMia[1]} />;

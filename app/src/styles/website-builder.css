@@ -295,3 +295,9 @@ section.getdesign-panel { margin-top: 24px; }
   .private-estimate-record dl { grid-template-columns: 1fr; }
   .private-estimate-record dd { margin-bottom: .5rem; }
 }
+.private-draft-tools { gap: .5rem; }
+.private-draft-guest-note { padding: .45rem .7rem; background: var(--card); color: var(--foreground); font-size: .78rem; text-align: center; }
+.private-draft-invite { display: grid; gap: .7rem; max-width: 40rem; }
+.private-draft-invite label { display: grid; gap: .4rem; font-size: .85rem; }
+.private-draft-invite input { width: 100%; min-width: 0; padding: .6rem; color: var(--foreground); background: var(--card); border: 1px solid var(--border); border-radius: 6px; }
+.private-draft-invite p { font-size: .85rem; color: var(--muted-foreground); }

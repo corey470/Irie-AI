@@ -30,10 +30,11 @@ export default function PrivateEstimateInbox({ endpoint }) {
       {error && <p role="alert">{error}</p>}
       {requests === null && !error && <p role="status">Loading estimate requests…</p>}
       {requests?.length === 0 && <p role="status">Mia will save your first request here after you confirm it aloud.</p>}
-      {requests?.map(({ id, savedAt, details }) => (
+      {requests?.map(({ id, savedAt, details, source }) => (
         <article key={id} className="private-estimate-record">
           <header>
             <h3>Interior painting estimate</h3>
+            {source === 'guest' && <p>Guest demo</p>}
             <time dateTime={new Date(savedAt).toISOString()}>{new Date(savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
           </header>
           <dl>
