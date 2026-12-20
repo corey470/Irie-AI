@@ -38,6 +38,7 @@ import {freezePublication, publishedView, syncWebsiteAgent} from './publication.
 import { agentContext } from './agent-context.js';
 import { buildAgent, buildSite, detectIndustry, slugify } from '../shared/generate.js';
 import { reviewDesign } from './designReview.js';
+import { privateDraftPreview } from './privateDraftPreview.js';
 import { sourceArchive } from './sourceArchive.js';
 import { exportSiteHtml } from '../shared/exportSite.js';
 import { withReviewedPortraits } from '../shared/websiteCuration.js';
@@ -397,8 +398,19 @@ app.get('/api/projects/:id', auth, (req, res) => {
 
 app.get('/api/projects/:id/draft', auth, (req, res) => {
   const p = projectById(req.params.id);
-  if (!p || p.userId !== req.user.id || !p.site) return res.status(404).json({ error: 'Website draft not found.' });
   res.setHeader('Cache-Control', 'private, no-store');
+  if (!p || p.userId !== req.user.id || !p.site) return res.status(404).json({ error: 'Website draft not found.' });
+  if (req.query.view === 'private-demo') {
+    const html = privateDraftPreview(p, true);
+    if (!html) return res.status(404).json({ error: 'Private demo not found.' });
+    res.set({
+      'Content-Security-Policy': "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts allow-forms",
+      'X-Robots-Tag': 'noindex, nofollow, noarchive',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+    });
+    return res.type('html').send(html);
+  }
   let draft = p.site;
   if (req.query.proposal !== undefined) {
     const proposal = currentProposal(p);
@@ -2320,6 +2332,7 @@ function projectPublic(p) {
     id: p.id, kind: p.kind, name: p.name, templateId: p.templateId, industry: p.industry, agentPreset:p.agentPreset,
     business: p.business, tone: p.tone, status: p.status, slug: p.slug, site: withReviewedPortraits(p.site, p), agent: p.agent,
     chat: p.chat, step: p.step, createdAt: p.createdAt, updatedAt: p.updatedAt, publishedAt: p.publishedAt || null,
+    privateDemo: Boolean(privateDraftPreview(p)),
     publishedKind: p.status === 'published' ? p.publishedIdentity?.kind || null : null,
     publicMiaEnabled: p.kind === 'both' && publicMiaEnabled(),
     retell: p.retell || null,

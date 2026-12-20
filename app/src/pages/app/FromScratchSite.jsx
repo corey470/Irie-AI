@@ -75,17 +75,22 @@ function Canvas({ cycle, choose, locked, project, mobile, setMobile, version, se
   const [reload, setReload] = useState(0);
   const site = project.site;
   const current = showcase.indexOf(starter);
+  if ((version === 'private-demo' && !project.privateDemo) || (version === 'proposal' && !project.proposal)) {
+    version = 'draft';
+  }
+  const privateDemo = version === 'private-demo';
   const proposed = version === 'proposal' && project.proposal;
   const isDraft = Boolean(site && version === 'draft');
   const revision = encodeURIComponent(project.updatedAt || site?.generation?.createdAt);
-  const preview = proposed ? `/draft/${project.id}?v=${revision}&proposal=${project.proposal.id}` : isDraft ? `/draft/${project.id}?v=${revision}` : `/starter/${starter}?v=1`;
+  const preview = privateDemo ? `/api/projects/${project.id}/draft?view=private-demo` : proposed ? `/draft/${project.id}?v=${revision}&proposal=${project.proposal.id}` : isDraft ? `/draft/${project.id}?v=${revision}` : `/starter/${starter}?v=1`;
   return (
     <section className="irie-canvas" aria-label="Website preview">
       <header className="irie-canvas-bar">
         <div className="irie-canvas-title">
           {site ? (
             <select aria-label="Preview version" value={version} onChange={(event) => setVersion(event.target.value)}>
-              <option value="draft">{site.example ? 'Template draft' : 'Draft preview'}</option>
+              {project.privateDemo && <option value="private-demo">Private demo</option>}
+              <option value="draft">{project.privateDemo ? 'Editable draft' : site.example ? 'Template draft' : 'Draft preview'}</option>
               {project.proposal && <option value="proposal">Proposed design</option>}
               <option value="starter">Starter preview</option>
             </select>
@@ -101,10 +106,10 @@ function Canvas({ cycle, choose, locked, project, mobile, setMobile, version, se
         </div>
       </header>
       <div className="irie-canvas-bed">
-        <WebsitePreviewFrame src={`${preview}&r=${reload}`} mobile={mobile} />
+        <WebsitePreviewFrame src={`${preview}&r=${reload}`} mobile={mobile} sandbox={privateDemo ? 'allow-scripts allow-forms' : undefined} />
       </div>
       <footer className="irie-canvas-foot" aria-live="polite">
-        {building ? 'Checking your website' : proposed ? 'Private proposal · Awaiting your approval' : reading ? 'Reading the source website' : isDraft
+        {building ? 'Checking your website' : proposed ? 'Private proposal · Awaiting your approval' : reading ? 'Reading the source website' : privateDemo ? 'Private demo · Try Mia on the site' : isDraft
           ? site.generation ? `Built with ${site.generation.model} · Level ${site.animation}` : site.example ? 'Template example · Add your business details' : 'Saved draft'
           : <>
             <button aria-label="Previous template" className="ws-icon" onClick={() => cycle(showcase[(current + showcase.length - 1) % showcase.length])}><Icon name="prev" /></button>
@@ -152,7 +157,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const [since, setSince] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [canStop, setCanStop] = useState(false);
-  const [version, setVersion] = useState(project.proposal ? 'proposal' : project.site ? 'draft' : 'starter');
+  const [version, setVersion] = useState(project.privateDemo ? 'private-demo' : project.proposal ? 'proposal' : project.site ? 'draft' : 'starter');
   const [sampleStart, setSampleStart] = useState(null);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 780px)').matches);
   const [pane, setPane] = useState(() => phase === 'done' && new URLSearchParams(window.location.search).get('view') === 'preview' ? 'preview' : 'builder');
@@ -867,7 +872,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
           businessForm={businessForm(businessEdit || draft,patch=>setBusinessEdit(prev=>patch(prev || draft)),true)} onAgentSettings={onAgentSettings} dirty={dirty} changes={changes} setChanges={setChanges}
           locked={locked} onChoose={chooseStart} onMotion={chooseMotion} quickActions={quickActions}
           onClose={() => { if (!dirty) setSettings(false); }} onSaved={() => { setVersion('draft'); setSettings(false); }} />
-          : <Canvas cycle={setSampleStart} choose={chooseStart} locked={locked} project={project} mobile={mobile} setMobile={setMobile} version={version==='proposal' && !project.proposal ? 'draft' : version} setVersion={setVersion} starter={starter}
+          : <Canvas cycle={setSampleStart} choose={chooseStart} locked={locked} project={project} mobile={mobile} setMobile={setMobile} version={version} setVersion={setVersion} starter={starter}
           reading={reading} building={building} />}
       </div>
     </section>

@@ -94,6 +94,23 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   const preview=(await customer(projectPath+'/draft')).data;
   assert.equal(preview.rehearsal.business,'Lake Orange Café');
   assert.equal(preview.rehearsal.note,'');
+  const privatePath=projectPath+'/draft?view=private-demo';
+  assert.equal((await customer(privatePath)).status,404);
+  const privateHtml='<!doctype html><html><title>Private painting demo</title><p>Private Mia demo</p></html>';
+  mkdirSync('data/private-draft-previews');
+  writeFileSync('data/private-draft-previews/'+draft.id+'.html',privateHtml);
+  const {cookie:otherCookie}=await call('auth/signup',{
+    body:{email:'other@example.invalid',name:'Other Customer',password:randomUUID()},
+  });
+  assert.equal((await call(privatePath)).status,401);
+  assert.equal((await call(privatePath,{cookie:otherCookie})).status,404);
+  assert.equal((await customer(projectPath)).data.project.privateDemo,true);
+  const privateDemo=await fetch(origin+'/api/'+privatePath,{headers:{cookie}});
+  assert.equal(privateDemo.status,200);
+  assert.match(privateDemo.headers.get('content-type'),/^text\/html/);
+  assert.equal(privateDemo.headers.get('cache-control'),'private, no-store');
+  assert.match(privateDemo.headers.get('content-security-policy'),/frame-ancestors 'self'; sandbox allow-scripts allow-forms$/);
+  assert.equal(await privateDemo.text(),privateHtml);
   assert.equal((await customer(projectPath+'/publish',{mode:'website'})).status,402);
 
   const owner=findUserByEmail(email);
@@ -104,6 +121,8 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   assert.equal(release.status,200);
   const siteRoute='sites/'+release.data.project.slug;
   assert.equal(release.data.project.publishedKind,'website');
+  assert.equal(release.data.project.privateDemo,false);
+  assert.equal((await customer(privatePath)).status,404);
   const publicSite=await call(siteRoute);
   assert.equal(publicSite.status,200);
   assert.equal(publicSite.data.agent,null);
