@@ -40,6 +40,7 @@ import { buildAgent, buildSite, detectIndustry, slugify } from '../shared/genera
 import { reviewDesign } from './designReview.js';
 import { privateDraftPreview } from './privateDraftPreview.js';
 import { hasPrivateDraftVoice, installPrivateDraftVoice } from './privateDraftVoice.js';
+import { removePrivateEstimateRequests } from './privateEstimateRequests.js';
 import { sourceArchive } from './sourceArchive.js';
 import { exportSiteHtml } from '../shared/exportSite.js';
 import { withReviewedPortraits } from '../shared/websiteCuration.js';
@@ -679,6 +680,7 @@ app.delete('/api/projects/:id', auth, (req, res) => {
     return res.status(409).json({error:'Unlink this agent from its websites before deleting it.'});
   const db = db_();
   websiteBuilds.get(p.id)?.abort();
+  removePrivateEstimateRequests(p);
   db.projects = db.projects.filter((project) => project.id !== p.id);
   pruneArtifacts(p,true);
   persist();

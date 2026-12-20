@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { api, post } from '../../lib/api.js';
 import MiaTestTranscripts from './MiaTestTranscripts.jsx';
 import '../../styles/transportation-mia.css';
@@ -9,7 +9,7 @@ const statusCopy = {
   ended: 'Call ended. You can start another call.',
 };
 
-export default function MiaCallPanel({ endpoint, businessName, settings, open, setOpen, onCalendarChange, setup = false, launcher = true }) {
+export default function MiaCallPanel({ endpoint, businessName, settings, open, setOpen, onCalendarChange, setup = false, launcher = true, startRequest }) {
   const [calendarOpen, setCalendarOpen] = useState(setup);
   const [calendarUrl, setCalendarUrl] = useState(settings.calendarUrl || '');
   const rideBookingUrl = settings.rideBookingUrl;
@@ -25,19 +25,19 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
   const [proposed, setProposed] = useState(null);
   const [bookingBusy, setBookingBusy] = useState(false);
   const [bookingError, setBookingError] = useState('');
-  const [voiceConsent,setVoiceConsent]=useState(false);
   const [saveTranscript, setSaveTranscript] = useState(false);
   const [transcriptCallId, setTranscriptCallId] = useState('');
   const client = useRef(null);
-  const consent = useRef(null);
+  const microphoneNotice = useId();
   const attempt = useRef(0);
   const busy = state === 'starting' || state === 'live';
   const useLive = Boolean(calendarUrl && !testCall);
   const useVoiceBooking = useLive && settings.voiceBooking;
 
+  const startRequested = useEffectEvent((topic) => { if (!busy) start(topic); });
   useEffect(() => {
-    if (open && settings.estimatePreview) consent.current?.focus();
-  }, [open, settings.estimatePreview]);
+    if (startRequest) startRequested(startRequest.topic);
+  }, [startRequest]);
 
   useEffect(() => () => { ++attempt.current; client.current?.stopCall(); }, []);
 
@@ -63,9 +63,7 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
     return () => { active = false; clearInterval(timer); clearTimeout(cutoff); };
   }, [endpoint, callId, busy, useVoiceBooking, settings.estimatePreview]);
 
-  async function start() {
-    if (!voiceConsent) return;
-    setVoiceConsent(false);
+  async function start(topic) {
     const current = ++attempt.current;
     const transcriptRequested = settings.testTranscripts && saveTranscript && !useLive;
     setError('');
@@ -82,7 +80,8 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
       const { RetellWebClient } = await import('retell-client-js-sdk');
       if (attempt.current !== current) return;
       const options = await post(`${endpoint}/call`, {
-        live: useLive, ...(settings.published || settings.estimatePreview ? {voiceConsent:true} : {}), ...(transcriptRequested ? { saveTranscript: true } : {}),
+        live: useLive, ...(settings.published || settings.estimatePreview ? {voiceConsent:true} : {}),
+        ...(settings.estimatePreview && topic ? { topic } : {}), ...(transcriptRequested ? { saveTranscript: true } : {}),
         ...(settings.takeMessages ? { messageNotice: true } : {}),
       });
       if (attempt.current !== current) return;
@@ -151,7 +150,6 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
   }
 
   function close() {
-    setVoiceConsent(false);
     setSaveTranscript(false);
     if (busy) stop();
     setOpen(false);
@@ -223,19 +221,16 @@ export default function MiaCallPanel({ endpoint, businessName, settings, open, s
             setError('Your browser is blocking playback. Try opening this link directly in Safari or Chrome.');
           });
         }}>Enable audio</button> : null}
-        {!busy && <label className="mia-check">
-          <input ref={consent} type="checkbox" checked={voiceConsent} onChange={event=>setVoiceConsent(event.target.checked)} />
-          I agree to let Retell process my microphone audio for this call with Mia, an AI assistant. IRiE AI asks Retell to keep only basic call details. Close this panel to decline.
-          {settings.takeMessages && (settings.privatePreview
-            ? ' A confirmed message goes to the project’s private inbox. Use fictional test details.'
-            : ' If I confirm a message with Mia, IRiE AI shares it and any callback details I provide with this business.')}
-        </label>}
+        {!busy && <p className="mia-microphone-notice" id={microphoneNotice}>
+          Starting a call uses your microphone. Mia is an AI assistant.
+          {settings.takeMessages && ' If you confirm a message, Mia saves it for the business.'}
+        </p>}
         {settings.testTranscripts && !useLive && !busy ? <label className="mia-check">
           <input type="checkbox" checked={saveTranscript} onChange={(event) => setSaveTranscript(event.target.checked)} />
           Save a text transcript of this test call for seven days
         </label> : null}
         {busy ? <button type="button" className="mia-secondary" onClick={stop}>{state === 'starting' ? 'Cancel call' : 'End call'}</button>
-          : <button type="button" className="mia-primary" disabled={!voiceConsent || calendarBusy || bookingBusy} onClick={start}>Start voice call</button>}
+          : <button type="button" className="mia-primary" disabled={calendarBusy || bookingBusy} aria-describedby={microphoneNotice} onClick={() => start()}>Start voice call</button>}
         {settings.testTranscripts ? <MiaTestTranscripts endpoint={endpoint}
           finishedCallId={state === 'ended' ? transcriptCallId : ''} /> : null}
       </div>

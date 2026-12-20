@@ -88,7 +88,7 @@ function contact(args) {
   return {name,callback,text};
 }
 
-function callerReplies(call) {
+export function callerReplies(call) {
   const transcript = call?.transcript_object;
   if (!Array.isArray(transcript)) return [];
   return transcript.filter(turn=>turn.role==='user' && typeof turn.content==='string').map(turn=>turn.content.trim()).filter(Boolean);

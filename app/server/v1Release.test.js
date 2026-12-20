@@ -135,6 +135,39 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   assert.equal((await startVoice(cookie)).status,429);
   assert.equal(privateVoiceCalls,1);
 
+  const estimatesPath=projectPath+'/draft/estimates';
+  assert.equal((await call(estimatesPath)).status,401);
+  assert.equal((await call(estimatesPath,{cookie:otherCookie})).status,404);
+  assert.deepEqual((await customer(estimatesPath)).data.requests,[]);
+  const estimateToken=voiceRequest.retell_llm_dynamic_variables.irie_estimate_token;
+  const requestTool=(name,args,replies,{token=estimateToken,id='fixture-call',target=projectPath}={})=>
+    call(target+'/draft/voice/estimate-tool',{
+      body:{name,args,call:{call_id:id,agent_id:'agent_private_preview',call_type:'web_call',
+        transcript_object:replies.map(content=>({role:'user',content}))}},
+      headers:{authorization:'Bearer '+token},
+    });
+  const details={rooms:'Living room and hallway',surfaces:'Walls and trim',colors:'Sage green'};
+  const firstReply='The living room and hallway walls and trim in sage green.';
+  assert.equal((await requestTool('prepare_estimate_request',details,[firstReply],{token:'invalid'})).status,401);
+  assert.equal((await requestTool('prepare_estimate_request',details,[firstReply],{id:'another-call'})).status,401);
+  assert.equal((await requestTool('prepare_estimate_request',details,[firstReply],{target:'projects/'+agent.id})).status,404);
+  const prepared=(await requestTool('prepare_estimate_request',details,[firstReply])).data;
+  assert.equal(prepared.status,'awaiting_confirmation');
+  assert.deepEqual(prepared.details,details);
+  assert.deepEqual((await customer(estimatesPath)).data.requests,[]);
+  const confirmation={confirmation_id:prepared.confirmation_id,confirmed:true};
+  assert.equal((await requestTool('save_estimate_request',confirmation,[firstReply])).data.status,'confirmation_required');
+  assert.equal((await requestTool('save_estimate_request',confirmation,[firstReply,'Yes, but change the color.'])).data.status,'confirmation_required');
+  assert.equal((await requestTool('save_estimate_request',{...confirmation,confirmation_id:'wrong'},[firstReply,'Yes.'])).data.status,'confirmation_required');
+  assert.deepEqual((await customer(estimatesPath)).data.requests,[]);
+  const saved=(await requestTool('save_estimate_request',confirmation,[firstReply,'Yes, save it.'])).data;
+  assert.equal(saved.status,'saved');
+  assert.deepEqual((await requestTool('save_estimate_request',confirmation,[firstReply,'Yes, save it.'])).data,saved);
+  const inbox=(await customer(estimatesPath)).data.requests;
+  assert.equal(inbox.length,1);
+  assert.deepEqual(inbox[0].details,details);
+  assert.deepEqual(Object.keys(inbox[0]).sort(),['details','id','savedAt']);
+
   owner.access={extension:{plan:'starter',live:false,until:Date.now()+60000}};
   persistNow();
   assert.equal((await customer(projectPath+'/publish',{mode:'project'})).status,409);
@@ -144,6 +177,7 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   assert.equal(release.data.project.publishedKind,'website');
   assert.equal(release.data.project.privateDemo,false);
   assert.equal((await startVoice(cookie)).status,404);
+  assert.equal((await customer(estimatesPath)).status,404);
   assert.equal((await customer(privatePath)).status,404);
   const publicSite=await call(siteRoute);
   assert.equal(publicSite.status,200);
