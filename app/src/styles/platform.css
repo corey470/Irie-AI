@@ -45,6 +45,11 @@
 .catalog-options {margin:22px 0 12px}
 .agent-template {gap:16px;padding:24px}
 .agent-template audio {max-width:100%;height:38px}
+.mia-voice-sample {width:100%;min-width:0}
+.mia-voice-sample audio {display:block;width:min(100%, 19rem)}
+.mia-voice-sample details {margin-top:6px;font-size:13px}
+.mia-voice-sample summary {cursor:pointer}
+.mia-voice-sample details p,.agent-shared-voice > p {margin:4px 0 8px}
 .irie-home .agent-template .studio-primary {color:var(--primary-foreground)}
 .demo-review {display:grid;gap:8px;padding:16px;border-radius:12px;background:var(--secondary);overflow-wrap:anywhere}
 .demo-review label {cursor:pointer;font-weight:600}

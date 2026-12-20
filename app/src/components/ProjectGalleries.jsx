@@ -1,6 +1,7 @@
 import { customerWorkspace, freeBeta } from '../lib/beta.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { AGENT_TEMPLATES } from '../../shared/templates.js';
+import { miaAgentSamples } from '../lib/miaAgentSamples.js';
 import WebsitePreviewFrame from './WebsitePreviewFrame.jsx';
 import { Dialog, Icon, ProjectMark } from './WorkspaceTools.jsx';
 
@@ -52,7 +53,7 @@ export default function ProjectGalleries({ create, busy, error }) {
     el.pause();
     setAudioError(false);
     if (playing === id) { setPlaying(''); return; }
-    el.src = '/audio/hero/' + id + '.mp3';
+    el.src = miaAgentSamples[id].audio;
     setPlaying(id);
     el.play().catch(e => {
       if (e.name !== 'AbortError') { setPlaying(''); setAudioError(true); }
@@ -61,7 +62,7 @@ export default function ProjectGalleries({ create, busy, error }) {
 
 
   return <>
-    <Shelf title={customerWorkspace?"Agent templates · Sample voices":"Agent Templates"} agents>
+    <Shelf title={customerWorkspace?"Agent templates · Mia voice samples":"Agent Templates"} agents>
       {presets.map(([id, label, tag, icons], i) => {
         const preset = AGENT_TEMPLATES.find(item => item.id === id);
         return <article key={id} className="ws-agent">
@@ -71,7 +72,7 @@ export default function ProjectGalleries({ create, busy, error }) {
             <strong>{label}</strong><span>{customerWorkspace?{salon:'Practice a new client visit.',law:'Try a first inquiry.',hvac:'Rehearse a repair request.',business:'Test your business introduction.'}[id]:preset.blurb}</span>
           </button>
           <footer>{!freeBeta && icons.map(icon => <img key={icon} width="16" height="16" src={'/logos/' + icon} alt={icon.split('.')[0]} />)}
-            {id !== 'business' && <button type="button" aria-pressed={playing === id} onClick={() => listen(id)}>
+            {miaAgentSamples[id] && <button type="button" aria-pressed={playing === id} onClick={() => listen(id)}>
               {playing === id ? 'Ⅱ Stop' : '▶ Listen'}
             </button>}
           </footer>

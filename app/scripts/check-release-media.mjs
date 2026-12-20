@@ -10,8 +10,7 @@ const files = ['site-images','showcase','audio/hero'].flatMap(dir =>
   readdirSync(join(root,dir),{recursive:true,withFileTypes:true})
     .filter(entry=>entry.isFile()).map(entry=>join(entry.parentPath,entry.name).slice(root.length+1)));
 const sha = path => createHash('sha256').update(readFileSync(join(root,path))).digest('hex');
-const retired = new Set(manifest.files.map(asset => asset.previous));
-assert.equal(manifest.files.length,97);
+const retired = new Set(manifest.files.flatMap(asset => asset.previous ? [asset.previous] : []));
 assert.deepEqual(files.sort(),manifest.files.map(asset=>asset.path).sort());
 const seen = new Set();
 for (const {path, hash, source} of manifest.files) {
@@ -23,4 +22,4 @@ for (const {path, hash, source} of manifest.files) {
 }
 assert.equal(supportEmail,'irieai@irielaunch.com');
 assert.equal(supportLink,'mailto:'+supportEmail);
-console.log('Verified 97 distinct demo files and the support address in '+root);
+console.log('Verified '+files.length+' distinct demo files and the support address in '+root);

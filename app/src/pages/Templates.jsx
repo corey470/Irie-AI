@@ -4,6 +4,8 @@ import {useSession} from '../lib/session.jsx';
 import {projectEntry} from '../lib/projectEntry.js';
 import {AGENT_TEMPLATES} from '../../shared/templates.js';
 import WebsiteLayouts from '../components/WebsiteLayouts.jsx';
+import MiaVoiceSample from '../components/MiaVoiceSample.jsx';
+import {miaAgentSamples} from '../lib/miaAgentSamples.js';
 import { Link } from '../lib/router.jsx';
 
 export default function Templates() {
@@ -25,7 +27,7 @@ export default function Templates() {
           <div className="irie-layout-copy agent-template">
             <span className="agent-orb" style={{filter:'hue-rotate('+i*47+'deg)'}}/>
             <h3>{agent.label}</h3>
-            {['salon','law','hvac'].includes(agent.id) && <audio controls preload="none" aria-label={'Sample voice for '+agent.label} src={'/audio/hero/'+agent.id+'.mp3'}/>}
+            {miaAgentSamples[agent.id] && <MiaVoiceSample sample={miaAgentSamples[agent.id]} label={'Mia voice sample for '+agent.label}/>}
             <div className="irie-actions"><Link className="studio-primary" to={projectEntry(user,{kind:'agent',agent:agent.id})}>Try {agent.label}</Link></div>
           </div>
         </article>)}</div> : <WebsiteLayouts kind={product}/>}

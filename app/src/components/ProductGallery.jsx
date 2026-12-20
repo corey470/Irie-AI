@@ -4,6 +4,8 @@ import {projectEntry} from '../lib/projectEntry.js';
 import WebsitePreviewFrame from './WebsitePreviewFrame.jsx';
 import {AGENT_TEMPLATES} from '../../shared/templates.js';
 import {SITE_STARTERS} from '../../shared/websiteStudio.js';
+import {miaAgentSamples} from '../lib/miaAgentSamples.js';
+import MiaVoiceSample from './MiaVoiceSample.jsx';
 
 const layouts=SITE_STARTERS.filter(s=>s.hasSampleDraft);
 const examples={
@@ -18,6 +20,7 @@ export default function ProductGallery({user}){
   const agent=kind==='agent';
   const items=agent?AGENT_TEMPLATES:layouts;
   const selected=items.find(x=>x.id===(agent?preset:layout))||items[0];
+  const sample=miaAgentSamples[selected.id];
   const choose=agent?setPreset:setLayout;
   const index=items.indexOf(selected);
   const step=by=>choose(items[(index+by+items.length)%items.length].id);
@@ -45,8 +48,8 @@ export default function ProductGallery({user}){
             aria-pressed={false} onClick={()=>step(by)} style={{filter:'hue-rotate('+((index+by+items.length)%items.length)*45+'deg)'}}/>
             : <span key={by} className="agent-orb" aria-hidden="true" style={{filter:'hue-rotate('+index*45+'deg)'}}/>)}</div>
         <strong>{examples[selected.id]}</strong>
-        {['salon','law','hvac'].includes(preset)?
-          <audio key={preset} controls preload="none" src={'/audio/hero/'+preset+'.mp3'} aria-label={'Voice sample for '+selected.label}/>:
+        {sample?
+          <MiaVoiceSample key={selected.id} sample={sample} label={'Mia voice sample for '+selected.label}/>:
           <p>Try scripted replies with your own business details.</p>}
       </div>:<div className="gallery-layout">
         <WebsitePreviewFrame src={'/starter/'+selected.id} mobile={false}/>

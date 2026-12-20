@@ -3,21 +3,26 @@
   "files": [
     {
       "path": "audio/hero/hvac.mp3",
-      "source": "VoiceStudio · local Kokoro · IRiE AI script",
+      "source": "IRiE AI script · Fish Audio Mia voice recorded in a private Retell session",
       "previous": "c47c6ca2e00cccd2c7a2b92eae2e9b61ccb73b413cdaf15ce58be75a256c1365",
-      "hash": "797b78e0bac07126e0eec3686bc829c83eb022160504a0f576da90368cd17fb6"
+      "hash": "5e29ad4949bae15942f310e4202b84f4e16b960a66a26bd5ac9d273068137601"
     },
     {
       "path": "audio/hero/law.mp3",
-      "source": "VoiceStudio · local Kokoro · IRiE AI script",
+      "source": "IRiE AI script · Fish Audio Mia voice recorded in a private Retell session",
       "previous": "7f360c735cb0e90e8c7f2d61208482cf50ad28e84e18ac4f9e48935fe3248819",
-      "hash": "12d1025830019588abca9d7afc84b14693db2533fe76ac7ceae9c71cd29bb86b"
+      "hash": "d79df19b734c8fb6892cb0fb145efa7c67c58e329120af9cbadf4f16c8652360"
+    },
+    {
+      "path": "audio/hero/mia.mp3",
+      "source": "IRiE AI script · Fish Audio Mia voice recorded in a private Retell session",
+      "hash": "230935c6b660b9c234247cda4f7244ff33366aeeb30e14b108baec4a8fa178fe"
     },
     {
       "path": "audio/hero/salon.mp3",
-      "source": "VoiceStudio · local Kokoro · IRiE AI script",
+      "source": "IRiE AI script · Fish Audio Mia voice recorded in a private Retell session",
       "previous": "95a81e31fc33d53c8d047eea9b0fb6caa059fbe7e3602b28b8b80e5da4af15a2",
-      "hash": "e60f303b0f373fecbea6fc080f8170dc0e5a0877a32b2b04f84fda32699623ad"
+      "hash": "e858d8464a3742e40a0e047e2c668b711e95899f49f2622d9c989da717ee34fd"
     },
     {
       "path": "showcase/essence.jpg",
@@ -108,6 +113,26 @@
       "source": "IRiE AI scroll capture · Chromium and FFmpeg",
       "previous": "3258fa2e224d1141a7ea18b1fbe1a28a97db382d538e4d2e171789379750829b",
       "hash": "a10dad0629c7f9b57031e118cd78a5c81eacc1e501db0674f2409969eb3a9edc"
+    },
+    {
+      "path": "showcase/mia-dental-v1/confirm-nine.mp3",
+      "source": "IRiE AI script · Fish Audio Mia voice recorded in a private Retell session",
+      "hash": "c229a397cd84691d2bc0c3c5aa94977a7eee0ef15b6fdb9bc5fbc8ab5acdc4e9"
+    },
+    {
+      "path": "showcase/mia-dental-v1/confirm-ten-thirty.mp3",
+      "source": "IRiE AI script · Fish Audio Mia voice recorded in a private Retell session",
+      "hash": "b5ce3339e72ce4e0d599732e52d33807f01e30529435a729cd6b475ebaf83008"
+    },
+    {
+      "path": "showcase/mia-dental-v1/greeting.mp3",
+      "source": "IRiE AI script · Fish Audio Mia voice recorded in a private Retell session",
+      "hash": "8b8821c204f6497440a40c8fec4cd91f749c984d3e82bfe2951561557e9e44f0"
+    },
+    {
+      "path": "showcase/mia-dental-v1/whitening.mp3",
+      "source": "IRiE AI script · Fish Audio Mia voice recorded in a private Retell session",
+      "hash": "a31ba5f1509c7e355c332b863824560c7aec2952c372b3940ff8f7bcc6ed3692"
     },
     {
       "path": "showcase/mono.jpg",

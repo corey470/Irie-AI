@@ -9,6 +9,8 @@ import AppointmentTest from './AppointmentTest.jsx';
 import AgentFunctions from './AgentFunctions.jsx';
 import CallRehearsal from './CallRehearsal.jsx';
 import MiaMessageInbox from './MiaMessageInbox.jsx';
+import MiaVoiceSample from './MiaVoiceSample.jsx';
+import {sharedMiaSample} from '../lib/miaAgentSamples.js';
 import '../styles/platform.css';
 
 export function Conversation({profile,callProfile=profile,projectId,shared=false}) {
@@ -20,19 +22,20 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
   const [voices,setVoices]=useState([]);
   const [voiceId,setVoiceId]=useState('');
   useEffect(()=>{
+    if(shared)return;
     const synth=window.speechSynthesis;
     if(!synth)return;
     const sync=()=>setVoices(synth.getVoices().filter(v=>v.localService && /^en(-|_|$)/i.test(v.lang)));
     sync();
     synth.addEventListener('voiceschanged',sync);
     return ()=>synth.removeEventListener('voiceschanged',sync);
-  },[]);
+  },[shared]);
   const history=useRef(null);
   const last=messages.at(-1)?.answer || welcome(profile);
   useEffect(()=>{
     history.current.scrollTop=history.current.scrollHeight;
   },[messages]);
-  useEffect(()=>()=>window.speechSynthesis?.cancel(),[]);
+  useEffect(()=>()=>{if(!shared)window.speechSynthesis?.cancel()},[shared]);
   function listen(){
     const synth=window.speechSynthesis;
     const voice=voices.find(v=>v.voiceURI===voiceId)||voices[0];
@@ -79,13 +82,17 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
       <button type="submit" disabled={!question.trim()}>Ask</button>
     </form>
     <div className="agent-chips">
-      {voices.length>1 && <select aria-label="Voice on this device" value={voiceId||voices[0].voiceURI} onChange={e=>setVoiceId(e.target.value)}>
+      {!shared && voices.length>1 && <select aria-label="Voice on this device" value={voiceId||voices[0].voiceURI} onChange={e=>setVoiceId(e.target.value)}>
         {voices.map((v,i)=><option key={v.voiceURI+i} value={v.voiceURI}>{v.name} · {v.lang}</option>)}
       </select>}
-      <button type="button" onClick={listen}>▷ Hear reply on device</button>
-      <button type="button" onClick={()=>{setMessages([]);setBooking(false);setQuestion('');window.speechSynthesis?.cancel()}}>Restart</button>
+      {!shared && <button type="button" onClick={listen}>▷ Hear reply on device</button>}
+      <button type="button" onClick={()=>{setMessages([]);setBooking(false);setQuestion('');if(!shared)window.speechSynthesis?.cancel()}}>Restart</button>
     </div>
     {voiceError && <small role="status">{voiceError}</small>}
+    {shared && <div className="agent-shared-voice">
+      <p>Recorded Mia voice sample. This business’s replies appear in text.</p>
+      <MiaVoiceSample sample={sharedMiaSample} label="Recorded Mia voice sample"/>
+    </div>}
     {!shared && projectId && <CallRehearsal key={projectId} profile={callProfile} projectId={projectId} handoff={handoff}/>}
   </div>;
 }
