@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-export default function WebsitePreviewFrame({ src, mobile, lazy = false, sandbox }) {
+export default function WebsitePreviewFrame({ src, mobile, lazy = false, sandbox, responsive = false }) {
   const [width, setWidth] = useState(0);
   const frame = useRef(null);
 
@@ -13,12 +13,17 @@ export default function WebsitePreviewFrame({ src, mobile, lazy = false, sandbox
   }, []);
 
   const viewport = mobile ? Math.min(width || 390, 390) : 1280;
-  const scale = mobile ? 1 : Math.min(1, (width || viewport) / viewport);
+  const scale = mobile || responsive ? 1 : Math.min(1, (width || viewport) / viewport);
+  const style = {
+    width: responsive && !mobile ? '100%' : viewport,
+    height: `${100 / scale}%`,
+    transform: scale < 1 ? `scale(${scale})` : undefined,
+  };
 
   return (
     <span ref={frame} className="website-builder-frame" data-mobile={mobile}>
       <iframe loading={lazy ? 'lazy' : 'eager'} key={`${src}:${mobile}`} title={mobile ? 'Mobile website preview' : 'Desktop website preview'}
-        src={src} sandbox={sandbox} style={{ width: viewport, height: `${100 / scale}%`, transform: `scale(${scale})` }} />
+        src={src} sandbox={sandbox} style={style} />
     </span>
   );
 }

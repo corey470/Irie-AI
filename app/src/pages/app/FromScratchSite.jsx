@@ -106,7 +106,7 @@ function Canvas({ cycle, choose, locked, project, mobile, setMobile, version, se
         </div>
       </header>
       <div className="irie-canvas-bed">
-        <WebsitePreviewFrame src={`${preview}&r=${reload}`} mobile={mobile} sandbox={privateDemo ? 'allow-scripts allow-forms' : undefined} />
+        <WebsitePreviewFrame src={`${preview}&r=${reload}`} mobile={mobile} responsive={privateDemo} sandbox={privateDemo ? 'allow-scripts allow-forms' : undefined} />
       </div>
       <footer className="irie-canvas-foot" aria-live="polite">
         {building ? 'Checking your website' : proposed ? 'Private proposal · Awaiting your approval' : reading ? 'Reading the source website' : privateDemo ? 'Private demo · Try Mia on the site' : isDraft
