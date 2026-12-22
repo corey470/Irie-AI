@@ -231,6 +231,10 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
   };
 }
 
+function withPresentation(site) {
+  return {...site, design:{...site.design, presentation:{kit:'auto'}}};
+}
+
 export async function designWebsite(userId, approved, { model, animation, direction, start = 'original', booking = '', signal, useTemplatePhoto=false, templateArt=false }) {
   const facts = reviewedBusiness(approved);
   const art=templateArt && useTemplatePhoto && !facts.photo && !facts.material;
@@ -260,7 +264,7 @@ export async function designWebsite(userId, approved, { model, animation, direct
     const page = siteFromDesign(facts,{data,provider:'irie',providerLabel:'Irie',model:'Template layout'}, {animation,start,booking});
     dressTemplate(page,start,copy,images);
     page.generation.direction = '';
-    return composeStarter(page);
+    return composeStarter(withPresentation(page));
   }
   const prompt = JSON.stringify({
     business: textFacts, approvedPhoto: Boolean(photo), hasBooking: Boolean(booking),
@@ -278,7 +282,8 @@ export async function designWebsite(userId, approved, { model, animation, direct
     try {
       const site = siteFromDesign(facts, await chatJson(userId, options), { animation, start, booking });
       site.generation.direction = designDirection;
-      return starter ? composeStarter(site) : site;
+      const result = withPresentation(site);
+      return starter ? composeStarter(result) : result;
     } catch (error) {
       if (signal?.aborted || isFalModel(model) || error.code || attempt === 1 || !/JSON|usable site|useful section/i.test(error.message)) throw error;
       options.system += '\nReturn a single complete object. Use the exact field names and only the allowed values.';

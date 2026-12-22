@@ -1,4 +1,5 @@
 import { orderedSections, menuLinks, usesEntryImages } from './pageOutline.js';
+import { presentationVideo, SITE_PRESENTATIONS } from './sitePresentation.js';
 
 // Content edits never change business approval, model settings or publication state.
 export function editableSite(site) {
@@ -10,6 +11,7 @@ export function editableSite(site) {
     ...(design.sourceTemplate==='open-road@1' ? {footerNote:design.footerNote || ''} : {}),
     ...(standard || signal ? {frame:{brand:'',footer:'',hideMenu:false,hideFooter:false,labels:{},...design.frame}} : {}),
     ...(design.sourceTemplate?.startsWith('signal-bloom@') && site.example && design.sample ? {release:design.sample} : {}),
+    presentation:design.presentation || {kit:'auto'},
     title:site.meta?.title || '', description:site.meta?.description || '',
     headline:design.headline || '', intro:design.intro || '',
     ...(standard ? { pageOrder:orderedSections(design,site.sections || []).map(s=>s.type),
@@ -68,6 +70,13 @@ export function editSite(site, changes) {
   const design = { ...site.design, headline:field(changes.headline, 160, true), intro:field(changes.intro, 800) };
   const meta = { ...site.meta, title:field(changes.title, 180), description:field(changes.description, 500) };
   applyOutline(site, design, base, changes);
+  if (changes.presentation) {
+    const {kit, video} = changes.presentation;
+    if (!['auto','off'].includes(kit) && !Object.hasOwn(SITE_PRESENTATIONS, kit)) throw Error('Choose an available design treatment.');
+    const movie = presentationVideo(video);
+    if (video && !movie) throw Error('Enter a public HTTPS link to an MP4 or WebM file.');
+    design.presentation = {kit, ...(movie ? {video:movie} : {})};
+  }
   if (base.release && changes.release) {
     design.sample={...design.sample, offer:field(changes.release.offer,160,true),
       proof:base.release.proof.map((_,i)=>field(changes.release.proof?.[i],160,true))};

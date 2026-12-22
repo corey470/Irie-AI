@@ -14,6 +14,7 @@ import {verifySource} from './verifySource.js';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {Showcase} from '../shared/projectShowcase.js';
+import {getPresentation} from '../shared/sitePresentation.js';
 
 const build=(start,input)=>designWebsite('test',input,{
   model:'irie-template',start,animation:1,useTemplatePhoto:true,templateArt:true
@@ -32,6 +33,7 @@ const expected={
 
 test('production review briefs preserve the guide, services, images and editable export',async()=>{
   assert.deepEqual(cases.map(c=>c.id),SITE_STARTERS.map(s=>s.id));
+  const treatments = new Set();
   for(const {id,name,brief,city} of cases){
     const facts={name,city,...businessBrief(brief)};
     assert.equal(facts.services.length,3,id);
@@ -46,9 +48,13 @@ test('production review briefs preserve the guide, services, images and editable
     assert.deepEqual(selected,expected[id].split(' ').map(key=>photos[key]),id);
     const updated=editSite(site,editableSite(site));
     const html=reviewHtml(updated);
+    treatments.add(getPresentation(updated).key);
+    assert.match(html,/class="ir-presentation"/,id);
+    assert.match(html,/ir-present-controls/,id);
     for(const path of selected)assert(html.includes(fs.readFileSync(new URL('../public'+path,import.meta.url)).toString('base64')),id+' '+path);
     await verifySource(reviewPage(updated),html);
   }
+  assert.equal(treatments.size,3);
 });
 
 test('painting briefs use room color concepts in the hero and their corresponding scenes',async()=>{
@@ -79,4 +85,16 @@ test('specific products require evidence and exclusions take precedence',()=>{
   assert(!choose('We make porcelain plates. We do not sell lamps.').includes(photos.lamp));
   assert(!choose('We offer drain cleaning and repairs.').includes(photos.dental));
   assert(!choose('We offer boxing classes.').includes(photos.linen));
+});
+
+test('site film changes carry into the export and can be hidden without exposing removed sections',async()=>{
+  const site = await build('feature',{name:'Juniper Home',description:'Interior painting',services:['Repainting']});
+  const edit = editableSite(site);
+  edit.presentation = {kit:'studio',video:'https://example.com/demo.mp4'};
+  const withVideo = editSite(site,edit);
+  assert.equal(getPresentation(withVideo).video,edit.presentation.video);
+  assert.match(reviewHtml(withVideo),/<video[^>]+src="https:\/\/example.com\/demo.mp4"/);
+  assert.throws(()=>editSite(site,{...edit,presentation:{kit:'studio',video:'javascript:demo.mp4'}}),/HTTPS/);
+  const hidden=editSite(site,{...edit,presentation:{kit:'off'}});
+  assert.doesNotMatch(reviewHtml(hidden),/class="ir-presentation"/);
 });

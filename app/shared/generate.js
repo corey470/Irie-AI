@@ -371,6 +371,7 @@ export function buildSite({
   return {
     templateId: tpl.id,
     templateLabel: tpl.label,
+    presentation: {kit:'auto'},
     motion: theme.motion || 'cinematic',
     theme,
     animation: Number(animation) || 2,

@@ -2,6 +2,7 @@ import { Fragment, createElement as h, useEffect, useRef } from 'react';
 import { CinematicStory, CINEMATIC_STORY_CSS } from './cinematicStory.js';
 import { heroPhoto, heroScene, heroVideo } from './heroMedia.js';
 import { SiteRiseCalendar } from './riseCalendarView.js';
+import { SitePresentation } from './sitePresentation.js';
 
 const palettes = {
   tidal: ['#101b20', '#eff5ed', '#c2e38f', '#304448'],
@@ -230,6 +231,7 @@ export function CinematicPage({ site, includeStyles = true, onTalk }) {
       className: section.type === 'visit' ? 'cine-close' : 'cine-body' },
     h('h2', null, section.heading), section.body && h('p', null, section.body),
     section.type === 'visit' && (booking || phone) && cta())))),
+  h(SitePresentation, {site}),
   includeStyles && h(SiteRiseCalendar, { site }),
   h('footer', { className: 'cine-footer' }, business.name));
 }

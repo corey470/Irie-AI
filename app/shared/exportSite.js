@@ -8,6 +8,7 @@ import { authoredTemplateFor } from './authored/index.js';
 import { MOTION_CSS, MOTION_RUNTIME, splitCharsHtml } from './siteMotion.js';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { SitePresentation, SITE_PRESENTATION_RUNTIME, getPresentation } from './sitePresentation.js';
 import { PlannedWebsite, PLANNED_WEBSITE_CSS, plannedFilmScript } from './plannedWebsite.js';
 import { CinematicPage, WebsiteScene, CINEMATIC_CSS, SCENE_CSS, cinematicScript } from './cinematicPage.js';
 import { heroPhoto, heroScene, heroVideoScript } from './heroMedia.js';
@@ -229,6 +230,7 @@ export function exportSiteHtml(site, options) {
 }
 
 function exportSiteDocument(site, { assetUrl, modelViewerSource } = {}) {
+  const presentation = getPresentation(site) ? `<script>${SITE_PRESENTATION_RUNTIME}</script>` : '';
   const scene = heroScene(site.media?.scene);
   const viewerScript = scene && modelViewerSource
     ? `<script type="module">${modelViewerSource.replace(/<\/script/gi, '<\\/script')}</script>`
@@ -239,21 +241,27 @@ function exportSiteDocument(site, { assetUrl, modelViewerSource } = {}) {
   if (site.design?.pagePlan || site.design?.cinematic) {
     const planned = Boolean(site.design.pagePlan);
     const markup = renderToStaticMarkup(createElement(planned ? PlannedWebsite : CinematicPage, { site, includeStyles: false }));
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title || '')}</title><meta name="description" content="${esc(site.meta?.description || '')}"><style>body{margin:0}${planned ? PLANNED_WEBSITE_CSS : CINEMATIC_CSS}</style></head><body>${markup}<script>${planned ? plannedFilmScript : cinematicScript}</script>${viewerScript}</body></html>`;
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title || '')}</title><meta name="description" content="${esc(site.meta?.description || '')}"><style>body{margin:0}${planned ? PLANNED_WEBSITE_CSS : CINEMATIC_CSS}</style></head><body>${markup}<script>${planned ? plannedFilmScript : cinematicScript}</script>${viewerScript}${presentation}</body></html>`;
   }
   const authored = authoredTemplateFor(site.design);
-  if (authored) return authored.render(site, { assetUrl }).replace('</body>', () => `${sceneMarkup}</body>`);
+  if (authored) {
+    const intro = presentation ? renderToStaticMarkup(createElement(SitePresentation, {site})) : '';
+    return authored.render(site, { assetUrl }).replace('</body>', () => `${intro}${presentation}${sceneMarkup}</body>`);
+  }
   if (site.design) {
     const markup = renderToStaticMarkup(createElement(DesignedPage, { site, includeStyles: false }));
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title || '')}</title><meta name="description" content="${esc(site.meta?.description || '')}"><style>body{margin:0}${DESIGNED_PAGE_CSS}</style></head><body>${markup}${site.media?.video ? `<script>${heroVideoScript}</script>` : ''}${sceneMarkup}</body></html>`;
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title || '')}</title><meta name="description" content="${esc(site.meta?.description || '')}"><style>body{margin:0}${DESIGNED_PAGE_CSS}</style></head><body>${markup}${site.media?.video ? `<script>${heroVideoScript}</script>` : ''}${sceneMarkup}${presentation}</body></html>`;
   }
   const meta = site.meta || {};
   const title = meta.title || site.brand?.name || 'Website';
   const description = meta.description || '';
   const level = Number(site.animation) || 2;
-  const sections = (site.sections || [])
-    .map((s) => `<div class="r-sec r-reveal">${renderSection(s)}</div>`)
-    .join('\n');
+  const intro = presentation ? renderToStaticMarkup(createElement(SitePresentation,{site})) : '';
+  const blocks = site.sections || [];
+  const footerIndex = blocks.findIndex(block=>block.type==='footer');
+  const sections = blocks
+    .map((s,i) => `${i === footerIndex ? intro : ''}<div class="r-sec r-reveal">${renderSection(s)}</div>`)
+    .join('\n') + (footerIndex < 0 ? intro : '');
 
   return `<!doctype html>
 <html lang="en">
@@ -277,6 +285,7 @@ ${sections}
 ${MOTION_RUNTIME}
 </script>
 ${sceneMarkup}
+${presentation}
 </body>
 </html>
 `;

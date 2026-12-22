@@ -5,6 +5,7 @@ import { Link, useRouter } from '../lib/router.jsx';
 import { api, del, post } from '../lib/api.js';
 import { SITE_MOTION, SITE_STARTERS, siteStarter } from '../../shared/websiteStudio.js';
 import { editableSite } from '../../shared/siteEdits.js';
+import { defaultPresentation, SITE_PRESENTATIONS } from '../../shared/sitePresentation.js';
 import { Dialog, Icon } from './WorkspaceTools.jsx';
 import WebsitePreviewFrame from './WebsitePreviewFrame.jsx';
 
@@ -132,6 +133,8 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
   const [mode, setMode] = useState(starter ? 'template' : 'scratch');
   useEffect(() => { setMode(starter ? 'template' : 'scratch'); }, [starter]);
   const values = changes || editableSite(site);
+  const presentation = values?.presentation;
+  const treatment = presentation && SITE_PRESENTATIONS[presentation.kit === 'auto' ? defaultPresentation(site) : presentation.kit];
   const galleryIndex = values?.sections.findIndex(section => section.order);
   const gallery = values?.sections[galleryIndex];
   const cover=values?.cover || site?.media?.image || site?.design?.business?.photo;
@@ -191,6 +194,26 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
             aria-pressed={setup.animation === item.value} onClick={() => onMotion(item)}>Level {item.value} · {item.label}</button>)}</div>}
         {picker && <TemplatePicker current={setup.start} busy={busy} choose={id => { setPicker(false); onChoose(id); }} close={() => setPicker(false)} />}
         <button className="studio-primary" disabled={busy || dirty || (mode === 'template' && !starter)} onClick={() => quickActions(reviewed ? 'build' : 'source')}>{site ? 'Change the design' : 'Build website'}</button>
+        {presentation && !site.example && <details>
+          <summary>Site film and background</summary>
+          <label className="studio-field">Design treatment
+            <select value={presentation.kit} disabled={busy}
+              onChange={e => update({presentation:{...presentation,kit:e.target.value}})}>
+              <option value="auto">Match the website</option>
+              {Object.entries(SITE_PRESENTATIONS).map(([id, style]) => <option key={id} value={id}>{style.label}</option>)}
+              <option value="off">Hide film and background</option>
+            </select>
+          </label>
+          {treatment && <>
+            <p><a href={treatment.template} target="_blank" rel="noreferrer">{treatment.label} reference</a>
+              {' · '}<a href={treatment.film} target="_blank" rel="noreferrer">Video template</a></p>
+            <p>The intro uses your website content and photos. You can replace it with a finished clip.</p>
+            <label className="studio-field">Video file link
+              <input type="url" value={presentation.video || ''} maxLength={700} disabled={busy}
+                placeholder="https://…/intro.mp4" onChange={e => update({presentation:{...presentation,video:e.target.value}})}/>
+            </label>
+          </>}
+        </details>}
         {project.designRecords?.length > 0 && <details className="ws-records"><summary>Approved design files</summary>
           <p>These are the original files from the last four approved reviews.</p>
           {project.designRecords.map(r=><div key={r.id}>
