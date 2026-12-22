@@ -43,11 +43,13 @@ dialog[open]{display:flex;flex-direction:column}.mia-head{display:flex;justify-c
 .room-swatch{display:block;width:1.1rem;height:1.1rem;border-radius:50%;background:var(--swatch);border:1px solid #34162230}
 .room-details{min-height:3.2rem;margin-bottom:1rem}
 .film-strip{display:grid;grid-template-columns:minmax(0,.64fr) minmax(0,1fr);align-items:center;gap:clamp(1.25rem,5vw,5rem);padding-block:clamp(2rem,5vw,4rem);color:var(--cream)}
-.film-band{background:#5c1728}
+.film-band{position:relative;isolation:isolate;overflow:hidden;background:#5c1728}
+.film-band canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;
+  mask-image:linear-gradient(112deg,#000 15%,transparent 80%)}
 .film-strip h2{font-size:clamp(2.7rem,5vw,5.5rem)}
 .film-strip p{margin:.9rem 0 .2rem;max-width:33ch}
 .film-strip figure{min-width:0}
-.film-strip video{display:block;width:100%;aspect-ratio:1.56;object-fit:cover;border-radius:.6rem;background:#341621}
+.film-strip video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;border-radius:.6rem;background:#341621}
 @media(max-width:700px){.room-grid,.film-strip{grid-template-columns:1fr}.room-details{min-height:0}.film-strip p{margin-top:.65rem}}
 @media(prefers-reduced-motion:reduce){.room-art img,.room-choices button{transition:none;transform:none}}
 @media(max-width:800px){.hero{grid-template-columns:1fr;gap:1.4rem;padding-block:2rem}.hero-copy{padding-block:.2rem}.about{gap:2rem}.top-inner{min-height:68px;grid-template-columns:1fr auto}.nav{display:none}.brand img{width:42px;height:42px}}
@@ -238,9 +240,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     </div>
   </section>
   <section class="film-band" aria-labelledby="film-title">
+    <canvas id="film-texture" aria-hidden="true"></canvas>
     <div class="wrap film-strip">
       <div><h2 id="film-title">Three rooms.<br>Three moods.</h2><p>See how clay, sage, and raspberry change the feel of a room.</p></div>
-      <figure><video src="rooms.mp4" poster="terracotta-living.webp" preload="none" muted playsinline controls aria-label="Room color inspiration film"></video></figure>
+      <figure><video src="rooms.mp4" poster="film-poster.webp" preload="none" muted playsinline controls aria-label="Room color inspiration film"></video></figure>
     </div>
   </section>
   <section class="section wrap" id="painting" aria-labelledby="paint-title">
@@ -293,6 +296,65 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <audio id="mia-audio" preload="none"></audio>
 </dialog>
 <script>
+// GetDesign Animated Backgrounds · Ink Halftone, adapted for this demo.
+// The dot field plays once as the film enters view and settles into a still texture.
+{
+  const canvas=document.querySelector('#film-texture');
+  const ctx=canvas.getContext('2d');
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  if(ctx){
+    const duration=4200;
+    let start, frame=0, progress=0;
+    function paint(){
+      const width=canvas.clientWidth;
+      const height=canvas.clientHeight;
+      if(!width || !height)return;
+      const scale=Math.min(devicePixelRatio,1.5);
+      const pixelsWide=Math.round(width*scale);
+      const pixelsHigh=Math.round(height*scale);
+      if(canvas.width!==pixelsWide)canvas.width=pixelsWide;
+      if(canvas.height!==pixelsHigh)canvas.height=pixelsHigh;
+      ctx.setTransform(scale,0,0,scale,0,0);
+      ctx.clearRect(0,0,width,height);
+      ctx.fillStyle='#a95255';
+      const time=progress*.47;
+      for(let y=6.5;y<height;y+=13){
+        for(let x=6.5;x<width;x+=13){
+          const wave1=.5+.5*Math.sin((x+y*1.4)*.018-time*1.1);
+          const wave2=.5+.5*Math.sin(x*.03-time*.55+Math.sin(y*.02+time*.4)*1.5);
+          const wave=wave1*.55+wave2*.45;
+          const radius=5.4*Math.pow(wave,1.35);
+          if(radius<.4)continue;
+          ctx.globalAlpha=.3+.7*wave;
+          ctx.beginPath();
+          ctx.arc(x,y,radius,0,Math.PI*2);
+          ctx.fill();
+        }
+      }
+    }
+    function animate(now){
+      start??=now;
+      progress=Math.min((now-start)/1000,duration/1000);
+      paint();
+      if(now-start<duration)frame=requestAnimationFrame(animate);
+    }
+    new ResizeObserver(paint).observe(canvas);
+    if(!motion.matches){
+      new IntersectionObserver(([entry],observer)=>{
+        if(!entry.isIntersecting)return;
+        observer.disconnect();
+        if(!motion.matches)frame=requestAnimationFrame(animate);
+      },{threshold:.2}).observe(canvas);
+    }
+    motion.addEventListener('change',()=>{
+      if(motion.matches){
+        cancelAnimationFrame(frame);
+        progress=0;
+        paint();
+      }
+    });
+  }
+}
 const dialog=document.querySelector('#mia-panel');
 const chat=dialog.querySelector('.chat');
 const scroll=dialog.querySelector('.mia-scroll');

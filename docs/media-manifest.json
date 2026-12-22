@@ -45,19 +45,24 @@
       "hash": "7742aa3be5982adf065466083762ee64c541415b4d53957955b1310af05957be"
     },
     {
+      "path": "showcase/dezzyraes/film-poster.webp",
+      "source": "Frame capture from the IRiE AI DezzyRae’s room film",
+      "hash": "9f0f48f73320991a040f6447d6530b2f1fbaff0b65db1f91d002ef862b8672de"
+    },
+    {
       "path": "showcase/dezzyraes/greeting.mp3",
       "source": "IRiE AI painting demo script · Fish Audio Mia voice recorded in a private Retell session",
       "hash": "2679b0184faccdae15efcba3072d5d726023db31c9690fb3776d03d57de50c7d"
     },
     {
       "path": "showcase/dezzyraes/index.html",
-      "source": "GetDesign Pro Interior Studio client adaptation · original DezzyRae’s artwork, room concepts and recorded estimate demo",
-      "hash": "06f6330ef5610a213a3be2ffbdc902774462c524ec53d02166534266ce9f8f7a"
+      "source": "GetDesign Pro Interior Studio client adaptation with Ink Halftone background, original DezzyRae’s art and recorded estimate demo",
+      "hash": "bec06b654f10ae86970f7ef742bfde569695c27eef522392fd267bb3264e81ae"
     },
     {
       "path": "showcase/dezzyraes/rooms.mp4",
-      "source": "FFmpeg motion edit · original terracotta living room, sage kitchen and raspberry bedroom concepts",
-      "hash": "4bcd9bf7540f6b357485e9842c9982d59df51822e264dd18c3101af84064eb8f"
+      "source": "GetDesign Pro Ink Editorial Three-Step motion adapted to three original DezzyRae’s color concepts · rendered locally",
+      "hash": "ec6ef6ce5f193f2ac1c392a62e554193e7467b92eebb35f64e36b51a5b1594ac"
     },
     {
       "path": "showcase/dezzyraes/rose-bedroom.webp",
