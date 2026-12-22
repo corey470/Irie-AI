@@ -58,8 +58,8 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--signal);outline-off
 const editorialStyles = '.stage,.film-v{animation:none}';
 
 // The same authored renderer supplies the preview, published site, and download.
-export function renderSignalBloom(site, { assetUrl = defaultAssetUrl, frame = false } = {}) {
-  const work=showcaseSection(site,assetUrl);
+export function renderSignalBloom(site, { assetUrl = defaultAssetUrl, frame = false, mia } = {}) {
+  const work=showcaseSection(site,assetUrl,mia);
   const { design, animation } = site;
   const { business } = design;
   const sample = site.example ? design.sample : null;

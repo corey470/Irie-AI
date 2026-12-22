@@ -11,6 +11,7 @@ export default function SharedPreview({ token }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [talkOpen, setTalkOpen] = useState(false);
+  const [request, setRequest] = useState(null);
   const [heroTalkVisible, setHeroTalkVisible] = useState(true);
 
   useEffect(() => {
@@ -75,7 +76,9 @@ export default function SharedPreview({ token }) {
     <div className="demo-page">
       {data.voiceDemo ? <div className="mia-share-label">Irie AI website preview · Practice appointments</div> : null}
       {data.demo && !data.site ? <main className="shared-agent"><h1>{data.demo.business}</h1><Conversation shared profile={data.demo}/></main> : data.site ? (
-        <SiteRenderer site={data.site} brand={data.site.brand} onTalk={data.voiceDemo ? () => setTalkOpen(true) : undefined} />
+        <SiteRenderer site={data.site} brand={data.site.brand} onTalk={data.voiceDemo ? () => setTalkOpen(true) : undefined}
+          mia={data.demo?.name} onAsk={data.demo
+            ? question => setRequest(current => ({ id:(current?.id || 0)+1, question })) : undefined} />
       ) : (
         <div className="flex min-h-screen items-center justify-center px-6 text-center">
           <div className="max-w-md">
@@ -91,7 +94,7 @@ export default function SharedPreview({ token }) {
         </div>
       )}
 
-      {data.demo ? (data.site ? <DraftAgent shared profile={data.demo}/> : null) : data.voiceDemo ? (
+      {data.demo ? (data.site ? <DraftAgent shared profile={data.demo} request={request}/> : null) : data.voiceDemo ? (
         <MiaCallPanel endpoint={`/api/preview/${encodeURIComponent(token)}/mia`} businessName={data.site.brand?.name || name}
           settings={{ demoOnly: true }} launcher={!(data.site.design?.cinematic || data.site.design?.pagePlan) || !heroTalkVisible} open={talkOpen} setOpen={setTalkOpen} />
       ) : <div className="demo-float" style={data.site?.design?.cinematic ? {

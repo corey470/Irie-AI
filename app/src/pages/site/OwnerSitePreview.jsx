@@ -15,6 +15,7 @@ export default function OwnerSitePreview({ id }) {
   const [miaError, setMiaError] = useState('');
   const [draft, setDraft] = useState(null);
   const [talkOpen, setTalkOpen] = useState(false);
+  const [request, setRequest] = useState(null);
   const [error, setError] = useState('');
   const site = draft?.site;
   const privateDemo = new URLSearchParams(window.location.search).get('view') === 'private-demo';
@@ -63,13 +64,16 @@ export default function OwnerSitePreview({ id }) {
   );
 
   if (site && user) return <>
-    <SiteRenderer site={site} brand={site.brand} showTalk={false} onTalk={miaSettings ? () => setTalkOpen(true) : undefined} />
+    <SiteRenderer site={site} brand={site.brand} showTalk={false} onTalk={miaSettings ? () => setTalkOpen(true) : undefined}
+      mia={draft.rehearsal?.name}
+      onAsk={customerWorkspace && draft.rehearsal && !miaSettings
+        ? question => setRequest(current => ({ id:(current?.id || 0)+1, question })) : undefined} />
     {miaSettings ? (
       <MiaCallPanel key={id} endpoint={miaPath} businessName={site.brand?.name || 'Your business'}
         settings={miaSettings} open={talkOpen} setOpen={setTalkOpen} />
     ) : null}
     {miaError ? <p className="mia-dock" role="alert">{miaError}</p> : null}
-    {customerWorkspace && draft.rehearsal && !miaSettings && <DraftAgent profile={draft.rehearsal} id={id}/>}
+    {customerWorkspace && draft.rehearsal && !miaSettings && <DraftAgent profile={draft.rehearsal} id={id} request={request}/>}
     {!freeBeta && !draft.miaPreview && !draft.rehearsal && draft.agent ? <TalkWidget agent={draft.agent} brand={site.brand} projectId={id} open={talkOpen} setOpen={setTalkOpen} /> : null}
   </>;
   return (

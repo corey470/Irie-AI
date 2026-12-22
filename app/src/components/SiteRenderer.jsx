@@ -7,6 +7,7 @@ import { PlannedWebsite } from '../../shared/plannedWebsite.js';
 import { CinematicPage, WebsiteScene, SCENE_CSS } from '../../shared/cinematicPage.js';
 import { heroPhoto, heroScene } from '../../shared/heroMedia.js';
 import { DesignedPage } from '../../shared/designedPage.js';
+import { showcaseQuestion } from '../../shared/projectShowcase.js';
 import { MOTION_CSS, MOTION_RUNTIME } from '../../shared/siteMotion.js';
 import splitChars from './splitChars.jsx';
 
@@ -1365,7 +1366,7 @@ function Footer({ s, theme }) {
 }
 
 export default function SiteRenderer(props) {
-  const { site } = props;
+  const { site, mia, onAsk } = props;
   const scene = heroScene(site?.media?.scene);
   useEffect(() => {
     if (!scene) return;
@@ -1373,13 +1374,22 @@ export default function SiteRenderer(props) {
   }, [scene]);
 
   const styles=site?.design?.special && <style>{specialCss(site.design.special)}</style>;
-  if (site?.design?.pagePlan) return <><PlannedWebsite site={site} onTalk={props.onTalk} />{styles}</>;
-  if (site?.design?.cinematic) return <><CinematicPage site={site} onTalk={props.onTalk} />{styles}</>;
+  const talk = props.onTalk || (onAsk && (() => onAsk('')));
+  if (site?.design?.pagePlan) return <><PlannedWebsite site={site} onTalk={talk} />{styles}</>;
+  if (site?.design?.cinematic) return <><CinematicPage site={site} onTalk={talk} />{styles}</>;
   const authored = authoredTemplateFor(site?.design);
-  const page = authored ? <AuthoredSite site={site} template={authored} />
-    : site?.design ? <DesignedPage site={site} /> : <TemplateSite {...props} />;
-  if (!scene) return page;
-  return <>{page}{styles}<style>{SCENE_CSS}</style><WebsiteScene scene={scene} poster={heroPhoto(site.media.image)} /></>;
+  const contextual = onAsk && !site?.example && site?.sections?.some(s => s.type === 'showcase' && !s.hidden && s.items?.length);
+  const page = authored ? <AuthoredSite site={site} template={authored} mia={contextual ? mia : undefined} onAsk={contextual ? onAsk : undefined} />
+    : site?.design ? <DesignedPage site={site} mia={contextual ? mia : undefined} /> : <TemplateSite {...props} />;
+  const content = contextual && !authored ? <div style={{display:'contents'}} onClick={event => {
+    const button = event.target.closest('button[data-mia-topic],button[data-mia-shortlist]');
+    const question = showcaseQuestion(button);
+    if (!question) return;
+    button.closest('[popover]:popover-open')?.hidePopover();
+    onAsk(question);
+  }}>{page}</div> : page;
+  if (!scene) return content;
+  return <>{content}{styles}<style>{SCENE_CSS}</style><WebsiteScene scene={scene} poster={heroPhoto(site.media.image)} /></>;
 }
 
 function TemplateSite({ site, brand }) {
