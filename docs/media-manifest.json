@@ -26,8 +26,8 @@
     },
     {
       "path": "showcase/dezzyraes-preview.webp",
-      "source": "IRiE AI public DezzyRae’s demo capture · Chromium",
-      "hash": "0378fbb82b0286c0865d1c4a2cff4026c4d11a836433c86aa9a30cdf9afebf6d"
+      "source": "IRiE AI DezzyRae’s Interior Studio adaptation · Chromium page capture",
+      "hash": "b27fd974191bca793a61cc6369a0d94ae3cb24e964dcbf831acb814a8a97c0e1"
     },
     {
       "path": "showcase/dezzyraes-share.jpg",
@@ -35,9 +35,19 @@
       "hash": "e5c77edc88c2e1ff847afa9c831ca2677c27bb8e9cd85249e481768114588a28"
     },
     {
+      "path": "showcase/dezzyraes/desi-painting.webp",
+      "source": "Original approved DezzyRae’s painting illustration extracted from the existing demo",
+      "hash": "837da6643ba9eb877cc209f991e8392bbf7e327c7093605132eb823d79d94986"
+    },
+    {
       "path": "showcase/dezzyraes/estimate.mp3",
       "source": "IRiE AI painting demo script · Fish Audio Mia voice recorded in a private Retell session",
       "hash": "7742aa3be5982adf065466083762ee64c541415b4d53957955b1310af05957be"
+    },
+    {
+      "path": "showcase/dezzyraes/film-poster.webp",
+      "source": "Frame capture from the IRiE AI DezzyRae’s room film",
+      "hash": "9f0f48f73320991a040f6447d6530b2f1fbaff0b65db1f91d002ef862b8672de"
     },
     {
       "path": "showcase/dezzyraes/greeting.mp3",
@@ -46,13 +56,33 @@
     },
     {
       "path": "showcase/dezzyraes/index.html",
-      "source": "IRiE AI original DezzyRae’s layout and approved illustrations · Public sample estimate",
-      "hash": "8000f321d6d45f841564d8f126c3f18d59dae22288705541574686e0511d24b4"
+      "source": "GetDesign Pro Interior Studio client adaptation with Ink Halftone background, original DezzyRae’s art and recorded estimate demo",
+      "hash": "bec06b654f10ae86970f7ef742bfde569695c27eef522392fd267bb3264e81ae"
+    },
+    {
+      "path": "showcase/dezzyraes/rooms.mp4",
+      "source": "GetDesign Pro Ink Editorial Three-Step motion adapted to three original DezzyRae’s color concepts · rendered locally",
+      "hash": "ec6ef6ce5f193f2ac1c392a62e554193e7467b92eebb35f64e36b51a5b1594ac"
+    },
+    {
+      "path": "showcase/dezzyraes/rose-bedroom.webp",
+      "source": "Built-in ImageGen original · dusty raspberry bedroom and cream headboard · illustration of a color concept",
+      "hash": "a5d82d3a0dff2886b12a5f901d59863eb683704174b4b4e138548d7d06775245"
+    },
+    {
+      "path": "showcase/dezzyraes/sage-kitchen.webp",
+      "source": "Built-in ImageGen original · soft sage kitchen walls and pale oak · illustration of a color concept",
+      "hash": "8d882a4a04cac3b95c492b3f3c2fc8f7002f3a2b0285023d0086aced180a8683"
     },
     {
       "path": "showcase/dezzyraes/summary.mp3",
       "source": "IRiE AI painting demo script · Fish Audio Mia voice recorded in a private Retell session",
       "hash": "f52a515732f9161c02ed2cac5b7f366276a5a51aa9eaf9c65a423e0845ae3403"
+    },
+    {
+      "path": "showcase/dezzyraes/terracotta-living.webp",
+      "source": "Built-in ImageGen original · terracotta painted living room and cream trim · illustration of a color concept",
+      "hash": "0763cd701be3aa48524f1d3341624ec3508117049700584c8de9bcb5c770e7b1"
     },
     {
       "path": "showcase/essence.jpg",

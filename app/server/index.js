@@ -2407,7 +2407,7 @@ app.use(express.static(dist, {
   setHeaders(res, file) {
     if (file === path.join(dist, 'showcase', 'dezzyraes', 'index.html')) {
       res.set({
-        'Content-Security-Policy': "default-src 'none'; img-src data:; font-src data:; media-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts allow-forms",
+        'Content-Security-Policy': "default-src 'none'; img-src 'self' data:; font-src data:; media-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts allow-forms",
         'Referrer-Policy': 'no-referrer',
         'X-Content-Type-Options': 'nosniff',
       });
