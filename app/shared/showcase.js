@@ -12,6 +12,12 @@ export const PAINTING_DEMO = {
   poster: '/showcase/dezzyraes-preview.webp',
   document: '/showcase/dezzyraes/index.html',
   example: 'Hear Mia and try a sample estimate',
+  share: {
+    title: 'DezzyRae’s Interior Painting · Try Mia',
+    description: 'Hear Mia and try a sample painting estimate without typing.',
+    image: '/showcase/dezzyraes-share.jpg',
+    imageAlt: 'The DezzyRae’s painting website, with Desi’s illustration and a Plan my paint project button.',
+  },
   business: { name: 'DezzyRae’s Interior Painting' },
 };
 

@@ -6,6 +6,7 @@ import {customerWorkspace, freeBeta, installBeta, isStagingMiaRehearsal, paused}
 import { aiRoutes, requireAI, reserveAI } from './aiBudget.js';
 import { recordVisit } from './betaActivity.js';
 import { firstCustomerCampaign, signupCampaign } from '../shared/signupCampaign.js';
+import { PAINTING_DEMO } from '../shared/showcase.js';
 import { adminRoutes } from './admin.js';
 import {billingRoutes, publicOrigin} from './billing.js';
 import {recoveryRoutes} from './recovery.js';
@@ -2373,10 +2374,29 @@ const inviteIndex = workspaceIndex && inviteOrigin
     <meta property="og:image:alt" content="The plum IRiE AI logo. Build a website with Mia. Try scripted replies and sample appointments." />
   </head>`)
   : null;
+const paintingIndex = workspaceIndex && inviteOrigin
+  ? workspaceIndex
+    .replace(/<title>[^<]*<\/title>/, `<title>${PAINTING_DEMO.share.title} · IRiE AI</title>`)
+    .replace(/\s*<meta (?:property="og:[^"]+"|name="description")[^>]*>/g, '')
+    .replace('</head>', `    <meta name="description" content="${PAINTING_DEMO.share.description}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="IRiE AI" />
+    <meta property="og:url" content="${inviteOrigin}${PAINTING_DEMO.href}" />
+    <meta property="og:title" content="${PAINTING_DEMO.share.title}" />
+    <meta property="og:description" content="${PAINTING_DEMO.share.description}" />
+    <meta property="og:image" content="${inviteOrigin}${PAINTING_DEMO.share.image}" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="${PAINTING_DEMO.share.imageAlt}" />
+  </head>`)
+  : null;
 function sendWorkspace(req,res) {
   if (!workspaceIndex) return freeBeta ? res.sendStatus(503) : res.type('text').send('IRiE AI API running. Start Vite on 5173 for the app.');
   const rehearsal = freeBeta && /^\/mia\/private\/prj_[\w-]{12}\/?$/.test(req.path) && isStagingMiaRehearsal(req);
-  const html = inviteIndex && req.path==='/' && signupCampaign(req.query.campaign) ? inviteIndex : workspaceIndex;
+  let html = workspaceIndex;
+  if (paintingIndex && req.path.replace(/\/+$/, '') === PAINTING_DEMO.href) html = paintingIndex;
+  if (inviteIndex && req.path === '/' && signupCampaign(req.query.campaign)) html = inviteIndex;
   const page = rehearsal ? html.replace('<html ', '<html data-staging-mia-rehearsal ') : html;
   res.set('Cache-Control','no-store').type('html').send(page);
 }

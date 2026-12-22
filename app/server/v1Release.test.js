@@ -66,6 +66,19 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   const untagged=await (await fetch(origin+'/?campaign=unknown')).text();
   assert.match(untagged,/ordinary-preview\.png/);
   assert.doesNotMatch(untagged,/irie-ai-v1-invite/);
+  const paintingPage=await fetch(origin+'/demo/dezzyraes',{headers:{'User-Agent':'facebookexternalhit/1.1'}});
+  assert.equal(paintingPage.status,200);
+  const painting=await paintingPage.text();
+  assert.match(painting,/<meta property="og:title" content="DezzyRae’s Interior Painting · Try Mia"/);
+  assert.match(painting,/<meta property="og:description" content="Hear Mia and try a sample painting estimate without typing\."/);
+  assert.match(painting,/<meta property="og:image" content="https:\/\/irie-v1\.example\.test\/showcase\/dezzyraes-share\.jpg"/);
+  assert.match(painting,/<meta property="og:url" content="https:\/\/irie-v1\.example\.test\/demo\/dezzyraes"/);
+  assert.equal((painting.match(/property="og:image"/g) || []).length,1);
+  assert.doesNotMatch(painting,/ordinary-preview\.png/);
+  const dentalDemo=await (await fetch(origin+'/demo/tonys-dental')).text();
+  assert.match(dentalDemo,/ordinary-preview\.png/);
+  assert.doesNotMatch(dentalDemo,/dezzyraes-share/);
+
 
   async function call(path, {body, method=body ? 'POST' : 'GET', cookie, headers={}}={}) {
     const response=await fetch(origin+'/api/'+path,{
