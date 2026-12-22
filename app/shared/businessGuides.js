@@ -6,6 +6,58 @@ import {bestSubject} from './businessIntent.js';
 // Only the customer's actual list becomes the service menu.
 const guides = [
   ...visitorGuides,
+  [/\b(?:bat walks?|bat watching|bat tours?|bat emergence)\b/i,
+    'Bat walks','Explore the walks','Before the bats emerge','batWalk',[
+      ['Meeting point','Where to start','Ask where to meet and how far the group will walk.'],
+      ['Dusk','Plan around the light','Confirm the start time, weather and what visibility to expect.'],
+      ['Observation','Watch quietly','Ask the guide how to watch without disturbing the bats.']]],
+  [/\b(?:tube radio|valve radios?|radio restoration|receiver diagnostics)\b/i,
+    'Radio restoration','See restoration services','At the radio bench','radioBench',[
+      ['Model','Identify the set','Share the model, cabinet condition and any history you know.'],
+      ['Symptoms','What you hear','Describe when the sound changed and which inputs are affected.'],
+      ['Assessment','Plan the handoff','Ask what to bring and how the technician evaluates the set.']]],
+  [/\b(?:pierogi|dumpling kitchen)\b/i,
+    'Pierogi menu','See the pierogi menu','Choose a filling','pierogiPlate',[
+      ['Fillings','What’s inside','Compare the listed fillings and ask what sides go with each.'],
+      ['Ingredients','Check what you need','Ask about allergens before ordering.'],
+      ['Order','Eating here or taking it home','Ask which pickup or dining options are available.']]],
+  [/\b(?:historic guesthouses?|guest room stays?|guesthouses?)\b/i,
+    'Guest room stays','Explore the guesthouse','Plan your arrival','guestRoom',[
+      ['Your stay','Choose a room','Ask what is included and confirm the room fits your group.'],
+      ['Arrival','Find the door','Check the address, access and check-in instructions.'],
+      ['Gathering','Space for your plans','Share how many people will attend and ask which spaces are available.']]],
+
+  [/\b(?:rare book conservation|rare books?|paper conservation|paper repair|archival backing|gilded frame cleaning|(?:antique|picture) frame conservation)\b/i,
+    'Conservation services','Explore conservation','Bring the piece into focus',null,[
+      ['The object','What are you preserving?','Describe the piece, how it is used and what condition it is in.'],
+      ['The surface','Show the detail','Take a close photo of loose, torn or discolored areas.'],
+      ['The goal','Display or storage','Say whether you want to handle, display or store the piece.']]],
+  [/\b(?:family mediation|co-parent planning|online mediation|workplace mediation)\b/i,
+    'Mediation options','Explore mediation','Prepare for a conversation',null,[
+      ['Topic','What needs a conversation?','Outline the decisions you want to discuss in the first session.'],
+      ['Participants','Who should be there?','Check who needs to attend and how each person can participate.'],
+      ['Format','Plan the setting','Ask how an online meeting works and which details to send ahead.']]],
+  [/\b(?:hood cleaning|exhaust fan degreasing|hood filters?)\b/i,
+    'Exhaust cleaning','See cleaning services','Plan a kitchen service',null,[
+      ['Hood','Equipment to check','Share the hood type and which appliances it serves.'],
+      ['Fan and ducts','Access','Explain how the crew can reach the exhaust fan and duct openings.'],
+      ['Service window','Kitchen schedule','Share when the kitchen can be shut down for service.']]],
+  [/\b(?:rain gardens?|drainage surveys?|native planting plans?)\b/i,
+    'Rain garden services','Explore rain garden services','Start with the water',null,[
+      ['Runoff','Where water comes from','Note the roof drains and paved areas that feed the site.'],
+      ['Planting','What grows here','Describe the existing plants and how much light the spot gets.'],
+      ['Care','The first season','Ask how to care for the planting while it gets established.']]],
+  [/\b(?:bouldering|climbing technique|climbing strength training)\b/i,
+    'Climbing coaching','See climbing classes','Find your first session',null,[
+      ['Experience','What you have tried','Tell the coach if you are getting on the wall for the first time.'],
+      ['Technique','What feels hard','Choose one move or route type you want to practice.'],
+      ['Equipment','Before the session','Ask what gear is included and what you should bring.']]],
+  [/\b(?:custom fireplaces?|hearth restoration|stone surround installation)\b/i,
+    'Fireplace services','Explore fireplaces','Plan a hearth project','fireplace',[
+      ['Room','Where it goes','Bring a photo of the fireplace wall and nearby materials.'],
+      ['Surround','Shape and finish','Note any stone, trim or details you want to preserve.'],
+      ['Scope','What you want changed','Describe the work you have in mind and which parts should stay.']]],
+
   [/\b(?:(?:interior|residential interior) (?:home )?paint(?:ing|ers?)|(?:wall|room) repaint(?:ing|s)?)\b/i,
     'Interior painting','See painting services','Room color ideas','paintedLiving',[
       ['Living room','Terracotta color concept','Look at a color sample next to your floor and trim in both daylight and evening light.','paintedLiving'],
@@ -61,7 +113,7 @@ const guides = [
       ['Pastry','Flaky layers','Look for a crisp edge and a bright fruit center.','guava'],
       ['Bread','By the slice','Ask about the crumb and which loaves are best toasted.','coconut'],
       ['Savory','Inside the crust','Check the filling choices and ask which batch just came out of the oven.','empanadas']]],
-  [/\b(?:oyster bars?|lobster rolls?|clam chowder|seafood restaurant)\b/i,
+  [/\b(?:oyster bars?|oyster suppers?|lobster rolls?|lobster dinners?|(?:clam|seafood) chowder|seafood restaurant)\b/i,
     'Seafood menu','Explore the menu','At the waterfront','shellfish',[
       ['On ice','Shellfish','Ask which beds supplied the catch and how the flavors differ.','oysters'],
       ['Roll','By the water','Ask how the lobster is dressed and whether the roll is served warm.','lobster'],
@@ -234,7 +286,7 @@ export function businessGuide(text,services=[],overview=text){
   }
   const extra=heading==='On the water' && /mangrove/i.test(text) ? ['dawn','sandbar'] :
     heading==='Pieces' && /mugs?/i.test(text) ? ['clay','mugs'] : gallery;
-  const contextual=visitorGuides.includes(entry) || ['Interior painting','Delivery services'].includes(heading);
+  const contextual=visitorGuides.includes(entry) || ['Interior painting','Delivery services','Bat walks','Radio restoration','Pierogi menu','Guest room stays','Fireplace services'].includes(heading);
   const headline=contextual ? ({
     'Rides and lessons':/trail ride/i.test(text)?'Trail rides':'Horseback riding', 'Marine equipment':'Outboard motors',
     'Grooming services':'Dog grooming', 'Estate planning':'Estate planning',

@@ -117,3 +117,19 @@ test('courier, ceramics and estate firms receive distinct GetDesign references a
     }
   }
 });
+
+test('unfamiliar subjects get a relevant cover and visitor action within their chosen layout',async()=>{
+  const briefs=[
+    ['open-road','Evening bat walks','A wildlife tour company observing bats near the river.',['Bat walks','Private tours'],'batWalk','Explore the walks'],
+    ['signal-bloom','Tube radio restoration','We restore old valve radios.',['Tube radio restoration','Receiver diagnostics'],'radioBench','See restoration services'],
+    ['bistro','Silver Spoon','A neighborhood dumpling kitchen.',['Potato pierogi','Mushroom pierogi'],'pierogiPlate','See the pierogi menu'],
+    ['cover','Guesthouse','A historic guesthouse.',['Guest room stays','Weekend stays'],'guestRoom','Explore the guesthouse'],
+    ['feature','Hearth studio','We build custom fireplaces.',['Custom fireplace design','Stone surround installation'],'fireplace','Explore fireplaces'],
+  ];
+  for(const [starter,name,description,services,photo,action] of briefs) {
+    const site=await build(starter,{name,description,services});
+    assert.equal(site.design.business.photo,photos[photo],starter);
+    assert.equal(site.design.action,action,starter);
+    assert.deepEqual(templateIssues(site,starter,{name,description,services}),[],starter);
+  }
+});

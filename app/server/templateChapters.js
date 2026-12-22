@@ -82,8 +82,8 @@ export function dressTemplate(page,id,copy,images) {
     d.serviceDetails=copy.details;
     b.services=copy.details.map(item=>item.name);
   }
-  if(!page.booking && !b.phone && !d.sourceTemplate){
-    d.destination=menu?'services':'about';
+  if(!page.booking && !b.phone){
+    if (!d.sourceTemplate) d.destination=menu?'services':'about';
     d.action=menu?(estate?'Explore ways to get started':action):'About us';
   }
   if(d.secondary && (d.secondary.destination===d.destination || d.secondary.label===d.action))

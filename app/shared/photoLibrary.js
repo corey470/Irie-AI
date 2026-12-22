@@ -3,6 +3,7 @@ const path = (group, file, ext='webp') => '/site-images/'+group+'/'+file+'.'+ext
 const photo = name => '/library/'+name+'.webp';
 export const photos = {
   ...Object.fromEntries((
+    'batWalk radioBench pierogiPlate guestRoom fireplace '+
     'museumCaptions tattooPoppies '+
     'scentNotes poolGate glassLight stairPlan massageRoom massageOil motorCharge venueTour forestRide '+
     'trailRide saddle desertRide perfume incense vials outboard marineCell dockMotor '+

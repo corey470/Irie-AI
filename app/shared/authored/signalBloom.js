@@ -82,7 +82,7 @@ export function renderSignalBloom(site, { assetUrl = defaultAssetUrl, frame = fa
   ];
   const sectionLink = offer ? '#reveal' : proof.length ? '#details' : '';
   let actionHref = sectionLink;
-  let actionLabel = sample ? design.action : sectionLink ? 'Explore the details' : '';
+  let actionLabel = sectionLink ? design.action || 'Explore the details' : '';
   if (contact) {
     actionHref = booking || `tel:${number}`;
     actionLabel = design.action || (booking ? 'Book now' : 'Call us');
