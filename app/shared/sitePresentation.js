@@ -101,10 +101,8 @@ export const SITE_PRESENTATION_CSS = `
 .ir-presentation[data-kit=brief] .ir-present-main{grid-column:1;grid-row:1}
 .ir-presentation[data-kit=brief] .ir-present-slide{border-left:.65rem solid var(--film-color)}
 .ir-present-controls{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-top:.7rem}
-.ir-present-controls button{min-height:44px;padding:.45rem .8rem;border:1px solid currentColor;border-radius:.3rem;background:var(--film-paper);color:var(--film-ink);font:inherit;cursor:pointer}
-.ir-present-controls button[data-start]{background:var(--film-ink);color:var(--film-paper)}
-.ir-presentation .ir-present-controls button:hover,.ir-presentation .ir-present-controls button:focus{color:var(--film-ink)}
-.ir-presentation .ir-present-controls button[data-start]:is(:hover,:focus){color:var(--film-paper)}
+.ir-presentation .ir-present-controls button{min-height:44px;height:auto;padding:.45rem .8rem;border:1px solid currentColor;border-radius:.3rem;background:var(--film-paper);color:var(--film-ink)!important;font:inherit;letter-spacing:normal;text-transform:none;box-shadow:none;cursor:pointer}
+.ir-presentation .ir-present-controls button[data-start]{background:var(--film-ink);color:var(--film-paper)!important}
 .ir-present-controls button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .ir-present-controls span{margin-inline-start:auto;font-variant-numeric:tabular-nums;font-size:.84rem}
 .ir-present-main>video{display:block;width:100%;aspect-ratio:16/9;background:#181411}
