@@ -43,6 +43,11 @@ export function getPresentation(site) {
   const selection = site?.design?.presentation || site?.presentation;
   if (!selection || site.example || selection.kit === 'off') return null;
   const plan = presentationPlan(site);
+  if (['studio','proof','brief'].includes(plan.id)) {
+    const guide = site.sections?.find(section=>section.type==='showcase' && !section.hidden);
+    if (guide?.heading && !['A closer look','Compare options','Before you inquire'].includes(guide.heading))
+      plan.title = guide.heading;
+  }
   const key = Object.hasOwn(SITE_PRESENTATIONS, selection.kit) ? selection.kit : plan.kit;
   const kit = SITE_PRESENTATIONS[key];
   return { key, ...kit, plan,
@@ -77,7 +82,7 @@ function presentationSlides(site) {
     photo,
   };
   const slides = rows.filter(row => clean(row?.name, 100) && clean(row.name, 100).toLowerCase() !== first.title.toLowerCase())
-    .slice(0, 2).map(row => ({title:clean(row.name,100), body:clean(row.detail || row.desc,200),
+    .slice(0, 3).map(row => ({title:clean(row.name,100), body:clean(row.detail || row.desc,200),
       photo:heroPhoto(row.image || (work?.items || []).find(item=>item?.name?.toLowerCase()===row.name.toLowerCase())?.image) }));
   if (!slides.length) {
     const about = sections.find(section => section.type === 'about' && section.body && section.body !== design.intro);
@@ -99,7 +104,7 @@ export const SITE_PRESENTATION_CSS = `
 .ir-present-slide img{width:100%;height:100%;max-height:22rem;min-height:10rem;object-fit:cover;display:block;border-radius:.18rem}
 .ir-presentation .ir-present-slide h3{color:inherit;text-transform:none;margin:0;font:520 clamp(1.6rem,3.15vw,3.25rem)/1.04 Georgia,serif;overflow-wrap:anywhere;text-wrap:balance}
 .ir-presentation .ir-present-slide p{color:inherit;max-width:36ch;margin:.75rem 0 0;font-size:clamp(.91rem,1.25vw,1.04rem);overflow-wrap:anywhere}
-.ir-presentation[data-kit=studio] .ir-present-slide{background:#fffcf3;color:var(--film-ink);border:1px solid var(--film-color);box-shadow:inset 0 0 0 6px var(--film-paper)}
+.ir-presentation[data-kit=studio] .ir-present-slide{background:var(--film-paper);color:var(--film-ink);border:1px solid var(--film-color);box-shadow:inset 0 0 0 6px var(--film-paper)}
 .ir-presentation[data-kit=proof] .ir-present-slide{border-radius:1.4rem}
 .ir-presentation[data-kit=proof] .ir-present-slide h3{font-family:system-ui,sans-serif;font-weight:680;letter-spacing:-.055em}
 .ir-presentation[data-kit=brief] .ir-present-layout{grid-template-columns:minmax(0,1.38fr) minmax(0,.62fr)}
@@ -173,6 +178,8 @@ export function initPresentation(root) {
     }
   }
   controls?.addEventListener('click', command);
+  const pauseForMia = event => { if (event.target.closest('.ir-film-ask')) stop(); };
+  root.addEventListener('click', pauseForMia);
   if (controls) controls.hidden = false;
   function paint(time) {
     if (!ctx) return;
@@ -245,6 +252,7 @@ export function initPresentation(root) {
     observer.disconnect();
     resize.disconnect();
     controls?.removeEventListener('click', command);
+    root.removeEventListener('click', pauseForMia);
     motion.removeEventListener('change', motionChanged);
     document.removeEventListener('visibilitychange', visibility);
     delete root.dataset.ready;

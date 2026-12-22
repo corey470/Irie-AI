@@ -23,6 +23,10 @@ const palettes = {
 };
 
 export const DESIGNED_PAGE_CSS = `
+@media(max-width:480px){
+ .designed-site[data-long-word] :is(.designed-hero,[data-piece=hero]) h1{font-size:clamp(2rem,8.8vw,3.25rem)!important}
+}
+
 .designed-site{--page-wrap:min(calc(100% - 3rem),75rem);--face:system-ui,sans-serif;min-height:100vh;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif;overflow:clip}
 .designed-site[data-type="serif"]{--face:Georgia,'Times New Roman',serif}
 .designed-site *{box-sizing:border-box}
@@ -312,6 +316,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   }
   return h('div', {
     'data-sample':site.example || undefined, 'data-template-art':design.templateArt || undefined, 'data-art':design.art?'yes':undefined, 'data-direction':css ? 'custom' : undefined,
+    'data-long-word':headline?.split(/\s+/).some(word=>word.length>=12) ? '' : undefined,
     'data-hero':pieces.hero ? undefined : direction.hero,'data-headings':direction.type,'data-colors':direction.palette,
     'data-services':services && !pieces.services ? direction.services : undefined,
     'data-contrast':design.highContrast, 'data-compact':design.compact,

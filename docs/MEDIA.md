@@ -51,3 +51,16 @@ Run `node --test server/customerTemplates.test.js server/templateQuality.test.js
 The builder now includes 81 more sample photos from nine original sheets and two standalone images for botanical tattoo work and bilingual museum captions. The family consultation photo already belonged to the library. These are illustrations for drafts. An artist should replace sample work with their own portfolio before publishing.
 
 The allowlist in `app/shared/photoLibrary.js` names the 245 web images. The operator keeps a separate local SQLite collection under Creative Assets / IRiE AI with a browser index and original sheets. Refresh the collection with its local sync script after reviewing new images. Keep customer media and credentials out of the collection and the deployment.
+
+
+## GetDesign production matrix · December 22, 2026
+
+Five original illustrations came from the built-in ImageGen tool and were encoded as 1080 × 720 WebP. The subject matcher uses them only when the approved brief supports the subject. These scenes illustrate a type of business and do not identify an actual business, inventory or completed project.
+
+| Path | Brief |
+| --- | --- |
+| `app/public/library/batWalk.webp` | Central Texas bat emergence at dusk under an urban bridge, with the river and bats in the central mobile-safe crop. |
+| `app/public/library/radioBench.webp` | Unbranded midcentury valve radio on a repair bench with tubes and inspection tools. |
+| `app/public/library/pierogiPlate.webp` | Pan-fried pierogi with pressed edges, caramelized onion and sour cream. |
+| `app/public/library/guestRoom.webp` | Historic Southern guest room with a made linen bed, old window trim and daylight. |
+| `app/public/library/fireplace.webp` | Honed stone fireplace surround and restored trim in a historic interior. |
