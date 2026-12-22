@@ -17,9 +17,20 @@ const media = item => item.image ? photo(item.image,item.name) : item.illustrati
   h('span',{className:'work-art','data-print':item.mark,'aria-hidden':true},h('b',null,item.name));
 const story = item => h('div',{className:'work-copy'},
   h('span',{className:'work-kicker'},item.detail),item.story && h('p',null,item.story));
+const ask = (item, mia) => mia && h('button',{type:'button',className:'work-ask',
+  'data-mia-topic':item.name},'Ask '+mia+' about '+item.name);
 
-// The same controls work in React, saved HTML, and the source ZIP without a runtime.
-function projects(items) {
+export function showcaseQuestion(control) {
+  if (!control) return null;
+  const topics = control.hasAttribute('data-mia-shortlist')
+    ? [...control.closest('.work').querySelectorAll('input[type="checkbox"]:checked')].map(input=>input.value)
+    : [control.dataset.miaTopic];
+  const text = topics.filter(Boolean).join(', ').slice(0,210);
+  return text ? 'Tell me about '+text : 'What services do you offer?';
+}
+
+// Browsing the work uses native controls in both previews and exported sites.
+function projects(items, mia) {
   return h('div',{className:'work-projects'},items.map((item,i)=>{
     const id='work-story-'+i;
     return h('article',{key:i},
@@ -30,7 +41,7 @@ function projects(items) {
       h('div',{id,popover:'auto',role:'dialog','aria-label':item.name,className:'work-dialog'},
         h('button',{type:'button',className:'work-close',popoverTarget:id,popoverTargetAction:'hide','aria-label':'Close '+item.name},'×'),
         h('div',{className:'work-frame'},media(item)),
-        h('div',{className:'work-notes'},h('h3',null,item.name),story(item))));
+        h('div',{className:'work-notes'},h('h3',null,item.name),story(item),ask(item,mia))));
   }));
 }
 
@@ -44,33 +55,34 @@ function schedule(item) {
     }));
 }
 
-function selection(items,mode,title) {
+function selection(items,mode,title,mia) {
   return h('div',{className:'work-switch',role:'group','aria-label':title},
     items.map((item,i)=>h(Fragment,{key:i},
       h('label',{className:'work-option'},
         h('input',{type:'radio',name:'work-choice',defaultChecked:i===0,'aria-controls':'work-view-'+i}),
         h('span',{'aria-hidden':true},number(i)),item.name),
       h('div',{className:'work-view','data-mark':item.mark,id:'work-view-'+i,role:'region','aria-label':item.name},
-        mode==='schedule'?schedule(item):
+        mode==='schedule'?h('div',null,schedule(item),ask(item,mia)):
         mode==='demo'?h('div',{className:'work-screen'},h('h3',null,item.detail),h('p',null,item.story),
-          item.mark && h('span',{className:'work-source'},item.mark)):
+          item.mark && h('span',{className:'work-source'},item.mark),ask(item,mia)):
         h(Fragment,null,
           h('div',{className:'work-frame'},media(item)),
-          h('div',{className:'work-description'},h('h3',null,item.name),story(item)))))));
+          h('div',{className:'work-description'},h('h3',null,item.name),story(item),ask(item,mia)))))));
 }
 
-export function Showcase({section}) {
+export function Showcase({section,mia}) {
   const {mode,items,photo:src,heading,rhythm={}}=section;
   if(!items?.length)return null;
   let content;
-  if (['portfolio','spread','posters'].includes(mode)) content=projects(items);
+  if (['portfolio','spread','posters'].includes(mode)) content=projects(items,mia);
   else if (mode==='ledger') content=items.map((item,i)=>h('details',{key:i,name:'work-case'},
-    h('summary',null,h('span',{className:'work-kicker'},number(i)),item.name),story(item)));
+    h('summary',null,h('span',{className:'work-kicker'},number(i)),item.name),story(item),ask(item,mia)));
   else if (mode==='checklist') content=h('div',{className:'work-list'},photo(src,''),
     h('div',null,items.map((item,i)=>h('label',{key:i},
-      h('input',{type:'checkbox'}),h('span',null,h('strong',null,item.name),h('small',null,item.detail),h('span',null,item.story)))),
-      h('output',null,'All items checked')));
-  else content=selection(items,mode,heading);
+      h('input',{type:'checkbox',value:item.name}),h('span',null,h('strong',null,item.name),h('small',null,item.detail),h('span',null,item.story)))),
+      h('output',null,'All items checked'),
+      mia && h('button',{type:'button',className:'work-ask','data-mia-shortlist':''},'Ask '+mia+' about these options')));
+  else content=selection(items,mode,heading,mia);
   return h('div',{className:'work','data-mode':mode,style:{
     '--work-gap':(Number(rhythm.inset)||24)+'px',
     '--work-radius':(Number(rhythm.radius)||8)+'px',
@@ -100,6 +112,10 @@ export const SHOWCASE_CSS = `
 .work .work-caption{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:clamp(24px,2.3vw,40px);margin:18px 0 6px}
 .work .work-caption>span{font:400 24px/1 system-ui;flex:none}
 .work .work-open:is(:hover,:focus-visible) .work-frame>*{transform:scale(1.045)}
+.work button.work-ask{display:inline-flex;align-items:center;min-height:44px;margin-top:1rem;padding:.55rem .8rem;border:1px solid currentColor;border-radius:var(--work-radius);font:650 .875rem/1.3 system-ui,sans-serif}
+.work button.work-ask:hover{color:var(--paper);background:var(--ink)}
+.work .work-screen button.work-ask:hover{color:var(--ink);background:var(--paper)}
+.work[data-mode=ledger] button.work-ask{margin:0 0 1.1rem 7%}
 .work .work-dialog{width:min(900px,92vw);max-height:90svh;overflow:auto;overscroll-behavior:contain;position:fixed;inset:0;margin:auto;background:var(--paper);color:var(--ink);border:none;padding:0;border-radius:var(--work-radius)}
 .work .work-dialog::backdrop{background:#090b12bd;backdrop-filter:blur(6px)}
 .work .work-dialog .work-frame{border-radius:0;max-height:53svh;background:var(--paper)}
@@ -188,6 +204,10 @@ export const SHOWCASE_CSS = `
   .work .work-performance{grid-template-columns:1fr 3fr;gap:8px}
   .work .work-performance span:last-child{grid-column:2;text-align:left}
   .work .work-dialog .work-frame{aspect-ratio:1.2}
+}
+@media(prefers-reduced-motion:no-preference){
+  .work .work-view,.work .work-dialog:popover-open,.work details[open] .work-copy{animation:work-arrive .42s cubic-bezier(.22,.61,.36,1) both}
+  @keyframes work-arrive{from{opacity:.25;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 }
 @media(prefers-reduced-motion:reduce){.work *{transition:none!important}}
 `;

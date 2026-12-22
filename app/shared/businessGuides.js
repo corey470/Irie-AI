@@ -6,6 +6,11 @@ import {bestSubject} from './businessIntent.js';
 // Only the customer's actual list becomes the service menu.
 const guides = [
   ...visitorGuides,
+  [/\b(?:(?:interior|residential interior) (?:home )?paint(?:ing|ers?)|(?:wall|room) repaint(?:ing|s)?)\b/i,
+    'Interior painting','See painting services','Room color ideas','paintedLiving',[
+      ['Living room','Terracotta color concept','Look at a color sample next to your floor and trim in both daylight and evening light.','paintedLiving'],
+      ['Kitchen','Sage color concept','Think about how the wall color will look next to the cabinets, counters, and backsplash.','paintedKitchen'],
+      ['Bedroom','Raspberry color concept','Bring a photo of the light and the fabrics you want to keep.','paintedBedroom']],['paintedKitchen','paintedBedroom']],
   [/\b(?:snowshoe(?:s|ing)?|ski lodge|winter cabins?)\b/i,
     'Winter stays','Plan a stay','A winter weekend','winterCabin',[
       ['Trail','Out in the snow','Ask about trail conditions and which gear to bring.','snowshoes'],
@@ -208,7 +213,7 @@ export function businessGuide(text,services=[],overview=text){
   }
   const extra=heading==='On the water' && /mangrove/i.test(text) ? ['dawn','sandbar'] :
     heading==='Pieces' && /mugs?/i.test(text) ? ['clay','mugs'] : gallery;
-  const contextual=visitorGuides.includes(entry);
+  const contextual=visitorGuides.includes(entry) || heading==='Interior painting';
   const headline=contextual ? ({
     'Rides and lessons':/trail ride/i.test(text)?'Trail rides':'Horseback riding', 'Marine equipment':'Outboard motors',
     'Grooming services':'Dog grooming', 'Estate planning':'Estate planning',
@@ -216,7 +221,7 @@ export function businessGuide(text,services=[],overview=text){
     'Scent collection':'Perfume studio', 'Tour features':'Museum tours',
     'Glasswork':'Stained glass', 'Stair projects':'Custom stairs',
     'Pop flavors':'Frozen pops', 'Inspection services':'Roof surveys',
-    'Court options':'Badminton', 'Hive projects':'Beekeeping',
+    'Court options':'Badminton', 'Hive projects':'Beekeeping', 'Interior painting':'Interior painting',
   })[heading] : undefined;
   return {topic:[match,heading,action,title,rows],hero:cover,gallery:extra.filter(relevant),
     chapter:relevant(chapter)?chapter:null,check:relevant(check)?check:null,headline,contextual};

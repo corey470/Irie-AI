@@ -234,7 +234,7 @@ ${SHOWCASE_CSS}
 
 `;
 
-export function DesignedPage({ site, includeStyles = true, stylesheet, components }) {
+export function DesignedPage({ site, includeStyles = true, stylesheet, components, mia }) {
   const { design, animation } = site;
   const sections = orderedSections(design, site.sections.filter(s => !s.hidden));
   const frame = design.frame || {};
@@ -368,7 +368,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
         offerings.map(({name,detail},i) => detail
           ? h('details',{ key:i,id:offeringId(i), name:'service', open:i === 0 }, h('summary',null,name),h('p',{className:'designed-copy'},detail))
           : h('p',{key:i,id:offeringId(i),className:'designed-copy'},name))),
-      section.type === 'showcase' && h(Showcase,{section}),
+      section.type === 'showcase' && h(Showcase,{section,mia}),
       section.type === 'steps' && h(CatalogSteps,{items:section.items}),
       section.type === 'pricing' && h(Plans,{items:section.items}),
       section.type === 'reviews' && h(Collection,{items:section.items,label:section.heading}),

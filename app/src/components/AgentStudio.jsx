@@ -13,8 +13,9 @@ import MiaVoiceSample from './MiaVoiceSample.jsx';
 import {sharedMiaSample} from '../lib/miaAgentSamples.js';
 import '../styles/platform.css';
 
-export function Conversation({profile,callProfile=profile,projectId,shared=false}) {
-  const [messages,setMessages]=useState([]);
+export function Conversation({profile,callProfile=profile,projectId,shared=false,initialQuestion=''}) {
+  const [messages,setMessages]=useState(()=>initialQuestion
+    ? [{question:initialQuestion,answer:reply(profile,initialQuestion)}] : []);
   const [question,setQuestion]=useState('');
   const [booking,setBooking]=useState(false);
   const [handoff,setHandoff]=useState(null);
@@ -105,10 +106,13 @@ function SampleVisit(){
   </div>;
 }
 
-export function DraftAgent({profile,id,shared=false}){
+export function DraftAgent({profile,id,shared=false,request}){
   const [open,setOpen]=useState(false);
-  return <aside className="draft-agent" onKeyDown={e=>{if(e.key==='Escape')setOpen(false)}}>
-    {open && <Conversation profile={profile} projectId={id} shared={shared}/>}
+  const panel=useRef(null);
+  useEffect(()=>{if(request)setOpen(true)},[request]);
+  useEffect(()=>{if(open && request)panel.current?.focus({preventScroll:true})},[open,request]);
+  return <aside ref={panel} tabIndex={-1} aria-label={profile.name+' conversation'} className="draft-agent" onKeyDown={e=>{if(e.key==='Escape')setOpen(false)}}>
+    {open && <Conversation key={request?.id} profile={profile} projectId={id} shared={shared} initialQuestion={request?.question}/>}
     <button className="agent-trigger" aria-expanded={open} onClick={()=>setOpen(!open)}>
       <span className="agent-orb"/>{open?'Close': 'Try '+profile.name}
     </button>

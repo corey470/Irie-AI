@@ -11,6 +11,9 @@ import {designWebsite} from './websiteDesign.js';
 import {templateIssues} from './templateQuality.js';
 import {reviewPage,reviewHtml} from './pageCapture.js';
 import {verifySource} from './verifySource.js';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {Showcase} from '../shared/projectShowcase.js';
 
 const build=(start,input)=>designWebsite('test',input,{
   model:'irie-template',start,animation:1,useTemplatePhoto:true,templateArt:true
@@ -36,6 +39,9 @@ test('production review briefs preserve the guide, services, images and editable
     assert.deepEqual(templateIssues(site,id,facts),[],id);
     const work=site.sections.find(s=>s.type==='showcase');
     assert.notEqual(work.heading,'Planning your next step',id);
+    const interactive=renderToStaticMarkup(createElement(Showcase,{section:work,mia:'Mia'}));
+    assert.match(interactive,/data-mia-(?:topic|shortlist)/,id);
+    assert.doesNotMatch(renderToStaticMarkup(createElement(Showcase,{section:work})),/data-mia-/,id);
     const selected=suggestedPhotos(id,facts);
     assert.deepEqual(selected,expected[id].split(' ').map(key=>photos[key]),id);
     const updated=editSite(site,editableSite(site));
@@ -43,6 +49,17 @@ test('production review briefs preserve the guide, services, images and editable
     for(const path of selected)assert(html.includes(fs.readFileSync(new URL('../public'+path,import.meta.url)).toString('base64')),id+' '+path);
     await verifySource(reviewPage(updated),html);
   }
+});
+
+test('painting briefs use room color concepts in the hero and their corresponding scenes',async()=>{
+  const facts={name:'Painting QA',description:'Interior home painting and room repainting in Central Florida.',
+    services:['Interior painting','Wall repainting'],city:'New Smyrna Beach'};
+  const site=await build('bistro',facts);
+  assert.equal(site.design.business.photo,photos.paintedLiving);
+  const rooms=site.sections.find(s=>s.type==='showcase');
+  assert.equal(rooms.items.find(item=>item.name==='Kitchen')?.image,photos.paintedKitchen);
+  assert.equal(rooms.items.find(item=>item.name==='Bedroom')?.image,photos.paintedBedroom);
+  assert.deepEqual(templateIssues(site,'bistro',facts),[]);
 });
 
 test('identify the trade across layouts and reject guide drift before saving',async()=>{

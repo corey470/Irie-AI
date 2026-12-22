@@ -140,8 +140,8 @@ document.addEventListener('click', (event) => {
 
 const chapter = (id, heading, content) => `<section id="${id}" tabindex="-1"><header><h2>${escapeHtml(heading)}</h2></header><div class="content">${content}</div></section>`;
 
-export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + file, frame = false } = {}) {
-  const work=showcaseSection(site,assetUrl);
+export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + file, frame = false, mia } = {}) {
+  const work=showcaseSection(site,assetUrl,mia);
   const { design, animation } = site;
   const { business } = design;
   const sample = site.example === true;

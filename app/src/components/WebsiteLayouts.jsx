@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from '../lib/router.jsx';
 import { useSession } from '../lib/session.jsx';
+import { customerWorkspace } from '../lib/beta.js';
 import { projectEntry } from '../lib/projectEntry.js';
 import { SITE_STARTERS } from '../../shared/websiteStudio.js';
 
@@ -18,7 +19,7 @@ const starters = SITE_STARTERS.map(starter => ({...starter, work:starterShowcase
 const layouts = Object.fromEntries(Object.entries(groups).map(([name, modes]) =>
   [name, starters.filter(({work}) => !modes || modes.includes(work.mode))]));
 
-export default function WebsiteLayouts({kind="website"}) {
+export default function WebsiteLayouts({kind=customerWorkspace ? 'both' : 'website'}) {
   const [group, setGroup] = React.useState('All templates');
   const { user } = useSession();
   return (
