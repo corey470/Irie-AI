@@ -9,6 +9,7 @@ import { templateById } from './templates.js';
 import { heroPhoto, heroVideo, playHeroVideo } from './heroMedia.js';
 import { createElement as h, Fragment } from 'react';
 import { SiteRiseCalendar } from './riseCalendarView.js';
+import { SitePresentation } from './sitePresentation.js';
 
 const palettes = {
   ink: ['#f2efe7', '#21251f', '#293d33', '#fff9e9', '#d6d2c7'],
@@ -385,6 +386,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
     )),
   ),
   shortcutsAtEnd && shortcuts,
+  h(SitePresentation, {site, colors:[paper, ink, accent]}),
   includeStyles && h(SiteRiseCalendar, { site }),
   !frame.hideFooter && (pieces.footer ? h('footer',{className:'designed-foot designed-wrap','data-piece':'footer'},
     piece('footer',{

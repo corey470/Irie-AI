@@ -8,6 +8,7 @@ import { CinematicPage, WebsiteScene, SCENE_CSS } from '../../shared/cinematicPa
 import { heroPhoto, heroScene } from '../../shared/heroMedia.js';
 import { DesignedPage } from '../../shared/designedPage.js';
 import { showcaseQuestion } from '../../shared/projectShowcase.js';
+import { SitePresentation } from '../../shared/sitePresentation.js';
 import { MOTION_CSS, MOTION_RUNTIME } from '../../shared/siteMotion.js';
 import splitChars from './splitChars.jsx';
 
@@ -1489,7 +1490,7 @@ function TemplateSite({ site, brand }) {
           case 'cta':
             return <Cta key={i} s={s} theme={theme} />;
           case 'footer':
-            return <><SiteRiseCalendar site={site} /><Footer s={s} theme={theme} /></>;
+            return <><SitePresentation site={site} colors={[theme.bg, theme.ink, theme.accent]} /><SiteRiseCalendar site={site} /><Footer s={s} theme={theme} /></>;
           default:
             return null;
         }
@@ -1517,7 +1518,7 @@ function TemplateSite({ site, brand }) {
     >
       <style>{MOTION_CSS}</style>
       {body}
-      {!sections.some((section) => section.type === 'footer') ? <SiteRiseCalendar site={site} /> : null}
+      {!sections.some((section) => section.type === 'footer') ? <><SitePresentation site={site} colors={[theme.bg, theme.ink, theme.accent]} /><SiteRiseCalendar site={site} /></> : null}
     </div>
   );
 }

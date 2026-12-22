@@ -2,6 +2,8 @@ import {styledDocument} from '../../shared/specialDesign.js';
 import React, { useEffect, useRef } from 'react';
 import { insertRiseCalendar } from '../../shared/riseCalendar.js';
 import { showcaseQuestion } from '../../shared/projectShowcase.js';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { SitePresentation, SITE_PRESENTATION_RUNTIME, getPresentation } from '../../shared/sitePresentation.js';
 
 const questionType = 'irie-showcase-question';
 const bridge = `<script>document.addEventListener('click',event=>{
@@ -25,8 +27,10 @@ export default function AuthoredSite({ site, template, mia, onAsk }) {
     return () => window.removeEventListener('message', ask);
   }, [onAsk]);
   const html = insertRiseCalendar(styledDocument(template.render(site, { frame: true, mia }),site.design), site);
+  const presentation = getPresentation(site) ? renderToStaticMarkup(<SitePresentation site={site}/>) +
+    '<script>' + SITE_PRESENTATION_RUNTIME + '</script>' : '';
   return <iframe ref={frame} title={site.meta?.title || site.brand?.name || 'Website'}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
-    srcDoc={onAsk ? html.replace('</body>', () => bridge + '</body>') : html}
+    srcDoc={html.replace('</body>', () => presentation + (onAsk ? bridge : '') + '</body>')}
     style={{ display: 'block', width: '100%', height: '100dvh', border: 0, background: template.background }} />;
 }

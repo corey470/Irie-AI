@@ -3,6 +3,7 @@ import { heroPhoto, heroScene, heroVideo, playHeroVideo } from './heroMedia.js';
 import { SCENE_CSS, WebsiteScene } from './cinematicPage.js';
 import { displayPhone, featuredReviews, personParts, serviceTitle } from './websiteCuration.js';
 import { SiteRiseCalendar } from './riseCalendarView.js';
+import { SitePresentation } from './sitePresentation.js';
 
 const palettes = {
   coast: ['#f2f4ee', '#102b35', '#155266', '#e4ebe1'],
@@ -447,6 +448,7 @@ export function PlannedWebsite({ site, onTalk, includeStyles = true }) {
     h(PlannedHero, { plan, site, onTalk, action, callLabel, name, interactive: includeStyles, inquiry }),
     ...order.map(key => h(Fragment, { key }, blocks[key]?.())),
     scene && h(WebsiteScene, { scene })),
+  h(SitePresentation, {site}),
   includeStyles && h(SiteRiseCalendar, { site }),
   h('footer', { className: 'plan-footer' },
     h('span', null, business.name),
