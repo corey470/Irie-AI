@@ -16,6 +16,7 @@ import OperatorPreview from './pages/site/OperatorPreview.jsx';
 import Home from './pages/Home.jsx';
 import Templates from './pages/Templates.jsx';
 import DemoSite from './pages/site/DemoSite.jsx';
+import { TALKING_WEBSITE_DEMOS } from '../shared/showcase.js';
 import SharedPreview from './pages/site/SharedPreview.jsx';
 import OwnerSitePreview from './pages/site/OwnerSitePreview.jsx';
 import GuestDraftPreview from './pages/site/GuestDraftPreview.jsx';
@@ -151,7 +152,7 @@ function Shell() {
       </div></Workspace>;
     if (clean === '/projects/templates') return <BetaPage><Templates /></BetaPage>;
     if (!['/','/signup','/login','/forgot-password','/reset-password','/templates','/privacy','/terms',
-      '/projects','/projects/new','/projects/usage','/demo/tonys-dental'].includes(clean) &&
+      '/projects','/projects/new','/projects/usage'].includes(clean) && !TALKING_WEBSITE_DEMOS.some(demo => demo.href === clean) &&
       !/^\/(?:starter|draft|preview)\/[\w-]+$/.test(clean) && !/^\/projects\/prj_[\w-]{12}$/.test(clean)) return <BetaInfo />;
   }
   const clientSite = clean.match(/^\/client-site\/(live_[\w-]{12})$/);

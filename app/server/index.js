@@ -2384,6 +2384,13 @@ if (customerWorkspace) app.get('/index.html',sendWorkspace);
 app.use(express.static(dist, {
   index: false,
   setHeaders(res, file) {
+    if (file === path.join(dist, 'showcase', 'dezzyraes', 'index.html')) {
+      res.set({
+        'Content-Security-Policy': "default-src 'none'; img-src data:; font-src data:; media-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts allow-forms",
+        'Referrer-Policy': 'no-referrer',
+        'X-Content-Type-Options': 'nosniff',
+      });
+    }
     if (file.endsWith('.woff2') && AUTHORED_ASSET_DIRS.some((dir) => file.startsWith(path.join(dist, dir)))) {
       res.setHeader('Access-Control-Allow-Origin', '*');
     }

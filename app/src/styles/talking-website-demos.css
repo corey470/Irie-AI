@@ -1,0 +1,12 @@
+.talking-demos { min-width: 0; }
+.talking-demos h2 { margin: 0 0 .85rem; color: var(--foreground); font-size: 1.25rem; font-weight: 650; letter-spacing: -.02em; }
+.talking-demo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.8rem, 2vw, 1.4rem); }
+.talking-demo-card { display: block; min-width: 0; overflow: hidden; color: var(--foreground); border: 1px solid var(--border); border-radius: .7rem; background: var(--card); }
+.talking-demo-card:hover { border-color: var(--muted-foreground); }
+.talking-demo-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.talking-demo-card img { display: block; width: 100%; height: auto; aspect-ratio: 1000 / 620; object-fit: cover; object-position: center top; background: var(--secondary); }
+.talking-demo-caption { display: flex; min-height: 4.25rem; justify-content: space-between; align-items: start; gap: .5rem; padding: .75rem 1rem; }
+.talking-demo-caption h3 { margin: 0; font-size: .95rem; font-weight: 650; }
+.talking-demo-caption p { margin: .2rem 0 0; color: var(--muted-foreground); font-size: .82rem; }
+.public-showcase-frame { display: block; width: 100%; height: 100dvh; border: 0; background: #fbf4eb; }
+@media (max-width: 34rem) { .talking-demo-grid { grid-template-columns: minmax(0, 1fr); } }

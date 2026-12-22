@@ -4,6 +4,7 @@ import {useSession} from '../lib/session.jsx';
 import {projectEntry} from '../lib/projectEntry.js';
 import {AGENT_TEMPLATES} from '../../shared/templates.js';
 import WebsiteLayouts from '../components/WebsiteLayouts.jsx';
+import TalkingWebsiteDemos from '../components/TalkingWebsiteDemos.jsx';
 import MiaVoiceSample from '../components/MiaVoiceSample.jsx';
 import {miaAgentSamples} from '../lib/miaAgentSamples.js';
 import { Link } from '../lib/router.jsx';
@@ -31,11 +32,7 @@ export default function Templates() {
             <div className="irie-actions"><Link className="studio-primary" to={projectEntry(user,{kind:'agent',agent:agent.id})}>Try {agent.label}</Link></div>
           </div>
         </article>)}</div> : <WebsiteLayouts kind={product}/>}
-      <section className="irie-layout-example">
-        <h2>See a talking website in use</h2>
-        <p>Try a sample appointment with Mia on the Tony’s Dental demo.</p>
-        <Link to="/demo/tonys-dental" className="studio-secondary">Open clinic demo ↗</Link>
-      </section>
+      <div className="irie-layout-example"><TalkingWebsiteDemos /></div>
     </div>
   );
 }

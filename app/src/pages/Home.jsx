@@ -5,6 +5,7 @@ import { customerWorkspace, freeBeta } from '../lib/beta.js';
 import { supportLink } from '../lib/support.js';
 import React, { useEffect, useState } from 'react';
 import MiaAppointmentDemo from '../components/MiaAppointmentDemo.jsx';
+import TalkingWebsiteDemos from '../components/TalkingWebsiteDemos.jsx';
 import { Link, useQuery, useRouter } from '../lib/router.jsx';
 import { captureSignupCampaign } from '../lib/signupCampaign.js';
 import { operatorEntry } from '../lib/projectEntry.js';
@@ -90,7 +91,7 @@ export default function Home() {
         <div className="home-wrap home-header-row">
           <Brand />
           <nav className="home-nav" aria-label="Main navigation">
-            <a href="#demo">Try the demo</a>
+            <a href="#demo-gallery">Demos</a>
             <Link to="/templates">Templates</Link>
             <Link to={freeBeta ? '/#how-it-works' : '/pricing'}>{freeBeta ? 'How it works' : 'Pricing'}</Link>
           </nav>
@@ -155,14 +156,7 @@ export default function Home() {
               <li><strong>Send the owner a link.</strong><p>Let them try Mia for a week, then keep the site and conversations together when they become a client.</p></li>
             </ol>}
           </div>
-          <figure className="home-case">
-            <Link to={CLINIC} className="home-case-image" aria-label="Open the Tony’s Dental demo">
-              <img src="/showcase/tonys-dental-preview.webp" alt="Tony’s Dental website preview" width="1000" height="690" loading="lazy" decoding="async" />
-            </Link>
-            <figcaption><div><strong>Tony’s Dental</strong><span>Example talking website</span></div>
-              <Link to={CLINIC} className="home-text-link">Open example <Arrow diagonal /></Link>
-            </figcaption>
-          </figure>
+          <TalkingWebsiteDemos />
         </section>
 
         <section className="home-close" aria-labelledby="home-close-title">
