@@ -76,12 +76,9 @@ function presentationSlides(site) {
     body: clean(design.intro || hero?.sub, 220),
     photo,
   };
-  const otherImages = [business.chapter,...(sections.find(s=>s.type==='gallery')?.photos || []),...(work?.items || []).map(item=>item.image)]
-    .map(heroPhoto).filter(src=>src && src!==photo);
-  const images = [...new Set(otherImages)];
   const slides = rows.filter(row => clean(row?.name, 100) && clean(row.name, 100).toLowerCase() !== first.title.toLowerCase())
-    .slice(0, 2).map((row,index) => ({title:clean(row.name,100), body:clean(row.detail || row.desc,200),
-      photo:heroPhoto(row.image || (work?.items || []).find(item=>item?.name?.toLowerCase()===row.name.toLowerCase())?.image) || images[index]}));
+    .slice(0, 2).map(row => ({title:clean(row.name,100), body:clean(row.detail || row.desc,200),
+      photo:heroPhoto(row.image || (work?.items || []).find(item=>item?.name?.toLowerCase()===row.name.toLowerCase())?.image) }));
   if (!slides.length) {
     const about = sections.find(section => section.type === 'about' && section.body && section.body !== design.intro);
     if (about) slides.push({ title: clean(about.heading || business.name, 100), body: clean(about.body, 200), photo: heroPhoto(business.chapter) });

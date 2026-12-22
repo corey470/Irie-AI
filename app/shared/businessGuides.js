@@ -188,6 +188,22 @@ export function businessGuide(text,services=[],overview=text){
   const [match,heading,action,title,hero,scenes,gallery=[],chapter,check]=entry;
   const relevant=key=>!cues[key] || cues[key].test(text);
   const rows=scenes.filter(([,,,key])=>relevant(key));
+  if (heading==='Pieces' && /\b(?:glaze|pottery|ceramics?) workshops?\b/i.test(text)) {
+    const studioOptions=[
+      [/\b(?:porcelain|dinnerware|tableware)\b/i,'Surface','At the table','Compare shape and finish alongside the pieces you use most.','porcelain'],
+      [/\b(?:glaze|pottery|ceramics?) workshops?\b/i,'Light','In the studio','Ask which materials to bring and what you can make during a workshop.','clay'],
+      [/\bmugs?\b/i,'Form','In the hand','Look at the handle and the size of the cup beside one you already use.','mugs'],
+    ];
+    for(const [keyword, original, detail, story, photo] of studioOptions){
+      const service=services.find(value=>keyword.test(value));
+      if(!service)continue;
+      const name=service.split(/:\s+|\s+[—–-]\s+/)[0].trim();
+      const index=rows.findIndex(row=>row[0]===original);
+      const entry=[name.charAt(0).toUpperCase()+name.slice(1),detail,story,photo];
+      if(index>=0)rows[index]=entry;
+      else if(rows.length<3) rows.push(entry);
+    }
+  }
   const matched=rows.map(row=>row[3]).filter(Boolean);
   let cover=hero;
   if((productGroups.has(heading) && matched.length<scenes.length) || (cues[hero] && !cues[hero].test(text)))
