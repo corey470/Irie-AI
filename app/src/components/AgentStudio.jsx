@@ -2,7 +2,7 @@ import {examples,sampleServices} from '../../shared/agentExamples.js';
 import React, {useState,useEffect,useRef} from 'react';
 import {Link,useRouter} from '../lib/router.jsx';
 import {post,patch} from '../lib/api.js';
-import {profileFor,welcome,reply,canBook,canCancel,callIntent} from '../../shared/rehearsal.js';
+import {profileFor,welcome,reply,serviceLabels,canBook,canCancel,callIntent} from '../../shared/rehearsal.js';
 import {AGENT_TEMPLATES} from '../../shared/templates.js';
 import {businessBrief} from '../../shared/businessBrief.js';
 import AppointmentTest from './AppointmentTest.jsx';
@@ -73,7 +73,8 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
       {messages.map((m,i)=><React.Fragment key={i}><p className="question">{m.question}</p><p>{m.answer}</p></React.Fragment>)}
     </div>
     <div className="agent-chips">
-      {['Services','Hours','Location',profile.note && 'What should I know?',canBook(profile) && 'Book a visit'].filter(Boolean).map(q=>
+      {serviceLabels(profile).slice(0,2).map(item=><button key={item} type="button" onClick={()=>ask('Do you offer '+item+'?')}>{item}</button>)}
+      {['Services',profile.hours && 'Hours',profile.location && 'Location',profile.note && 'What should I know?',canBook(profile) && 'Book a visit'].filter(Boolean).map(q=>
         <button key={q} type="button" onClick={()=>ask(q)}>{q}</button>)}
     </div>
     {booking && shared && <SampleVisit/>}

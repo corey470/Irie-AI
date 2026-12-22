@@ -1,3 +1,4 @@
+import {previewProfile} from '../../../shared/rehearsal.js';
 import {customerWorkspace,freeBeta} from '../../lib/beta.js';
 import {DraftAgent} from '../../components/AgentStudio.jsx';
 import React, { useEffect, useState } from 'react';
@@ -73,7 +74,7 @@ export default function OwnerSitePreview({ id }) {
         settings={miaSettings} open={talkOpen} setOpen={setTalkOpen} />
     ) : null}
     {miaError ? <p className="mia-dock" role="alert">{miaError}</p> : null}
-    {customerWorkspace && draft.rehearsal && !miaSettings && <DraftAgent profile={draft.rehearsal} id={id} request={request}/>}
+    {customerWorkspace && draft.rehearsal && !miaSettings && <DraftAgent profile={previewProfile(draft.rehearsal,site)} id={id} request={request}/>}
     {!freeBeta && !draft.miaPreview && !draft.rehearsal && draft.agent ? <TalkWidget agent={draft.agent} brand={site.brand} projectId={id} open={talkOpen} setOpen={setTalkOpen} /> : null}
   </>;
   return (

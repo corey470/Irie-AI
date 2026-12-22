@@ -65,19 +65,43 @@ export function welcome(p) {
   return 'Hi, I’m ' + p.name + ' from ' + who + '! How can I help?';
 }
 
+const words = value => String(value || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+
+export function previewProfile(profile, site) {
+  if (!site) return profile;
+  const visible = (site.sections || []).filter(section=>!section.hidden);
+  const topics = visible.filter(section=>section.type==='showcase').flatMap(section=>section.items || [])
+    .filter(item=>item.name && typeof item.story==='string')
+    .map(item=>({name:item.name, text:item.story.replace(/\|/g,' · ')}));
+  const details = visible.some(section=>section.type==='services') ? site.design?.serviceDetails || [] : [];
+  return {...profile,topics,details};
+}
+
+export function serviceLabels(profile) {
+  return String(profile.services || '').split('\n').map(line=>line.split(/:\s+|\s+[—–-]\s+/)[0].trim()).filter(Boolean);
+}
+
 export function reply(p, question) {
-  const q=question.toLowerCase();
+  const q=words(question);
   const unknown='I don’t have that information yet.';
+  const topic = (p.topics || []).find(item=>q==='tell me about '+words(item.name));
+  if (topic?.text) return topic.text;
+  if (/\b(hours|open|closed?)\b/.test(q)) return p.hours || 'Opening hours haven’t been added to this preview.';
+  if (/\b(address|located|location)\b/.test(q) || /^(where are you|where is the office)\b/.test(q)) return p.location || unknown;
+  if (/\b(price|prices|pricing|cost|costs|fees?|discounts?|available|availability|appointments? today|how long|how much)\b/.test(q)) return unknown;
   if (/\b(book|appointment|reserve|schedule|booking)\b/.test(q))
     return canBook(p) ? 'Choose a sample time below. This won’t reserve a real appointment.' : 'I can answer questions, but I don’t book visits.';
-  if (/\b(hours|open|closed?|when)\b/.test(q)) return p.hours || unknown;
-  if (/\b(where|address|located|location)\b/.test(q)) return p.location || unknown;
+  const labels=serviceLabels(p);
+  const item=labels.find(label=>(' '+q+' ').includes(' '+words(label)+' '));
+  if (item) {
+    const detail=(p.details || []).find(entry=>words(entry.name)===words(item))?.detail;
+    return detail ? item+' — '+detail : 'Yes, '+(p.business || 'this business')+' offers '+item.charAt(0).toLowerCase()+item.slice(1)+'.';
+  }
   if (/\b(notes?|policy|policies|know|prepare)\b/.test(q)) return p.note || unknown;
-  if (/\b(services?|offers?|sell|menu|options|do you do)\b/.test(q))
-    return p.services.split('\n').filter(Boolean).join(' · ') || p.description || unknown;
-  if (/\b(about|business|company)\b/.test(q)) return p.description || p.business;
-  const item=p.services.split('\n').find(line=>line.trim() && q.includes(line.split(':')[0].trim().toLowerCase()));
-  return item || unknown;
+  if (/^(services|options|menu)$|\bwhat (?:services|options)\b|\bwhat do you (?:offer|sell|do)\b/.test(q))
+    return labels.join(' · ') || p.description || unknown;
+  if (/\b(about|business|company)\b/.test(q) && (q==='about' || /\b(?:your business|the company|about you|about the business)\b/.test(q))) return p.description || p.business || unknown;
+  return unknown;
 }
 
 // Only these fields can be included in a link after the owner reviews them.

@@ -98,3 +98,22 @@ test('site film changes carry into the export and can be hidden without exposing
   const hidden=editSite(site,{...edit,presentation:{kit:'off'}});
   assert.doesNotMatch(reviewHtml(hidden),/class="ir-presentation"/);
 });
+
+test('courier, ceramics and estate firms receive distinct GetDesign references and introductions',async()=>{
+  const examples=[
+    ['launch','dispatch','From pickup to drop-off','Cargo bike courier for downtown deliveries.', ['Document delivery','Retail parcel pickup','Cargo bike routes']],
+    ['stillpoint','ceramics','From the kiln','A porcelain studio with a kiln room.', ['Porcelain dinnerware','Glaze workshops','Hand-thrown mugs']],
+    ['crosshaven','estate','Start with a question','An estate planning law practice for families.', ['Wills and trusts','Estate plan reviews','Probate guidance']],
+  ];
+  for(const [starter,id,title,description,services] of examples){
+    const site=await build(starter,{name:'Private QA',description,services});
+    assert.equal(getPresentation(site).plan.id,id);
+    const html=reviewHtml(site);
+    assert.match(html,new RegExp(title));
+    assert.match(html,new RegExp(services[1]));
+    if(id==='dispatch'){
+      assert.match(html,/Plan a pickup/);
+      assert.doesNotMatch(html,/Explore the range/);
+    }
+  }
+});

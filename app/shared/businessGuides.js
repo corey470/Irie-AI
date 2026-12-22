@@ -31,6 +31,11 @@ const guides = [
       ['Shoreline','Beach access','Find the meeting point and ask which cleanup supplies to bring.','cleanup'],
       ['Reef','At low tide','Look for the line where shell beds meet the grass flats. Ask about tides before joining field work.','oysterReef'],
       ['Wildlife','From a distance','Ask the volunteer lead where to watch without disturbing nesting wildlife.','turtle']],['seagrass','marsh']],
+  [/\b(?:couriers?|cycle dispatch|parcel pickups?|cargo bike routes?|document deliver(?:y|ies))\b/i,
+    'Delivery services','See delivery options','Plan a pickup','bikeLane',[
+      ['Pickup','Where it starts','Have the pickup address, collection window and a contact at the door ready.'],
+      ['Parcel','What is going out','Note the number of parcels, dimensions and any handling needs.','cargoBike'],
+      ['Drop-off','The delivery window','Confirm the destination, recipient and when the delivery needs to arrive.','bikeLane']],[], 'cargoBike'],
   [/\b(?:cargo (?:bikes?|bicycles?)|electric (?:bikes?|bicycles?)|e-bikes?|bike shop)\b/i,
     'Bikes and gear','Explore the range','Before a test ride','bikeCoast',[
       ['Fit','At the bars','Check the reach to the handlebars and the riding position.','handlebar'],
@@ -213,7 +218,7 @@ export function businessGuide(text,services=[],overview=text){
   }
   const extra=heading==='On the water' && /mangrove/i.test(text) ? ['dawn','sandbar'] :
     heading==='Pieces' && /mugs?/i.test(text) ? ['clay','mugs'] : gallery;
-  const contextual=visitorGuides.includes(entry) || heading==='Interior painting';
+  const contextual=visitorGuides.includes(entry) || ['Interior painting','Delivery services'].includes(heading);
   const headline=contextual ? ({
     'Rides and lessons':/trail ride/i.test(text)?'Trail rides':'Horseback riding', 'Marine equipment':'Outboard motors',
     'Grooming services':'Dog grooming', 'Estate planning':'Estate planning',
@@ -222,6 +227,7 @@ export function businessGuide(text,services=[],overview=text){
     'Glasswork':'Stained glass', 'Stair projects':'Custom stairs',
     'Pop flavors':'Frozen pops', 'Inspection services':'Roof surveys',
     'Court options':'Badminton', 'Hive projects':'Beekeeping', 'Interior painting':'Interior painting',
+    'Delivery services':/cargo bikes?|cycle dispatch/i.test(text)?'Cargo bike delivery':undefined,
   })[heading] : undefined;
   return {topic:[match,heading,action,title,rows],hero:cover,gallery:extra.filter(relevant),
     chapter:relevant(chapter)?chapter:null,check:relevant(check)?check:null,headline,contextual};

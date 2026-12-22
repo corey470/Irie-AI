@@ -75,7 +75,7 @@ export function editSite(site, changes) {
     if (!['auto','off'].includes(kit) && !Object.hasOwn(SITE_PRESENTATIONS, kit)) throw Error('Choose an available design treatment.');
     const movie = presentationVideo(video);
     if (video && !movie) throw Error('Enter a public HTTPS link to an MP4 or WebM file.');
-    design.presentation = {kit, ...(movie ? {video:movie} : {})};
+    design.presentation = {...design.presentation,kit,video:movie || undefined};
   }
   if (base.release && changes.release) {
     design.sample={...design.sample, offer:field(changes.release.offer,160,true),

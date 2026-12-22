@@ -53,7 +53,7 @@ export function sourceArchive(site, html) {
     files['src/direction.css'] = strToU8([directionCss(site.design.direction),artCss(site.design.art)].filter(Boolean).join('\n'));
     if (site.design.art?.fontData) files['licenses/InstrumentSerif-OFL.txt']=publicAsset('fonts/instrument-serif/OFL.txt');
     for (const [file,content] of Object.entries(componentFiles(site.design.components))) files[file] = strToU8(content);
-    for (const file of ['pageOutline','layoutTree','components','artDirection','designedPage','catalogOpenings','heroMedia','photoLibrary','riseCalendar','riseCalendarView','catalogBlocks','projectShowcase','sitePresentation']) {
+    for (const file of ['pageOutline','layoutTree','components','artDirection','designedPage','catalogOpenings','heroMedia','photoLibrary','riseCalendar','riseCalendarView','catalogBlocks','projectShowcase','sitePresentation','getDesignBuildPlan']) {
       files['src/' + file + '.js'] = read('shared/' + file + '.js');
     }
     files['src/templates.js'] = strToU8('export const templateById = () => (' + JSON.stringify({ theme:templateById(catalog).theme }) + ');\n');

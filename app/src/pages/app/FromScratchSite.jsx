@@ -19,6 +19,7 @@ import WebsiteMedia from '../../components/WebsiteMedia.jsx';
 import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
 import PrivateDraftDemo from '../../components/PrivateDraftDemo.jsx';
 import MiaEmbedSettings from '../../components/MiaEmbedSettings.jsx';
+import {presentationPlan,SITE_PRESENTATIONS} from '../../../shared/sitePresentation.js';
 import { suggestedPhotos } from '../../../shared/templatePhotos.js';
 import { templateCover } from '../../../shared/websiteStudio.js';
 import { ANIMATION_LEVELS } from '../../../shared/templates.js';
@@ -204,6 +205,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const reviewed = facts?.approved && facts?.reviewedForWebsite && (facts.reviewedJobId ?? null) === (job?.id ?? null);
   const motion = SITE_MOTION.find(({ value }) => value === setup.animation);
   const layout = siteStarter(setup.start) || SITE_STARTS[0];
+  const designReference = facts ? presentationPlan({design:layout.design,templateId:layout.id},facts) : null;
   const buildCost = Math.max(1,Math.round((project.site && !project.site.example ? 5 : 10) *
     (ANIMATION_LEVELS.find(item=>item.level === setup.animation)?.credits || 1)));
   const hasApprovedPhoto = Boolean(facts?.photo && facts?.photoApproved);
@@ -729,6 +731,14 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
               {!reading && !building && phase === 'build' ? (
                 <>
                   <p>{layout.label} · Level {setup.animation} {motion.label} · {buildCost} credits</p>
+                  {reviewed && designReference && <details>
+                    <summary>GetDesign inspiration · {designReference.label}</summary>
+                    <p>{designReference.idea}</p>
+                    <a href={designReference.template} target="_blank" rel="noreferrer">Website reference</a>
+                    {' · '}<a href={designReference.film || SITE_PRESENTATIONS[designReference.kit].film}
+                      target="_blank" rel="noreferrer">Video reference</a>
+                    {' · '}{SITE_PRESENTATIONS[designReference.kit].effect}
+                  </details>}
                   {layout.hasSampleDraft && <p>Desktop and phone checks run before saving. A failed check keeps the last draft and uses no Irie build credits.</p>}
                   {cover && <label className="ws-cover"><img alt="" src={cover} />
                     <span>Use template artwork<small>Confirm you can use it before publishing.</small></span>

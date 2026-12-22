@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cleanProfile,profileFor,welcome,reply,callIntent} from '../shared/rehearsal.js';
+import {cleanProfile,profileFor,welcome,reply,callIntent,previewProfile} from '../shared/rehearsal.js';
 const input={name:'June',role:'assistant',tone:'Warm',business:'Iris Studio',hours:'Monday 10–6',
   services:'Haircuts\nColor',note:'Use the side entrance.',activation:true,model:'remote'};
 
@@ -64,4 +64,17 @@ test('caller requests map to handoff steps without treating ordinary questions a
   assert.equal(callIntent('Can I speak with someone?'),'transfer');
   assert.equal(callIntent('Can I leave a message?'),'message');
   assert.equal(callIntent('When are you open?'),null);
+});
+
+test('site rehearsals answer a named service and use only the visible project guide',()=>{
+  const profile={business:'Juniper Kiln',services:'Porcelain dinnerware\nGlaze workshops'};
+  const site={design:{serviceDetails:[{name:'Glaze workshops',detail:'Bring a glaze sample.'}]},
+    sections:[{type:'services'}, {type:'showcase',items:[{name:'Pickup',story:'Bring the pickup address.'}]},
+      {type:'showcase',hidden:true,items:[{name:'Password',story:'private'}]}]};
+  const voice=previewProfile(profile,site);
+  assert.equal(reply(voice,'Do you offer glaze workshops?'),'Glaze workshops — Bring a glaze sample.');
+  assert.equal(reply(voice,'Tell me about Pickup'),'Bring the pickup address.');
+  assert.match(reply(voice,'Tell me about Password'),/don’t have/);
+  assert.match(reply(voice,'How much do glaze workshops cost?'),/don’t have/);
+  assert.match(reply(profile,'Do you offer glaze workshops?'),/Juniper Kiln offers glaze workshops/);
 });

@@ -1,5 +1,6 @@
 import { createElement as h, useEffect, useRef } from 'react';
 import { heroPhoto } from './heroMedia.js';
+import { getDesignBuildPlan } from './getDesignBuildPlan.js';
 
 const sites = 'https://getdesign.md/website-templates/';
 const films = 'https://getdesign.md/design-md-pro/video-templates/';
@@ -28,22 +29,25 @@ export const SITE_PRESENTATIONS = {
   },
 };
 
-export function defaultPresentation(site) {
+export function presentationPlan(site, approvedBusiness) {
   const design = site?.design || {};
+  const catalog = design.catalog || site?.templateId;
+  const fallback = ['forma','katachi','mono','terra','stillness','essence','bistro','hously','cover','feature','stillpoint','open-road'].includes(catalog) ? 'studio'
+    : ['tonys-dental','vero','type','optimus','auralink'].includes(catalog) ? 'brief' : 'proof';
   const business = design.business || {};
-  const content = [business.description, design.intro || site?.meta?.description, ...(business.services || [])].join(' ');
-  if (/\b(interior|paint(?:ing|er)|furniture|architect|ceramic|hotel|floral|restaurant|bakery)\b/i.test(content)) return 'studio';
-  if (/\b(consult(?:ing|ant)|care|dental|clinic|therapy|law firm|attorney|advisory|insurance)\b/i.test(content)) return 'brief';
-  if (['forma','katachi','mono','terra','stillness','essence','bistro','hously','cover','feature','stillpoint','open-road'].includes(design.catalog || site.templateId)) return 'studio';
-  if (['tonys-dental','vero','type','optimus','auralink'].includes(design.catalog || site.templateId)) return 'brief';
-  return 'proof';
+  return getDesignBuildPlan(approvedBusiness || {...business,description:design.intro || site?.meta?.description},fallback,
+    approvedBusiness ? '' : design.presentation?.reference);
 }
 
 export function getPresentation(site) {
   const selection = site?.design?.presentation || site?.presentation;
   if (!selection || site.example || selection.kit === 'off') return null;
-  const key = Object.hasOwn(SITE_PRESENTATIONS, selection.kit) ? selection.kit : defaultPresentation(site);
-  return { key, ...SITE_PRESENTATIONS[key], video: presentationVideo(selection.video) };
+  const plan = presentationPlan(site);
+  const key = Object.hasOwn(SITE_PRESENTATIONS, selection.kit) ? selection.kit : plan.kit;
+  const kit = SITE_PRESENTATIONS[key];
+  return { key, ...kit, plan,
+    ...(selection.kit === 'auto' ? {label:plan.label,template:plan.template,film:plan.film || kit.film} : {}),
+    video:presentationVideo(selection.video) };
 }
 
 export function presentationVideo(value) {
@@ -66,14 +70,18 @@ function presentationSlides(site) {
   const work = sections.find(section => section.type === 'showcase' && section.items?.length);
   const offerings = sections.find(section => ['services','pillars','specs'].includes(section.type));
   const services = offerings ? design.serviceDetails || offerings.items || (business.services || []).map(name => ({ name })) : [];
-  const rows = work?.items || services;
+  const rows = services.length ? services : work?.items || [];
   const first = {
     title: clean(design.headline || hero?.title || site.brand?.name || business.name, 160),
     body: clean(design.intro || hero?.sub, 220),
     photo,
   };
-  const slides = rows.filter(row => clean(row?.name, 100) && clean(row.name, 100) !== first.title)
-    .slice(0, 2).map(row => ({ title: clean(row.name, 100), body: clean(row.detail || row.desc, 200), photo: heroPhoto(row.image) }));
+  const otherImages = [business.chapter,...(sections.find(s=>s.type==='gallery')?.photos || []),...(work?.items || []).map(item=>item.image)]
+    .map(heroPhoto).filter(src=>src && src!==photo);
+  const images = [...new Set(otherImages)];
+  const slides = rows.filter(row => clean(row?.name, 100) && clean(row.name, 100).toLowerCase() !== first.title.toLowerCase())
+    .slice(0, 2).map((row,index) => ({title:clean(row.name,100), body:clean(row.detail || row.desc,200),
+      photo:heroPhoto(row.image || (work?.items || []).find(item=>item?.name?.toLowerCase()===row.name.toLowerCase())?.image) || images[index]}));
   if (!slides.length) {
     const about = sections.find(section => section.type === 'about' && section.body && section.body !== design.intro);
     if (about) slides.push({ title: clean(about.heading || business.name, 100), body: clean(about.body, 200), photo: heroPhoto(business.chapter) });
@@ -100,16 +108,21 @@ export const SITE_PRESENTATION_CSS = `
 .ir-presentation[data-kit=brief] .ir-present-layout{grid-template-columns:minmax(0,1.38fr) minmax(0,.62fr)}
 .ir-presentation[data-kit=brief] .ir-present-main{grid-column:1;grid-row:1}
 .ir-presentation[data-kit=brief] .ir-present-slide{border-left:.65rem solid var(--film-color)}
+.ir-presentation[data-plan=ceramics] .ir-present-slide:has(img){grid-template-columns:minmax(0,1.28fr) minmax(0,.72fr)}
+.ir-presentation[data-plan=ceramics] .ir-present-slide img{order:-1}
+.ir-presentation[data-plan=dispatch] .ir-present-slide h3{font-weight:750;text-transform:uppercase;letter-spacing:-.04em}
+.ir-presentation[data-plan=estate] .ir-present-slide:has(img){grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr)}
 .ir-present-controls{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-top:.7rem}
 .ir-presentation .ir-present-controls button{min-height:44px;height:auto;padding:.45rem .8rem;border:1px solid currentColor;border-radius:.3rem;background:var(--film-paper);color:var(--film-ink)!important;font:inherit;letter-spacing:normal;text-transform:none;box-shadow:none;cursor:pointer}
 .ir-presentation .ir-present-controls button[data-start]{background:var(--film-ink);color:var(--film-paper)!important}
 .ir-present-controls button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .ir-present-controls span{margin-inline-start:auto;font-variant-numeric:tabular-nums;font-size:.84rem}
+.ir-presentation .ir-film-ask{display:block;min-height:44px;width:fit-content;margin-top:1.2rem;padding:.45rem .7rem;color:inherit!important;background:transparent;border:1px solid currentColor;border-radius:.26rem;cursor:pointer;font:inherit;text-align:left;white-space:normal;box-shadow:none}
 .ir-present-main>video{display:block;width:100%;aspect-ratio:16/9;background:#181411}
 @media(max-width:720px){
  .ir-present-layout,.ir-presentation[data-kit=brief] .ir-present-layout{grid-template-columns:1fr}
  .ir-presentation[data-kit=brief] .ir-present-main{grid-row:auto}
- .ir-present-slide:has(img){grid-template-columns:1fr;align-content:center}
+ .ir-present-slide:has(img),.ir-presentation[data-plan] .ir-present-slide:has(img){grid-template-columns:1fr;align-content:center}
  .ir-present-slide img{height:auto;aspect-ratio:16/9;max-height:15rem}
 }
 @media(prefers-reduced-motion:no-preference){
@@ -243,7 +256,7 @@ export function initPresentation(root) {
 
 export const SITE_PRESENTATION_RUNTIME = `document.querySelectorAll('.ir-presentation').forEach(${initPresentation.toString()});`;
 
-export function SitePresentation({ site, colors }) {
+export function SitePresentation({ site, colors, mia }) {
   const root = useRef(null);
   const kit = getPresentation(site);
   useEffect(() => root.current ? initPresentation(root.current) : undefined, [site, kit?.key]);
@@ -251,18 +264,19 @@ export function SitePresentation({ site, colors }) {
   const slides = presentationSlides(site);
   if (!slides.length && !kit.video) return null;
   const [paper, ink, accent] = colors || kit.colors;
-  return h('section', {ref:root, className:'ir-presentation', 'data-kit':kit.key, 'data-still':Number(site.animation) === 1,
+  return h('section', {ref:root, className:'ir-presentation', 'data-kit':kit.key, 'data-plan':kit.plan.id, 'data-still':Number(site.animation) === 1,
     'aria-label':'A closer look', style:{'--film-paper':paper, '--film-ink':ink, '--film-color':accent}},
   h('style', null, SITE_PRESENTATION_CSS),
   h('canvas', {'aria-hidden':true}),
   h('div', {className:'ir-present-layout'},
-    h('div', null, h('h2', {className:'ir-present-heading'}, 'A closer look'),
+    h('div', null, h('h2', {className:'ir-present-heading'}, kit.plan.title),
       h('p', {className:'ir-present-label'}, site.design?.business?.name || site.brand?.name)),
     h('div', {className:'ir-present-main'},
       kit.video ? h('video', {src:kit.video, poster:slides[0]?.photo || undefined, preload:'none', playsInline:true, controls:true, 'aria-label':'Business introduction video'})
         : h('div', null,
           slides.map((slide, index) => h('article', {key:index, className:'ir-present-slide', hidden:index !== 0},
-            h('div', null, h('h3', null, slide.title), slide.body && h('p', null, slide.body)),
+            h('div', null, h('h3', null, slide.title), slide.body && h('p', null, slide.body),
+              mia && index > 0 && h('button',{type:'button',className:'ir-film-ask','data-mia-topic':slide.title},'Ask '+mia+' about '+slide.title)),
             slide.photo && h('img', {src:slide.photo, alt:'', loading:'lazy', decoding:'async'}))),
           slides.length > 1 && h('div', {className:'ir-present-controls', hidden:true},
             h('button', {type:'button','data-start':''}, 'Play intro'),

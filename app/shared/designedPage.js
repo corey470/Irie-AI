@@ -386,7 +386,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
     )),
   ),
   shortcutsAtEnd && shortcuts,
-  h(SitePresentation, {site, colors:[paper, ink, accent]}),
+  h(SitePresentation, {site, mia, colors:[paper, ink, accent]}),
   includeStyles && h(SiteRiseCalendar, { site }),
   !frame.hideFooter && (pieces.footer ? h('footer',{className:'designed-foot designed-wrap','data-piece':'footer'},
     piece('footer',{
