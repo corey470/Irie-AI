@@ -87,13 +87,13 @@ export const SITE_PRESENTATION_CSS = `
 .ir-presentation [hidden]{display:none!important}
 .ir-presentation canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;opacity:.34;pointer-events:none;mask-image:linear-gradient(104deg,#000,transparent 72%)}
 .ir-present-layout{max-width:76rem;margin:auto;display:grid;grid-template-columns:minmax(0,.62fr) minmax(0,1.38fr);gap:clamp(1.4rem,5vw,5rem);align-items:center}
-.ir-present-heading{margin:0 0 .65rem;font:500 clamp(2.3rem,4.7vw,5rem)/1.02 Georgia,serif;letter-spacing:-.05em;text-wrap:balance;overflow-wrap:anywhere}
+.ir-presentation .ir-present-heading{color:var(--film-ink);text-transform:none;margin:0 0 .65rem;font:500 clamp(2.3rem,4.7vw,5rem)/1.02 Georgia,serif;letter-spacing:-.05em;text-wrap:balance;overflow-wrap:anywhere}
 .ir-present-label{margin:0;font-size:.8rem;letter-spacing:.11em;text-transform:uppercase;font-weight:650}
 .ir-present-slide{min-height:clamp(17rem,34vw,30rem);margin:0;padding:clamp(1.1rem,3vw,2.9rem);background:var(--film-ink);color:var(--film-paper);display:grid;align-items:center;gap:1rem;grid-template-columns:1fr;overflow:hidden}
 .ir-present-slide:has(img){grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
 .ir-present-slide img{width:100%;height:100%;max-height:22rem;min-height:10rem;object-fit:cover;display:block;border-radius:.18rem}
-.ir-present-slide h3{margin:0;font:520 clamp(1.6rem,3.15vw,3.25rem)/1.04 Georgia,serif;overflow-wrap:anywhere;text-wrap:balance}
-.ir-present-slide p{max-width:36ch;margin:.75rem 0 0;font-size:clamp(.91rem,1.25vw,1.04rem);overflow-wrap:anywhere}
+.ir-presentation .ir-present-slide h3{color:inherit;text-transform:none;margin:0;font:520 clamp(1.6rem,3.15vw,3.25rem)/1.04 Georgia,serif;overflow-wrap:anywhere;text-wrap:balance}
+.ir-presentation .ir-present-slide p{color:inherit;max-width:36ch;margin:.75rem 0 0;font-size:clamp(.91rem,1.25vw,1.04rem);overflow-wrap:anywhere}
 .ir-presentation[data-kit=studio] .ir-present-slide{background:#fffcf3;color:var(--film-ink);border:1px solid var(--film-color);box-shadow:inset 0 0 0 6px var(--film-paper)}
 .ir-presentation[data-kit=proof] .ir-present-slide{border-radius:1.4rem}
 .ir-presentation[data-kit=proof] .ir-present-slide h3{font-family:system-ui,sans-serif;font-weight:680;letter-spacing:-.055em}
@@ -103,6 +103,8 @@ export const SITE_PRESENTATION_CSS = `
 .ir-present-controls{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-top:.7rem}
 .ir-present-controls button{min-height:44px;padding:.45rem .8rem;border:1px solid currentColor;border-radius:.3rem;background:var(--film-paper);color:var(--film-ink);font:inherit;cursor:pointer}
 .ir-present-controls button[data-start]{background:var(--film-ink);color:var(--film-paper)}
+.ir-presentation .ir-present-controls button:hover,.ir-presentation .ir-present-controls button:focus{color:var(--film-ink)}
+.ir-presentation .ir-present-controls button[data-start]:is(:hover,:focus){color:var(--film-paper)}
 .ir-present-controls button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .ir-present-controls span{margin-inline-start:auto;font-variant-numeric:tabular-nums;font-size:.84rem}
 .ir-present-main>video{display:block;width:100%;aspect-ratio:16/9;background:#181411}
@@ -256,7 +258,7 @@ export function SitePresentation({ site, colors }) {
   h('style', null, SITE_PRESENTATION_CSS),
   h('canvas', {'aria-hidden':true}),
   h('div', {className:'ir-present-layout'},
-    h('header', null, h('h2', {className:'ir-present-heading'}, 'A closer look'),
+    h('div', null, h('h2', {className:'ir-present-heading'}, 'A closer look'),
       h('p', {className:'ir-present-label'}, site.design?.business?.name || site.brand?.name)),
     h('div', {className:'ir-present-main'},
       kit.video ? h('video', {src:kit.video, poster:slides[0]?.photo || undefined, preload:'none', playsInline:true, controls:true, 'aria-label':'Business introduction video'})
