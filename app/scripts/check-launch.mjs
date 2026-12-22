@@ -321,12 +321,13 @@ try {
       if(process.env.QA) await visit.screenshot({path:join(process.env.QA,name+width+'.png')});
       assert(await visit.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflow');
     };
-    const begin=customerWorkspace?visit.getByRole('button',{name:'Start project'}):visit.locator('.home-actions').getByText('Start free');
+    const begin=customerWorkspace?visit.getByRole('button',{name:'Start project'}):visit.getByRole('link',{name:'Build my talking website'});
     await begin.waitFor();
     await shot('home');
     if(customerWorkspace) {
       const gallery=visit.locator('.home-gallery');
       await gallery.scrollIntoViewIfNeeded();
+      await gallery.getByRole('button',{name:'Agents',exact:true}).click();
       assert.equal(await gallery.locator('option').count(),8);
       await gallery.locator('audio').evaluate(a=>a.play().then(()=>a.pause()));
       await shot('gallery');
@@ -339,14 +340,14 @@ try {
     }
     if(customerWorkspace) await visit.getByLabel('Describe your business').fill('We serve fresh pancakes.');
     await begin.click();
-    await visit.waitForURL(customerWorkspace?'**/signup?kind=both&quick=1&idea=*':'**/signup?quick=1');
+    await visit.waitForURL(customerWorkspace?'**/signup?kind=both&quick=1&idea=*':'**/signup?quick=1&kind=both');
     const customer=randomUUID()+'@example.invalid';
     const password=randomUUID();
     await visit.locator('input[autocomplete=name]').fill('Demo Customer');
     await visit.locator('input[type=email]').fill(customer);
     await visit.locator('input[type=password]').fill(password);
     await visit.getByRole('button',{name:'Create account'}).click();
-    await visit.waitForURL(customerWorkspace?'**/projects/new?kind=both&quick=1&idea=*':'**/projects/new?quick=1');
+    await visit.waitForURL(customerWorkspace?'**/projects/new?kind=both&quick=1&idea=*':'**/projects/new?kind=both&quick=1');
     if(customerWorkspace) assert.equal(await visit.getByLabel('What do you offer?').inputValue(),'We serve fresh pancakes.');
     const selector=visit.getByLabel('Website layout');
     assert.equal(await selector.locator('option').count(),23);
@@ -405,7 +406,7 @@ try {
       await preview.getByText('Brunch by the bay',{exact:false}).first().waitFor();
       await visit.reload();
       await preview.getByText('Brunch by the bay',{exact:false}).first().waitFor();
-      await visit.locator('.agent-open').click();
+      await visit.getByRole('region',{name:'Website setup'}).getByRole('button',{name:'Continue to Mia setup'}).click();
       await visit.getByLabel('Agent name').fill('June');
       await visit.getByLabel('What should visitors know?').fill('Private note for testing');
       await visit.getByRole('button',{name:'Save agent'}).click();

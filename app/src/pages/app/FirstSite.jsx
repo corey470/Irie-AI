@@ -1,4 +1,4 @@
-import { customerWorkspace, freeBeta } from '../../lib/beta.js';
+import { customerWorkspace } from '../../lib/beta.js';
 import React, { useRef, useState } from 'react';
 import { Link, useRouter } from '../../lib/router.jsx';
 import { patch, post } from '../../lib/api.js';
@@ -8,6 +8,7 @@ import { suggestedPhotos } from '../../../shared/templatePhotos.js';
 import { businessBrief } from '../../../shared/businessBrief.js';
 import { SITE_STARTERS } from '../../../shared/websiteStudio.js';
 import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
+import WebsiteSetupGuide from '../../components/WebsiteSetupGuide.jsx';
 import { Logo } from '../../components/Ui.jsx';
 import '../../styles/first-site.css';
 
@@ -67,12 +68,14 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
 
   return <main className="first-site">
     <header><Link to="/" aria-label="IRiE AI home"><Logo /></Link><Link to="/projects">My projects</Link></header>
-    <section>
+    <section aria-labelledby="first-site-title">
+      <div className="first-intro">
+        {customerWorkspace && <WebsiteSetupGuide talking={product === 'both'} current="website" />}
+        <h1 id="first-site-title">{customerWorkspace ? product === 'both' ? 'Build your talking website' : 'Build your website' : 'Make it yours.'}</h1>
+        <p>Pick a layout, then add your business name and what you offer. You can edit the draft before sharing it.</p>
+        {sourceAgent && <p>This site stays linked to {sourceAgent.rehearsal.name}. Review the business details below before building.</p>}
+      </div>
       <form onSubmit={build}>
-        <p className="first-kicker">{product==='both'?'Talking website':'Website'} · Private draft</p>
-        <h1>{customerWorkspace ? product === 'both' ? 'Build your talking website' : 'Build your website' : 'Make it yours.'}</h1>
-        <p>Choose a layout and add your details. {freeBeta ? 'Preview your site and edit it in the workspace.' : 'You can replace sample photos and set up Mia next.'}</p>
-        {sourceAgent && <p>Review the saved details below before building. This website stays linked to {sourceAgent.rehearsal.name}. The agent uses the business details you approve for this site.</p>}
         <fieldset disabled={!!stage}>
           {customerWorkspace && <label>Project type<select value={product} disabled={!!draft} onChange={e=>setProduct(e.target.value)}>
             <option value="both">Talking website with {sourceAgent?.rehearsal.name || 'Mia'}</option><option value="website">Website only</option>

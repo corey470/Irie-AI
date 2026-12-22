@@ -13,6 +13,7 @@ import { api, post } from '../../lib/api.js';
 import WebsiteModelConnection from '../../components/WebsiteModelConnection.jsx';
 import { Dialog, Icon, ProjectMark } from '../../components/WorkspaceTools.jsx';
 import WebsiteSettings, { ShareWebsite, TemplatePicker } from '../../components/WebsiteSettings.jsx';
+import WebsiteSetupGuide from '../../components/WebsiteSetupGuide.jsx';
 import { useSession } from '../../lib/session.jsx';
 import WebsiteMedia from '../../components/WebsiteMedia.jsx';
 import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
@@ -587,6 +588,21 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
     move(id);
     setPane('builder');
   };
+  const showSetup = customerWorkspace && project.status === 'draft' && project.site && !project.site.example;
+  const needsMia = talking && !project.rehearsal;
+  const nextSetup = needsMia ? {
+    title: 'Your draft is ready for Mia.',
+    description: 'Choose how Mia greets visitors, then try a question.',
+    action: 'Continue to Mia setup',
+    onAction: onAgentSettings,
+  } : {
+    title: project.hasPreviewLink ? 'Your preview link is ready.' : 'Ready to show your website?',
+    description: project.hasPreviewLink
+      ? 'Copy your link again or stop sharing at any time.'
+      : talking ? 'Create a link and choose whether to include a scripted Mia demo.' : 'Create a link anyone can use to see your draft.',
+    action: project.hasPreviewLink ? 'Manage preview link' : 'Share preview',
+    onAction: () => setSharing(true),
+  };
 
   return (
     <section className="irie-editor" aria-label="Website builder">
@@ -614,6 +630,8 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
           </button>}
         </div>
       </header>
+      {showSetup && <WebsiteSetupGuide talking={talking} siteReady miaReady={Boolean(project.rehearsal)}
+        linkReady={project.hasPreviewLink} disabled={dirty || locked || (needsMia && !project.agent)} {...nextSetup} />}
       {reviewPublication && <Dialog label="Review website publication" close={() => setReviewPublication(false)}>
         <section className="ws-share irie-stack">
           <header><h2>Publish {project.name}</h2><button className="ws-icon" aria-label="Close" onClick={() => setReviewPublication(false)}><Icon name="close" /></button></header>
@@ -636,7 +654,8 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
           </>}
         </section>
       </Dialog>}
-      {sharing && <ShareWebsite project={project} close={() => setSharing(false)} />}
+      {sharing && <ShareWebsite project={project} close={() => setSharing(false)}
+        onShareChange={hasPreviewLink => onProject(current => ({ ...current, hasPreviewLink }))} />}
       {picker && <TemplatePicker current={setup.start} choose={chooseStart} busy={locked} close={() => setPicker(false)} />}
       <div className="irie-edit-body" data-pane={pane} style={{ '--irie-chat-width': `${chatWidth}px` }}>
         <section className="irie-conversation" inert={dirty} aria-label="Build conversation">

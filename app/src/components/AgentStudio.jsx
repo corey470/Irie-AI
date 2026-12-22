@@ -115,7 +115,7 @@ export function DraftAgent({profile,id,shared=false}){
   </aside>;
 }
 
-export default function AgentStudio({project,onProject,preset,role,brief=''}) {
+export default function AgentStudio({project,onProject,onShare,preset,role,brief=''}) {
   const {navigate}=useRouter();
   const standalone=!project || project.kind==='agent';
   const [agentId,setAgentId]=useState(project?.agentPreset || preset?.id || 'business');
@@ -125,7 +125,10 @@ export default function AgentStudio({project,onProject,preset,role,brief=''}) {
   const [busy,setBusy]=useState(false);
   const [status,setStatus]=useState('');
   const [error,setError]=useState('');
+  const [dirty,setDirty]=useState(false);
+  const practice = useRef(null);
   function change(key,value){
+    setDirty(true);
     setStatus('Unsaved changes');
     setProfile(p=>({...p,[key]:value}));
   }
@@ -138,6 +141,7 @@ export default function AgentStudio({project,onProject,preset,role,brief=''}) {
       if(!project) return navigate('/projects/'+data.project.id,{replace:true});
       onProject(data.project);
       setProfile(profileFor(data.project));
+      setDirty(false);
       setStatus('Saved to this draft');
     }catch(err){setError(err.message)}finally{setBusy(false)}
   }
@@ -156,6 +160,7 @@ export default function AgentStudio({project,onProject,preset,role,brief=''}) {
           <p>This draft answers with this website’s details.</p>
           <AgentFunctions profile={profile} linkedAgent={linked} savedProject/>
           <Link className="studio-secondary" to={'/projects/'+linked.id}>Open linked agent</Link>
+          {onShare && <button className="studio-primary" type="button" onClick={onShare}>Share preview</button>}
         </> : <>
         {standalone && <>
           {!project && <label>Agent template<select value={agentId} onChange={e=>setAgentId(e.target.value)}>
@@ -167,7 +172,7 @@ export default function AgentStudio({project,onProject,preset,role,brief=''}) {
           {field('location','Location',150,'City or address')}
           {field('hours','Hours',200,'Weekdays, 9–5')}
         </>}
-        {!standalone && <p>Uses the saved details on your site. Edit Business to change them.</p>}
+        {!standalone && <p>Mia uses your website’s details. Choose a greeting style and which functions to practice, then save.</p>}
         {field('name','Agent name',50,'Mia')}
         <label>Role<select aria-label="Role" value={profile.role} onChange={e=>change('role',e.target.value)}>
           <option value="receptionist">Receptionist · Questions and test bookings</option><option value="assistant">Assistant · Questions only</option>
@@ -181,12 +186,21 @@ export default function AgentStudio({project,onProject,preset,role,brief=''}) {
           <h2>Linked websites</h2>
           <ul>{linkedSites.map(site=><li key={site.id}><Link to={'/projects/'+site.id}>{site.name}</Link></li>)}</ul>
         </section>}
-        <button className="agent-save" type="submit">{busy?'Saving…':project?'Save agent':'Create agent'}</button>
+        <div className="agent-setup-actions">
+          <button className="agent-save" type="submit">{busy?'Saving…':project?'Save agent':'Create agent'}</button>
+          {onShare && project.rehearsal && !dirty && <button className="studio-primary" type="button" onClick={onShare}>
+            {project.hasPreviewLink ? 'Manage preview link' : 'Share preview'}
+          </button>}
+        </div>
         {status && <small role="status">{status}</small>}{error && <p role="alert">{error}</p>}
+        {onShare && project.rehearsal && !dirty && <button type="button" className="agent-practice" onClick={() => practice.current?.focus()}>
+          Try a question with Mia
+        </button>}
         <small>Uses saved facts and scripted replies. No credits spent. <Link to="/projects/keys">Connections</Link></small>
         </>}
       </fieldset></form>
-      <div>
+      <div ref={practice} tabIndex={onShare ? -1 : undefined} aria-label={onShare ? 'Practice with Mia' : undefined}
+        role={onShare ? 'region' : undefined}>
         <Conversation key={JSON.stringify(profile)} profile={profile} callProfile={project ? profileFor(project) : profile} projectId={project?.id}/>
         {project?.kind === 'both' && <MiaMessageInbox key={project.id} projectId={project.id}/>}
       </div>

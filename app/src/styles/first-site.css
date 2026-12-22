@@ -1,12 +1,17 @@
 .first-site {min-height:100svh;background:var(--background);color:var(--foreground);padding:0 5vw 3rem;font-size:.93rem}
-.first-site header,.first-site section,.first-caption,.first-picker {display:flex;align-items:center;justify-content:space-between}
+.first-site header,.first-caption,.first-picker {display:flex;align-items:center;justify-content:space-between}
 .first-site header,.first-site section {max-width:78rem;margin:auto}
 .first-site header {min-height:4.5rem;border-bottom:1px solid var(--border)}
-.first-site section {gap:6%;padding-top:clamp(2rem,7vh,6rem)}
-.first-site form {width:35%;min-width:19rem}
+.first-site section {
+  display:grid;grid-template-columns:minmax(18rem,.95fr) minmax(0,1.4fr);
+  grid-template-areas:"intro layout" "form layout";column-gap:6%;align-items:start;
+  padding-top:clamp(1.7rem,5vh,4rem)
+}
+.first-intro {grid-area:intro;min-width:0}
+.first-intro .website-setup-guide {margin-bottom:.9rem}
+.first-site form {grid-area:form;min-width:0}
 .first-site h1 {font:400 clamp(3.2rem,5vw,5rem)/1 'Irie Instrument',Georgia,serif;letter-spacing:-.035em;margin:.4rem 0 .8rem}
 .first-site p,.first-caption {color:var(--muted-foreground);line-height:1.5}
-.first-site .first-kicker {color:var(--brand);font-weight:600}
 .first-site fieldset {margin:1.3rem 0 .6rem;display:grid;gap:1rem;min-width:0}
 .first-site label {display:grid;gap:.3rem;font-weight:550;min-width:0}
 .first-site :is(input,textarea,select,.first-picker button) {border:1px solid var(--border);background:var(--card);border-radius:.65rem;padding:.66rem .85rem;font-weight:400;min-width:0}
@@ -15,20 +20,19 @@
 .first-site form a {display:inline-block;margin-top:1rem;text-decoration:underline;text-underline-offset:3px}
 .first-site [role=alert] {color:var(--destructive);margin-top:.6rem}
 .first-site button:disabled {opacity:.6;cursor:default}
-.first-layout {width:59%;min-width:0}
+.first-layout {grid-area:layout;align-self:center;min-width:0}
 .first-picker {justify-content:center;gap:.55rem;margin-bottom:1rem}
 .first-picker :is(button,select) {cursor:pointer;min-height:44px}
 .first-frame {aspect-ratio:1.55;overflow:hidden;border-radius:.9rem;box-shadow:0 12px 40px #22183114;border:1px solid var(--border);color-scheme:light}
 .first-caption {margin-top:.9rem}
 .first-site a:hover {text-decoration:underline}
 @media(max-width:800px){
- .first-site section {flex-direction:column-reverse;padding-top:.55rem;gap:.65rem}
- .first-site form,.first-layout {width:100%;max-width:31rem;min-width:0}
+ .first-site section {grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "layout" "form";max-width:31rem;padding-top:.85rem;gap:.55rem}
  .first-site header {min-height:3.6rem}
  .first-site fieldset {margin-top:.8rem;gap:.68rem}
  .first-site :is(input,textarea,select) {font-size:16px}
  .first-site h1 {font-size:2.7rem}
- .first-site .first-kicker {display:none}
+ .first-frame {aspect-ratio:1.9}
  .first-caption,.first-picker {margin-block:.55rem}
 }
 .first-offers {display:grid;gap:.45rem;min-width:0;font-size:.82rem}

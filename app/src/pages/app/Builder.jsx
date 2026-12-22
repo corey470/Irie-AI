@@ -10,6 +10,7 @@ import SiteRenderer from '../../components/SiteRenderer.jsx';
 import Workspace from '../../components/Workspace.jsx';
 import CalendarConnection from '../../components/CalendarConnection.jsx';
 import FromScratchSite from './FromScratchSite.jsx';
+import WebsiteSetupGuide from '../../components/WebsiteSetupGuide.jsx';
 import { OUTCOMES, AGENT_NAMES, CAPABILITIES, INVITATION_FREQUENCIES } from '../../../shared/agentConfig.js';
 import { VOICES, MODEL_CHOICES, TEMPLATES } from '../../../shared/templates.js';
 
@@ -489,13 +490,20 @@ export default function Builder({ id }) {
       {project.kind==='agent' && !project.rehearsal ?
         <div className="irie-workspace-page"><h1>{project.name}</h1><p>Live agent settings are paused. Start a private rehearsal without changing this agent.</p><Link to="/projects/new?kind=agent">Create rehearsal</Link></div>
         : <div className="agent-page">
-          {project.kind==='both' && <Link className="ws-primary" to={`/projects/${id}?view=preview`}>← Back to website</Link>}
+          {project.kind==='both' && <>
+            <Link className="ws-primary" to={`/projects/${id}?view=preview`}>← Back to website</Link>
+            <h1 className="website-mia-heading">Set up Mia for {project.name}</h1>
+            <WebsiteSetupGuide current="mia" siteReady={Boolean(project.site && !project.site.example)}
+              miaReady={Boolean(project.rehearsal)} linkReady={project.hasPreviewLink} />
+          </>}
           {project.kind==='agent' && <div className="irie-actions">
             <button className="ws-primary" onClick={()=>setAgentShare(true)}>Share agent demo</button>
             <Link className="ws-primary" to={'/projects/new?kind=both&fromAgent='+project.id}>Build a site from this agent</Link>
           </div>}
-          {agentShare && <ShareWebsite project={project} close={()=>setAgentShare(false)}/>}
-          <AgentStudio key={id} project={project} onProject={setProject} />
+          {agentShare && <ShareWebsite project={project} close={()=>setAgentShare(false)}
+            onShareChange={hasPreviewLink => setProject(current => ({ ...current, hasPreviewLink }))} />}
+          <AgentStudio key={id} project={project} onProject={setProject}
+            onShare={project.kind === 'both' && project.site && !project.site.example ? () => setAgentShare(true) : undefined} />
         </div>}
     </Workspace>
   );
