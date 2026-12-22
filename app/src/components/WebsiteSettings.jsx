@@ -5,7 +5,7 @@ import { Link, useRouter } from '../lib/router.jsx';
 import { api, del, post } from '../lib/api.js';
 import { SITE_MOTION, SITE_STARTERS, siteStarter } from '../../shared/websiteStudio.js';
 import { editableSite } from '../../shared/siteEdits.js';
-import { defaultPresentation, SITE_PRESENTATIONS } from '../../shared/sitePresentation.js';
+import { getPresentation, SITE_PRESENTATIONS } from '../../shared/sitePresentation.js';
 import { Dialog, Icon } from './WorkspaceTools.jsx';
 import WebsitePreviewFrame from './WebsitePreviewFrame.jsx';
 
@@ -53,7 +53,7 @@ export function ShareWebsite({ project, close }) {
           : <strong>Includes a scripted demo of {review.demo.name}</strong>}
         <p>{review.demo.business} · {review.demo.role} · {review.demo.tone}</p>
         <p>{[review.demo.services,review.demo.hours,review.demo.location].filter(Boolean).join(' · ')}</p>
-        <small>The demo uses only these saved details. Custom greetings, notes and messages stay private. To update the demo, stop sharing and create a new link.</small>
+        <small>The demo uses these saved details and the visible website guide. Custom greetings, notes and messages stay private. To update the demo, stop sharing and create a new link.</small>
       </div>}
       {customerWorkspace && url && review && !review.demo && <p>Website only. To include Mia, stop sharing and create a new link.</p>}
       {url && <><input aria-label="Preview link" readOnly value={url} onFocus={e => e.target.select()} />
@@ -131,7 +131,7 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
   useEffect(() => { setMode(starter ? 'template' : 'scratch'); }, [starter]);
   const values = changes || editableSite(site);
   const presentation = values?.presentation;
-  const treatment = presentation && SITE_PRESENTATIONS[presentation.kit === 'auto' ? defaultPresentation(site) : presentation.kit];
+  const treatment = presentation && getPresentation({...site,design:{...site.design,presentation}});
   const galleryIndex = values?.sections.findIndex(section => section.order);
   const gallery = values?.sections[galleryIndex];
   const cover=values?.cover || site?.media?.image || site?.design?.business?.photo;
@@ -204,6 +204,7 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
           {treatment && <>
             <p><a href={treatment.template} target="_blank" rel="noreferrer">{treatment.label} reference</a>
               {' · '}<a href={treatment.film} target="_blank" rel="noreferrer">Video template</a></p>
+            {presentation.kit === 'auto' && <p>{treatment.plan.idea}</p>}
             <p>The intro uses your website content and photos. You can replace it with a finished clip.</p>
             <label className="studio-field">Video file link
               <input type="url" value={presentation.video || ''} maxLength={700} disabled={busy}

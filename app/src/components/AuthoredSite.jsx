@@ -27,7 +27,7 @@ export default function AuthoredSite({ site, template, mia, onAsk }) {
     return () => window.removeEventListener('message', ask);
   }, [onAsk]);
   const html = insertRiseCalendar(styledDocument(template.render(site, { frame: true, mia }),site.design), site);
-  const presentation = getPresentation(site) ? renderToStaticMarkup(<SitePresentation site={site}/>) +
+  const presentation = getPresentation(site) ? renderToStaticMarkup(<SitePresentation site={site} mia={mia}/>) +
     '<script>' + SITE_PRESENTATION_RUNTIME + '</script>' : '';
   return <iframe ref={frame} title={site.meta?.title || site.brand?.name || 'Website'}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"

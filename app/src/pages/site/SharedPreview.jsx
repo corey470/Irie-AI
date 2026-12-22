@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from '../../lib/router.jsx';
 import {Conversation,DraftAgent} from '../../components/AgentStudio.jsx';
 import SiteRenderer from '../../components/SiteRenderer.jsx';
+import {previewProfile} from '../../../shared/rehearsal.js';
 import MiaCallPanel from './MiaCallPanel.jsx';
 import { Spinner } from '../../components/Ui.jsx';
 
@@ -94,7 +95,7 @@ export default function SharedPreview({ token }) {
         </div>
       )}
 
-      {data.demo ? (data.site ? <DraftAgent shared profile={data.demo} request={request}/> : null) : data.voiceDemo ? (
+      {data.demo ? (data.site ? <DraftAgent shared profile={previewProfile(data.demo,data.site)} request={request}/> : null) : data.voiceDemo ? (
         <MiaCallPanel endpoint={`/api/preview/${encodeURIComponent(token)}/mia`} businessName={data.site.brand?.name || name}
           settings={{ demoOnly: true }} launcher={!(data.site.design?.cinematic || data.site.design?.pagePlan) || !heroTalkVisible} open={talkOpen} setOpen={setTalkOpen} />
       ) : <div className="demo-float" style={data.site?.design?.cinematic ? {

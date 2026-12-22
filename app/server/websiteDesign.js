@@ -1,3 +1,5 @@
+import {getDesignBuildPlan} from '../shared/getDesignBuildPlan.js';
+import {presentationPlan} from '../shared/sitePresentation.js';
 import {templatePhotos} from '../shared/templatePhotos.js';
 import {templateCopy,dressTemplate} from './templateChapters.js';
 import {composeStarter} from './curatedStarters.js';
@@ -231,8 +233,9 @@ function siteFromDesign(facts, result, { animation, start, booking }) {
   };
 }
 
-function withPresentation(site) {
-  return {...site, design:{...site.design, presentation:{kit:'auto'}}};
+function withPresentation(site, facts) {
+  const plan = presentationPlan(site,facts);
+  return {...site,design:{...site.design,presentation:{kit:'auto',reference:plan.id}}};
 }
 
 export async function designWebsite(userId, approved, { model, animation, direction, start = 'original', booking = '', signal, useTemplatePhoto=false, templateArt=false }) {
@@ -264,7 +267,7 @@ export async function designWebsite(userId, approved, { model, animation, direct
     const page = siteFromDesign(facts,{data,provider:'irie',providerLabel:'Irie',model:'Template layout'}, {animation,start,booking});
     dressTemplate(page,start,copy,images);
     page.generation.direction = '';
-    return composeStarter(withPresentation(page));
+    return composeStarter(withPresentation(page,facts));
   }
   const prompt = JSON.stringify({
     business: textFacts, approvedPhoto: Boolean(photo), hasBooking: Boolean(booking),
@@ -275,6 +278,7 @@ export async function designWebsite(userId, approved, { model, animation, direct
       usefulLinks: material.links.filter(link => link.verified || link.action === 'booking').map(({ action, title }) => ({ action, title })),
     },
     startingPoint: starter?.design || start, animation, direction: designDirection,
+    designReference: getDesignBuildPlan(facts).idea,
     ...(start === 'original' ? { visualDirections: visualDirections.map(({ id, markdown }) => ({ id, markdown })) } : {}),
   });
   const options = { system: instructions, prompt, model, websiteEffort: 'high', maxTokens: 8000, signal };
@@ -282,7 +286,7 @@ export async function designWebsite(userId, approved, { model, animation, direct
     try {
       const site = siteFromDesign(facts, await chatJson(userId, options), { animation, start, booking });
       site.generation.direction = designDirection;
-      const result = withPresentation(site);
+      const result = withPresentation(site,facts);
       return starter ? composeStarter(result) : result;
     } catch (error) {
       if (signal?.aborted || isFalModel(model) || error.code || attempt === 1 || !/JSON|usable site|useful section/i.test(error.message)) throw error;

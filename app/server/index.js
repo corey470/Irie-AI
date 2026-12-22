@@ -1040,7 +1040,10 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
     let site = await designWebsite(req.user.id, input, { model, animation, direction, start:p.studio?.start,
       booking:p.studio?.booking, signal:controller.signal, useTemplatePhoto, templateArt:req.body.templateArt===true });
     site = withRiseCalendar(site, p.studio);
-    if (p.site?.design?.presentation) site.design.presentation = p.site.design.presentation;
+    if (p.site?.design?.presentation) {
+      const {kit,video} = p.site.design.presentation;
+      site.design.presentation = {...site.design.presentation, kit, ...(video ? {video} : {})};
+    }
     if (p.siteMedia) site.media = p.siteMedia;
     if (template) site = await verify(site,true);
     if (template && model==='irie-template' && site.design?.templateArt) {

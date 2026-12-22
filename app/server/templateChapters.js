@@ -1,6 +1,7 @@
 import {starterShowcase} from '../shared/showcaseExamples.js';
 import {templateSubject} from '../shared/templateSubject.js';
 import {businessBrief} from '../shared/businessBrief.js';
+import {getDesignBuildPlan} from '../shared/getDesignBuildPlan.js';
 
 // Editorial prompts, not claims about the business. A restaurant using a
 // portfolio layout should get restaurant copy and the portfolio's controls.
@@ -32,6 +33,7 @@ const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 export function templateCopy(facts) {
   const {services,name,description,city}=facts;
   const parsed=businessBrief(description);
+  const plan=getDesignBuildPlan(facts);
   const {topic,guide}=templateSubject(facts,parsed);
   const [,heading]=topic;
   const {context}=parsed;
@@ -64,7 +66,7 @@ export function templateCopy(facts) {
     return !list.length || list.some(label=>!services.includes(label));
   }).join(' ');
   return {topic,headline,heading,intro:summary || intro || [name,city].filter(Boolean).join(' · '),
-    body,details};
+    body,details,plan};
 }
 
 // Borrow the interaction and spacing from the selected layout. Never copy
@@ -73,6 +75,7 @@ export function dressTemplate(page,id,copy,images) {
   const d=page.design, b=d.business;
   const sample=starterShowcase(id);
   const [,heading,action,title,rows]=copy.topic;
+  const estate=copy.plan.id==='estate' && heading==='Estate planning';
   const menu=page.sections.find(s=>s.type==='services');
   if(menu){
     menu.heading=heading;
@@ -81,7 +84,7 @@ export function dressTemplate(page,id,copy,images) {
   }
   if(!page.booking && !b.phone && !d.sourceTemplate){
     d.destination=menu?'services':'about';
-    d.action=menu?action:'About us';
+    d.action=menu?(estate?'Explore ways to get started':action):'About us';
   }
   if(d.secondary && (d.secondary.destination===d.destination || d.secondary.label===d.action))
     delete d.secondary;
@@ -100,7 +103,7 @@ export function dressTemplate(page,id,copy,images) {
     d.secondary={destination:'about',label:'About us'};
   const existing=page.sections.find(s=>s.type==='showcase');
   if(existing?.nav==='Projects' || (!images && !menu))return;
-  const work={type:'showcase',mode:sample.mode,guide:sample.guide,rhythm:sample.rhythm,nav:'Guide',heading:title,
+  const work={type:'showcase',mode:sample.mode,guide:sample.guide,rhythm:sample.rhythm,nav:estate?'First conversation':'Guide',heading:title,
     body:sample.mode==='checklist'?'Check off each item as you go.':'',
     photo:images?.check,
     items:rows.map(([name,detail,story],i)=>({
@@ -120,5 +123,8 @@ export function dressTemplate(page,id,copy,images) {
   const first=!['Plumbing services','Shows and workshops','Pool services','Coffee selection'].includes(heading) && ['folio','mono','type','optimus','hously','stillpoint','essence','katachi'].includes(id);
   page.sections.splice(first?0:Math.min(1,page.sections.length),0,work);
   if(images?.gallery.length>=2 && !d.sourceTemplate && !page.sections.some(s=>s.type==='gallery'))
-    page.sections.push({type:'gallery',heading:'In pictures',photos:images.gallery});
+    page.sections.push({type:'gallery',heading:copy.plan.id==='ceramics'?'At the studio':'In pictures',photos:images.gallery});
+  if (!d.sourceTemplate && copy.plan.id==='dispatch' && heading==='Delivery services')
+    d.pageOrder=['services','showcase','about','gallery','visit'];
+
 }

@@ -1,0 +1,57 @@
+const templates = 'https://getdesign.md/website-templates/';
+const videos = 'https://getdesign.md/design-md-pro/video-templates/';
+
+const patterns = [
+  { id:'ceramics', matches:/\b(ceramics?|pottery|porcelain|stoneware|glaze workshops?|kiln rooms?)\b/i,
+    template:'interior-studio-website-template', label:'Interior Studio', kit:'studio', title:'From the kiln',
+    idea:'Lead with materials and finished pieces. Put the collection before the studio story.' },
+  { id:'dispatch', matches:/\b(couriers?|cycle dispatch|parcel pickups?|cargo bike routes?|document deliver(?:y|ies))\b/i,
+    template:'manufacturing-company-website-template', label:'Manufacturing Company', kit:'proof', title:'From pickup to drop-off',
+    film:'editorial-task-focus-motion-graphic-template',
+    idea:'Put service capabilities and job requirements together. Show what to have on hand for a pickup.' },
+  { id:'estate', matches:/\b(estate law|estate planning|estate plan reviews?|wills and trusts|probate|attorneys?|law practice)\b/i,
+    template:'consulting-firm-website-template', label:'Consulting Firm', kit:'brief', title:'Start with a question',
+    idea:'Give each service a clear starting question, with a short set of conversation topics.' },
+  { id:'care', matches:/\b(physiotherapy|dentistry|dental|therapy|clinics?|counsel(?:ing|ling)|patient care)\b/i,
+    template:'therapy-practice-website-template', label:'Therapy Practice', kit:'brief', title:'Before your first visit',
+    idea:'Put care options and visit preparation ahead of the practice story.' },
+  { id:'food', matches:/\b(caf[eé]s?|coffee|espressos?|bakery|pastr(?:y|ies)|roasters?|brunch)\b/i,
+    template:'coffee-shop-website-template', label:'Coffee Shop', kit:'studio', title:'On the counter',
+    idea:'Lead with the selection and its details. Keep directions and service hours easy to find.' },
+  { id:'spaces', matches:/\b(interior (?:painting|design)|furniture|architects?|room repainting|cabinet paint)\b/i,
+    template:'interior-studio-website-template', label:'Interior Studio', kit:'studio', title:'Inside the work',
+    idea:'Lead with the finished space. Follow with material, color and service choices.' },
+  { id:'stays', matches:/\b(cabin rentals?|cabins?|lodges?|hotels?|guesthouses?|weekend stays?)\b/i,
+    template:'cabin-rental-website-template', label:'Cabin Rental', kit:'studio', title:'Picture your stay',
+    idea:'Use a photo-led introduction. Surface arrival details and help visitors compare the available options.' },
+  { id:'software', matches:/\b(software|saas|monitoring platform|automation platform|dashboard|api integration)\b/i,
+    template:'project-management-saas-website-template', label:'Project Management SaaS', kit:'proof', title:'See it in use',
+    film:'editorial-task-focus-motion-graphic-template',
+    idea:'Put the workflow before company copy. Show the visitor’s task, the handoff and the result.' },
+  { id:'advisory', matches:/\b(consult(?:ant|ing)|advisory|insurance|accountants?|accounting|bookkeeping|tax planning)\b/i,
+    template:'consulting-firm-website-template', label:'Consulting Firm', kit:'brief', title:'What to bring to the table',
+    idea:'Use a question-led introduction, with named practices and a useful next step.' },
+];
+
+const defaults = {
+  studio:{id:'studio',template:'interior-studio-website-template',label:'Interior Studio',kit:'studio',title:'See the details',
+    idea:'Introduce the work with a photo or material detail, then show the available options.'},
+  brief:{id:'brief',template:'consulting-firm-website-template',label:'Consulting Firm',kit:'brief',title:'Find your starting point',
+    idea:'Start with a clear visitor question. Group related choices so a new visitor knows what to ask about.'},
+  proof:{id:'proof',template:'design-agency-website-template',label:'Design Agency',kit:'proof',title:'See how it works',
+    idea:'Lead with useful examples, then show the service choices and a clear next action.'},
+};
+
+export function getDesignBuildPlan(business = {}, defaultKit = 'proof', reference = '') {
+  const positive = value => typeof value === 'string'
+    ? value.replace(/\b(?:no|not|never|without|excluding|don[’']t|doesn[’']t)\b[^.!?;]*?(?=\bbut\b|[.!?;]|$)/gi,'') : '';
+  const services = Array.isArray(business.services) ? business.services.map(positive).join(' ') : '';
+  const description = positive(business.description);
+  const plan = patterns.find(entry=>entry.id===reference) || Object.values(defaults).find(entry=>entry.id===reference) ||
+    patterns.find(entry=>entry.matches.test(services)) ||
+    patterns.find(entry=>entry.matches.test(description)) || defaults[defaultKit] || defaults.proof;
+  return {
+    id:plan.id, label:plan.label, kit:plan.kit, title:plan.title, idea:plan.idea, template:templates + plan.template,
+    ...(plan.film ? {film:videos + plan.film} : {}),
+  };
+}
