@@ -25,8 +25,8 @@ h1{font-size:clamp(4.1rem,7.5vw,8.3rem);max-width:8.7ch}h1 em,h2 em{color:var(--
 .end{background:var(--wine);color:var(--cream);padding-block:clamp(32px,6vw,75px)}.end-inner{display:flex;justify-content:space-between;align-items:center;gap:1.2rem 3rem;flex-wrap:wrap}.end h2{font-size:clamp(2.6rem,5.7vw,5rem)}.end p{margin:.7rem 0 0}.end .cta{background:var(--cream);color:var(--wine);border-color:var(--cream)}
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem 2rem;padding-block:1.45rem;margin-bottom:2rem;font-size:.86rem}.foot strong{font:400 1.55rem/1 var(--serif);color:var(--wine)}
 .launcher{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));box-shadow:0 6px 26px #39142539;z-index:2}.launcher::before{content:"";width:.6rem;height:.6rem;border-radius:50%;background:#f7b99e;box-shadow:0 0 0 3px #fff3e425}
-dialog{width:min(100% - 1.4rem,490px);height:min(680px,100dvh - 1.5rem);padding:0;border:1px solid var(--line);border-radius:18px;background:var(--cream);color:var(--ink);box-shadow:0 22px 90px #32132066;overflow:hidden}
-dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#2d1729a8}.mia-head{display:flex;justify-content:space-between;align-items:center;background:var(--blush);padding:.8rem 1rem;border-bottom:1px solid var(--line)}.mia-head h2{font-size:2rem;letter-spacing:0}.mia-head p{font-size:.79rem;margin:.27rem 0 0}.dismiss{min-height:44px;min-width:44px;background:transparent;border:1px solid var(--line);color:var(--wine);border-radius:50%;font-size:1.35rem}
+dialog{position:fixed;inset:auto max(.75rem,env(safe-area-inset-right)) max(.75rem,env(safe-area-inset-bottom)) auto;z-index:3;width:min(100% - 1.5rem,380px);max-height:min(31rem,100dvh - 1.5rem);margin:0;padding:0;border:1px solid var(--line);border-radius:18px;background:#fffcf4e0;backdrop-filter:blur(12px);color:var(--ink);box-shadow:0 16px 54px #32132057;overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}.mia-head{display:flex;justify-content:space-between;align-items:center;background:#f4ded275;padding:.8rem 1rem;border-bottom:1px solid var(--line)}.mia-head h2{font-size:2rem;letter-spacing:0}.mia-head p{font-size:.79rem;margin:.27rem 0 0}.dismiss{min-height:44px;min-width:44px;background:transparent;border:1px solid var(--line);color:var(--wine);border-radius:50%;font-size:1.35rem}
 .mia-scroll{overflow:auto;flex:1;min-height:0;padding:.85rem 1rem}.chat{display:grid;gap:.57rem}.chat p{padding:.55rem .72rem;font-size:.9rem;border-radius:11px;background:var(--blush);width:fit-content;max-width:96%;overflow-wrap:anywhere}.chat .question{justify-self:end;background:var(--wine);color:var(--cream)}.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.85rem 0 .2rem}.chips button{border:1px solid var(--line);border-radius:99px;background:transparent;padding:.35rem .62rem;color:var(--wine);font-size:.8rem;min-height:34px}
 .mia-compose{display:flex;gap:.5rem;align-items:center;padding:.75rem 1rem;border-top:1px solid var(--line)}.mia-compose input,.project textarea{border:1px solid var(--line);border-radius:8px;background:white;padding:.6rem .72rem;color:var(--ink);min-width:0}.mia-compose input{flex:1;width:100%}.mia-compose button{flex:none}.project{font-size:.88rem;border:1px solid var(--line);padding:.72rem;border-radius:10px;margin:.65rem 0 0}.project fieldset{border:0;padding:0;margin:0 0 .55rem}.project legend{font-weight:700}.rooms{display:flex;flex-wrap:wrap;gap:.38rem .7rem}.project label.notes{display:grid;gap:.24rem;margin-bottom:.55rem}.project textarea{width:100%}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:800px){.hero{grid-template-columns:1fr;gap:1.4rem;padding-block:2rem}.hero-copy{padding-block:.2rem}.hero-art img{min-height:0;max-height:650px;aspect-ratio:1.28;object-position:48% 46%}.about{gap:2rem}.top-inner{min-height:68px;grid-template-columns:1fr auto}.nav{display:none}.brand img{width:42px;height:42px}}
@@ -203,6 +203,7 @@ const chat=dialog.querySelector('.chat');
 const scroll=dialog.querySelector('.mia-scroll');
 const project=dialog.querySelector('.project');
 const audio=dialog.querySelector('#mia-audio');
+let opener;
 function playMia(clip) {
   audio.src=clip+'.mp3';
   audio.play().catch(()=>{});
@@ -229,12 +230,21 @@ function ask(key,text){
   scroll.scrollTop=scroll.scrollHeight;
 }
 for(const button of document.querySelectorAll('[data-mia]'))button.addEventListener('click',()=>{
-  if(!dialog.open)dialog.showModal();
+  if(!dialog.open){
+    opener=button;
+    dialog.show();
+  }
   if(button.dataset.mia)ask(button.dataset.mia);
   playMia(button.dataset.mia==='estimate' ? 'estimate' : 'greeting');
 });
 dialog.querySelector('.dismiss').addEventListener('click',()=>dialog.close());
-dialog.addEventListener('close',()=>audio.pause());
+dialog.addEventListener('keydown',event=>{
+  if(event.key==='Escape')dialog.close();
+});
+dialog.addEventListener('close',()=>{
+  audio.pause();
+  opener?.focus({preventScroll:true});
+});
 for(const button of dialog.querySelectorAll('[data-topic]'))button.addEventListener('click',()=>{
   ask(button.dataset.topic);
   if(button.dataset.topic==='estimate')playMia('estimate');

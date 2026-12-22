@@ -189,6 +189,7 @@
   scrollbar-color: #9eaa9e #fffcf6;
 }
 .dental-panel[hidden] { display: none; }
+.dental-talk .dental-panel { background: #fffcf6e0; backdrop-filter: blur(12px); }
 .dental-panel header { display: flex; align-items: center; gap: 0.65rem; padding: 0.85rem 1rem; border-bottom: 1px solid var(--dental-line); }
 .dental-panel header h2 { font-size: 0.9rem; font-weight: 650; }
 .dental-panel header p { margin-top: 0.2rem; color: var(--dental-muted); font-size: 0.75rem; }

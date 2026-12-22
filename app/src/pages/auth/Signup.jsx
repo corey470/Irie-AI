@@ -65,7 +65,11 @@ export default function Signup() {
         <div className="w-full max-w-md">
           <h1 className="text-3xl font-semibold tracking-tight">Create your account</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {customerWorkspace && !operator ? 'Build a website draft or set up an agent. You start with 50 credits, and your first template preview uses 6. Practicing with Mia uses no credits. No card needed.' : operator ? 'Create an operator workspace for your prospects, talking websites, and clients.' : 'Get 50 free credits. Your first template preview uses 6. No card needed. Publishing starts at $20 a month.'}
+            {customerWorkspace && !operator ? (
+              query.get('kind') === 'both'
+                ? 'Next, pick a layout and tell us about your business. You can preview your site and rehearse with Mia. No card needed.'
+                : 'Build a website draft or set up an agent. You start with 50 credits, and your first template preview uses 6. Practicing with Mia uses no credits. No card needed.'
+            ) : operator ? 'Create an operator workspace for your prospects, talking websites, and clients.' : 'Get 50 free credits. Your first template preview uses 6. No card needed. Publishing starts at $20 a month.'}
           </p>
           <form onSubmit={submit} className="mt-8 space-y-4">
             <label className="flex w-full flex-col gap-1.5">

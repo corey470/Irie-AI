@@ -67,13 +67,13 @@
 }
 .home-header-cta { min-height: 2.75rem; font-size: .84rem; padding: .6rem .75rem .6rem .85rem; }
 .home-cta:hover, .home-header-cta:hover { background: #512d59; }
-.home-hero { display: grid; grid-template-columns: minmax(0, .91fr) minmax(0, 1.09fr); align-items: center; gap: clamp(1.5rem, 4vw, 4.25rem); padding-block: clamp(2.8rem, 5vw, 5.2rem); }
+.home-hero { display: grid; grid-template-columns: minmax(0, .91fr) minmax(0, 1.09fr); align-items: center; gap: clamp(1.5rem, 4vw, 4.25rem); padding-block: clamp(2.8rem, 4.75vw, 4.6rem); }
 .home-label { font: 600 .76rem/1.5 system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; }
 .home-hero .home-label { color: var(--home-accent); }
-.home-hero h1 { margin-top: .65rem; font: 400 clamp(4.15rem, 7.45vw, 7.15rem)/.82 var(--home-display); letter-spacing: -.036em; }
-.home-hero h1 em { color: var(--home-accent); font-size: .9em; font-weight: 400; }
+.home-hero h1 { font: 400 clamp(4.05rem, 6.3vw, 6.4rem)/.9 var(--home-display); letter-spacing: -.036em; }
+.home-hero h1 em { display: block; color: var(--home-accent); font-size: .9em; font-weight: 400; }
 .home-description { max-width: 34ch; font-size: 1.05rem; line-height: 1.58; color: var(--home-muted); }
-.home-hero .home-description { margin-top: 1.7rem; }
+.home-hero .home-description { max-width: 43ch; margin-top: 1.5rem; }
 .home-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem 1.25rem; margin-top: 1.45rem; }
 .home-text-link {
   display: inline-flex;
@@ -133,18 +133,21 @@ button.home-text-link { cursor: pointer; }
   --dental-ink: #2e1938;
   --dental-muted: #665463;
   --dental-line: #e3d4df;
-  width: min(27rem, calc(100% - 2rem));
-  max-height: calc(100dvh - 2rem);
-  margin: auto;
+  position: fixed;
+  z-index: 40;
+  inset: auto max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) auto;
+  width: min(22rem, calc(100% - 1.5rem));
+  max-height: min(29rem, calc(100dvh - 1.5rem));
+  margin: 0;
   padding: 0;
   border: 1px solid #e3d4df;
   border-radius: 1rem;
-  background: #fffcf6;
+  background: #fffcf6e0;
+  backdrop-filter: blur(12px);
   color: var(--dental-ink);
   box-shadow: 0 16px 54px #2a172857;
 }
-.home-mia-dialog::backdrop { background: #24162482; }
-.home-mia-dialog .dental-panel { max-height: calc(100dvh - 2rem - 2px); box-shadow: none; }
+.home-mia-dialog .dental-panel { max-height: min(29rem, calc(100dvh - 1.5rem - 2px)); background: transparent; box-shadow: none; }
 .home-mia-dialog .dental-talk-icon { background: #efdce6; color: #633451; }
 .home-mia-dialog .dental-option { border-color: #c6b0bf; }
 .home-mia-dialog .dental-option:hover,
@@ -155,44 +158,28 @@ button.home-text-link { cursor: pointer; }
 .home-feature-caption:hover { background: #efe5e8; }
 
 .home-demo-band { background: var(--sidebar); color: var(--home-ink); border-block: 1px solid var(--home-line); }
-.home-demo { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); align-items: center; gap: clamp(2rem, 6vw, 7rem); padding-block: clamp(3.6rem, 7vw, 6.8rem); }
-.home-demo h2, .home-how-copy > h2, .home-close h2 { font: 400 clamp(3.35rem, 6.25vw, 6.15rem)/.91 var(--home-display); letter-spacing: -.025em; }
-.home-demo h2 { margin-top: .6rem; }
-.home-demo .home-label { color: var(--home-accent); }
-.home-demo .home-description { color: var(--home-muted); margin-block: 1.15rem .45rem; }
-.home-demo .home-text-link { color: var(--home-accent); }
-.home-appointment {
-  --dental-green: #563054;
-  --dental-ink: #2e1938;
-  --dental-muted: #665463;
-  --dental-line: #e3d4df;
-  width: min(100%, 34rem);
-  justify-self: end;
-}
-.home-appointment .dental-panel { color: var(--home-ink); background: #fdf8f1; box-shadow: none; border: 1px solid var(--home-line); border-radius: .6rem; max-height: none; overflow: visible; }
-.home-appointment .dental-panel header { gap: .8rem; padding: 1rem 1.2rem; }
-.home-appointment .dental-panel header h2 { margin: 0; font: 680 1rem/1.3 var(--font-geist-sans), system-ui, sans-serif; letter-spacing: -.015em; }
-.home-appointment .dental-panel header p { margin-top: .25rem; color: #665463; }
-.home-appointment .dental-talk-icon { background: #e8cedd; color: #653f5e; width: 2.6rem; height: 2.6rem; }
-.home-appointment .dental-conversation { min-height: 6.75rem; padding-inline: 1.2rem; overflow: visible; }
-.home-appointment .dental-conversation p { margin: 0; background: #eee4e9; }
-.home-appointment .dental-conversation .dental-visitor { background: #e7d7e6; }
-.home-appointment .dental-conversation .dental-confirmation { background: #e1ede3; }
-.home-appointment .dental-options { padding: .15rem 1.2rem 1rem; }
-.home-appointment .dental-option { border-color: #c6b0bf; }
-.home-appointment .dental-option:hover, .home-appointment .dental-option[aria-pressed='true'] { background: #ecdfeb; border-color: #815d7a; }
-.home-appointment .dental-button { background: var(--home-ink); color: var(--home-paper); }
-.home-appointment .dental-button:disabled { background: #eee4e9; color: #665463; }
+.home-demo { padding-block: clamp(2.5rem, 4.25vw, 4.25rem); }
+.home-demo .talking-demos h2, .home-how-copy > h2, .home-close h2 { font: 400 clamp(3.15rem, 5.3vw, 5.4rem)/.94 var(--home-display); letter-spacing: -.025em; }
+.home-demo .talking-demo-description { margin: .65rem 0 1.5rem; max-width: 46ch; color: var(--home-muted); line-height: 1.55; }
+.home-demo .talking-demo-card img { aspect-ratio: 16 / 9; }
+.home-demo .talking-demo-caption { padding: .9rem 1rem; }
+.home-demo .talking-demo-caption h3 { font-size: 1rem; }
+.home-demo .talking-demo-caption p { margin-top: .2rem; }
 
-.home-how { display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); align-items: center; gap: clamp(2rem, 6vw, 6rem); padding-block: clamp(3.9rem, 9vw, 8rem); }
+.home-how { display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(0, .84fr); align-items: center; gap: clamp(2rem, 6vw, 6rem); padding-block: clamp(3rem, 6vw, 5.6rem); }
 .home-steps { list-style: none; counter-reset: home-step; margin-top: 1.6rem !important; padding: 0; }
 .home-steps li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); gap: .35rem .6rem; padding-block: 1rem; border-top: 1px solid var(--home-line); counter-increment: home-step; }
 .home-steps li::before { grid-row: 1 / 3; content: counter(home-step, decimal-leading-zero); color: var(--home-accent); font: 600 .72rem/1.7 ui-monospace, monospace; }
 .home-steps strong { font-size: .99rem; }
 .home-steps p { color: var(--home-muted); font-size: .9rem; line-height: 1.55; }
+.home-availability { padding: clamp(1.3rem, 3vw, 2.5rem); border: 1px solid var(--home-line); border-radius: .6rem; background: var(--card); }
+.home-availability h3 { margin: 0 0 .8rem; font: 400 clamp(2rem, 3.4vw, 3.1rem)/1 var(--home-display); }
+.home-availability p { margin-bottom: .75rem; color: var(--home-muted); line-height: 1.55; }
+.home-availability .home-text-link { color: var(--home-accent); }
 
 .home-close { color: var(--home-ink); background: var(--home-lilac); }
 .home-close-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.65rem; padding-block: clamp(2.7rem, 6vw, 5.8rem); }
+.home-close .project-start { flex: 1 1 28rem; min-width: 0; max-width: 36rem; margin: 0; }
 .home-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem 1.5rem; padding-block: 1.2rem 1.5rem; }
 .home-footer nav { display: flex; flex-wrap: wrap; gap: 0 1.2rem; font-size: .87rem; }
 .home-footer nav a { display: inline-flex; align-items: center; min-height: 2.75rem; }
@@ -209,7 +196,7 @@ button.home-text-link { cursor: pointer; }
   .home-account { gap: .8rem; font-size: .82rem; }
   .home-header-cta { gap: .35rem; padding-inline: .6rem; }
   .home-header-cta .home-arrow { display: none; }
-  .home-hero, .home-demo, .home-how { grid-template-columns: 1fr; }
+  .home-hero, .home-how { grid-template-columns: 1fr; }
   .home-hero { gap: 1.5rem; padding-block: 2.1rem 2rem; }
   .home-hero h1 { font-size: clamp(3.75rem, 13vw, 5.7rem); }
   .home-hero .home-description { margin-top: 1.2rem; font-size: .98rem; }
@@ -217,11 +204,9 @@ button.home-text-link { cursor: pointer; }
   .home-description { max-width: 37ch; }
   .home-feature-media .dental-photo { height: clamp(15rem, 77vw, 26rem); }
   .home-feature-media .dental-photo :is(img, video) { object-position: 58% 55%; }
-  .home-appointment { justify-self: start; }
   .home-demo { padding-block: 2.7rem 3rem; }
-  .home-demo, .home-how { gap: 1.4rem; }
+  .home-how { gap: 1.4rem; }
   .home-how { padding-block: 3rem; }
-  .home-desktop-break { display: none; }
   .home-steps { margin-top: 1.15rem !important; }
 }
 

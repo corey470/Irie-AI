@@ -14,7 +14,7 @@ const examples={
   vet:'Schedule a visit',business:'Ask about services'
 };
 export default function ProductGallery({user}){
-  const [kind,setKind]=useState('agent');
+  const [kind,setKind]=useState('both');
   const [preset,setPreset]=useState('salon');
   const [layout,setLayout]=useState('stillness');
   const agent=kind==='agent';
@@ -27,7 +27,7 @@ export default function ProductGallery({user}){
   return <section className="home-wrap home-gallery" aria-labelledby="gallery-title">
     <div className="gallery-heading">
       <h2 id="gallery-title">Try a template</h2>
-      <div className="start-options">{[['agent','Agents'],['both','Talking websites'],['website','Websites']].map(([id,title])=>
+      <div className="start-options">{[['both','Talking websites'],['website','Websites'],['agent','Agents']].map(([id,title])=>
         <button key={id} type="button" aria-pressed={kind===id} onClick={()=>setKind(id)}>{title}</button>)}</div>
     </div>
     <div className="gallery-stage">

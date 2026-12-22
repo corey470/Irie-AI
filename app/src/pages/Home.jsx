@@ -86,15 +86,14 @@ export default function Home() {
   const dialog = useRef(null);
   const miaTrigger = useRef(null);
   const heroVoice = useRef(null);
-  const inlineVoice = useRef(null);
   const [miaOpen, setMiaOpen] = useState(false);
   useEffect(() => { if (!user) captureSignupCampaign(query); }, [query, user]);
-  const start = user ? '/projects/new?quick=1' : '/signup?quick=1';
+  const start = `${user ? '/projects/new' : '/signup'}?quick=1&kind=both`;
 
   function openMia(event) {
+    if (dialog.current.open) return;
     miaTrigger.current = event.currentTarget;
-    dialog.current.showModal();
-    inlineVoice.current.mute();
+    dialog.current.show();
     heroVoice.current.start();
     setMiaOpen(true);
   }
@@ -118,7 +117,7 @@ export default function Home() {
           </nav>
           <div className="home-account">
             <Link to={user ? '/projects' : '/login'}>{user ? 'My projects' : 'Sign in'}</Link>
-            <Link to={start} className="home-header-cta">{user ? 'New project' : 'Start building'}<Arrow /></Link>
+            <Link to={start} className="home-header-cta">{user ? 'New project' : 'Build my site'}<Arrow /></Link>
           </div>
         </div>
       </header>
@@ -126,18 +125,15 @@ export default function Home() {
       <main id="main">
         <section className="home-wrap home-hero" aria-labelledby="home-title">
           <div className="home-hero-copy">
-            <p className="home-label">{customerWorkspace ? 'Websites · AI receptionists · Assistants' : 'Websites for local businesses'}</p>
             <h1 id="home-title">Build Your First{' '}<em>Talking Website.</em></h1>
-            <p className="home-description">{customerWorkspace ? 'Build a site from one of 23 templates. Give Mia your business details and practice answering questions, booking a visit, or taking a message.' : 'Start with a template and your business details. Add Mia to answer visitors’ questions and help them book appointments.'}</p>
-            {customerWorkspace && <ProjectStart/>}
+            <p className="home-description">Give your business a website with Mia, an AI receptionist. Hear how she answers questions, walks a customer through an estimate, or helps them book a visit.</p>
             <div className="home-actions">
-              {!customerWorkspace && <BuildLink to={start}>{user ? 'Build a new site' : 'Start free'}</BuildLink>}
+              <BuildLink to={start}>Build my talking website</BuildLink>
               <button type="button" className="home-text-link" aria-haspopup="dialog" aria-controls="home-mia" onClick={openMia}>
-                {customerWorkspace ? 'Try Mia without signing up' : 'Try Mia'} <Arrow />
+                Hear Mia <Arrow />
               </button>
-              {customerWorkspace && <Link className="home-text-link" to="/templates">View templates <Arrow /></Link>}
             </div>
-            <p className="home-free-note">{freeBeta ? 'No card needed. Share a preview link or download your website. Live voice, hosted publishing and paid AI are paused.' : <>{user ? 'Build a private preview with your credits.' : '50 template credits. No card needed.'} AI generation and publishing require a paid plan.</>}</p>
+            <p className="home-free-note">Try Mia without an account. Start your site draft without a card.</p>
           </div>
           <div className="home-feature">
             <div className="home-feature-media">
@@ -145,7 +141,7 @@ export default function Home() {
               <div className="home-clinic-label">Tony’s Dental</div>
               <button type="button" className="home-mia-trigger" aria-haspopup="dialog" aria-controls="home-mia" onClick={openMia}>
                 <span className="home-mia-wave"><Waveform /></span>
-                <span>Tap to talk to Mia<small>Recorded demo</small></span>
+                <span>Tap to talk to Mia<small>Recorded appointment demo</small></span>
               </button>
             </div>
             <Link to={CLINIC} className="home-feature-caption">
@@ -155,47 +151,52 @@ export default function Home() {
           </div>
         </section>
 
-        {customerWorkspace ? <ProductGallery user={user}/> : <HomeProjectStart user={user} />}
-
-        <section id="demo" className="home-demo-band" aria-labelledby="home-demo-title">
+        <div id="demo" className="home-demo-band">
           <div className="home-wrap home-demo">
-            <div className="home-demo-copy">
-              <p className="home-label">Try a guided appointment</p>
-              <h2 id="home-demo-title">Meet Mia at<br className="home-desktop-break" /> the front desk.</h2>
-              <p className="home-description">Ask about whitening, hear Mia’s recorded replies, and confirm a sample visit on the practice calendar.</p>
-              <Link to={CLINIC} className="home-text-link">Visit the full clinic demo <Arrow diagonal /></Link>
-            </div>
-            <div className="home-appointment">
-              <MiaAppointmentDemo voiceControlsRef={inlineVoice} />
-            </div>
+            <TalkingWebsiteDemos
+              title="Try it as a customer."
+              description="Book a sample dental visit or plan a room repaint. Mia answers with recorded replies."
+            />
           </div>
-        </section>
+        </div>
 
         <section id="how-it-works" className="home-wrap home-how" aria-labelledby="home-how-title">
           <div className="home-how-copy">
-            <h2 id="home-how-title">{customerWorkspace?'From idea to conversation.':'From prospect to client.'}</h2>
+            <h2 id="home-how-title">{customerWorkspace?'From business idea to talking website.':'From prospect to client.'}</h2>
             {customerWorkspace ? <ol className="home-steps">
-              <li><strong>Start with a template.</strong><p>Build a website, set up an agent, or create a website with Mia.</p></li>
-              <li><strong>Try your receptionist.</strong><p>Give Mia your services and hours. Rehearse questions, bookings, cancellations and messages.</p></li>
-              <li><strong>Share your work.</strong><p>Send a website preview with or without Mia’s scripted demo, or download your site.</p></li>
+              <li><strong>Draft your website.</strong><p>Choose a layout, add your business details, and edit the pages.</p></li>
+              <li><strong>Set up Mia.</strong><p>Add your services and hours, then practice questions, appointments, and messages.</p></li>
+              <li><strong>Share your preview.</strong><p>Send a preview link with your scripted Mia demo, or download the site.</p></li>
             </ol> : <ol className="home-steps">
               <li><strong>Add a business.</strong><p>Save its website, review what it offers, and keep a follow-up date.</p></li>
               <li><strong>Build a talking preview.</strong><p>Pick a GetDesign.md template and give Mia the business’s details and test calendar.</p></li>
               <li><strong>Send the owner a link.</strong><p>Let them try Mia for a week, then keep the site and conversations together when they become a client.</p></li>
             </ol>}
           </div>
-          <TalkingWebsiteDemos />
+          {freeBeta ? (
+            <aside className="home-availability" aria-labelledby="home-availability-title">
+              <h3 id="home-availability-title">What you can do today</h3>
+              <p>Create, edit, and share a website draft. Set up Mia and practice how she responds.</p>
+              <p>Live voice for customer sites, hosted publishing, and paid AI generation are paused.</p>
+              <Link className="home-text-link" to="/templates">Browse templates <Arrow /></Link>
+            </aside>
+          ) : null}
         </section>
+
+        {customerWorkspace ? <ProductGallery user={user}/> : <HomeProjectStart user={user} />}
 
         <section className="home-close" aria-labelledby="home-close-title">
           <div className="home-wrap home-close-inner">
-            <h2 id="home-close-title">{customerWorkspace ? 'What will you build?' : 'Build a demo for your next prospect.'}</h2>
-            {customerWorkspace ? <BuildLink to={start}>{user ? 'New project' : 'Start building'}</BuildLink> : <BuildLink to={operatorEntry(user)} />}
+            <h2 id="home-close-title">{customerWorkspace ? 'Start with your business.' : 'Build a demo for your next prospect.'}</h2>
+            {customerWorkspace ? <ProjectStart /> : <BuildLink to={operatorEntry(user)} />}
           </div>
         </section>
       </main>
 
-      <dialog className="home-mia-dialog" id="home-mia" ref={dialog} aria-label="Mia at Tony’s Dental" onClose={closeMia}>
+      <dialog className="home-mia-dialog" id="home-mia" ref={dialog} aria-label="Mia at Tony’s Dental" onClose={closeMia}
+        onKeyDown={event => {
+          if (event.key === 'Escape') dialog.current.close();
+        }}>
         <MiaAppointmentDemo voiceControlsRef={heroVoice} onClose={() => dialog.current.close()} />
       </dialog>
 
