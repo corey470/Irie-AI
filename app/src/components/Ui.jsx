@@ -139,7 +139,7 @@ export function Modal({ open, onClose, children, className = '' }) {
 export function Logo({ className = 'size-7', withWord = true }) {
   return (
     <span className="irie-brand-lockup">
-      <img src="/irie-icon.svg?v=2" alt="" width="28" height="28" className={className} />
+      <img src="/irie-brand-mark.webp" alt="" width="28" height="28" className={className} />
       {withWord && <span className="irie-brand-name">IRiE <span className="irie-brand-ai">AI</span></span>}
     </span>
   );

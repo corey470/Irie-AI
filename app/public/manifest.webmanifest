@@ -7,8 +7,7 @@
   "background_color": "#f7f2eb",
   "theme_color": "#f7f2eb",
   "icons": [
-    { "src": "/irie-icon.svg?v=2", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "/irie-icon.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/apple-icon.png?v=2", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+    { "src": "/irie-icon.png?v=3", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/apple-icon.png?v=3", "sizes": "180x180", "type": "image/png", "purpose": "any" }
   ]
 }

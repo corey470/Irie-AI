@@ -17,13 +17,15 @@ export default function DentalDemo({ entry }) {
   const { user } = useSession();
   const buildUrl = projectEntry(user, { kind: 'both' });
   const panelId = useId();
-  const launcher = useRef(null);
+  const voice = useRef(null);
+  const opener = useRef(null);
   const services = useRef(null);
   const [open, setOpen] = useState(false);
-  const [started, setStarted] = useState(false);
 
-  function openTalk() {
-    setStarted(true);
+  function openTalk(event) {
+    if (open) return;
+    opener.current = event.currentTarget;
+    voice.current.start();
     setOpen(true);
   }
 
@@ -42,8 +44,9 @@ export default function DentalDemo({ entry }) {
   }, []);
 
   function closeTalk() {
+    voice.current.mute();
     setOpen(false);
-    launcher.current?.focus();
+    opener.current?.focus({ preventScroll: true });
   }
 
   return (
@@ -104,8 +107,8 @@ export default function DentalDemo({ entry }) {
       <div className="dental-talk" onKeyDown={(event) => {
         if (open && event.key === 'Escape') closeTalk();
       }}>
-        {started ? <MiaAppointmentDemo panelId={panelId} onClose={closeTalk} hidden={!open} /> : null}
-        <button className="dental-launcher" ref={launcher} type="button" aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => open ? closeTalk() : openTalk()}>
+        <MiaAppointmentDemo panelId={panelId} onClose={closeTalk} hidden={!open} voiceControlsRef={voice} />
+        <button className="dental-launcher" type="button" aria-expanded={open} aria-controls={panelId} onClick={open ? closeTalk : openTalk}>
           <span className="dental-talk-icon"><Waveform /></span> Talk to Mia
         </button>
       </div>

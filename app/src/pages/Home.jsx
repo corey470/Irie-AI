@@ -3,8 +3,8 @@ import {ProjectStart} from '../components/ProjectStart.jsx';
 import {Logo} from '../components/Ui.jsx';
 import { customerWorkspace, freeBeta } from '../lib/beta.js';
 import { supportLink } from '../lib/support.js';
-import React, { useEffect, useState } from 'react';
-import MiaAppointmentDemo from '../components/MiaAppointmentDemo.jsx';
+import React, { useEffect, useRef, useState } from 'react';
+import MiaAppointmentDemo, { Waveform } from '../components/MiaAppointmentDemo.jsx';
 import TalkingWebsiteDemos from '../components/TalkingWebsiteDemos.jsx';
 import { Link, useQuery, useRouter } from '../lib/router.jsx';
 import { captureSignupCampaign } from '../lib/signupCampaign.js';
@@ -26,7 +26,8 @@ function Arrow({ diagonal = false }) {
 export function Brand() {
   return (
     <Link to="/" className="home-brand" aria-label="Irie AI home">
-      <Logo />
+      <Logo withWord={false} />
+      <img className="home-brand-wordmark" src="/irie-voice-wordmark.webp" alt="" width="264" height="87" />
     </Link>
   );
 }
@@ -82,8 +83,28 @@ function HomeProjectStart({ user }) {
 export default function Home() {
   const { user } = useSession();
   const query = useQuery();
+  const dialog = useRef(null);
+  const miaTrigger = useRef(null);
+  const heroVoice = useRef(null);
+  const inlineVoice = useRef(null);
+  const [miaOpen, setMiaOpen] = useState(false);
   useEffect(() => { if (!user) captureSignupCampaign(query); }, [query, user]);
   const start = user ? '/projects/new?quick=1' : '/signup?quick=1';
+
+  function openMia(event) {
+    miaTrigger.current = event.currentTarget;
+    dialog.current.showModal();
+    inlineVoice.current.mute();
+    heroVoice.current.start();
+    setMiaOpen(true);
+  }
+
+  function closeMia() {
+    heroVoice.current.mute();
+    setMiaOpen(false);
+    miaTrigger.current?.focus({ preventScroll: true });
+  }
+
   return (
     <div className="irie-home">
       <a className="home-skip" href="#main">Skip to content</a>
@@ -110,15 +131,22 @@ export default function Home() {
             <p className="home-description">{customerWorkspace ? 'Build a site from one of 23 templates. Give Mia your business details and practice answering questions, booking a visit, or taking a message.' : 'Start with a template and your business details. Add Mia to answer visitors’ questions and help them book appointments.'}</p>
             {customerWorkspace && <ProjectStart/>}
             <div className="home-actions">
-              {customerWorkspace ? <a className="home-text-link" href="#demo">Try Mia without signing up <Arrow /></a> : <BuildLink to={start}>{user ? 'Build a new site' : 'Start free'}</BuildLink>}
-              {customerWorkspace ? <Link className="home-text-link" to="/templates">View templates <Arrow /></Link> : <a className="home-text-link" href="#demo">Try Mia <Arrow /></a>}
+              {!customerWorkspace && <BuildLink to={start}>{user ? 'Build a new site' : 'Start free'}</BuildLink>}
+              <button type="button" className="home-text-link" aria-haspopup="dialog" aria-controls="home-mia" onClick={openMia}>
+                {customerWorkspace ? 'Try Mia without signing up' : 'Try Mia'} <Arrow />
+              </button>
+              {customerWorkspace && <Link className="home-text-link" to="/templates">View templates <Arrow /></Link>}
             </div>
             <p className="home-free-note">{freeBeta ? 'No card needed. Share a preview link or download your website. Live voice, hosted publishing and paid AI are paused.' : <>{user ? 'Build a private preview with your credits.' : '50 template credits. No card needed.'} AI generation and publishing require a paid plan.</>}</p>
           </div>
           <div className="home-feature">
             <div className="home-feature-media">
-              <DentalHeroFilm />
+              <DentalHeroFilm suspended={miaOpen} />
               <div className="home-clinic-label">Tony’s Dental</div>
+              <button type="button" className="home-mia-trigger" aria-haspopup="dialog" aria-controls="home-mia" onClick={openMia}>
+                <span className="home-mia-wave"><Waveform /></span>
+                <span>Tap to talk to Mia<small>Recorded demo</small></span>
+              </button>
             </div>
             <Link to={CLINIC} className="home-feature-caption">
               <span>See the clinic’s talking website</span>
@@ -138,7 +166,7 @@ export default function Home() {
               <Link to={CLINIC} className="home-text-link">Visit the full clinic demo <Arrow diagonal /></Link>
             </div>
             <div className="home-appointment">
-              <MiaAppointmentDemo />
+              <MiaAppointmentDemo voiceControlsRef={inlineVoice} />
             </div>
           </div>
         </section>
@@ -166,6 +194,10 @@ export default function Home() {
           </div>
         </section>
       </main>
+
+      <dialog className="home-mia-dialog" id="home-mia" ref={dialog} aria-label="Mia at Tony’s Dental" onClose={closeMia}>
+        <MiaAppointmentDemo voiceControlsRef={heroVoice} onClose={() => dialog.current.close()} />
+      </dialog>
 
       <footer className="home-wrap home-footer">
         <Brand />

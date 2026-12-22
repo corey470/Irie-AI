@@ -139,6 +139,7 @@ else if (process.env.IRIE_LAUNCH_HOLD === '1') {
     if (req.method==='GET' || req.method==='HEAD') {
       if (req.path==='/api/health') return next();
       if (req.path==='/irie-icon.svg') return res.sendFile(path.resolve('dist/irie-icon.svg'));
+      if (req.path==='/irie-icon.png') return res.sendFile(path.resolve('dist/irie-icon.png'));
       if (req.path==='/') return res.sendFile(path.join(import.meta.dirname,'launch.html'));
     }
     return res.status(503).send('IRiE AI is preparing to open.');

@@ -169,6 +169,13 @@
 }
 .dental-launcher:hover { background: #173026; }
 .dental-talk-icon { display: grid; place-items: center; width: 2rem; height: 2rem; flex: none; border-radius: 50%; background: #ead0b5; color: #283f32; }
+@media (prefers-reduced-motion: no-preference) {
+  .dental-talk-icon[data-speaking='true'] svg { animation: dental-wave .75s ease-in-out infinite alternate; }
+  @keyframes dental-wave {
+    from { transform: scaleY(.7); }
+    to { transform: scaleY(1.15); }
+  }
+}
 .dental-panel {
   display: flex;
   flex-direction: column;

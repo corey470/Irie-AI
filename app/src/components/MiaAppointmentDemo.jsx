@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useImperativeHandle, useRef, useState } from 'react';
 import { greeting, openings, whitening } from '../lib/dentalDemoScript.js';
 import '../styles/dental-demo.css';
 
@@ -10,7 +10,7 @@ export function Waveform() {
   );
 }
 
-export default function MiaAppointmentDemo({ panelId, onClose, hidden = false }) {
+export default function MiaAppointmentDemo({ panelId, onClose, hidden = false, voiceControlsRef }) {
   const panelTitle = useId();
   const heading = useRef(null);
   const conversation = useRef(null);
@@ -20,19 +20,36 @@ export default function MiaAppointmentDemo({ panelId, onClose, hidden = false })
   const [opening, setOpening] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
   const [voice, setVoice] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const [voiceError, setVoiceError] = useState(false);
   const latestReply = confirmed ? opening.confirmation : asked ? whitening : greeting;
 
   function stopAudio() {
-    playing.current?.pause();
+    const audio = playing.current;
     playing.current = null;
+    audio?.pause();
+    setSpeaking(false);
   }
+
+  function mute() {
+    stopAudio();
+    setVoice(false);
+  }
+
+  useImperativeHandle(voiceControlsRef, () => ({
+    start() {
+      resetConversation();
+      setVoice(true);
+      // Stay in the opener's click handler so mobile browsers grant playback.
+      readReply(greeting);
+    },
+    mute,
+  }));
 
   useEffect(() => {
     if (!hidden && panelId) heading.current?.focus({ preventScroll: true });
     if (hidden) {
-      stopAudio();
-      setVoice(false);
+      mute();
       setVoiceError(false);
     }
   }, [hidden, panelId]);
@@ -45,7 +62,11 @@ export default function MiaAppointmentDemo({ panelId, onClose, hidden = false })
     if (asked || confirmed) nextAction.current?.focus({ preventScroll: true });
   }, [asked, confirmed]);
 
-  useEffect(() => stopAudio, []);
+  useEffect(() => () => {
+    const audio = playing.current;
+    playing.current = null;
+    audio?.pause();
+  }, []);
 
   function readReply(reply) {
     stopAudio();
@@ -59,13 +80,23 @@ export default function MiaAppointmentDemo({ panelId, onClose, hidden = false })
       setVoiceError(true);
     }
     audio.addEventListener('error', onError, { once: true });
+    audio.addEventListener('playing', () => {
+      if (playing.current === audio) setSpeaking(true);
+    });
+    audio.addEventListener('ended', () => {
+      if (playing.current === audio) setSpeaking(false);
+    });
     audio.play().catch(onError);
   }
 
-  function restart() {
+  function resetConversation() {
     setAsked(false);
     setOpening(null);
     setConfirmed(false);
+  }
+
+  function restart() {
+    resetConversation();
     if (voice) readReply(greeting);
     requestAnimationFrame(() => nextAction.current?.focus({ preventScroll: true }));
   }
@@ -73,9 +104,9 @@ export default function MiaAppointmentDemo({ panelId, onClose, hidden = false })
   return (
     <section id={panelId} className="dental-panel" hidden={hidden} aria-labelledby={panelTitle}>
       <header>
-        <span className="dental-talk-icon"><Waveform /></span>
+        <span className="dental-talk-icon" data-speaking={speaking}><Waveform /></span>
         <div>
-          <h2 id={panelTitle} ref={heading} tabIndex={-1}>Mia, the receptionist</h2>
+          <h2 id={panelTitle} ref={heading} tabIndex={panelId ? -1 : undefined}>Mia, the receptionist</h2>
           <p>Recorded replies · Sample appointments</p>
         </div>
         {onClose ? (
