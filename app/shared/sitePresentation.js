@@ -101,6 +101,8 @@ export const SITE_PRESENTATION_CSS = `
 .ir-present-label{margin:0;font-size:.8rem;letter-spacing:.11em;text-transform:uppercase;font-weight:650}
 .ir-present-slide{min-height:clamp(17rem,34vw,30rem);margin:0;padding:clamp(1.1rem,3vw,2.9rem);background:var(--film-ink);color:var(--film-paper);display:grid;align-items:center;gap:1rem;grid-template-columns:1fr;overflow:hidden}
 .ir-present-slide:has(img){grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
+.ir-present-slide:has(img)>div{container-type:inline-size}
+.ir-presentation .ir-present-slide:has(img) h3{font-size:clamp(1.4rem,12cqi,2.9rem)}
 .ir-present-slide img{width:100%;height:100%;max-height:22rem;min-height:10rem;object-fit:cover;display:block;border-radius:.18rem}
 .ir-presentation .ir-present-slide h3{color:inherit;text-transform:none;margin:0;font:520 clamp(1.6rem,3.15vw,3.25rem)/1.04 Georgia,serif;overflow-wrap:anywhere;text-wrap:balance}
 .ir-presentation .ir-present-slide p{color:inherit;max-width:36ch;margin:.75rem 0 0;font-size:clamp(.91rem,1.25vw,1.04rem);overflow-wrap:anywhere}
@@ -110,7 +112,7 @@ export const SITE_PRESENTATION_CSS = `
 .ir-presentation[data-kit=brief] .ir-present-layout{grid-template-columns:minmax(0,1.38fr) minmax(0,.62fr)}
 .ir-presentation[data-kit=brief] .ir-present-main{grid-column:1;grid-row:1}
 .ir-presentation[data-kit=brief] .ir-present-slide{border-left:.65rem solid var(--film-color)}
-.ir-presentation[data-plan=ceramics] .ir-present-slide:has(img){grid-template-columns:minmax(0,1.28fr) minmax(0,.72fr)}
+.ir-presentation[data-plan=ceramics] .ir-present-slide:has(img){grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr)}
 .ir-presentation[data-plan=ceramics] .ir-present-slide img{order:-1}
 .ir-presentation[data-plan=dispatch] .ir-present-slide h3{font-weight:750;text-transform:uppercase;letter-spacing:-.04em}
 .ir-presentation[data-plan=estate] .ir-present-slide:has(img){grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr)}
@@ -131,7 +133,7 @@ export const SITE_PRESENTATION_CSS = `
  .ir-presentation[data-kit=studio]:not([data-still=true]) .ir-present-slide:not([hidden]){animation:ir-film-ink .48s ease-out both}
  .ir-presentation[data-kit=proof]:not([data-still=true]) .ir-present-slide:not([hidden]){animation:ir-film-card .4s ease-out both}
  .ir-presentation[data-kit=brief]:not([data-still=true]) .ir-present-slide:not([hidden]){animation:ir-film-band .44s ease-out both}
- @keyframes ir-film-ink{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+ @keyframes ir-film-ink{from{opacity:.72;transform:translateX(-6px)}to{opacity:1;transform:none}}
  @keyframes ir-film-card{from{opacity:.35;transform:translateY(9px)}to{opacity:1;transform:none}}
  @keyframes ir-film-band{from{opacity:.35;clip-path:inset(0 0 0 80%)}to{opacity:1;clip-path:inset(0)}}
 }
