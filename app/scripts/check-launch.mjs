@@ -405,6 +405,7 @@ try {
       await visit.getByText('Apply edit',{exact:true}).click();
       await preview.getByText('Brunch by the bay',{exact:false}).first().waitFor();
       await visit.reload();
+      await visit.getByRole('button',{name:'Preview',exact:true}).click();
       await preview.getByText('Brunch by the bay',{exact:false}).first().waitFor();
       await visit.getByRole('region',{name:'Website setup'}).getByRole('button',{name:'Continue to Mia setup'}).click();
       await visit.getByLabel('Agent name').fill('June');
@@ -479,7 +480,7 @@ try {
       await visit.getByText('Content',{exact:true}).first().waitFor();
       await visit.goto(origin+'/projects');
       await visit.locator('.ws-home').getByText('Juniper Grill',{exact:false}).first().waitFor();
-      await visit.getByText('Agent templates · Sample voices',{exact:true}).waitFor();
+      await visit.getByText('Agent templates · Mia voice samples',{exact:true}).waitFor();
       await shot('projects');
       await visit.getByRole('button',{name:'Use the Salon booking template'}).click();
       await visit.getByLabel('Business name').fill('Blue Salon');
