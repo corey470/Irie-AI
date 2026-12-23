@@ -117,11 +117,26 @@ const originalLayouts = {
   workshop:'feature', service:'feature', visit:'stillness', mediation:'stillness', pierogi:'essence', menu:'essence',
   care:'hugo', food:'bistro', spaces:'katachi', stays:'cover',
   software:'auralink', advisory:'crosshaven', exhibit:'folio', program:'type',
+  'walking-route':'cover', skywatching:'cover', counter:'essence', handoff:'stillpoint', intake:'feature',
+};
+
+const originalGuideReferences = {
+  'Walking tours':'walking-route',
+  'Skywatching sessions':'skywatching',
+  'Pop flavors':'counter',
+  'Refill counter':'counter',
+  'Archive services':'handoff',
+  'Audiobook services':'handoff',
+  'Upholstery repairs':'intake',
+  'Shoe repairs':'intake',
+  'Tool lending':'intake',
+  'Heat pump services':'intake',
 };
 
 export function originalWebsitePlan(input) {
   const business = {...input,description:websiteDescription(input.description)};
-  const reference = getDesignBuildPlan(business);
+  const {guide} = templateSubject(business,businessBrief(business.description));
+  const reference = getDesignBuildPlan(business,'proof',originalGuideReferences[guide?.topic[1]]);
   const preferred = originalLayouts[reference.id] || 'feature';
   const matched = templatePhotos(preferred,business);
   const approvedPhoto = business.photoApproved && business.photo;

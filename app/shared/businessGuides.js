@@ -8,7 +8,7 @@ const guides = [
   ...visitorGuides,
   [/\b(?:history walks?|historic(?:al)? walking tours?|(?:old town|market district|neighborhood history) (?:walking )?tours?|storefront history)\b/i,
     'Walking tours','Explore the walks','Plan your walking route',null,[
-      ['Meeting point','Before you set out','Ask where the group meets and how to get there.','map'],
+      ['Meeting point','Before you set out','Ask where the group meets and how to get there.'],
       ['Route','Distance and surfaces','Check the distance, pace and whether the route includes steps or uneven paving.'],
       ['Private groups','Plan a walk','Tell the guide the group size and which part of the neighborhood interests you.']]],
   [/\b(?:upholstery repair|reupholster\w*|seat webbing|chair reupholstery|upholstery seams?)\b/i,
@@ -21,7 +21,7 @@ const guides = [
       ['First telescope','What to bring','Tell the group if you have a telescope or want help choosing equipment.'],
       ['Visibility','Clouds and moonlight','Ask how the club handles cloud cover and which objects it plans to look for.','stars'],
       ['Arrival','Meet after dark','Check the meeting location and whether a red-light torch is useful.']]],
-  [/\b(?:handwritten (?:letter |document )?transcription|meeting minute transcription|archive indexing|document transcription)\b/i,
+  [/\b(?:handwritten (?:letter |document )?transcription|meeting minute transcription|(?:harbor|ship|vessel) logs? transcription|archive indexing|document transcription)\b/i,
     'Archive services','Explore archive services','Prepare a batch for transcription','documents',[
       ['Sample pages','Check legibility','Choose a clear page and a hard-to-read page so the transcriber can assess the batch.'],
       ['Names and dates','Keep spellings consistent','Provide known names and dates so abbreviations can be checked against your records.'],
@@ -290,6 +290,11 @@ const cues={
 };
 // Pair an illustrated guide prompt with the actual approved offering.
 const illustratedOffers = {
+  'Pop flavors': [
+    ['Watermelon', /\bwatermelon\b/i, 'melonPop', 'Fruit pairings', 'Ask which other flavors are paired with the melon.'],
+    ['Pineapple', /\bpineapple\b/i, 'pineapplePop', 'Sweet or tart', 'Find out how sweet the pineapple tastes.'],
+    ['Strawberry', /\bstrawberry\b/i, 'berryPop', 'Ingredients', 'Check the ingredients if you need a dairy-free option.'],
+  ],
   'Bat walks': [
     ['Dusk', /\bbat detectors?\b/i, 'batDetector', 'Listen to the calls', 'Ask how the guide uses a detector while the group watches.'],
   ],

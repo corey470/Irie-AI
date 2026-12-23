@@ -163,6 +163,7 @@ export const SCRATCH_COMPOSITION_CSS = `
 .scratch-field .scratch-media{position:absolute;inset:0;z-index:-2;overflow:hidden}
 .scratch-field .scratch-media :is(img,video){block-size:100%;object-position:center 54%}
 .scratch-field[data-visual=true]::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#0a1812c9,transparent 29%,#14251f36 47%,#14251f 100%),linear-gradient(90deg,#10201988,transparent 85%)}
+.scratch-field[data-visual=false]{background:linear-gradient(156deg,#243e34,#14251f 72%)}
 .scratch-field h1{max-width:13ch;font-family:Georgia,serif;text-wrap:initial!important}
 .scratch-field .designed-cta{background:#ebddad;color:#18261d!important}
 .scratch-field-link{position:absolute;inset:auto var(--inset) 1rem auto;border-bottom:1px solid currentColor;display:flex;gap:1rem;align-items:center;min-height:44px}
@@ -283,6 +284,7 @@ export const SCRATCH_COMPOSITION_CSS = `
  [data-composition=service-index] .scratch-offerings,[data-composition=workflow] .scratch-offerings{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:3rem}
 }
 @media(prefers-reduced-motion:no-preference){
+ .designed-site:is([data-level="2"],[data-level="3"]) :is(.scratch-field,.scratch-counter)[data-visual=false] .scratch-lead{animation:scratch-index-reveal .7s ease-out both}
  .designed-site:is([data-level="2"],[data-level="3"]) .scratch-field .scratch-media img{animation:scratch-pan 4s ease-out both}
  .designed-site:is([data-level="2"],[data-level="3"]) .scratch-dispatch-index{animation:scratch-reveal .65s ease-out both}
  .designed-site:is([data-level="2"],[data-level="3"]) .scratch-counter .scratch-media{animation:scratch-plate .9s ease-out both}
