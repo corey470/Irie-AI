@@ -268,7 +268,8 @@ export const SCRATCH_COMPOSITION_CSS = `
 [data-composition=program] .scratch-index .designed-cta{background:#f5d696;color:#531410!important}
 [data-composition=program] .scratch-offerings{border-top:.35rem dashed #a62d27}
 [data-composition=workflow] .scratch-index{background:#142825;color:#dbf1e1;background-image:repeating-linear-gradient(0deg,transparent 0 20px,#28433d 20px 21px)}
-[data-composition=workflow] .scratch-index h1{font:650 clamp(3rem,7vw,7.7rem)/.9 ui-monospace,monospace!important;max-width:17ch}
+[data-composition=workflow] .scratch-lead{container-type:inline-size}
+[data-composition=workflow] .scratch-index h1{font:650 clamp(2rem,11cqi,7.7rem)/.95 ui-monospace,monospace!important;max-width:17ch}
 [data-composition=workflow] .scratch-index .designed-cta{background:#b9fdd1;color:#182f29!important}
 [data-composition=service-index] .scratch-index{background:#e9eef1;color:#172e3d}
 [data-composition=service-index] .scratch-index h1{max-width:14ch}
@@ -297,7 +298,7 @@ export const SCRATCH_COMPOSITION_CSS = `
  @keyframes scratch-plate{from{transform:translateY(10px) rotate(-3deg);opacity:.7}to{transform:translateY(0) rotate(4deg);opacity:1}}
 }
 @media(max-width:46rem){
- .designed-site[data-composition] .designed-nav{min-height:3.7rem;flex-direction:row}
+ .designed-site[data-composition] .designed-nav{display:flex;min-height:3.7rem;flex-direction:row}
  .designed-site[data-composition] .designed-nav>nav{display:none}
  .designed-site[data-composition] .designed-nav>.ic-nav{display:block;position:relative}
  .designed-site[data-composition] .ic-nav summary{min-height:44px;display:grid;place-items:center;cursor:pointer}
@@ -322,7 +323,6 @@ export const SCRATCH_COMPOSITION_CSS = `
  .scratch-conversation .scratch-media :is(img,video){aspect-ratio:1.6}
  .scratch-exhibit,.scratch-index[data-visual=true]{grid-template-columns:1fr}
  .scratch-exhibit .scratch-lead{grid-row:1}
- [data-composition=workflow] .scratch-index h1{font-size:clamp(2.65rem,10vw,5rem)!important}
 
 }
 `;
