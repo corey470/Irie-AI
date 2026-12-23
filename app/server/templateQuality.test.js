@@ -195,6 +195,8 @@ test('scratch layouts give specific visitor tasks their own guide and chapter pi
     assert.equal(site.design.business.photo, cover);
     assert.deepEqual(templateIssues(site, layout, facts), []);
     const html = reviewHtml(site);
+    if (['cover','essence'].includes(layout))
+      assert.match(html,/\[data-piece="hero"\] \.ir-box \.ir-slot\.ir-photo\{width:100%\}/);
     const sectionMarkup = html.match(/<section[^>]+class="ir-presentation"[\s\S]+?<\/section>/)?.[0];
     assert(sectionMarkup?.includes(fs.readFileSync(new URL('../public'+scene,import.meta.url)).toString('base64')), plan);
   }

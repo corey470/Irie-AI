@@ -288,6 +288,8 @@ export function layoutCss(key,spec) {
   lines.push('@media(max-width:760px){');
   add(' .ir-box.ir-box','grid-template-columns:minmax(0,1fr);width:100%;gap:min(20px,'+spec.gap+'px)');
   add(' .ir-box .ir-slot.ir-photo','min-height:0;aspect-ratio:1.45;order:2');
+  // Mobile WebKit cannot infer the width of this grid item from its absolute child.
+  if (key==='hero') add(' .ir-box .ir-slot.ir-photo','width:100%');
   add(' .ir-slot :is(h1,h2,.ir-identity)','font-size:clamp(30px,'+Math.min(11.8,spec.size/5)+'vw,52px)');
   add(' .ir-box .ir-slot p','font-size:16px');
   if (spec.directed) {
