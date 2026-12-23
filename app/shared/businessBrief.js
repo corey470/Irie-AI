@@ -13,6 +13,13 @@ const splitList = text => text.split(/\s*[,;•\n]\s*/).flatMap((item,i,all)=>{
   return pieces;
 });
 
+// Keep explicit site directions out of customer-facing prose and image matching.
+export function websiteDescription(text = '') {
+  const direction = /^(?:(?:design|style|tone|palette|colors?|layout|motion|typography|fonts?|images?)\s*(?::|—)|(?:please\s+)?(?:make|design|build|style)\s+(?:me\s+)?(?:the|a|an|this|my|our)\s+(?:new\s+)?(?:website|site|page)\b|(?:the|this|my|our)\s+(?:website|site|page)\s+(?:should|needs? to|must)\b|(?:use|choose)\s+[^.!?]*\b(?:colou?rs?|palette|fonts?|typography|layout|animations?)\b)/i;
+  return text.split(/\n+|(?<=[.!?])(?<!\bSt\.)(?<!\bDr\.)\s+(?=[A-Z])/)
+    .map(line => line.trim()).filter(line => line && !direction.test(line)).join('\n');
+}
+
 export function businessBrief(raw) {
   const text = raw.trim().replace(/\r/g,'');
   const services = [];

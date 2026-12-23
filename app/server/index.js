@@ -349,7 +349,7 @@ app.post('/api/projects', auth, (req, res) => {
     recordVisit(req.user,persist);
     return ok(res,{project:projectPublic(project)});
   }
-  if (freeBeta && (!['website','both'].includes(kind) || !siteStarter(studio?.start)?.hasSampleDraft || studio.source)) return paused(res);
+  if (freeBeta && (!['website','both'].includes(kind) || !(studio?.start === 'original' || siteStarter(studio?.start)?.hasSampleDraft) || studio.source)) return paused(res);
   const fromAgent=customerWorkspace && req.body?.fromAgent;
   const sourceAgent=fromAgent && projectById(fromAgent.id);
   if (fromAgent && (kind!=='both' || !sourceAgent || sourceAgent.userId!==req.user.id ||
@@ -1031,23 +1031,29 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
   if (req.user.credits < cost) return res.status(402).json({ error: 'You don’t have enough build credits.', code: 'credits' });
 
   if (req.body.updatedAt && req.body.updatedAt !== p.updatedAt) return res.status(409).json({error:'Reload this draft before building.'});
+  if (model === 'irie-template' && !p.studio)
+    return res.status(409).json({error:'Open the website studio before building.'});
   const template = siteStarter(p.studio?.start);
+  const original = p.studio?.start === 'original' && model === 'irie-template';
   const {run,controller,record,finish,verify} = beginReview(p,'build',cost);
   const input = structuredClone(approved);
   try {
-    record(model === 'irie-template' ? 'Composing the selected template from approved details' : 'Generating the design from approved details');
+    record(original ? 'Matching a GetDesign layout and photos to the approved details'
+      : model === 'irie-template' ? 'Composing the selected template from approved details' : 'Generating the design from approved details');
     const useTemplatePhoto = req.body.templatePhoto === true && !p.siteMedia?.image && !p.siteMedia?.video;
     let site = await designWebsite(req.user.id, input, { model, animation, direction, start:p.studio?.start,
-      booking:p.studio?.booking, signal:controller.signal, useTemplatePhoto, templateArt:req.body.templateArt===true });
+      booking:p.studio?.booking, signal:controller.signal, useTemplatePhoto, templateArt:req.body.templateArt===true,
+      hasCustomMedia:Boolean(p.siteMedia?.image || p.siteMedia?.video || p.siteMedia?.scene) });
     site = withRiseCalendar(site, p.studio);
     if (p.site?.design?.presentation) {
       const {kit,video} = p.site.design.presentation;
       site.design.presentation = {...site.design.presentation, kit, ...(video ? {video} : {})};
     }
     if (p.siteMedia) site.media = p.siteMedia;
-    if (template) site = await verify(site,true);
-    if (template && model==='irie-template' && site.design?.templateArt) {
-      const issues=templateIssues(site,template.id,input);
+    if (template || original) site = await verify(site,true);
+    if ((template || original) && model==='irie-template' && site.design?.templateArt) {
+      const issues=templateIssues(site,original ? site.generation.layout : template.id,
+        original ? {...input,description:site.design.business.description} : input);
       if(issues.length){
         record(issues.join(', '));
         throw Object.assign(new Error('The selected photos or sections did not fit this layout. Your draft is unchanged.'),{code:'review_failed'});
@@ -1061,7 +1067,7 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
       return res.status(409).json({ error: 'The draft changed during the build. Review it and try again.' });
     }
     const assistant = p.kind === 'both' ? {...p,site} : null;
-    if (assistant) attachWebsiteAgent(assistant, input);
+    if (assistant) attachWebsiteAgent(assistant, original ? {...input,description:site.design.business.description} : input);
     if (!spendCredits(req.user, cost, `build:${p.id}`, 'Website builds',run.id)) {
       finish('failed');
       return res.status(402).json({error:'You don’t have enough build credits.',code:'credits'});

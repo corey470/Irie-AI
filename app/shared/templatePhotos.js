@@ -1,5 +1,6 @@
 import {templateSubject} from './templateSubject.js';
-import {businessBrief} from './businessBrief.js';
+import {businessBrief,websiteDescription} from './businessBrief.js';
+import {getDesignBuildPlan} from './getDesignBuildPlan.js';
 import {starterShowcase} from './showcaseExamples.js';
 import {photos} from './photoLibrary.js';
 import {usesEntryImages} from './pageOutline.js';
@@ -107,4 +108,28 @@ export function templatePhotos(id,facts) {
 export function suggestedPhotos(id,facts) {
   const {hero,chapter,check,cards,gallery,road}=templatePhotos(id,facts);
   return [...new Set([hero,chapter,check,...cards,...gallery,...road].filter(Boolean))];
+}
+
+// These layouts implement the composition of each GetDesign reference with
+// Irie's own sections, imagery and controls. The project still starts at original.
+const originalLayouts = {
+  ceramics:'stillpoint', dispatch:'launch', estate:'crosshaven', field:'cover',
+  workshop:'feature', service:'feature', visit:'stillness', menu:'essence',
+  care:'hugo', food:'bistro', spaces:'katachi', stays:'cover',
+  software:'auralink', advisory:'crosshaven',
+};
+
+export function originalWebsitePlan(input) {
+  const business = {...input,description:websiteDescription(input.description)};
+  const reference = getDesignBuildPlan(business);
+  const preferred = originalLayouts[reference.id] || 'feature';
+  const matched = templatePhotos(preferred,business);
+  const approvedPhoto = business.photoApproved && business.photo;
+  // Some frames require photography. An unmatched subject can still have
+  // a complete page with its own typography, offers and motion.
+  const photoRequired = ['cover','feature','launch'].includes(preferred);
+  const useType = photoRequired && !approvedPhoto && (!matched.hero || matched.hero === photos.darkWave);
+  const layout = useType ? 'type' : preferred;
+  const images = useType ? templatePhotos(layout,business) : matched;
+  return { layout, reference, business, images };
 }
