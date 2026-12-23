@@ -113,8 +113,8 @@ export function suggestedPhotos(id,facts) {
 // These layouts implement the composition of each GetDesign reference with
 // Irie's own sections, imagery and controls. The project still starts at original.
 const originalLayouts = {
-  ceramics:'stillpoint', dispatch:'launch', estate:'crosshaven', field:'cover',
-  workshop:'feature', service:'feature', visit:'stillness', menu:'essence',
+  ceramics:'stillpoint', dispatch:'launch', estate:'crosshaven', 'bat-watch':'cover', field:'cover',
+  workshop:'feature', service:'feature', visit:'stillness', mediation:'stillness', pierogi:'essence', menu:'essence',
   care:'hugo', food:'bistro', spaces:'katachi', stays:'cover',
   software:'auralink', advisory:'crosshaven',
 };

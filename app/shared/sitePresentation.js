@@ -81,9 +81,12 @@ function presentationSlides(site) {
     body: clean(design.intro || hero?.sub, 220),
     photo,
   };
-  const slides = rows.filter(row => clean(row?.name, 100) && clean(row.name, 100).toLowerCase() !== first.title.toLowerCase())
-    .slice(0, 3).map(row => ({title:clean(row.name,100), body:clean(row.detail || row.desc,200),
-      photo:heroPhoto(row.image || (work?.items || []).find(item=>item?.name?.toLowerCase()===row.name.toLowerCase())?.image) }));
+  const compare = value => clean(value,160).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const openingOffer = rows.find(row => compare(row?.name) === compare(first.title));
+  if (openingOffer) first.topic = clean(openingOffer.name,100);
+  const slides = rows.filter(row => clean(row?.name,100) && row !== openingOffer)
+    .slice(0, 3).map(row => ({title:clean(row.name,100), topic:clean(row.name,100), body:clean(row.detail || row.desc,200),
+      photo:heroPhoto(row.image || (work?.items || []).find(item=>compare(item?.name)===compare(row.name))?.image) }));
   if (!slides.length) {
     const about = sections.find(section => section.type === 'about' && section.body && section.body !== design.intro);
     if (about) slides.push({ title: clean(about.heading || business.name, 100), body: clean(about.body, 200), photo: heroPhoto(business.chapter) });
@@ -114,6 +117,11 @@ export const SITE_PRESENTATION_CSS = `
 .ir-presentation[data-kit=brief] .ir-present-slide{border-left:.65rem solid var(--film-color)}
 .ir-presentation[data-plan=ceramics] .ir-present-slide:has(img){grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr)}
 .ir-presentation[data-plan=ceramics] .ir-present-slide img{order:-1}
+.ir-presentation[data-plan=pierogi] .ir-present-slide:has(img){grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+.ir-presentation[data-plan=pierogi] .ir-present-slide img{order:-1}
+.ir-presentation[data-plan=bat-watch] canvas{mask-image:linear-gradient(0deg,#000,transparent 84%)}
+.ir-presentation[data-plan=mediation] .ir-present-slide{border-left-width:1px;border-radius:.2rem}
+@media(max-width:720px){.ir-presentation[data-plan=pierogi] .ir-present-slide:has(img){grid-template-columns:1fr}}
 .ir-presentation[data-plan=dispatch] .ir-present-slide h3{font-weight:750;text-transform:uppercase;letter-spacing:-.04em}
 .ir-presentation[data-plan=estate] .ir-present-slide:has(img){grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr)}
 .ir-present-controls{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-top:.7rem}
@@ -191,7 +199,17 @@ export function initPresentation(root) {
     if (canvas.height !== height) canvas.height = height;
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = rgb;
-    if (root.dataset.kit === 'brief') {
+    if (root.dataset.plan === 'bat-watch') {
+      ctx.strokeStyle = rgb;
+      for (let line = 0; line < 7; line++) {
+        const y = height * (.5 + line * .072);
+        ctx.globalAlpha = .2 + line * .065;
+        ctx.beginPath();
+        ctx.moveTo(0,y);
+        ctx.bezierCurveTo(width*.27,y-35,width*.62,y+50*Math.sin(time+line*.17),width,y-14);
+        ctx.stroke();
+      }
+    } else if (root.dataset.kit === 'brief') {
       ctx.strokeStyle = rgb;
       for (let row = 0; row < 11; row++) {
         const y = height * (row + 1) / 13;
@@ -283,7 +301,7 @@ export function SitePresentation({ site, colors, mia }) {
         : h('div', null,
           slides.map((slide, index) => h('article', {key:index, className:'ir-present-slide', hidden:index !== 0},
             h('div', null, h('h3', null, slide.title), slide.body && h('p', null, slide.body),
-              mia && index > 0 && h('button',{type:'button',className:'ir-film-ask','data-mia-topic':slide.title},'Ask '+mia+' about '+slide.title)),
+              mia && slide.topic && h('button',{type:'button',className:'ir-film-ask','data-mia-topic':slide.topic},'Ask '+mia+' about '+slide.topic)),
             slide.photo && h('img', {src:slide.photo, alt:'', loading:'lazy', decoding:'async'}))),
           slides.length > 1 && h('div', {className:'ir-present-controls', hidden:true},
             h('button', {type:'button','data-start':''}, 'Play intro'),

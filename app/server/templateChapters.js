@@ -124,7 +124,9 @@ export function dressTemplate(page,id,copy,images) {
   page.sections.splice(first?0:Math.min(1,page.sections.length),0,work);
   if(images?.gallery.length>=2 && !d.sourceTemplate && !page.sections.some(s=>s.type==='gallery'))
     page.sections.push({type:'gallery',heading:copy.plan.id==='ceramics'?'At the studio':'In pictures',photos:images.gallery});
-  if (!d.sourceTemplate && copy.plan.id==='dispatch' && heading==='Delivery services')
-    d.pageOrder=['services','showcase','about','gallery','visit'];
+  if (!d.sourceTemplate && (copy.plan.id==='mediation' || copy.plan.id==='pierogi' ||
+      copy.plan.id==='dispatch' && heading==='Delivery services')) {
+    d.pageOrder=['services','showcase','about','steps','gallery','faq','visit'];
+  }
 
 }

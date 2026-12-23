@@ -14,7 +14,7 @@ import {verifySource} from './verifySource.js';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {Showcase} from '../shared/projectShowcase.js';
-import {getPresentation} from '../shared/sitePresentation.js';
+import {getPresentation,SitePresentation} from '../shared/sitePresentation.js';
 
 const build=(start,input)=>designWebsite('test',input,{
   model:'irie-template',start,animation:1,useTemplatePhoto:true,templateArt:true
@@ -173,4 +173,37 @@ test('start from scratch preserves approved photos and skips sample artwork when
   const custom = await designWebsite('test', input, {...options,hasCustomMedia:true});
   assert.equal(custom.design.business.photo,null);
   assert.notEqual(custom.design.templateArt,true);
+});
+
+test('scratch layouts give specific visitor tasks their own guide and chapter pictures', async () => {
+  const cases = [
+    ['cover', 'bat-watch', 'Before the bats emerge', 'A company offering guided bat walks at dusk.',
+      ['Twilight bat walks', 'Bat detector walks'], photos.batWalk, photos.batDetector],
+    ['launch', 'dispatch', 'From pickup to drop-off', 'A cargo bike courier serving downtown.',
+      ['Downtown document delivery', 'Retail parcel pickup'], photos.cargoBike, photos.cargoParcels],
+    ['essence', 'pierogi', 'From the pierogi kitchen', 'A small kitchen making potato and sour cherry pierogi.',
+      ['Potato pierogi', 'Sour cherry pierogi'], photos.pierogiPlate, photos.cherryPierogi],
+    ['stillness', 'mediation', 'Before the first conversation', 'A family mediation practice.',
+      ['Family mediation', 'Co-parent planning'], photos.mediationTable, photos.documents],
+  ];
+  for (const [layout, plan, title, description, services, cover, scene] of cases) {
+    const facts = {name:'Sample business', description, services};
+    const site = await designWebsite('test', facts, {start:'original', model:'irie-template', animation:2});
+    assert.equal(site.generation.layout, layout);
+    assert.equal(getPresentation(site).plan.id, plan);
+    assert.equal(getPresentation(site).plan.title, title);
+    assert.equal(site.design.business.photo, cover);
+    assert.deepEqual(templateIssues(site, layout, facts), []);
+    const html = reviewHtml(site);
+    const sectionMarkup = html.match(/<section[^>]+class="ir-presentation"[\s\S]+?<\/section>/)?.[0];
+    assert(sectionMarkup?.includes(fs.readFileSync(new URL('../public'+scene,import.meta.url)).toString('base64')), plan);
+  }
+});
+
+test('the opening intro lets a visitor ask about its named offering', async () => {
+  const site = await designWebsite('test', {
+    name:'Sample', description:'A family mediation practice.', services:['Family mediation','Online mediation'],
+  }, {start:'original', model:'irie-template', animation:2});
+  const markup = renderToStaticMarkup(createElement(SitePresentation,{site,mia:'Mia'}));
+  assert.match(markup, /data-mia-topic="Family mediation"/);
 });
