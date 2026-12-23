@@ -44,6 +44,7 @@ function inspectLayout() {
   };
   let contrastChecks = 0;
   for (const el of document.querySelectorAll('.designed-cta')) {
+    if (!el.getClientRects().length) continue;
     const style = getComputedStyle(el);
     const fg = luminance(style.color), bg = luminance(style.backgroundColor);
     if (fg !== null && bg !== null && style.backgroundImage === 'none') {

@@ -1,3 +1,5 @@
+import { scratchComposition } from './getDesignBuildPlan.js';
+
 // Keep the editor, website and downloadable renderer in the same reading order.
 export function orderedSections(design, sections) {
   const order = design.sourceTemplate === 'open-road@1'
@@ -9,7 +11,7 @@ export function orderedSections(design, sections) {
 
 export function menuLinks(site, sections) {
   const { design } = site;
-  const launch = design.layout === 'launch' && !design.direction?.hero;
+  const launch = !scratchComposition(site) && design.layout === 'launch' && !design.direction?.hero;
   const visible = type => sections.find(s => !s.hidden && s.type === type);
   const services = visible('services');
   const defaults = [

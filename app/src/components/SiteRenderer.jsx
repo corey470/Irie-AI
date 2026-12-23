@@ -9,6 +9,7 @@ import { heroPhoto, heroScene } from '../../shared/heroMedia.js';
 import { DesignedPage } from '../../shared/designedPage.js';
 import { showcaseQuestion } from '../../shared/projectShowcase.js';
 import { SitePresentation } from '../../shared/sitePresentation.js';
+import { scratchComposition } from '../../shared/getDesignBuildPlan.js';
 import { MOTION_CSS, MOTION_RUNTIME } from '../../shared/siteMotion.js';
 import splitChars from './splitChars.jsx';
 
@@ -1379,7 +1380,9 @@ export default function SiteRenderer(props) {
   if (site?.design?.pagePlan) return <><PlannedWebsite site={site} onTalk={talk} />{styles}</>;
   if (site?.design?.cinematic) return <><CinematicPage site={site} onTalk={talk} />{styles}</>;
   const authored = authoredTemplateFor(site?.design);
-  const contextual = onAsk && !site?.example && site?.sections?.some(s => s.type === 'showcase' && !s.hidden && s.items?.length);
+  const composition = scratchComposition(site);
+  const contextual = onAsk && !site?.example && site?.sections?.some(s => !s.hidden &&
+    (s.type === 'showcase' && s.items?.length || composition && s.type === 'services'));
   const page = authored ? <AuthoredSite site={site} template={authored} mia={contextual ? mia : undefined} onAsk={contextual ? onAsk : undefined} />
     : site?.design ? <DesignedPage site={site} mia={contextual ? mia : undefined} /> : <TemplateSite {...props} />;
   const content = contextual && !authored ? <div style={{display:'contents'}} onClick={event => {

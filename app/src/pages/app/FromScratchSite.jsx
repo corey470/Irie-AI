@@ -721,9 +721,9 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                     <summary>GetDesign inspiration · {designReference.label}</summary>
                     <p>{designReference.idea}</p>
                     <a href={designReference.template} target="_blank" rel="noreferrer">Website reference</a>
-                    {' · '}<a href={designReference.film || SITE_PRESENTATIONS[designReference.kit].film}
+                    {(!localPlan || !designReference.composition) && <>{' · '}<a href={designReference.film || SITE_PRESENTATIONS[designReference.kit].film}
                       target="_blank" rel="noreferrer">Video reference</a>
-                    {' · '}{SITE_PRESENTATIONS[designReference.kit].effect}
+                    {' · '}{SITE_PRESENTATIONS[designReference.kit].effect}</>}
                   </details>}
                   {localBuild && <p>Desktop and phone checks run before saving. A failed check keeps the last draft and uses no Irie build credits.</p>}
                   {cover && <label className="ws-cover"><img alt="" src={cover} />

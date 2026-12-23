@@ -43,18 +43,18 @@ async function measurePage(){
   await Promise.all(images.filter(img=>img.src.startsWith('data:')).map(img=>img.decode().catch(()=>{})));
   await document.fonts.ready;
   const native=!document.querySelector('.designed-site');
-  const sectionNodes=[...document.querySelectorAll(native?'main section,footer':'.designed-hero,.designed-section,.designed-foot')];
+  const sectionNodes=[...document.querySelectorAll(native?'main section,footer':'.designed-hero,.designed-section,.scratch-offerings,.scratch-guide,.designed-foot')];
   const pieces=sectionNodes.map(el=>el.dataset.piece || el.id || (el.matches('footer')?'footer':'hero'));
   const button=document.querySelector('.designed-hero .designed-cta,.plan-hero .plan-button,.cine-hero .cine-button,.intro .hero-action,.hero a[href]');
   const bounds=button?.getBoundingClientRect();
-  const photo=document.querySelector('.designed-hero-media img');
+  const photo=document.querySelector('.designed-hero-media img,.scratch-media img');
   let crop;
   if(photo?.naturalWidth && photo.offsetHeight && getComputedStyle(photo).objectFit==='cover') {
     const factor=(photo.naturalWidth/photo.naturalHeight)/(photo.offsetWidth/photo.offsetHeight);
     crop=Math.round((1-Math.min(factor,1/factor))*100);
   }
   const issues=[];
-  if (photo?.naturalWidth && photo.closest('.ir-slot.ir-photo') && (!photo.offsetWidth || !photo.offsetHeight))
+  if (photo?.naturalWidth && photo.closest('.ir-slot.ir-photo,.scratch-media') && (!photo.offsetWidth || !photo.offsetHeight))
     issues.push('Hero photo has no visible area');
   const titleBox=document.querySelector('h1')?.getBoundingClientRect();
   const art=[...document.querySelectorAll('.designed-hero img,.designed-hero svg')].map(n=>n.getBoundingClientRect())
