@@ -54,6 +54,8 @@ async function measurePage(){
     crop=Math.round((1-Math.min(factor,1/factor))*100);
   }
   const issues=[];
+  if (photo?.naturalWidth && photo.closest('.ir-slot.ir-photo') && (!photo.offsetWidth || !photo.offsetHeight))
+    issues.push('Hero photo has no visible area');
   const titleBox=document.querySelector('h1')?.getBoundingClientRect();
   const art=[...document.querySelectorAll('.designed-hero img,.designed-hero svg')].map(n=>n.getBoundingClientRect())
     .filter(r=>r.width*r.height>innerWidth*innerHeight*.04).sort((a,b)=>b.width*b.height-a.width*a.height)[0];
