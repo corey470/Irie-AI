@@ -72,7 +72,23 @@ const defaults = {
     idea:'Lead with useful examples, then show the service choices and a clear next action.'},
 };
 
+// These directions are selected by the same approved visitor guide used
+// for copy and photography, including when none of the broad patterns fit.
+const guidePlans = {
+  'walking-route':{id:'walking-route',template:'community-garden-website-template',label:'Community Garden',kit:'studio',
+    title:'Plan your walking route',idea:'Lead with the named walks and make the meeting and terrain details easy to find.'},
+  'skywatching':{id:'skywatching',template:'cabin-rental-website-template',label:'Cabin Rental',kit:'studio',
+    title:'Prepare for a night under the sky',idea:'Begin with the night sky, then guide visitors through sessions and arrival details.'},
+  'counter':{id:'counter',template:'bakery-website-template',label:'Bakery',kit:'studio',
+    title:'See what is at the counter',idea:'Use a printed counter menu with named products and photographs of the matching items.'},
+  'handoff':{id:'handoff',template:'freelance-designer-website-template',label:'Freelance Designer',kit:'proof',
+    title:'Plan the handoff',idea:'Pair the work with a clear order for supplying material, reviewing it and receiving the result.'},
+  'intake':{id:'intake',template:'commercial-contractor-website-template',label:'Commercial Contractor',kit:'brief',
+    title:'Choose the work',idea:'Show the named options and let visitors expand the details they need before getting in touch.'},
+};
+
 const compositions = {
+  'walking-route':'field-guide', skywatching:'field-guide', counter:'counter-menu', handoff:'workflow', intake:'job-board',
   'bat-watch':'field-guide', field:'field-guide', stays:'field-guide',
   dispatch:'job-board', service:'job-board', workshop:'job-board',
   pierogi:'counter-menu', food:'counter-menu', menu:'counter-menu',
@@ -96,7 +112,7 @@ export function getDesignBuildPlan(business = {}, defaultKit = 'proof', referenc
     ? value.replace(/\b(?:no|not|never|without|excluding|don[’']t|doesn[’']t)\b[^.!?;]*?(?=\bbut\b|[.!?;]|$)/gi,'') : '';
   const services = Array.isArray(business.services) ? business.services.map(positive).join(' ') : '';
   const description = positive(business.description);
-  const plan = patterns.find(entry=>entry.id===reference) || Object.values(defaults).find(entry=>entry.id===reference) ||
+  const plan = (Object.hasOwn(guidePlans,reference) ? guidePlans[reference] : null) || patterns.find(entry=>entry.id===reference) || Object.values(defaults).find(entry=>entry.id===reference) ||
     patterns.find(entry=>entry.matches.test(services)) ||
     patterns.find(entry=>entry.matches.test(description)) || defaults[defaultKit] || defaults.proof;
   return {

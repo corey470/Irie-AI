@@ -250,3 +250,46 @@ test('niche briefs keep the selected template and ground the guide in the busine
     }
   }
 });
+
+test('scratch layouts use the approved niche guide to choose the composition and media', async () => {
+  const cases = [
+    ['Small-group historic walking tours through the old rail district.',
+      ['Depot history walk', 'Brick Storefront Walk'], 'field-guide', 'Plan your walking route', null],
+    ['A pedal-powered paleta cart serving small-batch fruit pops in Richmond.',
+      ['Watermelon lime pops: a bright tart finish.', 'Pineapple ginger pops: a sharp ginger bite.', 'Strawberry basil pops'],
+      'counter-menu', 'Choose a pop', photos.melonPop, photos.pineapplePop, photos.berryPop],
+    ['Document transcription for maritime museums and family collections.',
+      ['Harbor log transcription: searchable transcripts of handwritten daily logs.', 'Index of vessel names'],
+      'workflow', 'Prepare a batch for transcription', photos.documents],
+    ['An upholstery repair workshop for family furniture.',
+      ['Seat webbing repair', 'Upholstery seam repair', 'Chair reupholstery'],
+      'job-board', 'Prepare a piece for repair', photos.fabric],
+    ['Astronomy club.',
+      ['Telescope sessions', 'Constellation walks'], 'field-guide', 'Prepare for a night under the sky', photos.stars],
+    ['A neighborhood refill shop.',
+      ['Laundry concentrate refills', 'Dish soap refills'], 'counter-menu', 'Plan your refill', null],
+    ['A tool library.',
+      ['Hand tool rentals', 'Tool orientation'], 'job-board', 'Borrow and return a tool', null],
+    ['A studio for narrated books.',
+      ['Audiobook narration', 'Spoken-word editing'], 'workflow', 'From manuscript to master', photos.microphone],
+    ['A shoe repair counter.',
+      ['Boot resoling', 'Heel replacements'], 'job-board', 'Before you bring a pair in', null],
+    ['Heat pump installations.',
+      ['Heat pump installation', 'Site assessment'], 'job-board', 'Plan a home assessment', null],
+  ];
+  for (const [description,services,composition,title,cover,...pictures] of cases) {
+    const facts={name:'Sample business',description,services};
+    const site=await designWebsite('test',facts,{start:'original',model:'irie-template',animation:2});
+    const work=site.sections.find(section=>section.type==='showcase');
+    assert.equal(work.heading,title);
+    assert.equal(site.design.business.photo,cover);
+    assert.deepEqual(templateIssues(site,site.generation.layout,facts),[]);
+    const html=renderToStaticMarkup(createElement(DesignedPage,{site,mia:'Mia'}));
+    assert(html.includes('data-composition="'+composition+'"'),description);
+    for (const picture of pictures) assert(html.includes(picture),description);
+    if (composition==='counter-menu' && pictures.length) {
+      assert.match(html,/data-mia-topic="Pineapple ginger pops"/);
+      assert.match(html,/Pineapple ginger pops<\/figcaption>/);
+    }
+  }
+});

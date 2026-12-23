@@ -57,7 +57,7 @@ export const visitorGuides = [
       ['Beans','Roast and grind','Choose a roast and tell the roaster which brewing method you use.','beans'],
       ['Cold brew','Over ice','Check the mixing instructions before pouring over ice.','coldBrew'],
       ['Frequency','Your coffee routine','How many cups do you brew in a week? Compare that with the size of each bag.','latte']]],
-  [/\b(?:popsicles?|ice pops?|fruit pops?|paletas?|frozen pops?|ice lollies|(?:watermelon|pineapple|strawberry|mango) (?:ice |frozen )?pops?)\b/i,
+  [/\b(?:popsicles?|ice pops?|fruit pops?|paletas?|frozen pops?|ice lollies|(?:watermelon|pineapple|strawberry|mango)(?: [a-z]+){0,2} (?:ice |frozen )?pops?)\b/i,
     'Pop flavors','Pick a flavor','Choose a pop','popCart',[
       ['Watermelon','Fruit pairings','Ask which other flavors are paired with the melon.','melonPop'],
       ['Pineapple','Sweet or tart','Find out how sweet the pineapple tastes.','pineapplePop'],
