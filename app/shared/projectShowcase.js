@@ -72,7 +72,7 @@ function selection(items,mode,title,mia,editor) {
           h('div',{className:'work-description'},h('h3',null,item.name),story(item),ask(item,mia)))))));
 }
 
-export function Showcase({section,mia,editorial=false}) {
+export function Showcase({section,mia,editorial=false,still=false}) {
   const {mode,items,photo:src,heading,rhythm={}}=section;
   if(!items?.length)return null;
   let content;
@@ -85,7 +85,7 @@ export function Showcase({section,mia,editorial=false}) {
       h('output',null,'All items checked'),
       mia && h('button',{type:'button',className:'work-ask','data-mia-shortlist':''},'Ask '+mia+' about these options')));
   else content=selection(items,mode,heading,mia,editorial);
-  return h('div',{className:'work','data-mode':mode,'data-editorial':editorial || undefined,style:{
+  return h('div',{className:'work','data-mode':mode,'data-editorial':editorial || undefined,'data-still':still || undefined,style:{
     '--work-gap':(Number(rhythm.inset)||24)+'px',
     '--work-radius':(Number(rhythm.radius)||8)+'px',
     '--work-leading':Math.max(.95,Math.min(1.15,Number(rhythm.lineHeight)||1.05)),
@@ -245,5 +245,6 @@ export const SHOWCASE_CSS = `
   .work .work-view,.work .work-dialog:popover-open,.work details[open] .work-copy{animation:work-arrive .42s cubic-bezier(.22,.61,.36,1) both}
   @keyframes work-arrive{from{opacity:.25;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 }
-@media(prefers-reduced-motion:reduce){.work *{transition:none!important}}
+.work[data-still] *{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){.work *{animation:none!important;transition:none!important}}
 `;

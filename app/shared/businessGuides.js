@@ -6,6 +6,51 @@ import {bestSubject} from './businessIntent.js';
 // Only the customer's actual list becomes the service menu.
 const guides = [
   ...visitorGuides,
+  [/\b(?:history walks?|historic(?:al)? walking tours?|(?:old town|market district|neighborhood history) (?:walking )?tours?|storefront history)\b/i,
+    'Walking tours','Explore the walks','Plan your walking route',null,[
+      ['Meeting point','Before you set out','Ask where the group meets and how to get there.','map'],
+      ['Route','Distance and surfaces','Check the distance, pace and whether the route includes steps or uneven paving.'],
+      ['Private groups','Plan a walk','Tell the guide the group size and which part of the neighborhood interests you.']]],
+  [/\b(?:upholstery repair|reupholster\w*|seat webbing|chair reupholstery|upholstery seams?)\b/i,
+    'Upholstery repairs','Explore upholstery repairs','Prepare a piece for repair','fabric',[
+      ['Frame','Where it moves','Show where the chair rocks or where a seat has lost support.'],
+      ['Fabric','What you want to keep','Share a close photo of the fabric, seams and trim.','fabric'],
+      ['Pickup','Getting it to the shop','Have the dimensions handy when you ask about drop-off or pickup.']],[],null,'fabric'],
+  [/\b(?:astronomy club|telescope sessions?|constellation walks?|lunar observation|stargazing lessons?)\b/i,
+    'Skywatching sessions','See skywatching sessions','Prepare for a night under the sky','stars',[
+      ['First telescope','What to bring','Tell the group if you have a telescope or want help choosing equipment.'],
+      ['Visibility','Clouds and moonlight','Ask how the club handles cloud cover and which objects it plans to look for.','stars'],
+      ['Arrival','Meet after dark','Check the meeting location and whether a red-light torch is useful.']]],
+  [/\b(?:handwritten (?:letter |document )?transcription|meeting minute transcription|archive indexing|document transcription)\b/i,
+    'Archive services','Explore archive services','Prepare a batch for transcription','documents',[
+      ['Sample pages','Check legibility','Choose a clear page and a hard-to-read page so the transcriber can assess the batch.'],
+      ['Names and dates','Keep spellings consistent','Provide known names and dates so abbreviations can be checked against your records.'],
+      ['Delivery','Choose the output','Ask about transcribed text, file names and search fields.']]],
+  [/\b(?:refill shops?|laundry concentrate refills?|dish soap refills?|hand wash refills?|detergent refills?)\b/i,
+    'Refill counter','See what you can refill','Plan your refill',null,[
+      ['Container','Bring it clean','Ask which containers and sizes the counter can fill.'],
+      ['Product','Check what goes in','Confirm which concentrate or soap you want and how to label the container.'],
+      ['Quantity','Choose how much','Ask how refills are measured and whether there is a minimum quantity.']]],
+  [/\b(?:shoe repair|boot resoling|shoe resoling|heel replacements?)\b/i,
+    'Shoe repairs','Explore shoe repairs','Before you bring a pair in',null,[
+      ['Sole','Show the wear','Take a photo of both soles and note where traction has worn away.'],
+      ['Stitching','Point out loose seams','Show where the stitching has opened and whether the lining is affected.'],
+      ['Heel','Check the height','Request an estimate for repairing both heels if the pair wears unevenly.']]],
+  [/\b(?:tool librar(?:y|ies)|hand tool rentals?|tool orientation|tool lending)\b/i,
+    'Tool lending','Explore tool lending','Borrow and return a tool',null,[
+      ['Choose','Describe your project','Tell the tool library what you plan to make or fix before choosing a tool.'],
+      ['Collect','Check the kit','Ask about an orientation and which accessories are included.'],
+      ['Return','Close the loan','Confirm the return window and how to report missing or damaged parts.']]],
+  [/\b(?:audiobook narration|audiobooks?|spoken.word editing|narrated books)\b/i,
+    'Audiobook services','Explore audiobook services','From manuscript to master','microphone',[
+      ['Manuscript','Prepare a sample','Share a short excerpt and a guide to pronouncing names.'],
+      ['Recording','Approve the reading','Ask how you can review narration pace and tone before the full recording.'],
+      ['Master','Plan the handoff','Confirm which file format and chapter splits your distributor requires.']]],
+  [/\b(?:heat pumps?|heat.pump installations?)\b/i,
+    'Heat pump services','Explore heat pump services','Plan a home assessment',null,[
+      ['Current system','Identify what you have','Share the model or a clear photo of the equipment label.'],
+      ['Rooms','Describe comfort needs','Note which rooms run hot or cold and how you use them.'],
+      ['Access','Prepare for the visit','Ask where the team needs access to assess indoor and outdoor equipment.']]],
   [/\b(?:bat walks?|bat watching|bat tours?|bat emergence)\b/i,
     'Bat walks','Explore the walks','Before the bats emerge','batWalk',[
       ['Meeting point','Where to start','Ask where to meet and how far the group will walk.'],

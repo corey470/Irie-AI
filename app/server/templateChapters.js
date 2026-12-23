@@ -1,6 +1,7 @@
 import {starterShowcase} from '../shared/showcaseExamples.js';
 import {templateSubject} from '../shared/templateSubject.js';
 import {businessBrief} from '../shared/businessBrief.js';
+import {photos} from '../shared/photoLibrary.js';
 import {getDesignBuildPlan} from '../shared/getDesignBuildPlan.js';
 
 // Editorial prompts, not claims about the business. A restaurant using a
@@ -93,7 +94,10 @@ export function dressTemplate(page,id,copy,images) {
   if(images){
     d.templateArt=true;
     if(images.chapter) b.chapter=images.chapter;
-    if(id==='open-road') d.roadPhotos=[...new Set([...images.road,...images.cards].filter(src=>src && src!==b.photo))].slice(0,2);
+    if(id==='open-road') {
+      d.roadPhotos=[...new Set([...images.road,...images.cards].filter(src=>src && src!==b.photo))].slice(0,2);
+      if (images.hero === photos.darkWave) d.roadOverview = true;
+    }
     if(b.photo && d.layout==='type' && d.catalog)d.layout='split';
   }
   const about=page.sections.find(s=>s.type==='about');
