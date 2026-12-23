@@ -10,6 +10,8 @@ import { heroPhoto, heroVideo, playHeroVideo } from './heroMedia.js';
 import { createElement as h, Fragment } from 'react';
 import { SiteRiseCalendar } from './riseCalendarView.js';
 import { SitePresentation } from './sitePresentation.js';
+import { scratchComposition } from './getDesignBuildPlan.js';
+import { ScratchOpening, ScratchOfferings, ScratchGuide, SCRATCH_COMPOSITION_CSS } from './scratchComposition.js';
 
 const palettes = {
   ink: ['#f2efe7', '#21251f', '#293d33', '#fff9e9', '#d6d2c7'],
@@ -252,14 +254,17 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   const servicesLayout = ({cards:'tiles',list:'rows',accordion:'accordion'})[direction.services] || design.servicesLayout;
   const [paper, ink, accent, accentInk, line] = theme ? [theme.bg,theme.ink,theme.accent,theme.accentInk,theme.line] : palettes[palette] || palettes.ink;
   const photo = site.media?.image ? heroPhoto(site.media.image) : business.photo;
-  const customOpening=useOpening(site,photo);
+  const composition = scratchComposition(site);
+  const customOpening=!composition && useOpening(site,photo);
   const video = heroVideo(site.media?.video);
   const backdrop = ['cover', 'launch'].includes(layout);
   const number = business.phone.replace(/[^+\d]/g, '');
   const call = /^\+?\d{5,}$/.test(number) ? `tel:${number}` : null;
   const launch = layout === 'launch';
   const visit = sections.some((section) => section.type === 'visit');
-  const services = sections.some((section) => section.type === 'services');
+  const serviceSection = sections.find(section => section.type === 'services');
+  const services = Boolean(serviceSection);
+  const guide = sections.find(section => section.type === 'showcase');
   const booking = /^https:\/\//i.test(site.booking || '') ? site.booking : null;
   const bookingAction = action || 'Book an appointment';
   const offerings = serviceDetails || business.services.map((name) => ({ name }));
@@ -290,7 +295,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   // links available for readers returning from the bottom of the page.
   const indexLinks=pieces.services?.editorial && sections[0]?.type==='services';
   const shortcutsAtEnd = pieces.hero?.directed && sections[0]?.type==='services' && sections.length>1;
-  const shortcuts = !customOpening && design.catalogVersion===3 && services && offeringId(0) &&
+  const shortcuts = !composition && !customOpening && design.catalogVersion===3 && services && offeringId(0) &&
       h('nav',{className:'designed-wrap','aria-label':'Service shortcuts',style:{display:'flex',gap:'1.5rem',flexWrap:'wrap',paddingBlock:'1rem'}},
         indexLinks && h('strong',null,sections[0].heading),
         offerings.slice(0,3).map(({name},i)=>h('a',{key:i,href:'#'+offeringId(i),'aria-label':indexLinks?name:undefined},indexLinks?'0'+(i+1)+' ↑':name+' ↘')));
@@ -315,23 +320,25 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
     return h('section',{key,id:key,className:'designed-section designed-wrap','data-variant':key==='services'?servicesLayout:undefined},heading,...children);
   }
   return h('div', {
-    'data-sample':site.example || undefined, 'data-template-art':design.templateArt || undefined, 'data-art':design.art?'yes':undefined, 'data-direction':css ? 'custom' : undefined,
+    'data-composition':composition || undefined, 'data-sample':site.example || undefined, 'data-template-art':design.templateArt || undefined, 'data-art':design.art && !composition ? 'yes' : undefined, 'data-direction':css ? 'custom' : undefined,
     'data-long-word':headline?.split(/\s+/).some(word=>word.length>=12) ? '' : undefined,
     'data-hero':pieces.hero ? undefined : direction.hero,'data-headings':direction.type,'data-colors':direction.palette,
     'data-services':services && !pieces.services ? direction.services : undefined,
     'data-contrast':design.highContrast, 'data-compact':design.compact,
     'data-opening':customOpening || undefined, 'data-long':customOpening && headline.length>32 || undefined,
-    className: 'designed-site', 'data-level': animation, 'data-type': type, 'data-edition': edition, 'data-template': launch && !pieces.hero ? 'launch' : design.catalog || (css ? 'studio' : undefined),
+    className: 'designed-site', 'data-level': animation, 'data-type': type, 'data-edition': edition, 'data-template': composition ? undefined : launch && !pieces.hero ? 'launch' : design.catalog || (css ? 'studio' : undefined),
     style: { ...(theme ? { '--face':theme.display, '--weight':theme.displayWeight, '--radius':theme.radius } : {}), '--paper': paper, '--ink': ink, '--accent': accent, '--accent-ink': accentInk, '--line': line },
   },
   includeStyles && h('style', null, DESIGNED_PAGE_CSS),
   customOpening && h('style', null, OPENING_CSS),
   css && h('style', null, css),
+  composition && h('style',null,SCRATCH_COMPOSITION_CSS),
   !frame.hideMenu && h('header', { className: 'designed-nav designed-wrap' },
     h('a', { className: 'designed-brand', href: '#top' }, frame.brand || business.name),
     nav, (theme || css || launch) && nav && h('details',{className:'ic-nav'},h('summary',null,'Menu'),nav),
   ),
   h('main', { id: 'top' },
+    composition ? h(ScratchOpening,{composition,design,photo,video,links,offerings,services,sectionHeading:serviceSection?.heading,serviceAction:heroLink?.[0]==='#services'}) :
     customOpening ? opening({design,photo,links,sections,example:site.example,offerings}) :
     pieces.hero ? h('section',{className:'designed-hero designed-wrap','data-piece':'hero','data-layout':'custom'},
       piece('hero',{
@@ -358,10 +365,13 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
           : h('img', { src: photo, alt: '', fetchPriority: 'high' })),
     ),
     !shortcutsAtEnd && shortcuts,
-    !customOpening && design.catalogVersion===3 && design.catalog==='optimus' && sections.some(s=>s.type==='gallery') &&
+    !composition && !customOpening && design.catalogVersion===3 && design.catalog==='optimus' && sections.some(s=>s.type==='gallery') &&
       h('div',{className:'designed-wrap'},h('a',{href:'#gallery'},site.example?'Selected work ↘':'Gallery ↘')),
-    sections.map((section) => ['services','about'].includes(section.type) && pieces[section.type]
-      ? sectionPiece(section) : launch && section.type === 'about' && business.chapter
+    sections.map((section) => composition && section.type==='services'
+      ? h(ScratchOfferings,{key:section.type,composition,section,offerings,guide,photo,mia})
+      : composition && section.type==='showcase' && section.nav!=='Projects' ? h(ScratchGuide,{key:section.type,composition,section,mia,offerings})
+      : ['services','about'].includes(section.type) && pieces[section.type]
+      ? sectionPiece(section) : !composition && launch && section.type === 'about' && business.chapter
       ? h('section', { key: section.type, id: section.type, className: 'designed-section designed-wrap designed-chapter' },
         h('figure', { className: 'designed-chapter-media' },
           h('img', { src: business.chapter, alt: site.example?'A payload component inside an aerospace hangar':'', loading: 'lazy' })),

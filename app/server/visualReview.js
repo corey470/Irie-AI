@@ -35,7 +35,7 @@ async function inspectDirection(palettes) {
   const title = root.querySelector('h1');
   if (!title) return null;
   const copy = root.querySelector('.designed-hero-copy');
-  const media = root.querySelector('.designed-hero-media');
+  const media = root.querySelector('.designed-hero-media,.scratch-media');
   const image = media?.querySelector('img');
   const local = image?.getAttribute('src')?.startsWith('data:image/');
   if (local) await image.decode().catch(()=>{});

@@ -1,6 +1,6 @@
 import { createElement as h, useEffect, useRef } from 'react';
 import { heroPhoto } from './heroMedia.js';
-import { getDesignBuildPlan } from './getDesignBuildPlan.js';
+import { getDesignBuildPlan, scratchComposition } from './getDesignBuildPlan.js';
 
 const sites = 'https://getdesign.md/website-templates/';
 const films = 'https://getdesign.md/design-md-pro/video-templates/';
@@ -284,8 +284,9 @@ export const SITE_PRESENTATION_RUNTIME = `document.querySelectorAll('.ir-present
 export function SitePresentation({ site, colors, mia }) {
   const root = useRef(null);
   const kit = getPresentation(site);
+  const inline = site.design?.presentation?.kit === 'auto' && !kit?.video && scratchComposition(site);
   useEffect(() => root.current ? initPresentation(root.current) : undefined, [site, kit?.key]);
-  if (!kit) return null;
+  if (!kit || inline) return null;
   const slides = presentationSlides(site);
   if (!slides.length && !kit.video) return null;
   const [paper, ink, accent] = colors || kit.colors;

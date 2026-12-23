@@ -14,7 +14,8 @@ import {verifySource} from './verifySource.js';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {Showcase} from '../shared/projectShowcase.js';
-import {getPresentation,SitePresentation} from '../shared/sitePresentation.js';
+import {getPresentation} from '../shared/sitePresentation.js';
+import {DesignedPage} from '../shared/designedPage.js';
 
 const build=(start,input)=>designWebsite('test',input,{
   model:'irie-template',start,animation:1,useTemplatePhoto:true,templateArt:true
@@ -177,16 +178,16 @@ test('start from scratch preserves approved photos and skips sample artwork when
 
 test('scratch layouts give specific visitor tasks their own guide and chapter pictures', async () => {
   const cases = [
-    ['cover', 'bat-watch', 'Before the bats emerge', 'A company offering guided bat walks at dusk.',
+    ['cover', 'bat-watch', 'field-guide', 'Before the bats emerge', 'A company offering guided bat walks at dusk.',
       ['Twilight bat walks', 'Bat detector walks'], photos.batWalk, photos.batDetector],
-    ['launch', 'dispatch', 'From pickup to drop-off', 'A cargo bike courier serving downtown.',
+    ['launch', 'dispatch', 'job-board', 'From pickup to drop-off', 'A cargo bike courier serving downtown.',
       ['Downtown document delivery', 'Retail parcel pickup'], photos.cargoBike, photos.cargoParcels],
-    ['essence', 'pierogi', 'From the pierogi kitchen', 'A small kitchen making potato and sour cherry pierogi.',
+    ['essence', 'pierogi', 'counter-menu', 'From the pierogi kitchen', 'A small kitchen making potato and sour cherry pierogi.',
       ['Potato pierogi', 'Sour cherry pierogi'], photos.pierogiPlate, photos.cherryPierogi],
-    ['stillness', 'mediation', 'Before the first conversation', 'A family mediation practice.',
+    ['stillness', 'mediation', 'conversation', 'Before the first conversation', 'A family mediation practice.',
       ['Family mediation', 'Co-parent planning'], photos.mediationTable, photos.documents],
   ];
-  for (const [layout, plan, title, description, services, cover, scene] of cases) {
+  for (const [layout, plan, composition, title, description, services, cover, scene] of cases) {
     const facts = {name:'Sample business', description, services};
     const site = await designWebsite('test', facts, {start:'original', model:'irie-template', animation:2});
     assert.equal(site.generation.layout, layout);
@@ -195,17 +196,26 @@ test('scratch layouts give specific visitor tasks their own guide and chapter pi
     assert.equal(site.design.business.photo, cover);
     assert.deepEqual(templateIssues(site, layout, facts), []);
     const html = reviewHtml(site);
-    if (['cover','essence'].includes(layout))
-      assert.match(html,/\[data-piece="hero"\] \.ir-box \.ir-slot\.ir-photo\{width:100%\}/);
-    const sectionMarkup = html.match(/<section[^>]+class="ir-presentation"[\s\S]+?<\/section>/)?.[0];
-    assert(sectionMarkup?.includes(fs.readFileSync(new URL('../public'+scene,import.meta.url)).toString('base64')), plan);
+    assert(html.includes('data-composition="'+composition+'"'), plan);
+    assert.doesNotMatch(html, /class="ir-presentation"/);
+    assert(html.includes(fs.readFileSync(new URL('../public'+scene,import.meta.url)).toString('base64')), plan);
+    await verifySource(reviewPage(site),html);
   }
 });
 
-test('the opening intro lets a visitor ask about its named offering', async () => {
+test('the conversation layout gives each approved offering a Mia question', async () => {
   const site = await designWebsite('test', {
     name:'Sample', description:'A family mediation practice.', services:['Family mediation','Online mediation'],
   }, {start:'original', model:'irie-template', animation:2});
-  const markup = renderToStaticMarkup(createElement(SitePresentation,{site,mia:'Mia'}));
+  const markup = renderToStaticMarkup(createElement(DesignedPage,{site,mia:'Mia'}));
   assert.match(markup, /data-mia-topic="Family mediation"/);
+  assert.match(markup, /data-mia-topic="Online mediation"/);
+  const edit = editableSite(site);
+  edit.sections.find(section=>section.type==='services').hidden = true;
+  edit.destination = 'auto';
+  edit.presentation = {kit:'auto',video:'https://example.com/demo.mp4'};
+  const edited = editSite(site,edit);
+  const html = renderToStaticMarkup(createElement(DesignedPage,{site:edited,mia:'Mia'}));
+  assert.doesNotMatch(html, /data-mia-topic="Family mediation"/);
+  assert.match(html, /<video[^>]+src="https:\/\/example.com\/demo.mp4"/);
 });

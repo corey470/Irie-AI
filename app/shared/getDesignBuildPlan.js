@@ -8,13 +8,13 @@ const patterns = [
   { id:'dispatch', matches:/\b(couriers?|cycle dispatch|parcel pickups?|cargo bike routes?|document deliver(?:y|ies))\b/i,
     template:'manufacturing-company-website-template', label:'Manufacturing Company', kit:'proof', title:'From pickup to drop-off',
     film:'editorial-task-focus-motion-graphic-template',
-    idea:'Put service capabilities and job requirements together. Show what to have on hand for a pickup.' },
+    idea:'Put the dispatch board up front. Expand each delivery type to show the requirements for that job.' },
   { id:'estate', matches:/\b(estate law|estate planning|estate plan reviews?|wills and trusts|probate|attorneys?|law practice)\b/i,
     template:'consulting-firm-website-template', label:'Consulting Firm', kit:'brief', title:'Start with a question',
     idea:'Give each service a clear starting question, with a short set of conversation topics.' },
   { id:'bat-watch', matches:/\b(?:bat walks?|bat watching|bat detector walks?|bat tours?)\b/i,
-    template:'cabin-rental-website-template', label:'Cabin Rental', kit:'studio', title:'Before the bats emerge',
-    idea:'Open on the dusk setting. Lead visitors through the types of walks and how to prepare.' },
+    template:'community-garden-website-template', label:'Community Garden', kit:'studio', title:'Before the bats emerge',
+    idea:'A full-width scene leads into a field guide. Put walk choices and arrival information on the same route through the page.' },
   { id:'field', matches:/\b(wildlife observation|wildlife tours?|rain gardens?|drainage surveys?|native planting plans?)\b/i,
     template:'cabin-rental-website-template', label:'Cabin Rental', kit:'studio', title:'Plan your time outside',
     idea:'Build around the place. Pair a location-led opening with useful information for planning the visit or project.' },
@@ -25,11 +25,11 @@ const patterns = [
     template:'commercial-contractor-website-template', label:'Commercial Contractor', kit:'brief', title:'Plan the work',
     idea:'Lead with the job and the site requirements so a visitor knows what to describe before requesting service.' },
   { id:'mediation', matches:/\b(?:family mediation|co-parent planning|online mediation|workplace mediation)\b/i,
-    template:'consulting-firm-website-template', label:'Consulting Firm', kit:'brief', title:'Before the first conversation',
-    idea:'Put the available conversation formats and what to bring ahead of the practice story.' },
+    template:'therapy-practice-website-template', label:'Therapy Practice', kit:'brief', title:'Before the first conversation',
+    idea:'Give visitors a quiet place to choose a conversation, then show how they can prepare.' },
   { id:'pierogi', matches:/\b(?:pierogi|dumpling kitchen)\b/i,
-    template:'coffee-shop-website-template', label:'Coffee Shop', kit:'studio', title:'From the pierogi kitchen',
-    idea:'Put the named fillings at the front of the page. Show pickup details alongside the menu.' },
+    template:'bakery-website-template', label:'Bakery', kit:'studio', title:'From the pierogi kitchen',
+    idea:'Treat the home page as a printed counter menu. Put the named fillings and pickup details first.' },
   { id:'visit', matches:/\b(reformer pilates|mat pilates|bouldering|climbing coaching)\b/i,
     template:'therapy-practice-website-template', label:'Therapy Practice', kit:'brief', title:'Prepare for your first session',
     idea:'Put session choices and what to bring ahead of company history.' },
@@ -66,6 +66,21 @@ const defaults = {
     idea:'Lead with useful examples, then show the service choices and a clear next action.'},
 };
 
+const compositions = {
+  'bat-watch':'field-guide', field:'field-guide', stays:'field-guide',
+  dispatch:'job-board', service:'job-board', workshop:'job-board',
+  pierogi:'counter-menu', food:'counter-menu', menu:'counter-menu',
+  mediation:'conversation', care:'conversation', estate:'conversation', advisory:'conversation', visit:'conversation',
+};
+
+export function scratchComposition(site) {
+  if (site?.example || site?.generation?.model !== 'GetDesign layout') return null;
+  const direction = site.design?.direction;
+  if (direction?.hero || direction?.services || direction?.type || direction?.palette || site.design?.special) return null;
+  const id = site.design?.presentation?.reference;
+  return Object.hasOwn(compositions,id) ? compositions[id] : null;
+}
+
 export function getDesignBuildPlan(business = {}, defaultKit = 'proof', reference = '') {
   const positive = value => typeof value === 'string'
     ? value.replace(/\b(?:no|not|never|without|excluding|don[’']t|doesn[’']t)\b[^.!?;]*?(?=\bbut\b|[.!?;]|$)/gi,'') : '';
@@ -77,5 +92,6 @@ export function getDesignBuildPlan(business = {}, defaultKit = 'proof', referenc
   return {
     id:plan.id, label:plan.label, kit:plan.kit, title:plan.title, idea:plan.idea, template:templates + plan.template,
     ...(plan.film ? {film:videos + plan.film} : {}),
+    composition: Object.hasOwn(compositions,plan.id) ? compositions[plan.id] : null,
   };
 }
