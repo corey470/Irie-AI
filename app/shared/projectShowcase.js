@@ -15,6 +15,8 @@ function guideIllustration(type) {
 }
 const media = item => item.image ? photo(item.image,item.name) : item.illustration ? guideIllustration(item.illustration) :
   h('span',{className:'work-art','data-print':item.mark,'aria-hidden':true},h('b',null,item.name));
+const hasMedia = (item, editor) => !editor || Boolean(item.image || item.illustration);
+const frame = (item, editor) => hasMedia(item,editor) && h('div',{className:'work-frame'},media(item));
 const story = item => h('div',{className:'work-copy'},
   h('span',{className:'work-kicker'},item.detail),item.story && h('p',null,item.story));
 const ask = (item, mia) => mia && h('button',{type:'button',className:'work-ask',
@@ -30,17 +32,17 @@ export function showcaseQuestion(control) {
 }
 
 // Browsing the work uses native controls in both previews and exported sites.
-function projects(items, mia) {
+function projects(items, mia, editor) {
   return h('div',{className:'work-projects'},items.map((item,i)=>{
     const id='work-story-'+i;
-    return h('article',{key:i},
+    return h('article',{key:i,'data-image':hasMedia(item,editor)},
       h('button',{type:'button',className:'work-open',popoverTarget:id,'aria-haspopup':'dialog'},
-        h('span',{className:'work-frame'},media(item)),
+        hasMedia(item,editor) && h('span',{className:'work-frame'},media(item)),
         h('span',{className:'work-caption'},item.name,h('span',{'aria-hidden':true},'↗')),
         h('span',{className:'work-kicker'},item.detail)),
       h('div',{id,popover:'auto',role:'dialog','aria-label':item.name,className:'work-dialog'},
         h('button',{type:'button',className:'work-close',popoverTarget:id,popoverTargetAction:'hide','aria-label':'Close '+item.name},'×'),
-        h('div',{className:'work-frame'},media(item)),
+        frame(item,editor),
         h('div',{className:'work-notes'},h('h3',null,item.name),story(item),ask(item,mia))));
   }));
 }
@@ -55,26 +57,26 @@ function schedule(item) {
     }));
 }
 
-function selection(items,mode,title,mia) {
+function selection(items,mode,title,mia,editor) {
   return h('div',{className:'work-switch',role:'group','aria-label':title},
     items.map((item,i)=>h(Fragment,{key:i},
       h('label',{className:'work-option'},
         h('input',{type:'radio',name:'work-choice',defaultChecked:i===0,'aria-controls':'work-view-'+i}),
         h('span',{'aria-hidden':true},number(i)),item.name),
-      h('div',{className:'work-view','data-mark':item.mark,id:'work-view-'+i,role:'region','aria-label':item.name},
+      h('div',{className:'work-view','data-mark':item.mark,'data-image':hasMedia(item,editor),id:'work-view-'+i,role:'region','aria-label':item.name},
         mode==='schedule'?h('div',null,schedule(item),ask(item,mia)):
         mode==='demo'?h('div',{className:'work-screen'},h('h3',null,item.detail),h('p',null,item.story),
           item.mark && h('span',{className:'work-source'},item.mark),ask(item,mia)):
         h(Fragment,null,
-          h('div',{className:'work-frame'},media(item)),
+          frame(item,editor),
           h('div',{className:'work-description'},h('h3',null,item.name),story(item),ask(item,mia)))))));
 }
 
-export function Showcase({section,mia}) {
+export function Showcase({section,mia,editorial=false}) {
   const {mode,items,photo:src,heading,rhythm={}}=section;
   if(!items?.length)return null;
   let content;
-  if (['portfolio','spread','posters'].includes(mode)) content=projects(items,mia);
+  if (['portfolio','spread','posters'].includes(mode)) content=projects(items,mia,editorial);
   else if (mode==='ledger') content=items.map((item,i)=>h('details',{key:i,name:'work-case'},
     h('summary',null,h('span',{className:'work-kicker'},number(i)),item.name),story(item),ask(item,mia)));
   else if (mode==='checklist') content=h('div',{className:'work-list'},photo(src,''),
@@ -82,8 +84,8 @@ export function Showcase({section,mia}) {
       h('input',{type:'checkbox',value:item.name}),h('span',null,h('strong',null,item.name),h('small',null,item.detail),h('span',null,item.story)))),
       h('output',null,'All items checked'),
       mia && h('button',{type:'button',className:'work-ask','data-mia-shortlist':''},'Ask '+mia+' about these options')));
-  else content=selection(items,mode,heading,mia);
-  return h('div',{className:'work','data-mode':mode,style:{
+  else content=selection(items,mode,heading,mia,editorial);
+  return h('div',{className:'work','data-mode':mode,'data-editorial':editorial || undefined,style:{
     '--work-gap':(Number(rhythm.inset)||24)+'px',
     '--work-radius':(Number(rhythm.radius)||8)+'px',
     '--work-leading':Math.max(.95,Math.min(1.15,Number(rhythm.lineHeight)||1.05)),
@@ -191,6 +193,38 @@ export const SHOWCASE_CSS = `
 .work .work-list input:checked+span strong{text-decoration:line-through}
 .work .work-list output{display:block;padding:12px 18px;background:var(--ink);color:var(--paper);border-radius:var(--work-radius)}
 .work .work-list:has(input:not(:checked)) output{display:none}
+/* Customer sections carry the rhythm of the selected format. A missing image
+   becomes an index entry, so it never resembles a fabricated client project. */
+.work[data-editorial] button.work-ask{border:0;border-bottom:1px solid currentColor;border-radius:0;padding-inline:0}
+.work[data-editorial] .work-view[data-image=false]{grid-template-columns:1fr!important;min-height:0}
+.work[data-editorial] .work-view[data-image=false] .work-description{border-top:1px solid var(--rule);padding-block:1.3rem}
+.work[data-editorial] .work-projects article[data-image=false]{margin-top:0;border-top:1px solid var(--rule);padding-block:.8rem}
+.work[data-editorial] .work-projects:not(:has(article[data-image=true])){display:block}
+.work[data-editorial] .work-projects:not(:has(article[data-image=true])) .work-open{display:grid;grid-template-columns:1fr auto;align-items:center;gap:1rem}
+.work[data-editorial] .work-projects:not(:has(article[data-image=true])) .work-caption{gap:1.5rem}
+.work[data-editorial][data-mode=route] .work-option{border:0;border-bottom:2px solid var(--rule);border-radius:0;justify-content:flex-start;flex:1}
+.work[data-editorial][data-mode=route] .work-option:has(:checked){border-color:currentColor;color:var(--ink);background:transparent}
+.work[data-editorial][data-mode=route] .work-frame:has(img){aspect-ratio:2.45;border-radius:0}
+.work[data-editorial][data-mode=lens] .work-view .work-frame img{transform:none;object-position:center}
+.work[data-editorial][data-mode=sequence] .work-frame:has(img){border-radius:42% 42% 0 0 / 18% 18% 0 0}
+.work[data-editorial][data-mode=plans] .work-frame{background:transparent}
+.work[data-editorial][data-mode=spread] .work-open .work-frame{aspect-ratio:1.32}
+.work[data-editorial][data-mode=flavours] .work-frame:has(img){border-radius:50% 50% 0 0 / 25% 25% 0 0}
+.work[data-editorial][data-mode=schedule] .work-option{border:0;border-top:1px solid var(--rule);border-radius:0;justify-content:flex-start}
+.work[data-editorial][data-mode=schedule] .work-performance{grid-template-columns:minmax(0,1fr) minmax(0,2.6fr)}
+.work[data-editorial][data-mode=schedule] .work-performance span:empty{display:none}
+.work[data-editorial][data-mode=demo] .work-option{border-radius:0}
+.work[data-editorial][data-mode=demo] .work-screen{border-radius:0;border-inline-start:.45rem solid var(--accent)}
+.work[data-editorial][data-mode=checklist] .work-list label{border-top-style:dashed}
+@container(min-width:661px){
+  .work[data-editorial][data-mode=spread] .work-projects:has(article[data-image=true]){grid-template-columns:repeat(3,minmax(0,1fr));}
+  .work[data-editorial][data-mode=spread] article:has(.work-frame):first-child .work-frame{aspect-ratio:1.15}
+  .work[data-editorial][data-mode=posters] .work-projects:has(article[data-image=true]){grid-template-columns:1.4fr 1fr 1fr}
+  .work[data-editorial][data-mode=timeline] .work-switch{display:grid;grid-template-columns:1fr repeat(3,minmax(0,1fr));align-items:start}
+  .work[data-editorial][data-mode=timeline] .work-option{grid-column:1;justify-content:flex-start}
+  .work[data-editorial][data-mode=timeline] .work-view{grid-row:1 / span 12;grid-column:2 / -1;margin:0}
+  .work[data-editorial][data-mode=timeline] .work-option:has(:checked)+.work-view{grid-template-columns:1fr;gap:1rem}
+}
 @container(max-width:660px){
   .work .work-switch .work-option:has(:checked)+.work-view,.work .work-list,.work .work-view .work-description{grid-template-columns:1fr}
   .work .work-option{flex:1 1 7rem;font-size:14px;padding:10px 8px;gap:6px}
@@ -203,6 +237,8 @@ export const SHOWCASE_CSS = `
   .work .work-description .work-copy{margin-top:.7rem}
   .work .work-performance{grid-template-columns:1fr 3fr;gap:8px}
   .work .work-performance span:last-child{grid-column:2;text-align:left}
+  .work[data-editorial] .work-projects:not(:has(article[data-image=true])) .work-open{grid-template-columns:1fr;gap:.35rem}
+  .work[data-editorial][data-mode=route] .work-option{flex:1 1 7rem}
   .work .work-dialog .work-frame{aspect-ratio:1.2}
 }
 @media(prefers-reduced-motion:no-preference){

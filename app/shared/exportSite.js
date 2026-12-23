@@ -8,7 +8,7 @@ import { authoredTemplateFor } from './authored/index.js';
 import { MOTION_CSS, MOTION_RUNTIME, splitCharsHtml } from './siteMotion.js';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { SitePresentation, SITE_PRESENTATION_RUNTIME, getPresentation } from './sitePresentation.js';
+import { SitePresentation, SITE_PRESENTATION_RUNTIME, showsPresentation } from './sitePresentation.js';
 import { PlannedWebsite, PLANNED_WEBSITE_CSS, plannedFilmScript } from './plannedWebsite.js';
 import { CinematicPage, WebsiteScene, CINEMATIC_CSS, SCENE_CSS, cinematicScript } from './cinematicPage.js';
 import { heroPhoto, heroScene, heroVideoScript } from './heroMedia.js';
@@ -230,7 +230,7 @@ export function exportSiteHtml(site, options) {
 }
 
 function exportSiteDocument(site, { assetUrl, modelViewerSource } = {}) {
-  const presentation = getPresentation(site) ? `<script>${SITE_PRESENTATION_RUNTIME}</script>` : '';
+  const presentation = showsPresentation(site) ? `<script>${SITE_PRESENTATION_RUNTIME}</script>` : '';
   const scene = heroScene(site.media?.scene);
   const viewerScript = scene && modelViewerSource
     ? `<script type="module">${modelViewerSource.replace(/<\/script/gi, '<\\/script')}</script>`

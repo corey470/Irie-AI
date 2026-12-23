@@ -27,6 +27,11 @@ const guides = [
       ['Arrival','Find the door','Check the address, access and check-in instructions.'],
       ['Gathering','Space for your plans','Share how many people will attend and ask which spaces are available.']]],
 
+  [/\b(?:museum audio descriptions?|multilingual museum captions?|audio descriptions?|gallery wayfinding maps?|exhibit access)\b/i,
+    'Museum access services','Explore access services','Follow an exhibit visit','museum',[
+      ['Audio descriptions','At the object','Identify the shapes, actions and visual details to describe.','museumAudio'],
+      ['Multilingual captions','At the screen','List the languages and platforms a visitor needs to use.','museumCaptions'],
+      ['Wayfinding','Between exhibits','Trace a route from the entrance to the exhibit.','museumMap']],[],null,'museum'],
   [/\b(?:rare book conservation|rare books?|paper conservation|paper repair|archival backing|gilded frame cleaning|(?:antique|picture) frame conservation)\b/i,
     'Conservation services','Explore conservation','Bring the piece into focus',null,[
       ['The object','What are you preserving?','Describe the piece, how it is used and what condition it is in.'],
@@ -54,7 +59,7 @@ const guides = [
       ['Equipment','Before the session','Ask what gear is included and what you should bring.']]],
   [/\b(?:custom fireplaces?|hearth restoration|stone surround installation)\b/i,
     'Fireplace services','Explore fireplaces','Plan a hearth project','fireplace',[
-      ['Room','Where it goes','Bring a photo of the fireplace wall and nearby materials.'],
+      ['Room','Where it goes','Bring a photo of the fireplace wall and nearby materials.','fireplace'],
       ['Surround','Shape and finish','Note any stone, trim or details you want to preserve.'],
       ['Scope','What you want changed','Describe the work you have in mind and which parts should stay.']]],
 
@@ -188,7 +193,12 @@ const guides = [
       ['Questions','Talk together','Ask your child what they want to know about the visit.'],
       ['Parent','In the room','Check where a parent can sit during the appointment.'],
       ['Timing','Plan ahead','Ask how long to allow and which records to bring.']],[],null,'parent'],
-  [/\b(?:branding agency|brand studio|brand design)\b/i,
+  [/\b(?:service monitoring|release alerts?|deployment history)\b/i,
+    'Release tools','Explore release tools','Follow a deployment','wave',[
+      ['Service monitoring','Before you ship','Choose which service to watch and what counts as degraded.'],
+      ['Release alerts','When something changes','Decide which team needs the first alert and where it should land.'],
+      ['Deployment history','After the release','Find the affected version and compare it with the last known good release.']]],
+  [/\b(?:branding (?:agency|studio)|brand (?:studio|design)|hotel brand identity|guest stationery|illustrated city guides?)\b/i,
     'Brand services','See the work','Build a visual identity','swatches',[
       ['Identity','First impressions','Choose a detail that people should recognize across every piece.','stationery'],
       ['Place','Physical spaces','Look for colors and textures that carry the identity into the room.','lobby'],

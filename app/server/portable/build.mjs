@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server.js';
 import { DesignedPage, DESIGNED_PAGE_CSS } from './src/designedPage.js';
 import { heroVideoScript } from './src/heroMedia.js';
-import { SITE_PRESENTATION_RUNTIME, getPresentation } from './src/sitePresentation.js';
+import { SITE_PRESENTATION_RUNTIME, showsPresentation } from './src/sitePresentation.js';
 import { insertRiseCalendar } from './src/riseCalendar.js';
 
 const assets = JSON.parse(fs.readFileSync('assets.json', 'utf8'));
@@ -21,6 +21,6 @@ const stylesheet = ['src/direction.css',...Object.values(components).map(view=>'
   .map(file=>fs.readFileSync(file,'utf8')).filter(Boolean).join('\n');
 const markup = renderToStaticMarkup(createElement(DesignedPage, {site,includeStyles:false,components,stylesheet}));
 const video = site.media?.video ? `<script>${heroVideoScript}</script>` : '';
-const presentation = getPresentation(site) ? `<script>${SITE_PRESENTATION_RUNTIME}</script>` : '';
+const presentation = showsPresentation(site) ? `<script>${SITE_PRESENTATION_RUNTIME}</script>` : '';
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title)}</title><meta name="description" content="${esc(site.meta?.description)}"><style>body{margin:0}${DESIGNED_PAGE_CSS}</style></head><body>${markup}${video}${presentation}</body></html>`;
 fs.writeFileSync('index.html', insertRiseCalendar(html,site));

@@ -1,6 +1,6 @@
 import { createElement as h, useEffect, useRef } from 'react';
 import { heroPhoto } from './heroMedia.js';
-import { getDesignBuildPlan, scratchComposition } from './getDesignBuildPlan.js';
+import { getDesignBuildPlan, scratchComposition, usesCatalogGuide } from './getDesignBuildPlan.js';
 
 const sites = 'https://getdesign.md/website-templates/';
 const films = 'https://getdesign.md/design-md-pro/video-templates/';
@@ -53,6 +53,13 @@ export function getPresentation(site) {
   return { key, ...kit, plan,
     ...(selection.kit === 'auto' ? {label:plan.label,template:plan.template,film:plan.film || kit.film} : {}),
     video:presentationVideo(selection.video) };
+}
+
+export function showsPresentation(site) {
+  const kit = getPresentation(site);
+  if (!kit) return false;
+  const selection = site.design?.presentation || site.presentation;
+  return selection?.kit!=='auto' || Boolean(kit.video) || !(scratchComposition(site) || usesCatalogGuide(site));
 }
 
 export function presentationVideo(value) {
@@ -284,9 +291,9 @@ export const SITE_PRESENTATION_RUNTIME = `document.querySelectorAll('.ir-present
 export function SitePresentation({ site, colors, mia }) {
   const root = useRef(null);
   const kit = getPresentation(site);
-  const inline = site.design?.presentation?.kit === 'auto' && !kit?.video && scratchComposition(site);
-  useEffect(() => root.current ? initPresentation(root.current) : undefined, [site, kit?.key]);
-  if (!kit || inline) return null;
+  const visible = showsPresentation(site);
+  useEffect(() => root.current ? initPresentation(root.current) : undefined, [site, kit?.key, visible]);
+  if (!visible) return null;
   const slides = presentationSlides(site);
   if (!slides.length && !kit.video) return null;
   const [paper, ink, accent] = colors || kit.colors;

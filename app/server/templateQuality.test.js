@@ -50,8 +50,8 @@ test('production review briefs preserve the guide, services, images and editable
     const updated=editSite(site,editableSite(site));
     const html=reviewHtml(updated);
     treatments.add(getPresentation(updated).key);
-    assert.match(html,/class="ir-presentation"/,id);
-    assert.match(html,/ir-present-controls/,id);
+    assert.doesNotMatch(html,/class="ir-presentation"/,id);
+    assert.match(html,/class="work"[^>]+data-editorial="true"/,id);
     for(const path of selected)assert(html.includes(fs.readFileSync(new URL('../public'+path,import.meta.url)).toString('base64')),id+' '+path);
     await verifySource(reviewPage(updated),html);
   }
@@ -110,7 +110,8 @@ test('courier, ceramics and estate firms receive distinct GetDesign references a
     const site=await build(starter,{name:'Private QA',description,services});
     assert.equal(getPresentation(site).plan.id,id);
     const html=reviewHtml(site);
-    assert.match(html,new RegExp(title));
+    assert.equal(getPresentation(site).plan.title,title);
+    assert.doesNotMatch(html,/class="ir-presentation"/);
     assert.match(html,new RegExp(services[1]));
     if(id==='dispatch'){
       assert.match(html,/Plan a pickup/);
@@ -159,7 +160,8 @@ test('start from scratch composes distinct GetDesign drafts with no paid model',
     assert.equal(site.design.business.photo ?? undefined, photo, name);
     assert.deepEqual(templateIssues(site, layout, {...input,description:site.design.business.description}), [], name);
     const html = reviewHtml(editSite(site,editableSite(site)));
-    assert.match(html, /ir-present-controls/, name);
+    assert.match(html, /data-composition="[^"]+"/, name);
+    assert.doesNotMatch(html,/class="ir-presentation"/,name);
     assert.doesNotMatch(html, /should feel warm and tactile/, name);
   }
 });

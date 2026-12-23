@@ -10,7 +10,7 @@ import { heroPhoto, heroVideo, playHeroVideo } from './heroMedia.js';
 import { createElement as h, Fragment } from 'react';
 import { SiteRiseCalendar } from './riseCalendarView.js';
 import { SitePresentation } from './sitePresentation.js';
-import { scratchComposition } from './getDesignBuildPlan.js';
+import { scratchComposition, usesCatalogGuide } from './getDesignBuildPlan.js';
 import { ScratchOpening, ScratchOfferings, ScratchGuide, SCRATCH_COMPOSITION_CSS } from './scratchComposition.js';
 
 const palettes = {
@@ -384,7 +384,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
         offerings.map(({name,detail},i) => detail
           ? h('details',{ key:i,id:offeringId(i), name:'service', open:i === 0 }, h('summary',null,name),h('p',{className:'designed-copy'},detail))
           : h('p',{key:i,id:offeringId(i),className:'designed-copy'},name))),
-      section.type === 'showcase' && h(Showcase,{section,mia}),
+      section.type === 'showcase' && h(Showcase,{section,mia,editorial:usesCatalogGuide(site)}),
       section.type === 'steps' && h(CatalogSteps,{items:section.items}),
       section.type === 'pricing' && h(Plans,{items:section.items}),
       section.type === 'reviews' && h(Collection,{items:section.items,label:section.heading}),
