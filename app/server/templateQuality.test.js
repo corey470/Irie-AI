@@ -221,3 +221,32 @@ test('the conversation layout gives each approved offering a Mia question', asyn
   assert.doesNotMatch(html, /data-mia-topic="Family mediation"/);
   assert.match(html, /<video[^>]+src="https:\/\/example.com\/demo.mp4"/);
 });
+
+test('niche briefs keep the selected template and ground the guide in the business', async () => {
+  const briefs = [
+    ['open-road','Urban walking tours about historic alleys and old market buildings.',
+      ['Storefront history walks','Market district walking tours'],'Walking tours','Plan your walking route',photos.darkWave],
+    ['essence','A frozen pop cart offers melon, pineapple and strawberry.',
+      ['Watermelon pops','Pineapple pops','Strawberry pops'],'Pop flavors','Choose a pop',photos.melonPop],
+    ['fizz','A neighborhood refill shop sells laundry concentrate and soap.',
+      ['Laundry concentrate refills','Dish soap refills','Hand wash refills'],'Refill counter','Plan your refill',undefined],
+    ['mono','A tool library lends equipment for home repair.',
+      ['Hand tool rentals','Tool orientation sessions','Equipment returns'],'Tool lending','Borrow and return a tool',undefined],
+    ['optimus','A recording studio works on narrated books for independent authors.',
+      ['Audiobook narration','Spoken-word editing'],'Audiobook services','From manuscript to master',photos.microphone],
+  ];
+  for (const [starter,description,services,heading,guide,photo] of briefs) {
+    const facts={name:'Sample business',description,services};
+    const site=await build(starter,facts);
+    assert.equal(site.design.business.photo ?? undefined,photo,starter);
+    assert.equal(site.sections.find(section=>section.type==='services').heading,heading,starter);
+    assert.equal(site.sections.find(section=>section.type==='showcase').heading,guide,starter);
+    const html=reviewHtml(site);
+    assert.match(html, /class="work"[^>]+data-still="true"/);
+    if(starter==='open-road') {
+      assert.match(html,/<ol class="road-overview"/);
+      assert.match(html,/href="#road-option-1"/);
+      assert.doesNotMatch(html,/<figure class="road-photo"/);
+    }
+  }
+});

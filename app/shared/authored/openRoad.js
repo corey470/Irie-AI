@@ -69,6 +69,13 @@ html,body{overflow-x:clip}
 #wrapper>section.intro>.content .road-photo{position:absolute;inset:0;margin:0;overflow:hidden}
 .road-photo :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .road-photo img:not([data-active]){opacity:0}
+#wrapper>section.intro>.content:has(.road-overview){display:grid;align-items:center;padding:clamp(1.5rem,6vw,7rem);background:#102b23;color:#e5fae9}
+#wrapper .road-overview{list-style:none;padding:0 0 0 1.7rem;margin:0 0 0 .6rem;border-left:1px solid #76c8a3}
+#wrapper .road-overview li{position:relative;padding:1rem 0;margin:0}
+#wrapper .road-overview li::before{content:'';position:absolute;width:.65rem;height:.65rem;border-radius:50%;left:-2.06rem;top:1.75rem;background:#49fcd4}
+#wrapper .road-overview a{display:inline-flex;align-items:center;min-height:44px;color:inherit;font:620 clamp(1.3rem,3vw,3.4rem)/1.1 Georgia,serif;letter-spacing:-.03em;text-decoration:none;border-bottom:1px solid #469677}
+#wrapper .road-overview a:hover,#wrapper .road-overview a:focus-visible{color:#49fcd4}
+@media(max-width:1152px){#wrapper>section.intro>.content:has(.road-overview){height:auto;min-height:0}}
 .road-scenes[hidden]{display:none}
 .road-scenes{position:absolute;z-index:1;inset:auto 0 0;padding:clamp(.65rem,2.2vw,1.6rem);display:flex;flex-wrap:wrap;gap:.45rem;background:linear-gradient(transparent,rgba(11,20,17,.8))}
 .road-scenes button{font:600 .88rem/1.25 'Source Sans Pro',sans-serif;letter-spacing:0;text-transform:none;color:#fff!important;background:#15221d;box-shadow:inset 0 0 0 1px #a0b0a7;border-radius:0;min-height:44px;height:auto;padding:.55rem .82rem;margin:0}
@@ -146,7 +153,8 @@ export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + 
   const { business } = design;
   const sample = site.example === true;
   const matched=Array.isArray(design.roadPhotos) && !sample;
-  const landscapes=sample || design.templateArt && (!matched || design.roadPhotos.length>0);
+  const overview = !sample && design.roadOverview && !site.media?.image && !site.media?.video;
+  const landscapes=!overview && (sample || design.templateArt && (!matched || design.roadPhotos.length>0));
   const booking = publicHttps(site.booking);
   const phone = String(business.phone ?? '').replace(/[^+\d]/g, '');
   const phoneUrl = /^\+?\d{5,}$/.test(phone) ? `tel:${phone}` : '';
@@ -172,6 +180,8 @@ export function renderOpenRoad(site, { assetUrl = file => OPEN_ROAD_ASSET_DIR + 
     : '';
   const images = photoSources.map(({ src, alt, position }, i) =>
     `<img ${i ? 'aria-hidden="true"' : 'data-active fetchpriority="high"'} src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" style="object-position:${position}">`).join('');
+  const routeIndex = overview && serviceDetails.length > 0 && '<ol class="road-overview" aria-label="Available routes">'+
+    serviceDetails.slice(0,3).map(({name},i)=>`<li><a href="#road-option-${i+1}">${escapeHtml(name)}</a></li>`).join('')+'</ol>';
   const stage = video
     ? `<video aria-label="Hero video" src="${escapeHtml(video)}"${photo ? ` poster="${escapeHtml(photo)}"` : ''} controls muted playsinline preload="metadata"></video>`
     : images;
@@ -206,11 +216,11 @@ ${work?SHOWCASE_CSS:''}
 <h1>${escapeHtml(design.headline)}</h1>
 <p>${escapeHtml(design.intro)}</p>
 ${topAction}</header>
-<div class="content"><figure class="road-photo">${stage}</figure>${controls}</div></section>
+<div class="content">${routeIndex || `<figure class="road-photo">${stage}</figure>${controls}`}</div></section>
 ${about ? chapter('about', about.heading, `<p>${escapeHtml(about.body)}</p>${photoSpread}`) : ''}
 ${hasServices ? chapter('trips', services?.heading || 'Services', `${services?.body ? `<p>${escapeHtml(services.body)}</p>` : ''}
-<ul class="road-services">${serviceDetails.map(({ name, detail }) =>
-  `<li><strong>${escapeHtml(name)}</strong>${detail ? `<span>${escapeHtml(detail)}</span>` : ''}</li>`).join('')}</ul>`) : ''}
+<ul class="road-services">${serviceDetails.map(({ name, detail }, i) =>
+  `<li${routeIndex ? ` id="road-option-${i+1}"` : ''}><strong>${escapeHtml(name)}</strong>${detail ? `<span>${escapeHtml(detail)}</span>` : ''}</li>`).join('')}</ul>`) : ''}
 ${work ? chapter('showcase',work.heading,'<p>'+escapeHtml(work.body)+'</p>'+work.html) : ''}
 ${hasContact ? chapter('contact', visit?.heading || 'Contact', `${visit?.body ? `<p>${escapeHtml(visit.body)}</p>` : ''}${contact}${address}`) : ''}
 <footer class="copyright">${design.footerNote ? escapeHtml(design.footerNote)+' · ' : ''}${sample ? 'Fictional template example. ' : ''}Adapted from <a href="https://html5up.net/paradigm-shift"${linkTarget}>Paradigm Shift by HTML5 UP</a> · <a href="https://creativecommons.org/licenses/by/3.0/"${linkTarget}>CC BY 3.0</a></footer>
