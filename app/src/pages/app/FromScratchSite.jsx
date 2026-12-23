@@ -469,7 +469,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   function chooseStart(id) {
     const item = siteStarter(id) || SITE_STARTS[0];
     setPicker(false);
-    setVersion('starter');
+    setVersion(id === 'original' && project.site && !project.site.example ? 'draft' : 'starter');
     work('save', async () => {
       await persistSetup({ start: id });
       setSampleStart(null);
