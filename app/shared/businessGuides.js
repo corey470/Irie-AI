@@ -33,7 +33,7 @@ const guides = [
       ['The surface','Show the detail','Take a close photo of loose, torn or discolored areas.'],
       ['The goal','Display or storage','Say whether you want to handle, display or store the piece.']]],
   [/\b(?:family mediation|co-parent planning|online mediation|workplace mediation)\b/i,
-    'Mediation options','Explore mediation','Prepare for a conversation',null,[
+    'Mediation options','Explore mediation','Prepare for a conversation','mediationTable',[
       ['Topic','What needs a conversation?','Outline the decisions you want to discuss in the first session.'],
       ['Participants','Who should be there?','Check who needs to attend and how each person can participate.'],
       ['Format','Plan the setting','Ask how an online meeting works and which details to send ahead.']]],
@@ -84,10 +84,10 @@ const guides = [
       ['Reef','At low tide','Look for the line where shell beds meet the grass flats. Ask about tides before joining field work.','oysterReef'],
       ['Wildlife','From a distance','Ask the volunteer lead where to watch without disturbing nesting wildlife.','turtle']],['seagrass','marsh']],
   [/\b(?:couriers?|cycle dispatch|parcel pickups?|cargo bike routes?|document deliver(?:y|ies))\b/i,
-    'Delivery services','See delivery options','Plan a pickup','bikeLane',[
+    'Delivery services','See delivery options','Plan a pickup','cargoBike',[
       ['Pickup','Where it starts','Have the pickup address, collection window and a contact at the door ready.'],
-      ['Parcel','What is going out','Note the number of parcels, dimensions and any handling needs.','cargoBike'],
-      ['Drop-off','The delivery window','Confirm the destination, recipient and when the delivery needs to arrive.','bikeLane']],[], 'cargoBike'],
+      ['Parcel','What is going out','Note the number of parcels, dimensions and any handling needs.','cargoParcels'],
+      ['Drop-off','The delivery window','Confirm the destination, recipient and when the delivery needs to arrive.','bikeLane']],[], 'bikeLane'],
   [/\b(?:cargo (?:bikes?|bicycles?)|electric (?:bikes?|bicycles?)|e-bikes?|bike shop)\b/i,
     'Bikes and gear','Explore the range','Before a test ride','bikeCoast',[
       ['Fit','At the bars','Check the reach to the handlebars and the riding position.','handlebar'],
@@ -233,6 +233,24 @@ const cues={
   mat:/mat\b/i, pilates:/reformer/i,
   basket:/basket/i, map:/guide|map/i, lobby:/hotel|lodging/i,
 };
+// Pair an illustrated guide prompt with the actual approved offering.
+const illustratedOffers = {
+  'Bat walks': [
+    ['Dusk', /\bbat detectors?\b/i, 'batDetector', 'Listen to the calls', 'Ask how the guide uses a detector while the group watches.'],
+  ],
+  'Delivery services': [
+    ['Pickup', /\bdocument deliver(?:y|ies)\b/i, 'documents', 'Before pickup', 'Have the recipient and delivery address ready.'],
+    ['Parcel', /\bparcel pickups?\b/i, 'cargoParcels', 'At collection', 'Confirm the parcel dimensions and pickup instructions.'],
+  ],
+  'Pierogi menu': [
+    ['Fillings', /\b(?:potato|mushroom)\b/i, null, 'Savory fillings', 'See the listed filling before choosing.'],
+    ['Ingredients', /\b(?:sour )?cherr(?:y|ies)\b/i, 'cherryPierogi', 'A sweet filling', 'Ask which ingredients go into the cherry filling.'],
+  ],
+  'Mediation options': [
+    ['Topic', /\bco[ -]parent planning\b/i, 'documents', 'Before the conversation', 'Bring the dates and topics you want to discuss.'],
+    ['Format', /\bonline mediation\b/i, 'laptop', 'Joining remotely', 'Choose a quiet place and ask how to join the meeting.'],
+  ],
+};
 const productGroups=new Set(['From the oven','Seafood menu','Drinks','Pieces']);
 export function businessGuide(text,services=[],overview=text){
   const entry=bestSubject(guides,overview,services);
@@ -254,6 +272,14 @@ export function businessGuide(text,services=[],overview=text){
       const entry=[name.charAt(0).toUpperCase()+name.slice(1),detail,story,photo];
       if(index>=0)rows[index]=entry;
       else if(rows.length<3) rows.push(entry);
+    }
+  }
+  for (const [slot, pattern, photo, detail, story] of illustratedOffers[heading] || []) {
+    const index = rows.findIndex(row=>row[0]===slot);
+    const service = services.map(value=>value.split(/:\s+|\s+[—–-]\s+/)[0].trim()).find(name=>pattern.test(name));
+    if (index>=0 && service) {
+      const label = (service[0].toUpperCase()+service.slice(1)).replace(/^Co parent\b/i,'Co-parent');
+      rows[index] = [label,detail,story,photo];
     }
   }
   const matched=rows.map(row=>row[3]).filter(Boolean);
