@@ -133,3 +133,44 @@ test('unfamiliar subjects get a relevant cover and visitor action within their c
     assert.deepEqual(templateIssues(site,starter,{name,description,services}),[],starter);
   }
 });
+
+test('start from scratch composes distinct GetDesign drafts with no paid model', async () => {
+  const cases = [
+    ['Ochre & Tide', 'A studio making wheel-thrown stoneware. The site should feel warm and tactile.',
+      ['Beginner pottery workshops', 'Custom dinnerware'], 'stillpoint', 'ceramics', 'studio', photos.porcelain],
+    ['Brush & Fern', 'Interior home painting and room repainting.',
+      ['Room repainting', 'Cabinet painting'], 'katachi', 'spaces', 'studio', photos.paintedLiving],
+    ['Radio Orchard', 'Vintage tube radio restoration.',
+      ['Tube radio restoration', 'Dial repair'], 'feature', 'workshop', 'proof', photos.radioBench],
+    ['Grove Ledger', 'Accounting and bookkeeping for local companies.',
+      ['Monthly bookkeeping', 'Payroll reconciliation'], 'crosshaven', 'advisory', 'brief', photos.accounts],
+    ['Tern Stock', 'An equipment rental business.',
+      ['Rent packing dollies and ramps'], 'type', 'proof', 'proof', undefined],
+  ];
+  for (const [name, description, services, layout, reference, effect, photo] of cases) {
+    const input = {name, description, services, city:'St. Augustine'};
+    const site = await designWebsite('test', input, {start:'original', model:'irie-template', animation:2});
+    assert.equal(site.example, undefined, name);
+    assert.equal(site.generation.provider, 'irie', name);
+    assert.equal(site.generation.layout, layout, name);
+    assert.equal(site.design.presentation.reference, reference, name);
+    assert.equal(getPresentation(site).key, effect, name);
+    assert.equal(site.design.business.photo ?? undefined, photo, name);
+    assert.deepEqual(templateIssues(site, layout, {...input,description:site.design.business.description}), [], name);
+    const html = reviewHtml(editSite(site,editableSite(site)));
+    assert.match(html, /ir-present-controls/, name);
+    assert.doesNotMatch(html, /should feel warm and tactile/, name);
+  }
+});
+
+test('start from scratch preserves approved photos and skips sample artwork when custom media exists', async () => {
+  const input = {name:'Ochre & Tide',description:'A pottery studio.',services:['Stoneware']};
+  const photo = 'https://example.com/our-stoneware.webp';
+  const options = {start:'original', model:'irie-template', animation:3};
+  const approved = await designWebsite('test', {...input,photo,photoApproved:true}, options);
+  assert.equal(approved.design.business.photo, photo);
+  assert.notEqual(approved.design.templateArt,true);
+  const custom = await designWebsite('test', input, {...options,hasCustomMedia:true});
+  assert.equal(custom.design.business.photo,null);
+  assert.notEqual(custom.design.templateArt,true);
+});

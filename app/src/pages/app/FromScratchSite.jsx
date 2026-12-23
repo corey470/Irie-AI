@@ -19,7 +19,7 @@ import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
 import PrivateDraftDemo from '../../components/PrivateDraftDemo.jsx';
 import MiaEmbedSettings from '../../components/MiaEmbedSettings.jsx';
 import {presentationPlan,SITE_PRESENTATIONS} from '../../../shared/sitePresentation.js';
-import { suggestedPhotos } from '../../../shared/templatePhotos.js';
+import { originalWebsitePlan, suggestedPhotos } from '../../../shared/templatePhotos.js';
 import { templateCover } from '../../../shared/websiteStudio.js';
 import { ANIMATION_LEVELS } from '../../../shared/templates.js';
 import { SITE_MOTION, SITE_STARTS, normaliseStudio, siteStarter } from '../../../shared/websiteStudio.js';
@@ -145,7 +145,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const [turns, setTurns] = useState([]);
   const {user} = useSession();
   const [budget,setBudget] = useState(null);
-  const paid = user && user.plan !== 'free';
+  const paid = !freeBeta && user && user.plan !== 'free';
   const ai = paid && budget?.limits.daily && budget?.limits.monthly;
   const aiLink = freeBeta ? <Link className="irie-quiet" to="/usage">Workspace guide</Link> : <Link className="irie-quiet" to={paid ? '/settings#ai-budget' : '/settings#billing'}>
     {paid ? 'Set AI spending limits' : 'Upgrade for AI generation'}
@@ -204,7 +204,11 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const reviewed = facts?.approved && facts?.reviewedForWebsite && (facts.reviewedJobId ?? null) === (job?.id ?? null);
   const motion = SITE_MOTION.find(({ value }) => value === setup.animation);
   const layout = siteStarter(setup.start) || SITE_STARTS[0];
-  const designReference = facts ? presentationPlan({design:layout.design,templateId:layout.id},facts) : null;
+  const original = setup.start === 'original';
+  const localOriginal = original && (freeBeta || !ai || !model);
+  const localPlan = localOriginal && facts ? originalWebsitePlan(facts) : null;
+  const designReference = localPlan?.reference || (facts ? presentationPlan({design:layout.design,templateId:layout.id},facts) : null);
+  const localBuild = localOriginal || layout.hasSampleDraft;
   const buildCost = Math.max(1,Math.round((project.site && !project.site.example ? 5 : 10) *
     (ANIMATION_LEVELS.find(item=>item.level === setup.animation)?.credits || 1)));
   const hasApprovedPhoto = Boolean(facts?.photo && facts?.photoApproved);
@@ -552,7 +556,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
         });
         onProject(current);
         setVersion('draft');
-        record(questions.build, templateOnly ? 'Use approved details' : `Generate with ${models.find(({ id }) => id === model)?.label || model}.`);
+        record(questions.build, templateOnly ? (original ? 'Build with the GetDesign direction' : 'Use approved details') : `Generate with ${models.find(({ id }) => id === model)?.label || model}.`);
         move('done');
         onBuilt();
       } catch (e) { await refreshActivity(); throw e; }
@@ -581,7 +585,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   }
 
   function resize(width) { setChatWidth(Math.max(315, Math.min(width, 530))); }
-  const starter = sampleStart || (setup.start === 'original' ? 'mono' : setup.start);
+  const starter = sampleStart || (original ? localPlan?.layout || 'mono' : setup.start);
   const quickActions = (id) => {
     if (dirty) return;
     setSettings(false);
@@ -703,7 +707,8 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                 <div className="irie-stack">
                   {SITE_MOTION.map((item) => (
                     <button type="button" key={item.value} className="irie-pick" disabled={locked} onClick={() => chooseMotion(item)}>
-                      <strong>{item.label}</strong><span>{item.detail}</span>
+                      <strong>{item.label}</strong><span>{item.value === 3 && localOriginal
+                        ? 'A motion-led opening and an animated intro built from your content and photos.' : item.detail}</span>
                     </button>
                   ))}
                   <button type="button" className="irie-quiet" onClick={() => move('start')}>Change starting layout</button>
@@ -720,7 +725,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                       target="_blank" rel="noreferrer">Video reference</a>
                     {' · '}{SITE_PRESENTATIONS[designReference.kit].effect}
                   </details>}
-                  {layout.hasSampleDraft && <p>Desktop and phone checks run before saving. A failed check keeps the last draft and uses no Irie build credits.</p>}
+                  {localBuild && <p>Desktop and phone checks run before saving. A failed check keeps the last draft and uses no Irie build credits.</p>}
                   {cover && <label className="ws-cover"><img alt="" src={cover} />
                     <span>Use template artwork<small>Confirm you can use it before publishing.</small></span>
                     <input type="checkbox" checked={coverChoice === setup.start} onChange={e=>setCoverChoice(e.target.checked ? setup.start : null)} />
@@ -728,10 +733,10 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                   {missingCover && <p role="status">Choose the template cover or approve a business photo to use this layout.</p>}
                   {setup.direction ? <p className="irie-brief">{setup.direction}</p> : null}
                   <div className="irie-actions">
-                    {reviewed ? Boolean(ai) && <button type="button" className="studio-primary" disabled={locked || !model || missingCover} onClick={() => build()}>Generate website</button>
+                    {reviewed ? !localOriginal && Boolean(ai) && <button type="button" className="studio-primary" disabled={locked || !model || missingCover} onClick={() => build()}>Generate website</button>
                       : <button type="button" className="studio-primary" onClick={() => move(facts ? 'facts' : 'source')}>Review business details</button>}
-                    {reviewed && layout.hasSampleDraft && <button className={ai ? 'studio-secondary' : 'studio-primary'} disabled={locked || missingCover}
-                      onClick={() => build(true)}>Build from template</button>}
+                    {reviewed && localBuild && <button className={ai && !localOriginal ? 'studio-secondary' : 'studio-primary'} disabled={locked || missingCover}
+                      onClick={() => build(true)}>{localOriginal ? 'Build website' : 'Build from template'}</button>}
                     <button type="button" className="studio-secondary" onClick={() => move('booking')}>{setup.booking ? 'Edit booking link' : 'Add booking link'}</button>
                   </div>
                 </>
@@ -824,8 +829,9 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
                   }} />
                 </div>
               ) : null}
-              {phase === 'build' && !building && reviewed && layout.hasSampleDraft && <p className="studio-note">
-                {freeBeta ? 'Build from template uses' : 'Both build options use'} {buildCost} credits.</p>}
+              {phase === 'build' && !building && reviewed && localBuild && <p className="studio-note">
+                {localOriginal ? `Uses ${buildCost} IRiE credits. No paid model calls.`
+                  : `${freeBeta ? 'Build from template uses' : 'Both build options use'} ${buildCost} credits.`}</p>}
               {activity && <details className="ws-activity" key={activity.id + activity.state} open={activity.state === 'failed' || activity.state === 'running'}>
                 <summary>{activity.operation === 'redesign' ? 'Redesign' : activity.operation === 'check' ? 'Design check' : 'Build'} · {activity.state}
                   {activity.state === 'completed' ? ' · ' + activity.cost + ' Irie credits' : ''}
@@ -855,7 +861,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
               <button className="studio-primary" type="submit" disabled={locked || !typed.trim()} aria-label="Send message">Send</button>
             </div>
             <div className="irie-composer-foot">
-              {!ai ? <><span>Template mode</span>{aiLink}</> : <>
+              {!ai ? <><span>{original ? 'GetDesign mode' : 'Template mode'}</span>{aiLink}</> : <>
               <select aria-label="Build model" value={model || ''} disabled={locked || !models.length} onChange={(event) => update('model', event.target.value)}>
                 {models.length>0 && !model && <option value="">Choose a build model</option>}
                 {!models.length ? <option value="">{provider ? 'Model connection needed' : 'Checking model access…'}</option> : null}

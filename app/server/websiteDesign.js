@@ -1,6 +1,6 @@
 import {getDesignBuildPlan} from '../shared/getDesignBuildPlan.js';
 import {presentationPlan} from '../shared/sitePresentation.js';
-import {templatePhotos} from '../shared/templatePhotos.js';
+import {originalWebsitePlan,templatePhotos} from '../shared/templatePhotos.js';
 import {templateCopy,dressTemplate} from './templateChapters.js';
 import {composeStarter} from './curatedStarters.js';
 import {approvedShowcase,visitorGuide} from '../shared/showcaseExamples.js';
@@ -238,16 +238,19 @@ function withPresentation(site, facts) {
   return {...site,design:{...site.design,presentation:{kit:'auto',reference:plan.id}}};
 }
 
-export async function designWebsite(userId, approved, { model, animation, direction, start = 'original', booking = '', signal, useTemplatePhoto=false, templateArt=false }) {
-  const facts = reviewedBusiness(approved);
-  const art=templateArt && useTemplatePhoto && !facts.photo && !facts.material;
-  const images=art && model==='irie-template' && siteStarter(start)?.hasSampleDraft ? templatePhotos(start,facts) : null;
-  if (!facts.photo && useTemplatePhoto && (!facts.material || model!=='irie-template'))
-    facts.photo=(images ? images.hero : templateCover(start)) || null;
+export async function designWebsite(userId, approved, { model, animation, direction, start = 'original', booking = '', signal, useTemplatePhoto=false, templateArt=false, hasCustomMedia=false }) {
+  const original = model === 'irie-template' && start === 'original' ? originalWebsitePlan(approved) : null;
+  const facts = reviewedBusiness(original?.business || approved);
+  const layoutId = original?.layout || start;
+  const art = !facts.photo && !facts.material && (original ? !hasCustomMedia : templateArt && useTemplatePhoto);
+  const images = art && model === 'irie-template' && siteStarter(layoutId)?.hasSampleDraft
+    ? original?.images || templatePhotos(layoutId,facts) : null;
+  if (!facts.photo && (images || useTemplatePhoto && (!facts.material || model !== 'irie-template')))
+    facts.photo = (images ? images.hero : templateCover(layoutId)) || null;
   const { photo, material, ...textFacts } = facts;
   booking ||= material?.links?.find(link => link.action === 'booking')?.url || '';
-  const starter = siteStarter(start);
-  if (starter?.needsPhoto && !photo) throw Object.assign(
+  const starter = siteStarter(layoutId);
+  if (starter?.needsPhoto && !photo && !original) throw Object.assign(
     new Error('Approve a business photo or choose the Type-led layout.'), { code: 'starter_photo_required' },
   );
   const designDirection = clean(direction, 450);
@@ -264,10 +267,16 @@ export async function designWebsite(userId, approved, { model, animation, direct
         ...(copy.body || !facts.services.length ? [{kind:'about',heading:'About '+facts.name,body:copy.body || facts.description}] : []),
       ],
     };
-    const page = siteFromDesign(facts,{data,provider:'irie',providerLabel:'Irie',model:'Template layout'}, {animation,start,booking});
-    dressTemplate(page,start,copy,images);
+    const page = siteFromDesign(facts,{data,provider:'irie',providerLabel:'Irie',model:original ? 'GetDesign layout' : 'Template layout'},
+      {animation,start:layoutId,booking});
+    dressTemplate(page,layoutId,copy,images);
     page.generation.direction = '';
-    return composeStarter(withPresentation(page,facts));
+    if (original) {
+      page.templateLabel = 'Designed from scratch';
+      page.generation.layout = layoutId;
+      page.design.presentation = {kit:'auto',reference:original.reference.id};
+    }
+    return composeStarter(original ? page : withPresentation(page,facts));
   }
   const prompt = JSON.stringify({
     business: textFacts, approvedPhoto: Boolean(photo), hasBooking: Boolean(booking),
