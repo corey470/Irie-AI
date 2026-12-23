@@ -116,7 +116,7 @@ const originalLayouts = {
   ceramics:'stillpoint', dispatch:'launch', estate:'crosshaven', 'bat-watch':'cover', field:'cover',
   workshop:'feature', service:'feature', visit:'stillness', mediation:'stillness', pierogi:'essence', menu:'essence',
   care:'hugo', food:'bistro', spaces:'katachi', stays:'cover',
-  software:'auralink', advisory:'crosshaven',
+  software:'auralink', advisory:'crosshaven', exhibit:'folio', program:'type',
 };
 
 export function originalWebsitePlan(input) {

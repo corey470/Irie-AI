@@ -42,6 +42,12 @@ const patterns = [
   { id:'food', matches:/\b(caf[eé]s?|coffee|espressos?|bakery|pastr(?:y|ies)|roasters?|brunch)\b/i,
     template:'coffee-shop-website-template', label:'Coffee Shop', kit:'studio', title:'On the counter',
     idea:'Lead with the selection and its details. Keep directions and service hours easy to find.' },
+  { id:'exhibit', matches:/\b(?:branding (?:studio|agency)|(?:hotel )?brand identity|guest stationery|interior studio|photography|photographer|stained glass|art commissions?)\b/i,
+    template:'interior-studio-website-template', label:'Interior Studio', kit:'studio', title:'Look through the work',
+    idea:'Let the work carry the page. Use an open index to lead visitors into the relevant example or service.' },
+  { id:'program', matches:/\b(?:brass band|puppet theater|comedy club|rehearsals?|recitals?|live performances?|concerts?|book fair|workshops?)\b/i,
+    template:'event-conference-website-template', label:'Event Conference', kit:'proof', title:'Choose an event',
+    idea:'Structure the page as a program with a way to explore events and ask how to attend.' },
   { id:'spaces', matches:/\b(interior (?:painting|design)|furniture|architects?|room repainting|cabinet paint)\b/i,
     template:'interior-studio-website-template', label:'Interior Studio', kit:'studio', title:'Inside the work',
     idea:'Lead with the finished space. Follow with material, color and service choices.' },
@@ -70,7 +76,9 @@ const compositions = {
   'bat-watch':'field-guide', field:'field-guide', stays:'field-guide',
   dispatch:'job-board', service:'job-board', workshop:'job-board',
   pierogi:'counter-menu', food:'counter-menu', menu:'counter-menu',
-  mediation:'conversation', care:'conversation', estate:'conversation', advisory:'conversation', visit:'conversation',
+  mediation:'conversation', care:'conversation', estate:'conversation', advisory:'conversation', visit:'conversation', brief:'conversation',
+  ceramics:'exhibit', spaces:'exhibit', exhibit:'exhibit', studio:'exhibit',
+  software:'workflow', program:'program', proof:'service-index',
 };
 
 export function scratchComposition(site) {
@@ -80,6 +88,8 @@ export function scratchComposition(site) {
   const id = site.design?.presentation?.reference;
   return Object.hasOwn(compositions,id) ? compositions[id] : null;
 }
+
+export const usesCatalogGuide = site => !site?.example && site?.generation?.model === 'Template layout';
 
 export function getDesignBuildPlan(business = {}, defaultKit = 'proof', reference = '') {
   const positive = value => typeof value === 'string'

@@ -4,7 +4,7 @@ import {publicAsset} from './pageCapture.js';
 import { artCss } from '../shared/layoutTree.js';
 import { componentFiles } from './componentSource.js';
 import { directionCss } from '../shared/artDirection.js';
-import { scratchComposition } from '../shared/getDesignBuildPlan.js';
+import { scratchComposition, usesCatalogGuide } from '../shared/getDesignBuildPlan.js';
 import { templateById } from '../shared/templates.js';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -35,7 +35,7 @@ export function sourceArchive(site, html) {
     const { name, city, address, phone, hours, services, photo } = business;
     const { sections, booking, example, animation, meta, riseCalendar, media } = site;
     const page = { sections, booking, example, animation, meta, riseCalendar, media,
-      ...(scratchComposition(site) ? {generation:{model:site.generation.model}} : {}),
+      ...(scratchComposition(site) || usesCatalogGuide(site) ? {generation:{model:site.generation.model}} : {}),
       design:{ presentation:site.design.presentation, templateArt:site.design.templateArt, frame:site.design.frame, pageOrder:site.design.pageOrder, palette:site.design.palette, art:site.design.art, components:site.design.components, direction:site.design.direction, catalog, catalogVersion, layout, type, edition, servicesLayout, headline, intro, action,
         destination, link, secondary, serviceDetails, kicker, highContrast, compact,
         business:{name, city, address, phone, hours, services, photo, chapter:business.chapter} } };

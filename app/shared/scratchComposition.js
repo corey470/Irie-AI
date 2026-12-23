@@ -36,6 +36,14 @@ export function ScratchOpening({ composition, design, photo, video, links, offer
   if (composition === 'counter-menu') {
     return h('section',{...opener,className:'designed-hero scratch-hero scratch-counter'},copy,hero);
   }
+  if (composition === 'exhibit') {
+    return h('section',{...opener,className:'designed-hero scratch-hero scratch-exhibit'},hero,copy);
+  }
+  if (['workflow','program','service-index'].includes(composition)) {
+    return h('section',{...opener,className:'designed-hero scratch-hero scratch-index'},copy,hero,
+      services && h('nav',{'aria-label':sectionHeading,className:'scratch-index-nav'},offerings.slice(0,3).map(({name},i)=>
+        h('a',{key:i,href:'#scratch-entry-'+(i+1)},name,h('span',{'aria-hidden':true},' ↘')))));
+  }
   return h('section',{...opener,className:'designed-hero scratch-hero scratch-conversation'},copy,hero);
 }
 
@@ -76,6 +84,12 @@ export function ScratchOfferings({ composition, section, offerings, guide, photo
         h('ul',{className:'scratch-menu'},rows.map((item,i) =>
           h('li',{key:i},h('div',null,h('h3',null,item.name),item.detail && h('p',null,item.detail),h(Ask,{mia,topic:item.name})),
             h(Picture,{src:item.image}))))));
+  }
+  if (['program','workflow','service-index','exhibit'].includes(composition)) {
+    return h('section',sectionProps,title,
+      h('div',{className:'scratch-entry-list'},rows.map((item,i)=>
+        h('article',{id:'scratch-entry-'+(i+1),key:i},
+          h('h3',null,item.name),h(RowPicture,{item},h(Ask,{mia,topic:item.name}))))));
   }
   if (composition === 'conversation') {
     return h('section',sectionProps,title,
@@ -229,11 +243,53 @@ export const SCRATCH_COMPOSITION_CSS = `
 [data-composition=conversation] .scratch-guide{background:#d9dfd0;text-align:center}
 [data-composition=conversation] .scratch-guide dl{margin-inline:auto;max-width:60rem;text-align:left}
 
+/* Subject-driven alternatives for artwork, scheduled events, software and
+   briefs whose first decision is choosing an offering. */
+.designed-site[data-composition=exhibit]{--face:Georgia,serif;--line:#a89a82;background:#eee9dc;color:#25261f}
+.scratch-exhibit{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,.85fr);align-items:end;gap:clamp(1.2rem,4vw,4.5rem);padding:clamp(1rem,4vw,3rem) var(--inset) clamp(3rem,7vw,7rem);background:#eee9dc;color:#25261f}
+.scratch-exhibit[data-visual=false]{grid-template-columns:1fr}
+.scratch-exhibit .scratch-media{width:100%;clip-path:polygon(0 0,100% 0,100% 86%,83% 100%,0 100%)}
+.scratch-exhibit .scratch-media :is(img,video){aspect-ratio:1.35}
+.designed-site[data-composition] .scratch-exhibit h1{font-size:clamp(3rem,6.5vw,7.25rem);font-family:Georgia,serif}
+[data-composition=exhibit] .scratch-guide{background:#ded6c5}
+.scratch-exhibit .designed-cta{background:#473c2b;color:#fffaec!important}
+.designed-site[data-composition=workflow]{--face:ui-monospace,monospace;--line:#5b7b75;background:#142825;color:#dbf1e1}
+.designed-site[data-composition=program]{--face:'Arial Narrow',system-ui,sans-serif;--line:#b0654c;background:#fae7cd;color:#63221c}
+.designed-site[data-composition=service-index]{--face:system-ui,sans-serif;--line:#8a96a2;background:#e9eef1;color:#172e3d}
+.scratch-index{grid-template-columns:minmax(0,1fr);padding:clamp(2.2rem,7vw,7rem) var(--inset) clamp(1.5rem,5vw,5rem)}
+.scratch-index[data-visual=true]{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(1rem,4vw,4.5rem);align-items:center}
+.scratch-index .scratch-media :is(img,video){aspect-ratio:1.7}
+.scratch-index-nav{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:1px;margin-top:clamp(1.8rem,4vw,4rem);border-bottom:1px solid currentColor}
+.scratch-index-nav a{display:flex;flex:1 1 13rem;justify-content:space-between;align-items:center;gap:1rem;min-height:46px;padding:.8rem;border-top:1px solid currentColor}
+.scratch-index-nav a:hover,.scratch-index-nav a:focus-visible{text-decoration:underline}
+[data-composition=program] .scratch-index{background:#a62d27;color:#fff9e6}
+[data-composition=program] .scratch-index h1{text-transform:uppercase;font-weight:860}
+[data-composition=program] .scratch-index .designed-cta{background:#f5d696;color:#531410!important}
+[data-composition=program] .scratch-offerings{border-top:.35rem dashed #a62d27}
+[data-composition=workflow] .scratch-index{background:#142825;color:#dbf1e1;background-image:repeating-linear-gradient(0deg,transparent 0 20px,#28433d 20px 21px)}
+[data-composition=workflow] .scratch-index h1{font:650 clamp(3rem,7vw,7.7rem)/.9 ui-monospace,monospace!important;max-width:17ch}
+[data-composition=workflow] .scratch-index .designed-cta{background:#b9fdd1;color:#182f29!important}
+[data-composition=service-index] .scratch-index{background:#e9eef1;color:#172e3d}
+[data-composition=service-index] .scratch-index h1{max-width:14ch}
+[data-composition=service-index] .scratch-index .designed-cta{background:#213e58;color:#fff!important}
+.scratch-entry-list{display:grid;grid-template-columns:minmax(0,1fr);margin-top:2rem}
+.scratch-entry-list article{border-top:1px solid var(--line);padding-top:1rem;min-width:0}
+.scratch-entry-list h3{font:550 clamp(1.5rem,3vw,3rem)/1.05 var(--face);overflow-wrap:anywhere}
+[data-composition=workflow] .scratch-entry-list article{padding-left:clamp(.7rem,4vw,4rem);border-left:1px solid #5b7b75}
+[data-composition=program] .scratch-entry-list article{border-top-style:dashed}
+@media(min-width:47rem){
+ [data-composition=exhibit] .scratch-entry-list{grid-template-columns:1.2fr 1fr .8fr;gap:1.4rem}
+ [data-composition=exhibit] .scratch-entry-list .scratch-row-body{grid-template-columns:1fr}
+ [data-composition=service-index] .scratch-offerings,[data-composition=workflow] .scratch-offerings{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:3rem}
+}
 @media(prefers-reduced-motion:no-preference){
  .designed-site:is([data-level="2"],[data-level="3"]) .scratch-field .scratch-media img{animation:scratch-pan 4s ease-out both}
  .designed-site:is([data-level="2"],[data-level="3"]) .scratch-dispatch-index{animation:scratch-reveal .65s ease-out both}
  .designed-site:is([data-level="2"],[data-level="3"]) .scratch-counter .scratch-media{animation:scratch-plate .9s ease-out both}
  .designed-site:is([data-level="2"],[data-level="3"]) .scratch-conversation .scratch-media{animation:scratch-reveal 1s ease-out both}
+
+ .designed-site:is([data-level="2"],[data-level="3"]) .scratch-exhibit .scratch-media,.designed-site:is([data-level="2"],[data-level="3"]) .scratch-index-nav{animation:scratch-index-reveal .7s ease-out both}
+ @keyframes scratch-index-reveal{from{transform:translateY(10px);opacity:.58}to{transform:translateY(0);opacity:1}}
  @keyframes scratch-pan{from{transform:scale(1.08)}to{transform:scale(1)}}
  @keyframes scratch-reveal{from{clip-path:inset(0 0 48% 0);opacity:.65}to{clip-path:inset(0);opacity:1}}
  @keyframes scratch-plate{from{transform:translateY(10px) rotate(-3deg);opacity:.7}to{transform:translateY(0) rotate(4deg);opacity:1}}
@@ -262,5 +318,9 @@ export const SCRATCH_COMPOSITION_CSS = `
  .scratch-counter .scratch-media :is(img,video){aspect-ratio:1.3;object-position:center 64%}
  .scratch-menu-feature{display:none}
  .scratch-conversation .scratch-media :is(img,video){aspect-ratio:1.6}
+ .scratch-exhibit,.scratch-index[data-visual=true]{grid-template-columns:1fr}
+ .scratch-exhibit .scratch-lead{grid-row:1}
+ [data-composition=workflow] .scratch-index h1{font-size:clamp(2.65rem,10vw,5rem)!important}
+
 }
 `;
