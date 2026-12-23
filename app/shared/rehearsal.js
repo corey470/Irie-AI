@@ -84,6 +84,8 @@ export function serviceLabels(profile) {
 export function reply(p, question) {
   const q=words(question);
   const unknown='I don’t have that information yet.';
+  const selectedService = (p.details || []).find(item=>item.detail && q==='tell me about '+words(item.name));
+  if (selectedService) return selectedService.name+' — '+selectedService.detail;
   const topic = (p.topics || []).find(item=>q==='tell me about '+words(item.name));
   if (topic?.text) return topic.text;
   if (/\b(hours|open|closed?)\b/.test(q)) return p.hours || 'Opening hours haven’t been added to this preview.';

@@ -69,10 +69,11 @@ test('caller requests map to handoff steps without treating ordinary questions a
 test('site rehearsals answer a named service and use only the visible project guide',()=>{
   const profile={business:'Juniper Kiln',services:'Porcelain dinnerware\nGlaze workshops'};
   const site={design:{serviceDetails:[{name:'Glaze workshops',detail:'Bring a glaze sample.'}]},
-    sections:[{type:'services'}, {type:'showcase',items:[{name:'Pickup',story:'Bring the pickup address.'}]},
+    sections:[{type:'services'}, {type:'showcase',items:[{name:'Pickup',story:'Bring the pickup address.'},{name:'Glaze workshops',story:'Ask which materials to bring.'}]},
       {type:'showcase',hidden:true,items:[{name:'Password',story:'private'}]}]};
   const voice=previewProfile(profile,site);
   assert.equal(reply(voice,'Do you offer glaze workshops?'),'Glaze workshops — Bring a glaze sample.');
+  assert.equal(reply(voice,'Tell me about Glaze workshops'),'Glaze workshops — Bring a glaze sample.');
   assert.equal(reply(voice,'Tell me about Pickup'),'Bring the pickup address.');
   assert.match(reply(voice,'Tell me about Password'),/don’t have/);
   assert.match(reply(voice,'How much do glaze workshops cost?'),/don’t have/);
