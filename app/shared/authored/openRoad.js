@@ -61,6 +61,7 @@ html{scrollbar-width:thin}
 html,body{overflow-x:clip}
 #wrapper>.intro:not(:first-child){margin-top:0}
 #wrapper>section.intro>header h1{overflow-wrap:anywhere;max-width:10ch}
+@media(min-width:1153px){body[data-template=open-road] #wrapper>section.intro:has(.road-overview)>header h1{max-width:none;font-size:clamp(2.85rem,4.85vw,5.6rem)!important}}
 #wrapper>section.intro>header .brand{font:800 .82rem/1.5 'Raleway',sans-serif;letter-spacing:.18em;text-transform:uppercase;margin:0 0 2rem}
 #wrapper>section.intro>header h1+p{font:600 1.12rem/1.55 'Source Sans Pro',sans-serif;letter-spacing:0;max-width:31ch;margin-top:2rem}
 #wrapper>section.intro>header .hero-action{display:inline-flex;align-items:center;gap:.85rem;width:fit-content;min-height:44px;font-weight:700;text-decoration:none;border-bottom:1px solid #252621}
@@ -214,13 +215,13 @@ ${work?SHOWCASE_CSS:''}
 <section class="intro"><header>
 <p class="brand">${escapeHtml(business.name)}</p>
 <h1>${escapeHtml(design.headline)}</h1>
-<p>${escapeHtml(design.intro)}</p>
+<p>${escapeHtml(routeIndex && business.description && business.description.length <= 180 ? business.description : design.intro)}</p>
 ${topAction}</header>
 <div class="content">${routeIndex || `<figure class="road-photo">${stage}</figure>${controls}`}</div></section>
 ${about ? chapter('about', about.heading, `<p>${escapeHtml(about.body)}</p>${photoSpread}`) : ''}
 ${hasServices ? chapter('trips', services?.heading || 'Services', `${services?.body ? `<p>${escapeHtml(services.body)}</p>` : ''}
 <ul class="road-services">${serviceDetails.map(({ name, detail }, i) =>
-  `<li${routeIndex ? ` id="road-option-${i+1}"` : ''}><strong>${escapeHtml(name)}</strong>${detail ? `<span>${escapeHtml(detail)}</span>` : ''}</li>`).join('')}</ul>`) : ''}
+  `<li${routeIndex ? ` id="road-option-${i+1}" tabindex="-1"` : ''}><strong>${escapeHtml(name)}</strong>${detail ? `<span>${escapeHtml(detail)}</span>` : ''}</li>`).join('')}</ul>`) : ''}
 ${work ? chapter('showcase',work.heading,'<p>'+escapeHtml(work.body)+'</p>'+work.html) : ''}
 ${hasContact ? chapter('contact', visit?.heading || 'Contact', `${visit?.body ? `<p>${escapeHtml(visit.body)}</p>` : ''}${contact}${address}`) : ''}
 <footer class="copyright">${design.footerNote ? escapeHtml(design.footerNote)+' · ' : ''}${sample ? 'Fictional template example. ' : ''}Adapted from <a href="https://html5up.net/paradigm-shift"${linkTarget}>Paradigm Shift by HTML5 UP</a> · <a href="https://creativecommons.org/licenses/by/3.0/"${linkTarget}>CC BY 3.0</a></footer>
