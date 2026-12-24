@@ -1,6 +1,7 @@
 import {ShareWebsite} from '../../components/WebsiteSettings.jsx';
 import AgentStudio from '../../components/AgentStudio.jsx';
 import { customerWorkspace, freeBeta } from '../../lib/beta.js';
+import { validMiaRequestId } from '../../../shared/miaInbox.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useRouter, useQuery } from '../../lib/router.jsx';
 import { api, post } from '../../lib/api.js';
@@ -189,6 +190,8 @@ function MessageForm({ form, onSubmit }) {
 export default function Builder({ id }) {
   const { navigate } = useRouter();
   const query = useQuery();
+  const request = query.get('request');
+  const inboxRequest = query.get('view') === 'agent' && validMiaRequestId(request) ? request : '';
   const { user, ready, refresh } = useSession();
   const [toast, setToast, clearToast] = useToast();
 
@@ -219,8 +222,9 @@ export default function Builder({ id }) {
     const view = query.get('view');
     const returnTo = new URLSearchParams({ project:id });
     if (view === 'agent' || view === 'preview') returnTo.set('view', view);
+    if (inboxRequest) returnTo.set('request',inboxRequest);
     navigate(customerWorkspace && /^prj_[\w-]{12}$/.test(id) ? '/login?' + returnTo : '/login');
-  }, [ready, user, navigate, id, query]);
+  }, [ready, user, navigate, id, query, inboxRequest]);
 
   const load = useCallback(async () => {
     try {
@@ -495,7 +499,7 @@ export default function Builder({ id }) {
             <Link className="ws-primary" to={'/projects/new?kind=both&fromAgent='+project.id}>Build a site from this agent</Link>
           </div>}
           {agentShare && <ShareWebsite project={project} close={()=>setAgentShare(false)}/>}
-          <AgentStudio key={id} project={project} onProject={setProject} />
+          <AgentStudio key={id+inboxRequest} project={project} onProject={setProject} inboxRequest={inboxRequest} />
         </div>}
     </Workspace>
   );

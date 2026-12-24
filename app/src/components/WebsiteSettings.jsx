@@ -56,6 +56,7 @@ export function ShareWebsite({ project, close }) {
           <input type="checkbox" checked={acceptRequests} onChange={e=>setAcceptRequests(e.target.checked)}/>
           Let visitors send inquiries and estimate requests to Mia’s inbox
         </label>}
+        {!url && include && acceptRequests && <small>Confirmed requests also send an email to your account address.</small>}
         {url && review.acceptsRequests && <p>Visitors can send requests to this project’s Mia inbox.</p>}
         <p>{review.demo.business} · {review.demo.role} · {review.demo.tone}</p>
         <p>{[review.demo.services,review.demo.hours,review.demo.location].filter(Boolean).join(' · ')}</p>

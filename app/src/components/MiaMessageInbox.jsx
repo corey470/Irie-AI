@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { inboxReplyContact, inboxReplyLink, inboxReplySubject, inboxStatuses } from '../../shared/miaInbox.js';
 import { visitorRequestTypes } from '../../shared/visitorRequests.js';
 import { api } from '../lib/api.js';
@@ -39,9 +39,12 @@ function inboxQuery(filter,before) {
   return query.size ? '?'+query.toString() : '';
 }
 
-export default function MiaMessageInbox({ projectId }) {
+export default function MiaMessageInbox({ projectId, focusRequest='' }) {
   const endpoint = '/api/projects/' + encodeURIComponent(projectId) + '/mia-messages';
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(focusRequest));
+  const [selected, setSelected] = useState(focusRequest);
+  const selectedCard = useRef(null);
+  const openedRequest = useRef('');
   const [messages, setMessages] = useState(null);
   const [next, setNext] = useState(null);
   const [full, setFull] = useState(false);
@@ -57,12 +60,20 @@ export default function MiaMessageInbox({ projectId }) {
     const controller = new AbortController();
     setError('');
     setBusy(true);
-    api(endpoint + inboxQuery(filter), { signal: controller.signal })
+    const query = selected ? '?request='+encodeURIComponent(selected) : inboxQuery(filter);
+    api(endpoint + query, { signal: controller.signal })
       .then(result => { setMessages(result.messages); setNext(result.next); setFull(result.full); })
       .catch(failure => { if (!controller.signal.aborted) setError(failure.message); })
       .finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();
-  }, [endpoint, filter, open, refresh]);
+  }, [endpoint, filter, open, refresh, selected]);
+
+  useEffect(() => {
+    if (!open || !selected || !selectedCard.current || openedRequest.current === selected) return;
+    openedRequest.current=selected;
+    selectedCard.current.focus();
+    selectedCard.current.scrollIntoView({block:'nearest'});
+  }, [messages, open, selected]);
 
   async function showOlder() {
     setBusy(true);
@@ -115,20 +126,22 @@ export default function MiaMessageInbox({ projectId }) {
       <p>Messages and website requests that visitors confirmed with Mia.</p>
       {full && <p role="status">The inbox is full. Remove a message to receive new ones.</p>}
       <div className="mia-inbox-controls">
-        <label>Filter by status<select value={filter} disabled={busy} onChange={event=>{
+        {selected ? <button type="button" disabled={busy} onClick={()=>{
+          setSelected('');setMessages(null);setNext(null);setReplying('');setRemoving('');
+        }}>View all messages</button> : <label>Filter by status<select value={filter} disabled={busy} onChange={event=>{
           setFilter(event.target.value);setMessages(null);setNext(null);setReplying('');setRemoving('');
         }}>
           <option value="">All statuses</option>
           {Object.entries(inboxStatuses).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
-        </select></label>
+        </select></label>}
         <button type="button" disabled={busy} onClick={() => setRefresh(value => value + 1)}>Refresh messages</button>
       </div>
       {error && <p role="alert">{error}</p>}
       {busy && !messages && <p role="status">Loading messages…</p>}
-      {messages?.length === 0 && !busy && <p>{filter?'No messages with this status.':'No messages yet.'}</p>}
+      {messages?.length === 0 && !busy && <p>{selected?'This request is no longer in the inbox.':filter?'No messages with this status.':'No messages yet.'}</p>}
       {messages?.length > 0 && <ol className="call-records">{messages.map(message => {
         const contact = inboxReplyContact(message.callback);
-        return <li key={message.id}>
+        return <li key={message.id} ref={message.id===selected ? selectedCard : undefined} tabIndex={message.id===selected ? -1 : undefined}>
           <div className="call-record-heading">
             <strong>{message.name}{message.test && ' · Private test'}</strong>
             <time dateTime={new Date(message.savedAt).toISOString()}>

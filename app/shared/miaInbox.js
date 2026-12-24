@@ -10,6 +10,14 @@ export function inboxStatus(message) {
   return validInboxStatus(message.status) ? message.status : 'new';
 }
 
+export function validMiaRequestId(value) {
+  return typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value);
+}
+
+export function miaInboxPath(projectId, requestId) {
+  return '/projects/'+projectId+'?view=agent'+(validMiaRequestId(requestId) ? '&request='+requestId : '');
+}
+
 export function inboxReplyContact(callback) {
   if (typeof callback !== 'string' || callback.length>120 || !validReplyContact(callback)) return null;
   if (callback.includes('@')) {

@@ -1,3 +1,4 @@
+import { miaInboxPath, validMiaRequestId } from '../../../shared/miaInbox.js';
 import React, { useState } from 'react';
 import { Link, useQuery, useRouter } from '../../lib/router.jsx';
 import { post } from '../../lib/api.js';
@@ -55,6 +56,11 @@ export default function Login() {
         return;
       }
       if (project && /^prj_[\w-]{12}$/.test(project)) {
+        const request = query.get('request');
+        if (projectView === 'agent' && validMiaRequestId(request)) {
+          navigate(miaInboxPath(project,request));
+          return;
+        }
         const view = projectView === 'agent' || projectView === 'preview' ? '?view=' + projectView : '';
         navigate(projectPath({ id:project }) + view);
         return;

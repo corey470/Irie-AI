@@ -150,7 +150,7 @@ export function DraftAgent({profile,id,shared=false,request,sendVisitorRequest})
   </aside>;
 }
 
-export default function AgentStudio({project,onProject,preset,role,brief=''}) {
+export default function AgentStudio({project,onProject,preset,role,brief='',inboxRequest=''}) {
   const {navigate}=useRouter();
   const standalone=!project || project.kind==='agent';
   const [agentId,setAgentId]=useState(project?.agentPreset || preset?.id || 'business');
@@ -223,7 +223,7 @@ export default function AgentStudio({project,onProject,preset,role,brief=''}) {
       </fieldset></form>
       <div>
         <Conversation key={JSON.stringify(profile)} profile={profile} callProfile={project ? profileFor(project) : profile} projectId={project?.id}/>
-        {project?.kind === 'both' && <MiaMessageInbox key={project.id} projectId={project.id}/>}
+        {project?.kind === 'both' && <MiaMessageInbox key={project.id} projectId={project.id} focusRequest={inboxRequest}/>}
       </div>
     </div>
   </div>;
