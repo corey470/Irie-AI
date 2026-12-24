@@ -47,11 +47,17 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
     IRIE_DATA_KEY:randomBytes(32).toString('base64'),IRIE_V1_WORKSPACE:'1',
     IRIE_FREE_BETA:'0',IRIE_LAUNCH_HOLD:'0',IRIE_STRIPE_LIVE:'0',IRIE_PUBLIC_VOICE_ENABLED:'0',
     IRIE_PUBLIC_ORIGIN:'https://irie-v1.example.test',
+    RESEND_API_KEY:'fixture',IRIE_RECOVERY_FROM:'notifications@example.test',
     IRIE_HOSTED_PREVIEW:'1',IRIE_AI_BIND_HOST:'127.0.0.1',PORT:'0',
   });
   let voiceRequest, privateVoiceCalls=0;
+  const ownerAlerts=[];
   globalThis.fetch=async(input,options)=>{
     const url=new URL(input instanceof Request ? input.url : input);
+    if (url.href==='https://api.resend.com/emails') {
+      ownerAlerts.push({key:options.headers['Idempotency-Key'], mail:JSON.parse(options.body)});
+      return ownerAlerts.length===1 ? new Response(null,{status:503}) : Response.json({id:'resend-fixture'});
+    }
     if (url.origin==='https://api.retellai.com') {
       if (url.pathname==='/create-retell-llm') return Response.json({llm_id:'llm_v1'});
       if (url.pathname==='/create-agent') return Response.json({agent_id:'agent_v1'});
@@ -108,7 +114,7 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
     return {status:response.status, data:response.headers.get('content-type')?.startsWith('application/json') ? JSON.parse(raw) : raw,
       cookie:response.headers.get('set-cookie')?.split(';')[0]};
   }
-  const email='release@example.invalid';
+  const email='delivered+owner-alert-fixture@resend.dev';
   const {cookie}=await call('auth/signup',{body:{email,name:'Release Test',password:randomUUID()}});
   const customer=(path,body,method)=>call(path,{body,method,cookie});
   const {data:{project:agent}}=await customer('projects',{kind:'agent',rehearsal:{
@@ -158,6 +164,7 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   assert.equal((await postRequest(requestsEnabled,payload)).status,400);
   assert.equal((await postRequest(requestsEnabled,{...payload,callback:'bogus',confirmed:true})).status,422);
   assert.deepEqual((await customer(inboxPath)).data.messages,[]);
+  assert.deepEqual(ownerAlerts,[]);
   assert.equal((await call(inboxPath)).status,401);
   assert.equal((await call(inboxPath,{cookie:otherCookie})).status,404);
   const receipt=await postRequest(requestsEnabled,{...payload,confirmed:true});
@@ -171,6 +178,24 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   assert.equal(messages[0].text,payload.text);
   assert.equal(messages[0].callback,payload.callback);
   assert.equal(messages[0].status,'new');
+  assert.equal(messages[0].ownerAlert,undefined);
+  const targetInbox=inboxPath+'?request='+payload.requestId;
+  assert.equal((await customer(targetInbox)).data.messages[0].id,payload.requestId);
+  assert.equal((await call(targetInbox,{cookie:otherCookie})).status,404);
+  const {processMiaOwnerAlerts}=await import('./miaOwnerAlerts.js');
+  await processMiaOwnerAlerts();
+  assert.equal(ownerAlerts.length,1);
+  intakeProject.miaMessages[0].ownerAlert.nextAt=Date.now();
+  await processMiaOwnerAlerts();
+  assert.equal(ownerAlerts.length,2);
+  assert.deepEqual(ownerAlerts[1],ownerAlerts[0]);
+  assert.deepEqual(ownerAlerts[1].mail.to,[email]);
+  assert.match(ownerAlerts[1].mail.subject,/estimate request/i);
+  assert(ownerAlerts[1].mail.text.includes(process.env.IRIE_PUBLIC_ORIGIN+'/projects/'+requestSite.id+'?view=agent&request='+payload.requestId));
+  for(const privateValue of [payload.name,payload.callback,payload.text]) assert(!ownerAlerts[1].mail.text.includes(privateValue));
+  assert.equal(intakeProject.miaMessages[0].ownerAlert.providerId,'resend-fixture');
+  await processMiaOwnerAlerts();
+  assert.equal(ownerAlerts.length,2);
   const contacted={id:payload.requestId,previousStatus:'new',status:'contacted'};
   assert.equal((await call(inboxPath,{method:'PATCH',body:contacted})).status,401);
   assert.equal((await call(inboxPath,{method:'PATCH',body:contacted,cookie:otherCookie})).status,404);

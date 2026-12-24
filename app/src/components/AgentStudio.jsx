@@ -150,7 +150,7 @@ export function DraftAgent({profile,id,shared=false,request,sendVisitorRequest})
   </aside>;
 }
 
-export default function AgentStudio({project,onProject,onShare,preset,role,brief=''}) {
+export default function AgentStudio({project,onProject,onShare,preset,role,brief='',inboxRequest=''}) {
   const {navigate}=useRouter();
   const standalone=!project || project.kind==='agent';
   const [agentId,setAgentId]=useState(project?.agentPreset || preset?.id || 'business');
@@ -237,7 +237,7 @@ export default function AgentStudio({project,onProject,onShare,preset,role,brief
       <div ref={practice} tabIndex={onShare ? -1 : undefined} aria-label={onShare ? 'Practice with Mia' : undefined}
         role={onShare ? 'region' : undefined}>
         <Conversation key={JSON.stringify(profile)} profile={profile} callProfile={project ? profileFor(project) : profile} projectId={project?.id}/>
-        {project?.kind === 'both' && <MiaMessageInbox key={project.id} projectId={project.id}/>}
+        {project?.kind === 'both' && <MiaMessageInbox key={project.id} projectId={project.id} focusRequest={inboxRequest}/>}
       </div>
     </div>
   </div>;

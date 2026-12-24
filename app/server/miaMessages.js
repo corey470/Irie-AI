@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { persistNow, projectById } from './store.js';
 import { validReplyContact, visitorRequestLimits, visitorRequestTypes } from '../shared/visitorRequests.js';
-import { inboxStatus, validInboxStatus } from '../shared/miaInbox.js';
+import { newMiaOwnerAlert, wakeMiaOwnerAlerts } from './miaOwnerAlerts.js';
+import { inboxStatus, validInboxStatus, validMiaRequestId } from '../shared/miaInbox.js';
 import { runReceptionTool } from './retellReception.js';
 
 export const miaMessageActions = Object.freeze(['prepare_staff_message', 'save_staff_message']);
@@ -44,7 +45,7 @@ export function canShareVisitorRequests(project) {
 export function saveVisitorRequest(project, input, now = Date.now()) {
   if (input?.confirmed !== true) return 'confirmation_required';
   const { requestId, type } = input;
-  if (typeof requestId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(requestId) ||
+  if (!validMiaRequestId(requestId) ||
       typeof type !== 'string' || !Object.hasOwn(visitorRequestTypes, type)) return 'invalid_details';
   const fields = Object.fromEntries(Object.entries(visitorRequestLimits).map(([key, max]) => [
     key, typeof input[key] === 'string' && input[key].length <= max ? input[key].trim() : '',
@@ -60,8 +61,13 @@ export function saveVisitorRequest(project, input, now = Date.now()) {
   if (inbox.filter(message => message.source === 'website-preview' && message.savedAt > now - 10 * 60_000).length >= 20)
     return 'try_later';
 
-  writeInbox(project, [{ id:requestId, source:'website-preview', type, status:'new', ...fields, savedAt:now }, ...inbox]);
+  writeInbox(project, [{ id:requestId, source:'website-preview', type, status:'new', ...fields, savedAt:now, ownerAlert:newMiaOwnerAlert(now) }, ...inbox]);
+  wakeMiaOwnerAlerts();
   return 'saved';
+}
+
+function inboxMessage({ownerAlert,...message}) {
+  return {...message,status:inboxStatus(message)};
 }
 
 export function addMiaMessageRoutes(app, auth) {
@@ -76,13 +82,18 @@ export function addMiaMessageRoutes(app, auth) {
   };
   app.get(path, auth, owner, (req, res) => {
     const inbox = req.miaMessageProject.miaMessages || [];
-    const { before, status } = req.query;
+    const { before, status, request } = req.query;
+    if (request !== undefined) {
+      if (!validMiaRequestId(request)) return res.status(400).json({error:'Invalid request link.'});
+      const message = inbox.find(entry => entry.id === request && entry.source === 'website-preview');
+      return res.json({messages:message ? [inboxMessage(message)] : [],next:null,full:inbox.length>=inboxCapacity});
+    }
     if (status !== undefined && !validInboxStatus(status))
       return res.status(400).json({ error:'Choose a valid inbox status.' });
     const matches = status ? inbox.filter(entry => inboxStatus(entry) === status) : inbox;
     const offset = before === undefined ? 0 : matches.findIndex(entry => entry.id === before) + 1;
     if (before !== undefined && !offset) return res.status(409).json({ error: 'The inbox changed. Refresh messages to continue.' });
-    const messages = matches.slice(offset, offset + inboxPageSize).map(entry => ({...entry,status:inboxStatus(entry)}));
+    const messages = matches.slice(offset, offset + inboxPageSize).map(inboxMessage);
     res.json({ messages, next: offset + messages.length < matches.length ? messages.at(-1).id : null,
       full: inbox.length >= inboxCapacity });
   });
@@ -97,7 +108,7 @@ export function addMiaMessageRoutes(app, auth) {
     const index = inbox.findIndex(message => message.id === id);
     if (index < 0) return res.status(404).json({error:'Message not found.'});
     const current = inboxStatus(inbox[index]);
-    if (current === status) return res.json({message:{...inbox[index],status}});
+    if (current === status) return res.json({message:inboxMessage(inbox[index])});
     if (current !== previousStatus)
       return res.status(409).json({error:'This request changed. Refresh messages and try again.'});
 
@@ -105,7 +116,7 @@ export function addMiaMessageRoutes(app, auth) {
     const updated = inbox.slice();
     updated[index] = message;
     writeInbox(project,updated);
-    return res.json({message});
+    return res.json({message:inboxMessage(message)});
   });
   app.delete(path, auth, owner, (req, res) => {
     if (!req.is('application/json')) return res.sendStatus(415);
