@@ -115,3 +115,11 @@
 .visitor-request button.visitor-request-primary{background:var(--primary);color:var(--primary-foreground);border-color:transparent}
 .visitor-request button.visitor-request-secondary{background:var(--card);color:var(--foreground);border-color:var(--border-strong)}
 .visitor-request [role=alert]{color:var(--foreground);font-weight:650}
+
+.mia-inbox .call-records{max-height:none;overflow:visible}
+.mia-inbox-controls{display:flex;align-items:end;flex-wrap:wrap;gap:.6rem}
+.mia-inbox-controls label,.mia-inbox-reply label{display:grid;gap:.25rem;font-size:.85rem}
+.mia-inbox-controls select,.mia-inbox-reply textarea{padding:.55rem .7rem;border:1px solid var(--border-strong);border-radius:.6rem;color:var(--foreground);background:var(--card)}
+.mia-inbox-reply{display:grid;gap:.55rem;padding:.75rem;border:1px solid var(--border);border-radius:.65rem}
+.mia-inbox-reply p{margin:0;overflow-wrap:anywhere}
+.mia-inbox-reply textarea{width:100%;resize:vertical}

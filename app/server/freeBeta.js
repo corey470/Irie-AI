@@ -46,7 +46,7 @@ export function installBeta(app) {
     if (req.method==='POST' && /^\/guest-preview\/prj_[\w-]{12}\/(?:session|voice\/call)\/?$/.test(req.path)) return next();
     if (req.method==='POST' && /^\/preview\/[\w-]{24}\/requests\/?$/.test(req.path)) return next();
     if (publicApi.test(req.path) || draftApi.test(req.path)) return next();
-    if (['GET', 'HEAD', 'DELETE'].includes(req.method) && /^\/projects\/prj_[\w-]{12}\/mia-messages\/?$/.test(req.path))
+    if (['GET', 'HEAD', 'PATCH', 'DELETE'].includes(req.method) && /^\/projects\/prj_[\w-]{12}\/mia-messages\/?$/.test(req.path))
       return next();
     if (isStagingMiaRehearsal(req)) {
       req.stagingMiaRehearsal = true;

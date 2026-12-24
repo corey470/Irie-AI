@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { persistNow, projectById } from './store.js';
 import { validReplyContact, visitorRequestLimits, visitorRequestTypes } from '../shared/visitorRequests.js';
+import { inboxStatus, validInboxStatus } from '../shared/miaInbox.js';
 import { runReceptionTool } from './retellReception.js';
 
 export const miaMessageActions = Object.freeze(['prepare_staff_message', 'save_staff_message']);
@@ -23,7 +24,7 @@ export function takeMiaMessage(project, session, action, call, args) {
   const { record, pending, test } = session.miaMessages;
   if (!record.message && (project.miaMessages || []).length >= inboxCapacity) return { status: 'inbox_full' };
   const outcome = runReceptionTool(record, pending, { name: action, call, args }, Date.now(), message => {
-    const entry = { id: randomUUID(), test, ...message };
+    const entry = { id: randomUUID(), test, status:'new', ...message };
     writeInbox(project, [entry, ...(project.miaMessages || [])]);
   });
   if (outcome.status === 'awaiting_confirmation') {
@@ -59,7 +60,7 @@ export function saveVisitorRequest(project, input, now = Date.now()) {
   if (inbox.filter(message => message.source === 'website-preview' && message.savedAt > now - 10 * 60_000).length >= 20)
     return 'try_later';
 
-  writeInbox(project, [{ id:requestId, source:'website-preview', type, ...fields, savedAt:now }, ...inbox]);
+  writeInbox(project, [{ id:requestId, source:'website-preview', type, status:'new', ...fields, savedAt:now }, ...inbox]);
   return 'saved';
 }
 
@@ -75,12 +76,36 @@ export function addMiaMessageRoutes(app, auth) {
   };
   app.get(path, auth, owner, (req, res) => {
     const inbox = req.miaMessageProject.miaMessages || [];
-    const before = req.query.before;
-    const offset = before === undefined ? 0 : inbox.findIndex(entry => entry.id === before) + 1;
+    const { before, status } = req.query;
+    if (status !== undefined && !validInboxStatus(status))
+      return res.status(400).json({ error:'Choose a valid inbox status.' });
+    const matches = status ? inbox.filter(entry => inboxStatus(entry) === status) : inbox;
+    const offset = before === undefined ? 0 : matches.findIndex(entry => entry.id === before) + 1;
     if (before !== undefined && !offset) return res.status(409).json({ error: 'The inbox changed. Refresh messages to continue.' });
-    const messages = inbox.slice(offset, offset + inboxPageSize);
-    res.json({ messages, next: offset + messages.length < inbox.length ? messages.at(-1).id : null,
+    const messages = matches.slice(offset, offset + inboxPageSize).map(entry => ({...entry,status:inboxStatus(entry)}));
+    res.json({ messages, next: offset + messages.length < matches.length ? messages.at(-1).id : null,
       full: inbox.length >= inboxCapacity });
+  });
+  app.patch(path, auth, owner, (req,res) => {
+    if (!req.is('application/json')) return res.sendStatus(415);
+    const {id,status,previousStatus} = req.body || {};
+    if (typeof id !== 'string' || !validInboxStatus(status) || !validInboxStatus(previousStatus))
+      return res.status(400).json({error:'Choose a valid inbox status.'});
+
+    const project = req.miaMessageProject;
+    const inbox = project.miaMessages || [];
+    const index = inbox.findIndex(message => message.id === id);
+    if (index < 0) return res.status(404).json({error:'Message not found.'});
+    const current = inboxStatus(inbox[index]);
+    if (current === status) return res.json({message:{...inbox[index],status}});
+    if (current !== previousStatus)
+      return res.status(409).json({error:'This request changed. Refresh messages and try again.'});
+
+    const message = {...inbox[index],status};
+    const updated = inbox.slice();
+    updated[index] = message;
+    writeInbox(project,updated);
+    return res.json({message});
   });
   app.delete(path, auth, owner, (req, res) => {
     if (!req.is('application/json')) return res.sendStatus(415);
