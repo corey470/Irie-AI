@@ -1,7 +1,7 @@
 import { customerWorkspace } from '../../lib/beta.js';
 import React, { useRef, useState } from 'react';
 import { Link, useRouter } from '../../lib/router.jsx';
-import { patch, post } from '../../lib/api.js';
+import { api, patch, post } from '../../lib/api.js';
 import { useSession } from '../../lib/session.jsx';
 import { photos } from '../../../shared/photoLibrary.js';
 import { originalWebsitePlan, suggestedPhotos } from '../../../shared/templatePhotos.js';
@@ -58,8 +58,15 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
         name, kind:product, fromAgent:sourceAgent && product==='both' ? {id:sourceAgent.id,updatedAt:sourceAgent.updatedAt} : undefined, studio:{start:layout.id,manual:true}
       })).project;
       setDraft(project);
-      const saved = await patch('/api/projects/'+project.id+'/facts', {
-        name, description, services, mode:'from-scratch', city:fields.get('city').trim(), hoursText:fields.get('hours')?.trim() || '', updatedAt:project.updatedAt
+      const booking = original ? fields.get('booking').trim() : '';
+      const path='/api/projects/'+project.id;
+      const configured = booking || project.studio?.booking
+        ? (await api(path+'/studio',{method:'PUT',body:{booking,updatedAt:project.updatedAt}})).project : project;
+      setDraft(configured);
+      const saved = await patch(path+'/facts', {
+        name, description, services, mode:'from-scratch', city:fields.get('city').trim(), hoursText:fields.get('hours')?.trim() || '',
+        ...(original ? {phone:fields.get('phone'),customerProcess:fields.get('customerProcess'),customerQuestions:fields.get('customerQuestions')} : {}),
+        updatedAt:configured.updatedAt
       });
       setDraft(saved.project);
       setStage('Building your preview…');
@@ -82,7 +89,7 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
       <div className="first-intro">
         {customerWorkspace && <WebsiteSetupGuide talking={product === 'both'} current="website" />}
         <h1 id="first-site-title">{customerWorkspace ? product === 'both' ? 'Build your talking website' : 'Build your website' : 'Make it yours.'}</h1>
-        <p>Describe your business and IRiE will choose a GetDesign-inspired layout. You can also pick a template and edit the draft before sharing.</p>
+        <p>Describe what you offer and what customers should do next. IRiE will use your details to build the site and Mia’s preview.</p>
         {sourceAgent && <p>This site stays linked to {sourceAgent.rehearsal.name}. Review the business details below before building.</p>}
       </div>
       <form onSubmit={build}>
@@ -112,6 +119,13 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
           {original && <label>Motion<select value={motion} onChange={event=>setMotion(Number(event.target.value))}>
             {SITE_MOTION.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
           </select></label>}
+          {original && <details className="first-offers">
+            <summary>Booking, customer steps and questions</summary>
+            <label>Booking or inquiry link<input name="booking" type="url" maxLength={600} placeholder="https://your-business.com/book" /></label>
+            <label>Customer phone<input name="phone" type="tel" maxLength={45} /></label>
+            <label>How it works · one step per line<textarea name="customerProcess" rows={3} maxLength={3200} placeholder="Choose a service | Tell us which option you need." /></label>
+            <label>Common questions · one per line<textarea name="customerQuestions" rows={3} maxLength={3200} placeholder="Do you take walk-ins? | Please book before visiting." /></label>
+          </details>}
           <label>City (optional)<input name="city" defaultValue={savedBusiness?.city} maxLength={80} placeholder="Orlando" /></label>
           <button className="first-build" disabled={user.credits < cost}>{stage || 'Build my preview'}</button>
         </fieldset>

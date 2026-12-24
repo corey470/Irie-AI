@@ -36,7 +36,7 @@ export function sourceArchive(site, html) {
     const { sections, booking, example, animation, meta, riseCalendar, media } = site;
     const page = { sections, booking, example, animation, meta, riseCalendar, media,
       ...(scratchComposition(site) || usesCatalogGuide(site) ? {generation:{model:site.generation.model}} : {}),
-      design:{ presentation:site.design.presentation, templateArt:site.design.templateArt, frame:site.design.frame, pageOrder:site.design.pageOrder, palette:site.design.palette, art:site.design.art, components:site.design.components, direction:site.design.direction, catalog, catalogVersion, layout, type, edition, servicesLayout, headline, intro, action,
+      design:{ rideJourneyPhotos:site.design.rideJourneyPhotos, presentation:site.design.presentation, templateArt:site.design.templateArt, frame:site.design.frame, pageOrder:site.design.pageOrder, palette:site.design.palette, art:site.design.art, components:site.design.components, direction:site.design.direction, catalog, catalogVersion, layout, type, edition, servicesLayout, headline, intro, action,
         destination, link, secondary, serviceDetails, kicker, highContrast, compact,
         business:{name, city, address, phone, hours, services, photo, chapter:business.chapter} } };
     const assets = new Map();
@@ -55,7 +55,7 @@ export function sourceArchive(site, html) {
     files['src/direction.css'] = strToU8([directionCss(site.design.direction),artCss(site.design.art)].filter(Boolean).join('\n'));
     if (site.design.art?.fontData) files['licenses/InstrumentSerif-OFL.txt']=publicAsset('fonts/instrument-serif/OFL.txt');
     for (const [file,content] of Object.entries(componentFiles(site.design.components))) files[file] = strToU8(content);
-    for (const file of ['pageOutline','layoutTree','components','artDirection','designedPage','catalogOpenings','heroMedia','photoLibrary','riseCalendar','riseCalendarView','catalogBlocks','projectShowcase','sitePresentation','getDesignBuildPlan','scratchComposition']) {
+    for (const file of ['pageOutline','layoutTree','components','artDirection','designedPage','catalogOpenings','heroMedia','photoLibrary','riseCalendar','riseCalendarView','catalogBlocks','projectShowcase','sitePresentation','getDesignBuildPlan','scratchComposition','rideJourney','rideJourneyData','rideJourneyRuntime','rideJourneyStyle']) {
       files['src/' + file + '.js'] = read('shared/' + file + '.js');
     }
     files['src/templates.js'] = strToU8('export const templateById = () => (' + JSON.stringify({ theme:templateById(catalog).theme }) + ');\n');

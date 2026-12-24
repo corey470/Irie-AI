@@ -1,3 +1,4 @@
+import { hasRideJourney, ridePhotos } from '../shared/rideJourneyData.js';
 import {showcaseMedia} from '../shared/showcaseExamples.js';
 import {authoredTemplateFor} from '../shared/authored/index.js';
 import {exportSiteHtml} from '../shared/exportSite.js';
@@ -16,6 +17,13 @@ export function reviewPage(input) {
     ? 'data:image/'+(src.endsWith('.jpg')?'jpeg':'webp')+';base64,'+publicAsset(src).toString('base64')
     : src;
   const design={...base.design};
+  if (hasRideJourney(base)) {
+    design.rideJourneyPhotos=Object.fromEntries(Object.entries(ridePhotos).map(([key,src])=>
+      [key,'data:image/webp;base64,'+publicAsset(src).toString('base64')]));
+    if (!input.design.business.photo || libraryPaths.has(input.design.business.photo)) {
+      design.business={...design.business,photo:design.rideJourneyPhotos.buzz};
+    }
+  }
   if(design.business?.chapter) design.business={...design.business,chapter:embed(design.business.chapter)};
   if(design.roadPhotos) design.roadPhotos=design.roadPhotos.map(embed);
   const sections=base.sections.map(s=>{

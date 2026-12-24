@@ -74,9 +74,14 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
     </div>
     <div className="agent-chips">
       {serviceLabels(profile).slice(0,2).map(item=><button key={item} type="button" onClick={()=>ask('Do you offer '+item+'?')}>{item}</button>)}
-      {['Services',profile.hours && 'Hours',profile.location && 'Location',profile.note && 'What should I know?',canBook(profile) && 'Book a visit'].filter(Boolean).map(q=>
+      {['Services',profile.hours && 'Hours',profile.location && 'Location',profile.note && 'What should I know?',profile.ride ? 'Request a ride' : profile.bookingLink ? 'How do I book?' : canBook(profile) && 'Book a visit'].filter(Boolean).map(q=>
         <button key={q} type="button" onClick={()=>ask(q)}>{q}</button>)}
     </div>
+    {profile.bookingLink && <div className="agent-chips">
+      <a href={profile.bookingLink} target="_blank" rel="noreferrer" className="studio-primary">
+        {profile.ride ? 'Open Book Irie Rides' : 'Continue to the business'}
+      </a>
+    </div>}
     {booking && shared && <SampleVisit/>}
     {booking && !shared && (projectId ? <AppointmentTest path={'/api/projects/'+projectId+'/appointment-test'} allowCancel={canCancel(profile)}/> : <small>Save this draft to try the test calendar.</small>)}
     <form onSubmit={e=>{e.preventDefault();ask(question)}}>

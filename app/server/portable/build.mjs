@@ -1,3 +1,5 @@
+import { RIDE_JOURNEY_SCRIPT } from './src/rideJourney.js';
+import { hasRideJourney } from './src/rideJourneyData.js';
 import { components } from './src/components/index.js';
 // Included inside the downloaded website source. Run from the extracted project root.
 import fs from 'node:fs';
@@ -22,5 +24,6 @@ const stylesheet = ['src/direction.css',...Object.values(components).map(view=>'
 const markup = renderToStaticMarkup(createElement(DesignedPage, {site,includeStyles:false,components,stylesheet}));
 const video = site.media?.video ? `<script>${heroVideoScript}</script>` : '';
 const presentation = showsPresentation(site) ? `<script>${SITE_PRESENTATION_RUNTIME}</script>` : '';
-const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title)}</title><meta name="description" content="${esc(site.meta?.description)}"><style>body{margin:0}${DESIGNED_PAGE_CSS}</style></head><body>${markup}${video}${presentation}</body></html>`;
+const ride = hasRideJourney(site) ? `<script>${RIDE_JOURNEY_SCRIPT}</script>` : '';
+const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title)}</title><meta name="description" content="${esc(site.meta?.description)}"><style>body{margin:0}${DESIGNED_PAGE_CSS}</style></head><body>${markup}${video}${presentation}${ride}</body></html>`;
 fs.writeFileSync('index.html', insertRiseCalendar(html,site));
