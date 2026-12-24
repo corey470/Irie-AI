@@ -155,7 +155,7 @@ export default function Home() {
           <div className="home-wrap home-demo">
             <TalkingWebsiteDemos
               title="Try it as a customer."
-              description="Book a sample dental visit or plan a room repaint. Mia answers with recorded replies."
+              description="Try a dental appointment, a painting estimate, or an airport ride. Tap Mia on each site to hear her greeting."
             />
           </div>
         </div>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../../lib/api.js';
 import { Link } from '../../lib/router.jsx';
 import {Conversation,DraftAgent} from '../../components/AgentStudio.jsx';
+import {useWebsiteMia} from '../../components/useMiaGreeting.jsx';
 import SiteRenderer from '../../components/SiteRenderer.jsx';
 import {previewProfile} from '../../../shared/rehearsal.js';
 import MiaCallPanel from './MiaCallPanel.jsx';
@@ -13,7 +14,7 @@ export default function SharedPreview({ token }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [talkOpen, setTalkOpen] = useState(false);
-  const [request, setRequest] = useState(null);
+  const session = useWebsiteMia(data?.demo?.name);
   const [heroTalkVisible, setHeroTalkVisible] = useState(true);
 
   useEffect(() => {
@@ -84,7 +85,7 @@ export default function SharedPreview({ token }) {
       {data.demo && !data.site ? <main className="shared-agent"><h1>{data.demo.business}</h1><Conversation shared profile={data.demo}/></main> : data.site ? (
         <SiteRenderer site={data.site} brand={data.site.brand} onTalk={data.voiceDemo ? () => setTalkOpen(true) : undefined}
           mia={data.demo?.name} acceptsRequests={Boolean(sendVisitorRequest)} onAsk={data.demo
-            ? question => setRequest(current => ({ id:(current?.id || 0)+1, question })) : undefined} />
+            ? session.open : undefined} />
       ) : (
         <div className="flex min-h-screen items-center justify-center px-6 text-center">
           <div className="max-w-md">
@@ -100,7 +101,7 @@ export default function SharedPreview({ token }) {
         </div>
       )}
 
-      {data.demo ? (data.site ? <DraftAgent shared profile={previewProfile(data.demo,data.site)} request={request} sendVisitorRequest={sendVisitorRequest}/> : null) : data.voiceDemo ? (
+      {data.demo ? (data.site ? <DraftAgent shared profile={previewProfile(data.demo,data.site)} session={session} sendVisitorRequest={sendVisitorRequest}/> : null) : data.voiceDemo ? (
         <MiaCallPanel endpoint={`/api/preview/${encodeURIComponent(token)}/mia`} businessName={data.site.brand?.name || name}
           settings={{ demoOnly: true }} launcher={!(data.site.design?.cinematic || data.site.design?.pagePlan) || !heroTalkVisible} open={talkOpen} setOpen={setTalkOpen} />
       ) : <div className="demo-float" style={data.site?.design?.cinematic ? {

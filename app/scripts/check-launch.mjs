@@ -327,12 +327,14 @@ try {
     if(customerWorkspace) {
       const gallery=visit.locator('.home-gallery');
       await gallery.scrollIntoViewIfNeeded();
+      await gallery.getByRole('button',{name:'Agents',exact:true}).press('Enter');
+      await gallery.locator('audio').waitFor({state:'attached'});
       assert.equal(await gallery.locator('option').count(),8);
       await gallery.locator('audio').evaluate(a=>a.play().then(()=>a.pause()));
       await shot('gallery');
       await gallery.getByRole('button',{name:'Talking websites'}).click();
-      assert.equal(await gallery.locator('option').count(),23);
       await gallery.locator('select').selectOption('bistro');
+      assert.equal(await gallery.locator('option').count(),23);
       await gallery.frameLocator('iframe').locator('h1').first().waitFor();
       assert.match(await gallery.getByText('Build with Mia',{exact:false}).getAttribute('href'),/kind=both&start=bistro/);
       await shot('layouts');
@@ -349,7 +351,8 @@ try {
     await visit.waitForURL(customerWorkspace?'**/projects/new?kind=both&quick=1&idea=*':'**/projects/new?quick=1');
     if(customerWorkspace) assert.equal(await visit.getByLabel('What do you offer?').inputValue(),'We serve fresh pancakes.');
     const selector=visit.getByLabel('Website layout');
-    assert.equal(await selector.locator('option').count(),23);
+    assert.equal(await selector.locator('option').count(),24);
+    await selector.selectOption('bistro');
     await visit.getByLabel('Next layout').click();
     assert.notEqual(await selector.inputValue(),'bistro');
     await visit.getByLabel('Previous layout').click();
@@ -392,9 +395,30 @@ try {
     if (customerWorkspace) {
       assert.equal(project.kind,'both');
       const preview=visit.frameLocator('.website-builder-frame iframe').first();
+      // Observe native playback in the actual builder iframe, including detached Audio objects.
+      await preview.locator('body').evaluate(()=>{
+        window.miaGreetings=[];
+        const play=HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play=function(...args){
+          if (this instanceof HTMLAudioElement) window.miaGreetings.push(this);
+          return play.apply(this,args);
+        };
+      });
       await preview.getByRole('button',{name:'Try Mia'}).click();
+      await preview.getByRole('button',{name:'Mute Mia',exact:true}).waitFor();
+      await preview.locator('body').evaluate(async()=>{
+        const [clip]=window.miaGreetings;
+        if(window.miaGreetings.length!==1 || !clip.src.includes('/audio/hero/mia.mp3'))
+          throw Error('Expected one Mia greeting on first tap');
+        if(!clip.currentTime) await new Promise((resolve,reject)=>{
+          const timer=setTimeout(()=>reject(Error('The greeting did not play')),3500);
+          clip.addEventListener('timeupdate',()=>{clearTimeout(timer);resolve()},{once:true});
+        });
+        if(!(clip.currentTime>0))throw Error('Mia’s greeting did not advance');
+      });
       await preview.getByRole('button',{name:'Services',exact:true}).click();
       await preview.locator('.agent-log').getByText(/Vanilla shakes/).waitFor();
+      assert(await preview.locator('body').evaluate(()=>window.miaGreetings.length===1 && window.miaGreetings[0].paused));
       await shot('talk');
       if(width===390)await visit.getByRole('button',{name:'Builder',exact:true}).click();
       await visit.getByLabel('Message the builder').fill('Change the headline to Brunch by the bay');
@@ -478,7 +502,7 @@ try {
       await visit.getByText('Content',{exact:true}).first().waitFor();
       await visit.goto(origin+'/projects');
       await visit.locator('.ws-home').getByText('Juniper Grill',{exact:false}).first().waitFor();
-      await visit.getByText('Agent templates · Sample voices',{exact:true}).waitFor();
+      await visit.getByText('Agent templates · Mia voice samples',{exact:true}).waitFor();
       await shot('projects');
       await visit.getByRole('button',{name:'Use the Salon booking template'}).click();
       await visit.getByLabel('Business name').fill('Blue Salon');

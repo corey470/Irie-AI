@@ -16,7 +16,7 @@ import MiaVoiceSample from './MiaVoiceSample.jsx';
 import {sharedMiaSample} from '../lib/miaAgentSamples.js';
 import '../styles/platform.css';
 
-export function Conversation({profile,callProfile=profile,projectId,shared=false,initialQuestion='',onGuide,sendVisitorRequest}) {
+export function Conversation({profile,callProfile=profile,projectId,shared=false,initialQuestion='',onGuide,sendVisitorRequest,greeting}) {
   const initialRequest = sendVisitorRequest && visitorRequestIntent(initialQuestion);
   const [requestType,setRequestType]=useState(initialRequest);
   const [messages,setMessages]=useState(()=>initialQuestion && !initialRequest
@@ -43,6 +43,7 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
   },[messages,requestType]);
   useEffect(()=>()=>{if(!shared)window.speechSynthesis?.cancel()},[shared]);
   function listen(){
+    greeting?.stop();
     const synth=window.speechSynthesis;
     const voice=voices.find(v=>v.voiceURI===voiceId)||voices[0];
     if (!voice) return setVoiceError('No English voice installed on this device. You can still try the conversation in text.');
@@ -55,6 +56,7 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
   }
   function ask(value){
     if (!value.trim()) return;
+    greeting?.stop();
     const intent = sendVisitorRequest && visitorRequestIntent(value);
     if (intent) {
       setQuestion('');
@@ -78,7 +80,7 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
     setBooking(!action && canBook(profile) && /\b(book|appointment|reserve|schedule|booking)\b/i.test(value));
   }
   return <div className="agent-conversation">
-    <div className="agent-heading"><span className="agent-orb" aria-hidden="true"/><div><strong>{profile.name} · {profile.role}</strong><small>{sendVisitorRequest?'Shared preview':shared?'Shared demo':'Private simulation'} · No live calls</small></div></div>
+    <div className="agent-heading"><span className="agent-orb" aria-hidden="true"/><div><strong>{profile.name} · {profile.role}</strong><small>{sendVisitorRequest?'Shared preview':shared?'Shared demo':'Private simulation'} · {greeting?.control ? 'Recorded greeting · Text replies' : 'No live calls'}</small></div>{greeting?.control}</div>
     {requestType ? <VisitorRequest key={requestType} type={requestType} profile={profile}
       send={sendVisitorRequest} onClose={()=>setRequestType(null)}/> : <>
     <div className="agent-log" role="log" ref={history}>
@@ -92,7 +94,7 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
     </div>
     {sendVisitorRequest && <div className="agent-chips" aria-label="Send a request">
       {Object.entries(visitorRequestTypes).map(([type,{action}])=><button type="button" key={type}
-        onClick={()=>setRequestType(type)}>{action}</button>)}
+        onClick={()=>{greeting?.stop();setRequestType(type)}}>{action}</button>)}
     </div>}
     {profile.nextStep && <div className="agent-chips">
       <a href={'#'+nextStepId} onClick={onGuide} className="studio-primary">Open checklist</a>
@@ -113,10 +115,10 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
         {voices.map((v,i)=><option key={v.voiceURI+i} value={v.voiceURI}>{v.name} · {v.lang}</option>)}
       </select>}
       {!shared && <button type="button" onClick={listen}>▷ Hear reply on device</button>}
-      <button type="button" onClick={()=>{setMessages([]);setBooking(false);setQuestion('');if(!shared)window.speechSynthesis?.cancel()}}>Restart</button>
+      <button type="button" onClick={()=>{greeting?.stop();setMessages([]);setBooking(false);setQuestion('');if(!shared)window.speechSynthesis?.cancel()}}>Restart</button>
     </div>
     {voiceError && <small role="status">{voiceError}</small>}
-    {shared && <div className="agent-shared-voice">
+    {shared && !greeting && <div className="agent-shared-voice">
       <p>Recorded Mia voice sample. This business’s replies appear in text.</p>
       <MiaVoiceSample sample={sharedMiaSample} label="Recorded Mia voice sample"/>
     </div>}
@@ -133,19 +135,18 @@ function SampleVisit(){
   </div>;
 }
 
-export function DraftAgent({profile,id,shared=false,request,sendVisitorRequest}){
-  const [open,setOpen]=useState(false);
+export function DraftAgent({profile,id,shared=false,session,sendVisitorRequest}){
+  const {request,open,close,greeting}=session;
   const panel=useRef(null);
-  useEffect(()=>{if(request)setOpen(true)},[request]);
-  useEffect(()=>{if(open && request)panel.current?.focus({preventScroll:true})},[open,request]);
+  useEffect(()=>{if(request && !visitorRequestIntent(request.question))panel.current?.focus({preventScroll:true})},[request]);
   function openGuide() {
-    setOpen(false);
+    close();
     document.getElementById(nextStepId)?.focus({preventScroll:true});
   }
-  return <aside ref={panel} tabIndex={-1} aria-label={profile.name+' conversation'} className="draft-agent" onKeyDown={e=>{if(e.key==='Escape')setOpen(false)}}>
-    {open && <Conversation key={request?.id} profile={profile} projectId={id} shared={shared} initialQuestion={request?.question} onGuide={openGuide} sendVisitorRequest={sendVisitorRequest}/>}
-    <button className="agent-trigger" aria-expanded={open} onClick={()=>setOpen(!open)}>
-      <span className="agent-orb"/>{open?'Close': 'Try '+profile.name}
+  return <aside ref={panel} tabIndex={-1} aria-label={profile.name+' conversation'} className="draft-agent" onKeyDown={e=>{if(e.key==='Escape')close()}}>
+    {request && <Conversation key={request.id} greeting={greeting} profile={profile} projectId={id} shared={shared} initialQuestion={request?.question} onGuide={openGuide} sendVisitorRequest={sendVisitorRequest}/>}
+    <button className="agent-trigger" aria-expanded={Boolean(request)} onClick={()=>request ? close() : open()}>
+      <span className="agent-orb"/>{request?'Close': 'Try '+profile.name}
     </button>
   </aside>;
 }
