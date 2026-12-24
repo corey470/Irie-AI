@@ -4,6 +4,7 @@ import SiteRenderer from '../../components/SiteRenderer.jsx';
 import AgentInvitation from '../../components/AgentInvitation.jsx';
 import { speak, speechAvailable, stopSpeaking } from '../../lib/speech.js';
 import { Spinner } from '../../components/Ui.jsx';
+import { useMiaGreeting } from '../../components/useMiaGreeting.jsx';
 import MiaCallPanel from './MiaCallPanel.jsx';
 
 // The talking-site widget. It talks to the real model through the API —
@@ -11,7 +12,7 @@ import MiaCallPanel from './MiaCallPanel.jsx';
 // business's agent, not a script.
 //
 // The public conversation endpoint uses the business's provider settings.
-export function TalkWidget({ agent, brand, slug, projectId, open, setOpen }) {
+export function TalkWidget({ agent, brand, slug, projectId, open, setOpen, inviteFor }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -46,7 +47,14 @@ export function TalkWidget({ agent, brand, slug, projectId, open, setOpen }) {
     stopSpeaking();
   }, []);
 
+  const greeting = useMiaGreeting(agent?.persona || (projectId ? 'Mia' : ''));
+  function openTalk() {
+    if (!messages.length) greeting.play();
+    setOpen(true);
+  }
+
   const closeTalk = () => {
+    greeting.stop();
     stopDictation();
     setListening(false);
     setSpeechError('');
@@ -58,6 +66,7 @@ export function TalkWidget({ agent, brand, slug, projectId, open, setOpen }) {
   };
 
   const dictate = () => {
+    greeting.stop();
     if (recognitionRef.current) {
       recognitionRef.current.stop();
       return;
@@ -99,6 +108,7 @@ export function TalkWidget({ agent, brand, slug, projectId, open, setOpen }) {
     e.preventDefault();
     const value = text.trim();
     if (!value || busy || listening) return;
+    greeting.stop();
 
     const history = messages
       .filter((m) => m.role === 'user' || m.role === 'assistant')
@@ -204,7 +214,7 @@ export function TalkWidget({ agent, brand, slug, projectId, open, setOpen }) {
       <button
         type="button"
         ref={launcher}
-        onClick={() => open ? closeTalk() : setOpen(true)}
+        onClick={() => open ? closeTalk() : openTalk()}
         aria-expanded={open}
         className="fixed bottom-6 right-6 z-[100] inline-flex items-center gap-2 rounded-full py-2 pl-2 pr-5 shadow-floating"
         style={{ background: '#1E1E22' }}
@@ -219,6 +229,7 @@ export function TalkWidget({ agent, brand, slug, projectId, open, setOpen }) {
         <span className="text-sm font-medium text-white">{projectId ? `Try ${agent.persona || 'Mia'}` : 'Talk to us'}</span>
       </button>
 
+      {inviteFor && <AgentInvitation projectId={inviteFor} active={open} onOpen={openTalk} />}
       {open ? (
         <section aria-label="Talk to the receptionist" onKeyDown={(event) => {
           if (event.key === 'Escape') closeTalk();
@@ -231,6 +242,7 @@ export function TalkWidget({ agent, brand, slug, projectId, open, setOpen }) {
               </p>
               {recordingNotice && <p className="text-micro text-muted-foreground">Voice calls are recorded.</p>}
             </div>
+            {greeting.control}
             <button
               type="button"
               onClick={closeTalk}
@@ -426,11 +438,7 @@ export default function PublishedSite({ slug }) {
           slug={data.project?.slug}
           open={talkOpen}
           setOpen={setTalkOpen}
-        />
-        <AgentInvitation
-          projectId={data.project?.id}
-          active={talkOpen}
-          onOpen={() => setTalkOpen(true)}
+          inviteFor={data.project?.id}
         />
       </div>
     );
@@ -448,11 +456,7 @@ export default function PublishedSite({ slug }) {
             slug={data.project?.slug}
             open={talkOpen}
             setOpen={setTalkOpen}
-          />
-          <AgentInvitation
-            projectId={data.project?.id}
-            active={talkOpen}
-            onOpen={() => setTalkOpen(true)}
+            inviteFor={data.project?.id}
           />
         </>
       ) : null}

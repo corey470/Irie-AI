@@ -4,6 +4,7 @@ import { rideFleet, ridePhotos, rideQuestions } from '../../../shared/rideJourne
 import { rideSampleTopic } from '../../../shared/rideJourney.js';
 import { showcaseQuestion } from '../../../shared/projectShowcase.js';
 import { visitorConfirmationText } from '../../../shared/visitorRequests.js';
+import { useWebsiteMia } from '../../components/useMiaGreeting.jsx';
 import { Conversation } from '../../components/AgentStudio.jsx';
 import { Link } from '../../lib/router.jsx';
 import '../../styles/transportation-demo.css';
@@ -17,7 +18,7 @@ const services = [
 export default function TransportationDemo({entry}) {
   const {name,city} = entry.business;
   const [panel,setPanel] = useState('');
-  const [question,setQuestion] = useState({ text:'', id:0 });
+  const mia = useWebsiteMia('Mia');
   const [trip,setTrip] = useState('');
   const page = useRef(null);
 
@@ -47,6 +48,7 @@ export default function TransportationDemo({entry}) {
   };
 
   function openSample() {
+    mia.close();
     setTrip(page.current?.querySelector('[data-trip-notes]')?.textContent || 'Orlando International · One way');
     setPanel('review');
   }
@@ -55,10 +57,16 @@ export default function TransportationDemo({entry}) {
     const button=event.target.closest('button[data-mia-topic]');
     if (!button) return;
     if (button.dataset.miaTopic===rideSampleTopic) return openSample();
-    setQuestion(previous=>({text:showcaseQuestion(button),id:previous.id+1}));
-    setPanel('mia');
+    setPanel('');
+    mia.open(showcaseQuestion(button));
   }
 
+  function closePanel() {
+    mia.close();
+    setPanel('');
+  }
+
+  const expanded = Boolean(mia.request || panel);
   const receipt = visitorConfirmationText({
     to:'rider@example.invalid',name:'Sample rider',text:trip,type:'estimate',business:name,
   });
@@ -67,9 +75,9 @@ export default function TransportationDemo({entry}) {
     <header className="transport-demo-bar"><Link to="/#demo-gallery">← All IRiE AI demos</Link>
       <span>Interactive demo · Sample rides and confirmations</span></header>
     <div ref={page} onClick={onQuestion}><DesignedPage site={site} mia="Mia" rideDemo /></div>
-    <aside className="draft-agent" aria-label="Mia ride demo" onKeyDown={event=>{if(event.key==='Escape')setPanel('');}}>
-      {panel==='mia' && <div className="transport-demo-panel">
-        <Conversation key={question.id} shared profile={profile} initialQuestion={question.text}/>
+    <aside className="draft-agent" aria-label="Mia ride demo" onKeyDown={event=>{if(event.key==='Escape')closePanel();}}>
+      {mia.request && <div className="transport-demo-panel">
+        <Conversation key={mia.request.id} shared profile={profile} initialQuestion={mia.request.question} greeting={mia.greeting}/>
         <button className="transport-demo-action" type="button" onClick={openSample}>{rideSampleTopic}</button>
       </div>}
       {panel==='review' && <section className="agent-conversation transport-demo-panel" aria-label="Review sample ride">
@@ -83,9 +91,9 @@ export default function TransportationDemo({entry}) {
         <p className="transport-demo-receipt" role="status">{receipt}</p>
         <button className="transport-demo-action" type="button" onClick={()=>setPanel('')}>Back to the demo</button>
       </section>}
-      <button type="button" className="agent-trigger" aria-expanded={Boolean(panel)}
-        onClick={()=>{setPanel(panel?'':'mia');setQuestion(previous=>({text:'',id:previous.id+1}));}}>
-        <span className="agent-orb" />{panel?'Close':'Try Mia'}
+      <button type="button" className="agent-trigger" aria-expanded={expanded}
+        onClick={()=>expanded ? closePanel() : mia.open()}>
+        <span className="agent-orb" />{expanded?'Close':'Try Mia'}
       </button>
     </aside>
   </div>;

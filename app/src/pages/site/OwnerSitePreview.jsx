@@ -2,6 +2,7 @@ import {previewProfile} from '../../../shared/rehearsal.js';
 import {customerWorkspace,freeBeta} from '../../lib/beta.js';
 import {DraftAgent} from '../../components/AgentStudio.jsx';
 import React, { useEffect, useState } from 'react';
+import {useWebsiteMia} from '../../components/useMiaGreeting.jsx';
 import SiteRenderer from '../../components/SiteRenderer.jsx';
 import MiaCallPanel from './MiaCallPanel.jsx';
 import PrivateDraftDemo from '../../components/PrivateDraftDemo.jsx';
@@ -16,7 +17,7 @@ export default function OwnerSitePreview({ id }) {
   const [miaError, setMiaError] = useState('');
   const [draft, setDraft] = useState(null);
   const [talkOpen, setTalkOpen] = useState(false);
-  const [request, setRequest] = useState(null);
+  const session = useWebsiteMia(draft?.rehearsal?.name);
   const [error, setError] = useState('');
   const site = draft?.site;
   const privateDemo = new URLSearchParams(window.location.search).get('view') === 'private-demo';
@@ -68,13 +69,13 @@ export default function OwnerSitePreview({ id }) {
     <SiteRenderer site={site} brand={site.brand} showTalk={false} onTalk={miaSettings ? () => setTalkOpen(true) : undefined}
       mia={draft.rehearsal?.name}
       onAsk={customerWorkspace && draft.rehearsal && !miaSettings
-        ? question => setRequest(current => ({ id:(current?.id || 0)+1, question })) : undefined} />
+        ? session.open : undefined} />
     {miaSettings ? (
       <MiaCallPanel key={id} endpoint={miaPath} businessName={site.brand?.name || 'Your business'}
         settings={miaSettings} open={talkOpen} setOpen={setTalkOpen} />
     ) : null}
     {miaError ? <p className="mia-dock" role="alert">{miaError}</p> : null}
-    {customerWorkspace && draft.rehearsal && !miaSettings && <DraftAgent profile={previewProfile(draft.rehearsal,site)} id={id} request={request}/>}
+    {customerWorkspace && draft.rehearsal && !miaSettings && <DraftAgent profile={previewProfile(draft.rehearsal,site)} id={id} session={session}/>}
     {!freeBeta && !draft.miaPreview && !draft.rehearsal && draft.agent ? <TalkWidget agent={draft.agent} brand={site.brand} projectId={id} open={talkOpen} setOpen={setTalkOpen} /> : null}
   </>;
   return (

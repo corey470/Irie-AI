@@ -124,3 +124,6 @@
 .mia-inbox-reply{display:grid;gap:.55rem;padding:.75rem;border:1px solid var(--border);border-radius:.65rem}
 .mia-inbox-reply p{margin:0;overflow-wrap:anywhere}
 .mia-inbox-reply textarea{width:100%;resize:vertical}
+.mia-greeting {margin-left:auto;flex-shrink:0}
+.mia-greeting button {font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;min-height:38px;padding:6px 10px;border-radius:999px;border:1px solid var(--border)}
+.mia-greeting small {display:block;max-width:9rem;white-space:normal}
