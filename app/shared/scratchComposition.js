@@ -135,6 +135,7 @@ export const SCRATCH_COMPOSITION_CSS = `
 .scratch-media :is(img,video),.scratch-row-body img,.scratch-menu img,.scratch-menu-feature img,.scratch-field-notes img{display:block;width:100%;object-fit:cover}
 .scratch-hero .designed-cta{background:var(--accent);color:var(--accent-ink)!important;border-radius:0}
 .designed-site[data-composition] .designed-foot .designed-cta{color:inherit!important;background:transparent;border:1px solid currentColor}
+.designed-site[data-composition] #visit .designed-cta{background:transparent;color:inherit!important;border:1px solid currentColor}
 .scratch-hero .designed-cta.ic-second{background:transparent;color:inherit!important;border:1px solid currentColor}
 .designed-site[data-composition] .designed-section:not([data-variant]){border-bottom:0}
 .scratch-offerings,.scratch-guide{padding:clamp(3.25rem,7vw,8rem) var(--inset)}

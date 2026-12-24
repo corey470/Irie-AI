@@ -12,6 +12,10 @@ import { SiteRiseCalendar } from './riseCalendarView.js';
 import { SitePresentation } from './sitePresentation.js';
 import { scratchComposition, usesCatalogGuide } from './getDesignBuildPlan.js';
 import { ScratchOpening, ScratchOfferings, ScratchGuide, SCRATCH_COMPOSITION_CSS } from './scratchComposition.js';
+import { libraryPaths } from './photoLibrary.js';
+import { hasRideJourney, ridePhotos } from './rideJourneyData.js';
+import { RideMap, RideFleet, RideCruise, RideEstimator, RideStory, RideReviews, RideContact, RideJourneyControls } from './rideJourney.js';
+import { RIDE_JOURNEY_CSS } from './rideJourneyStyle.js';
 
 const palettes = {
   ink: ['#f2efe7', '#21251f', '#293d33', '#fff9e9', '#d6d2c7'],
@@ -253,8 +257,11 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   const layout = ({left:'split',right:'split',center:'type',cover:'cover'})[direction.hero] || design.layout;
   const servicesLayout = ({cards:'tiles',list:'rows',accordion:'accordion'})[direction.services] || design.servicesLayout;
   const [paper, ink, accent, accentInk, line] = theme ? [theme.bg,theme.ink,theme.accent,theme.accentInk,theme.line] : palettes[palette] || palettes.ink;
-  const photo = site.media?.image ? heroPhoto(site.media.image) : business.photo;
-  const composition = scratchComposition(site);
+  const ride = hasRideJourney(site);
+  const composition = scratchComposition(site) || (ride ? 'service-index' : null);
+  const transportPhotos = ride ? design.rideJourneyPhotos || ridePhotos : null;
+  const selectedPhoto = site.media?.image ? heroPhoto(site.media.image) : business.photo;
+  const photo = ride && (!selectedPhoto || libraryPaths.has(selectedPhoto)) ? transportPhotos.buzz : selectedPhoto;
   const customOpening=!composition && useOpening(site,photo);
   const video = heroVideo(site.media?.video);
   const backdrop = ['cover', 'launch'].includes(layout);
@@ -268,7 +275,10 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   const booking = /^https:\/\//i.test(site.booking || '') ? site.booking : null;
   const bookingAction = action || 'Book an appointment';
   const offerings = serviceDetails || business.services.map((name) => ({ name }));
-  const actions = menuLinks(site, sections).map(([type,label]) => ['#'+type,label]);
+  const actions = ride
+    ? [['#routes','Routes'],['#fleet','Fleet'],['#estimate','Estimate'],['#how-it-works','How it works'],['#reviews','Reviews'],
+      ...(visit ? [['#visit','Contact']] : [])]
+    : menuLinks(site, sections).map(([type,label]) => ['#'+type,label]);
   const contact = [
     ['Phone', business.phone, call], ['Location', business.address || business.city], ['Hours', business.hours],
   ].filter(([, value]) => value);
@@ -320,7 +330,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
     return h('section',{key,id:key,className:'designed-section designed-wrap','data-variant':key==='services'?servicesLayout:undefined},heading,...children);
   }
   return h('div', {
-    'data-composition':composition || undefined, 'data-sample':site.example || undefined, 'data-template-art':design.templateArt || undefined, 'data-art':design.art && !composition ? 'yes' : undefined, 'data-direction':css ? 'custom' : undefined,
+    'data-ride-journey':ride || undefined, 'data-composition':composition || undefined, 'data-sample':site.example || undefined, 'data-template-art':design.templateArt || undefined, 'data-art':design.art && !composition ? 'yes' : undefined, 'data-direction':css ? 'custom' : undefined,
     'data-long-word':headline?.split(/\s+/).some(word=>word.length>=12) ? '' : undefined,
     'data-hero':pieces.hero ? undefined : direction.hero,'data-headings':direction.type,'data-colors':direction.palette,
     'data-services':services && !pieces.services ? direction.services : undefined,
@@ -333,6 +343,8 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   customOpening && h('style', null, OPENING_CSS),
   css && h('style', null, css),
   composition && h('style',null,SCRATCH_COMPOSITION_CSS),
+  ride && h('style',null,RIDE_JOURNEY_CSS),
+  ride && h(RideJourneyControls),
   !frame.hideMenu && h('header', { className: 'designed-nav designed-wrap' },
     h('a', { className: 'designed-brand', href: '#top' }, frame.brand || business.name),
     nav, (theme || css || launch) && nav && h('details',{className:'ic-nav'},h('summary',null,'Menu'),nav),
@@ -367,8 +379,12 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
     !shortcutsAtEnd && shortcuts,
     !composition && !customOpening && design.catalogVersion===3 && design.catalog==='optimus' && sections.some(s=>s.type==='gallery') &&
       h('div',{className:'designed-wrap'},h('a',{href:'#gallery'},site.example?'Selected work ↘':'Gallery ↘')),
+    ride && h(RideMap,{mia}),
     sections.map((section) => composition && section.type==='services'
-      ? h(ScratchOfferings,{key:section.type,composition,section,offerings,guide,photo,mia})
+      ? h(Fragment,{key:section.type},h(ScratchOfferings,{composition,section,offerings,guide,photo,mia}),
+        ride && h(RideCruise,{photos:transportPhotos,mia}),ride && h(RideFleet,{photos:transportPhotos,mia}),ride && h(RideEstimator,{mia}),
+        ride && h(RideStory,{questions:!sections.some(s=>s.type==='faq')}))
+      : ride && section.type==='visit' ? h(Fragment,{key:section.type},h(RideReviews),h(RideContact))
       : composition && section.type==='showcase' && section.nav!=='Projects' ? h(ScratchGuide,{key:section.type,composition,section,mia,offerings})
       : ['services','about'].includes(section.type) && pieces[section.type]
       ? sectionPiece(section) : !composition && launch && section.type === 'about' && business.chapter
@@ -378,7 +394,9 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
         h('div', { className: 'designed-chapter-copy' }, h('h2', null, section.heading), h('p', { className: 'designed-copy' }, section.body)))
       : standardSection(section,
       h('div', null, h('h2', null, section.heading), section.type !== 'about' && section.body && h('p', { className: 'designed-copy' }, section.body),
-        section.type === 'visit' && booking && h('a', { className: 'designed-cta', href: booking }, bookingAction)),
+        section.type === 'visit' && (composition && (booking || target==='link' && design.link)
+          ? h('a',{className:'designed-cta',href:booking || design.link},target==='link' ? action : bookingAction)
+          : booking && h('a',{className:'designed-cta',href:booking},bookingAction))),
       section.type === 'about' && h('p', { className: 'designed-copy' }, section.body),
       section.type === 'services' && servicesLayout === 'accordion' && h('div', { className:'designed-faq' },
         offerings.map(({name,detail},i) => detail
@@ -399,6 +417,8 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
         h('dt', { key: label }, label), h('dd', { key: `${label}-value` }, href ? h('a', { href }, value) : value),
       ])),
     )),
+    ride && !services && h(Fragment,null,h(RideFleet,{photos:transportPhotos,mia}),h(RideEstimator,{mia}),h(RideStory,{questions:!sections.some(s=>s.type==='faq')})),
+    ride && !visit && h(RideReviews),
   ),
   shortcutsAtEnd && shortcuts,
   h(SitePresentation, {site, mia, colors:[paper, ink, accent]}),

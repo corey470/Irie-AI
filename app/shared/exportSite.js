@@ -1,3 +1,5 @@
+import { RIDE_JOURNEY_SCRIPT } from './rideJourney.js';
+import { hasRideJourney } from './rideJourneyData.js';
 import {styledDocument} from './specialDesign.js';
 import { authoredTemplateFor } from './authored/index.js';
 // Renders a generated site into one self-contained HTML file.
@@ -250,7 +252,8 @@ function exportSiteDocument(site, { assetUrl, modelViewerSource } = {}) {
   }
   if (site.design) {
     const markup = renderToStaticMarkup(createElement(DesignedPage, { site, includeStyles: false }));
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title || '')}</title><meta name="description" content="${esc(site.meta?.description || '')}"><style>body{margin:0}${DESIGNED_PAGE_CSS}</style></head><body>${markup}${site.media?.video ? `<script>${heroVideoScript}</script>` : ''}${sceneMarkup}${presentation}</body></html>`;
+    const ride = hasRideJourney(site) ? `<script>${RIDE_JOURNEY_SCRIPT}</script>` : '';
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(site.meta?.title || '')}</title><meta name="description" content="${esc(site.meta?.description || '')}"><style>body{margin:0}${DESIGNED_PAGE_CSS}</style></head><body>${markup}${site.media?.video ? `<script>${heroVideoScript}</script>` : ''}${sceneMarkup}${presentation}${ride}</body></html>`;
   }
   const meta = site.meta || {};
   const title = meta.title || site.brand?.name || 'Website';

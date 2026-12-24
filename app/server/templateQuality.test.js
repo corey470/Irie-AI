@@ -15,6 +15,10 @@ import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {Showcase} from '../shared/projectShowcase.js';
 import {getPresentation} from '../shared/sitePresentation.js';
+import {reviewWebsiteFacts} from './websiteFacts.js';
+import {previewProfile,reply,canBook} from '../shared/rehearsal.js';
+import {hasRideJourney,rideBooking,rideEstimateRules} from '../shared/rideJourneyData.js';
+import {rideEstimate} from '../shared/rideJourneyRuntime.js';
 import {DesignedPage} from '../shared/designedPage.js';
 
 const build=(start,input)=>designWebsite('test',input,{
@@ -292,4 +296,46 @@ test('scratch layouts use the approved niche guide to choose the composition and
       assert.match(html,/Pineapple ginger pops<\/figcaption>/);
     }
   }
+});
+
+test('scratch builds carry approved FAQs and process into the site and Mia', async () => {
+  const facts=reviewWebsiteFacts({
+    name:'Moth & Ink',description:'We repair and conserve rare books.',services:['Rare book conservation'],
+    customerProcess:'Send photos | Include the cover and any loose pages.',
+    customerQuestions:'Can I bring a damaged book? | Yes. Send photos before taking it in.',
+  });
+  const site=await designWebsite('test',facts,{start:'original',model:'irie-template',animation:2,booking:'https://book.example.com/'});
+  assert.deepEqual(site.sections.find(s=>s.type==='steps').items,facts.customerProcess);
+  assert.deepEqual(site.sections.find(s=>s.type==='faq').items,facts.customerQuestions);
+  const profile=previewProfile({name:'Mia',role:'receptionist',appointments:'book'},site);
+  assert.match(reply(profile,'Can I bring a damaged book?'),/Send photos/);
+  assert.equal(profile.bookingLink,'https://book.example.com/');
+  assert(!canBook(profile));
+});
+
+test('the approved transport draft uses working ride tools and a canonical handoff', async () => {
+  const input={name:'Irie Transportation',description:'Scheduled airport and cruise rides.',services:['Airport transfers','Hourly rides']};
+  const site=await designWebsite('test',input,{start:'original',model:'irie-template',animation:2,booking:rideBooking});
+  const legacy={...site,booking:'',design:{...site.design,destination:'link',link:rideBooking}};
+  assert(hasRideJourney(legacy));
+  assert.match(reviewHtml(legacy),/id="estimate"/);
+  const plan=reviewPage(site);
+  const html=reviewHtml(site);
+  assert.match(html,/id="routes"/);
+  assert.match(html,/id="fleet"/);
+  assert.match(html,/id="estimate"/);
+  assert.match(html,/id="reviews"/);
+  assert.match(html,/data-estimate-total/);
+  assert.match(html,/data:image\/webp;base64/);
+  await verifySource(plan,html);
+  const profile=previewProfile({name:'Mia',role:'receptionist',appointments:'book'},site);
+  assert.equal(profile.bookingLink,rideBooking);
+  assert.match(reply(profile,'Tell me about booking'),/Open Book Irie Rides/);
+  assert.match(reply(profile,'Tell me about Kia Carnival'),/families/);
+  assert(!canBook(profile));
+  assert(!hasRideJourney({...site,booking:'https://other.example.com/'}));
+  assert(!hasRideJourney({...site,design:{...site.design,business:{...site.design.business,name:'Other car service'}}}));
+  assert.equal(rideEstimate({route:'SFB',direction:'return'},rideEstimateRules),110);
+  assert.equal(rideEstimate({route:'hourly',hours:4},rideEstimateRules),400);
+  assert.equal(rideEstimate({route:'PCV'},rideEstimateRules),null);
 });

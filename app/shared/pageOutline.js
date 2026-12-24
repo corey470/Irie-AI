@@ -11,14 +11,15 @@ export function orderedSections(design, sections) {
 
 export function menuLinks(site, sections) {
   const { design } = site;
-  const launch = !scratchComposition(site) && design.layout === 'launch' && !design.direction?.hero;
+  const scratch=Boolean(scratchComposition(site));
+  const launch = !scratch && design.layout === 'launch' && !design.direction?.hero;
   const visible = type => sections.find(s => !s.hidden && s.type === type);
   const services = visible('services');
   const defaults = [
-    ['about',launch && design.business.chapter && (design.templateArt?'About':'Mission')],
+    ['about',scratch ? 'About' : launch && design.business.chapter && (design.templateArt?'About':'Mission')],
     ['services',launch && !design.templateArt ? 'Capabilities' : services?.heading?.length<=22 ? services.heading : 'Services'],
     ['showcase', visible('showcase')?.nav || 'Explore'],
-    ['gallery','Gallery'],['faq','FAQ'],['pricing','Pricing'],['visit','Contact'],
+    ['gallery','Gallery'],['steps',scratch && 'How it works'],['faq','FAQ'],['pricing','Pricing'],['visit','Contact'],
   ];
   return defaults.filter(([type,label]) => label && visible(type))
     .map(([type,label]) => [type,design.frame?.labels?.[type] || label]);

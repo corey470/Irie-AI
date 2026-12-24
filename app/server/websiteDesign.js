@@ -1,3 +1,4 @@
+import {hasRideJourney} from '../shared/rideJourneyData.js';
 import {getDesignBuildPlan} from '../shared/getDesignBuildPlan.js';
 import {presentationPlan} from '../shared/sitePresentation.js';
 import {originalWebsitePlan,templatePhotos} from '../shared/templatePhotos.js';
@@ -275,6 +276,21 @@ export async function designWebsite(userId, approved, { model, animation, direct
       page.templateLabel = 'Designed from scratch';
       page.generation.layout = layoutId;
       page.design.presentation = {kit:'auto',reference:original.reference.id};
+      page.design.pageOrder = ['services','showcase','steps','gallery','about','faq','visit'];
+      if (booking) {
+        page.design.destination = 'auto';
+        page.design.action = hasRideJourney(page) ? 'Request a ride' : 'Get started';
+      }
+      for (const [type,heading,items] of [
+        ['steps','How it works',approved.customerProcess],
+        ['faq','Common questions',approved.customerQuestions],
+      ]) {
+        if (!items?.length) continue;
+        const existing = page.sections.findIndex(section=>section.type===type);
+        const section={type,heading,items};
+        if (existing<0) page.sections.push(section);
+        else page.sections[existing]=section;
+      }
     }
     return composeStarter(original ? page : withPresentation(page,facts));
   }

@@ -1,7 +1,8 @@
+import { hasRideJourney, rideBooking, rideFleet, rideQuestions } from './rideJourneyData.js';
 export const appointmentModes = ['off', 'book', 'book-and-cancel'];
 
 export function canBook(profile) {
-  return profile.role === 'receptionist' && profile.appointments !== 'off';
+  return profile.role === 'receptionist' && profile.appointments !== 'off' && !profile.bookingLink;
 }
 
 export function canCancel(profile) {
@@ -70,11 +71,22 @@ const words = value => String(value || '').toLowerCase().replace(/[^\p{L}\p{N}]+
 export function previewProfile(profile, site) {
   if (!site) return profile;
   const visible = (site.sections || []).filter(section=>!section.hidden);
-  const topics = visible.filter(section=>section.type==='showcase').flatMap(section=>section.items || [])
-    .filter(item=>item.name && typeof item.story==='string')
-    .map(item=>({name:item.name, text:item.story.replace(/\|/g,' · ')}));
+  const topics = visible.filter(section=>['showcase','faq','steps'].includes(section.type)).flatMap(section=>section.items || [])
+    .filter(item=>item.name && (item.story || item.detail))
+    .map(item=>({name:item.name, text:(item.story || item.detail).replace(/\|/g,' · ')}));
+  const ride=hasRideJourney(site);
+  const requestedLink=site.design?.destination==='link' ? site.design.link : site.booking;
+  let bookingLink;
+  if (site.generation?.model==='GetDesign layout' && requestedLink) {
+    try {
+      const url=new URL(requestedLink);
+      if (url.protocol==='https:' && !url.username && !url.password) bookingLink=url.href;
+    } catch { /* The approved site has no usable handoff. */ }
+  }
+  if (ride) topics.push(...rideFleet.map(({label,description})=>({name:label,text:description})),
+    ...rideQuestions.map(({name,detail})=>({name,text:detail})));
   const details = visible.some(section=>section.type==='services') ? site.design?.serviceDetails || [] : [];
-  return {...profile,topics,details};
+  return {...profile,topics,details,...(bookingLink?{bookingLink}:{}),...(ride?{bookingLink:rideBooking,ride}: {})};
 }
 
 export function serviceLabels(profile) {
@@ -86,10 +98,16 @@ export function reply(p, question) {
   const unknown='I don’t have that information yet.';
   const selectedService = (p.details || []).find(item=>item.detail && q==='tell me about '+words(item.name));
   if (selectedService) return selectedService.name+' — '+selectedService.detail;
-  const topic = (p.topics || []).find(item=>q==='tell me about '+words(item.name));
+  const topic = (p.topics || []).find(item=>q===words(item.name) || q==='tell me about '+words(item.name));
   if (topic?.text) return topic.text;
   if (/\b(hours|open|closed?)\b/.test(q)) return p.hours || 'Opening hours haven’t been added to this preview.';
   if (/\b(address|located|location)\b/.test(q) || /^(where are you|where is the office)\b/.test(q)) return p.location || unknown;
+  if (p.ride && /\b(fares?|prices?|pricing|costs?|quote|estimate|how much)\b/.test(q))
+    return 'The trip estimator shows starting fares. Send your route and pickup time through Book Irie Rides for a written quote.';
+  if (p.bookingLink && /\b(book|booking|request a ride|request my ride|reserve|schedule|appointment)\b/.test(q))
+    return p.ride
+      ? 'Open Book Irie Rides to share your pickup, destination and timing. The team will review your request and confirm the fare and vehicle in writing.'
+      : 'Use the link below to continue with '+(p.business || 'the business')+'.';
   if (/\b(price|prices|pricing|cost|costs|fees?|discounts?|available|availability|appointments? today|how long|how much)\b/.test(q)) return unknown;
   if (/\b(book|appointment|reserve|schedule|booking)\b/.test(q))
     return canBook(p) ? 'Choose a sample time below. This won’t reserve a real appointment.' : 'I can answer questions, but I don’t book visits.';
