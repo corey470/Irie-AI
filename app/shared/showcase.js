@@ -21,4 +21,12 @@ export const PAINTING_DEMO = {
   business: { name: 'DezzyRae’s Interior Painting' },
 };
 
-export const TALKING_WEBSITE_DEMOS = [DENTAL_DEMO, PAINTING_DEMO];
+export const TRANSPORTATION_DEMO = {
+  id:'irie-transportation',
+  href:'/demo/irie-transportation',
+  poster:'/journeys/irie-transportation/id-buzz.webp',
+  example:'Estimate a ride and try the confirmation with Mia',
+  business:{name:'IRiE Transportation',city:'New Smyrna Beach, Florida'},
+};
+
+export const TALKING_WEBSITE_DEMOS = [DENTAL_DEMO, PAINTING_DEMO, TRANSPORTATION_DEMO];

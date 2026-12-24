@@ -42,7 +42,7 @@ import { reviewDesign } from './designReview.js';
 import { privateDraftPreview, sendPrivateDraftPreview } from './privateDraftPreview.js';
 import { revokeDraftInvite } from './privateDraftInvites.js';
 import { hasPrivateDraftVoice, installPrivateDraftVoice } from './privateDraftVoice.js';
-import { startMiaOwnerAlerts } from './miaOwnerAlerts.js';
+import { startMiaRequestEmails } from './miaRequestEmails.js';
 import { canShareVisitorRequests, saveVisitorRequest } from './miaMessages.js';
 import { removePrivateEstimateRequests } from './privateEstimateRequests.js';
 import { sourceArchive } from './sourceArchive.js';
@@ -2484,7 +2484,7 @@ for(const project of recovered) {
   });
 }
 
-if (customerWorkspace) startMiaOwnerAlerts();
+if (customerWorkspace) startMiaRequestEmails();
 app.listen(PORT, process.env.IRIE_AI_BIND_HOST, () => {
   console.log(`Irie AI server on http://127.0.0.1:${PORT}`);
 });

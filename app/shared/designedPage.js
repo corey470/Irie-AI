@@ -246,7 +246,7 @@ ${SHOWCASE_CSS}
 
 `;
 
-export function DesignedPage({ site, includeStyles = true, stylesheet, components, mia, acceptsRequests = false }) {
+export function DesignedPage({ site, includeStyles = true, stylesheet, components, mia, acceptsRequests = false, rideDemo = false }) {
   const { design, animation } = site;
   const sections = orderedSections(design, site.sections.filter(s => !s.hidden));
   const frame = design.frame || {};
@@ -258,7 +258,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   const layout = ({left:'split',right:'split',center:'type',cover:'cover'})[direction.hero] || design.layout;
   const servicesLayout = ({cards:'tiles',list:'rows',accordion:'accordion'})[direction.services] || design.servicesLayout;
   const [paper, ink, accent, accentInk, line] = theme ? [theme.bg,theme.ink,theme.accent,theme.accentInk,theme.line] : palettes[palette] || palettes.ink;
-  const ride = hasRideJourney(site);
+  const ride = rideDemo || hasRideJourney(site);
   const composition = scratchComposition(site) || (ride ? 'service-index' : null);
   const transportPhotos = ride ? design.rideJourneyPhotos || ridePhotos : null;
   const selectedPhoto = site.media?.image ? heroPhoto(site.media.image) : business.photo;
@@ -267,26 +267,26 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   const video = heroVideo(site.media?.video);
   const backdrop = ['cover', 'launch'].includes(layout);
   const number = business.phone.replace(/[^+\d]/g, '');
-  const call = /^\+?\d{5,}$/.test(number) ? `tel:${number}` : null;
+  const call = !rideDemo && /^\+?\d{5,}$/.test(number) ? `tel:${number}` : null;
   const launch = layout === 'launch';
   const visit = sections.some((section) => section.type === 'visit');
   const serviceSection = sections.find(section => section.type === 'services');
   const services = Boolean(serviceSection);
   const guide = sections.find(section => section.type === 'showcase');
   const nextStep = !ride && visitorNextStep(site);
-  const booking = /^https:\/\//i.test(site.booking || '') ? site.booking : null;
+  const booking = !rideDemo && /^https:\/\//i.test(site.booking || '') ? site.booking : null;
   const bookingAction = action || 'Book an appointment';
   const offerings = serviceDetails || business.services.map((name) => ({ name }));
   const actions = ride
     ? [['#routes','Routes'],['#fleet','Fleet'],['#estimate','Estimate'],['#how-it-works','How it works'],['#reviews','Reviews'],
-      ...(visit ? [['#visit','Contact']] : [])]
+      ...(visit ? [['#visit',rideDemo?'Sample request':'Contact']] : [])]
     : menuLinks(site, sections).map(([type,label]) => ['#'+type,label]);
   if (nextStep) actions.push(['#'+nextStepId,nextStep.label]);
   const contact = [
     ['Phone', business.phone, call], ['Location', business.address || business.city], ['Hours', business.hours],
   ].filter(([, value]) => value);
   const target = design.destination;
-  const heroLink = target === 'hide' ? null
+  const heroLink = rideDemo ? ['#estimate','Estimate a sample ride'] : target === 'hide' ? null
     : nextStep && (!target || ['auto','services','about','link','call'].includes(target)) ? ['#'+nextStepId,nextStep.label]
     : target === 'services' && services ? ['#services', action || 'See services']
     : target === 'about' && sections.some(s => s.type === 'about') ? ['#about', action || 'About us']
@@ -386,9 +386,9 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
     ride && h(RideMap,{mia}),
     sections.map((section) => composition && section.type==='services'
       ? h(Fragment,{key:section.type},h(ScratchOfferings,{composition,section,offerings,guide,photo,mia}),
-        ride && h(RideCruise,{photos:transportPhotos,mia}),ride && h(RideFleet,{photos:transportPhotos,mia}),ride && h(RideEstimator,{mia}),
+        ride && h(RideCruise,{photos:transportPhotos,mia}),ride && h(RideFleet,{photos:transportPhotos,mia}),ride && h(RideEstimator,{mia,sample:rideDemo}),
         ride && h(RideStory,{questions:!sections.some(s=>s.type==='faq')}))
-      : ride && section.type==='visit' ? h(Fragment,{key:section.type},h(RideReviews),h(RideContact))
+      : ride && section.type==='visit' ? h(Fragment,{key:section.type},h(RideReviews),h(RideContact,{sample:rideDemo,mia}))
       : composition && section.type==='showcase' && section.nav!=='Projects' ? h(ScratchGuide,{key:section.type,composition,section,mia,offerings})
       : ['services','about'].includes(section.type) && pieces[section.type]
       ? sectionPiece(section) : !composition && launch && section.type === 'about' && business.chapter
@@ -422,7 +422,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
       ])),
     )),
     nextStep && h(ScratchNextStep,{action:nextStep,mia,acceptsRequests}),
-    ride && !services && h(Fragment,null,h(RideFleet,{photos:transportPhotos,mia}),h(RideEstimator,{mia}),h(RideStory,{questions:!sections.some(s=>s.type==='faq')})),
+    ride && !services && h(Fragment,null,h(RideFleet,{photos:transportPhotos,mia}),h(RideEstimator,{mia,sample:rideDemo}),h(RideStory,{questions:!sections.some(s=>s.type==='faq')})),
     ride && !visit && h(RideReviews),
   ),
   shortcutsAtEnd && shortcuts,
