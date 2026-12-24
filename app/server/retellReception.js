@@ -1,4 +1,5 @@
 import {createHash,createHmac,randomUUID,timingSafeEqual} from 'node:crypto';
+import {validReplyContact} from '../shared/visitorRequests.js';
 
 export const privateRetellOrigin = 'https://stage-irie-ai.coreysteward.com';
 export const privateRetellPath = '/api/retell-pilot';
@@ -83,8 +84,7 @@ function field(value,limit) {
 function contact(args) {
   const name = field(args?.name,80), text = field(args?.message,500), callback = field(args?.callback ?? '',120);
   if (!name || !text || (args?.callback && !callback)) return null;
-  if (callback && !/^\+?[\d .()-]{7,22}$/.test(callback) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(callback)) return null;
-  if (callback && !callback.includes('@') && !/^\+?\d{7,15}$/.test(callback.replace(/[ .()-]/g,''))) return null;
+  if (callback && !validReplyContact(callback)) return null;
   return {name,callback,text};
 }
 

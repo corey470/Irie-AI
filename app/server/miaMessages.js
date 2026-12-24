@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { persistNow, projectById } from './store.js';
+import { validReplyContact, visitorRequestLimits, visitorRequestTypes } from '../shared/visitorRequests.js';
 import { runReceptionTool } from './retellReception.js';
 
 export const miaMessageActions = Object.freeze(['prepare_staff_message', 'save_staff_message']);
@@ -32,6 +33,34 @@ export function takeMiaMessage(project, session, action, call, args) {
   }
   if (outcome.status === 'saved') record.message = true;
   return outcome;
+}
+
+export function canShareVisitorRequests(project) {
+  return project?.kind === 'both' && project.status === 'draft' &&
+    !project.site?.example && project.site?.generation?.model === 'GetDesign layout';
+}
+
+export function saveVisitorRequest(project, input, now = Date.now()) {
+  if (input?.confirmed !== true) return 'confirmation_required';
+  const { requestId, type } = input;
+  if (typeof requestId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(requestId) ||
+      typeof type !== 'string' || !Object.hasOwn(visitorRequestTypes, type)) return 'invalid_details';
+  const fields = Object.fromEntries(Object.entries(visitorRequestLimits).map(([key, max]) => [
+    key, typeof input[key] === 'string' && input[key].length <= max ? input[key].trim() : '',
+  ]));
+  if (!fields.name || !fields.text || !validReplyContact(fields.callback)) return 'invalid_details';
+
+  const inbox = project.miaMessages || [];
+  const existing = inbox.find(message => message.id === requestId && message.source === 'website-preview');
+  if (existing) {
+    return existing.type === type && Object.keys(fields).every(key => fields[key] === existing[key]) ? 'saved' : 'request_changed';
+  }
+  if (inbox.length >= inboxCapacity) return 'inbox_full';
+  if (inbox.filter(message => message.source === 'website-preview' && message.savedAt > now - 10 * 60_000).length >= 20)
+    return 'try_later';
+
+  writeInbox(project, [{ id:requestId, source:'website-preview', type, ...fields, savedAt:now }, ...inbox]);
+  return 'saved';
 }
 
 export function addMiaMessageRoutes(app, auth) {

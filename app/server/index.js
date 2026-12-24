@@ -42,6 +42,7 @@ import { reviewDesign } from './designReview.js';
 import { privateDraftPreview, sendPrivateDraftPreview } from './privateDraftPreview.js';
 import { revokeDraftInvite } from './privateDraftInvites.js';
 import { hasPrivateDraftVoice, installPrivateDraftVoice } from './privateDraftVoice.js';
+import { canShareVisitorRequests, saveVisitorRequest } from './miaMessages.js';
 import { removePrivateEstimateRequests } from './privateEstimateRequests.js';
 import { sourceArchive } from './sourceArchive.js';
 import { exportSiteHtml } from '../shared/exportSite.js';
@@ -1174,7 +1175,8 @@ app.get('/api/projects/:id/share', auth, (req, res) => {
   if (!p || p.userId !== req.user.id || p.getDesign) return res.status(404).json({ error:'Project not found.' });
   res.setHeader('Cache-Control', 'private, no-store');
   const origin = `${req.protocol}://${req.get('host')}`;
-  ok(res, { ...(customerWorkspace ? {demo:p.shareToken ? p.sharedDemo || null : demoFor(withLinkedRehearsal(p)),updatedAt:p.updatedAt} : {}),
+  ok(res, { ...(customerWorkspace ? {demo:p.shareToken ? p.sharedDemo || null : demoFor(withLinkedRehearsal(p)),updatedAt:p.updatedAt,
+      canAcceptRequests:canShareVisitorRequests(p), acceptsRequests:canShareVisitorRequests(p) && p.sharedDemo?.acceptRequests === true} : {}),
     share:p.shareToken ? { url:`${origin}/preview/${p.shareToken}`, createdAt:p.sharedAt } : null });
 });
 
@@ -1193,7 +1195,13 @@ app.post('/api/projects/:id/share', auth, (req, res) => {
     : res.status(409).json({error:'Choose which receptionist details to share.'});
   if (includeDemo && (p.shareToken || !demoFor(withLinkedRehearsal(p)) || !p.updatedAt || p.updatedAt!==req.body.updatedAt))
     return res.status(409).json({error:'Review the latest saved details before creating a new demo link.'});
-  if (!p.shareToken) p.sharedDemo=includeDemo ? demoFor(withLinkedRehearsal(p)) : null;
+  const acceptRequests = req.body?.acceptRequests === true;
+  if (acceptRequests && (!includeDemo || !canShareVisitorRequests(p)))
+    return res.status(409).json({ error:'Share Mia with a Start from scratch website to accept requests.' });
+  if (!p.shareToken) {
+    p.sharedDemo=includeDemo ? demoFor(withLinkedRehearsal(p)) : null;
+    if (acceptRequests) p.sharedDemo.acceptRequests=true;
+  }
   if (!p.site && !p.agent) return res.status(400).json({ error: 'Build it first.' });
   if (!p.shareToken) p.shareToken = crypto.randomBytes(18).toString('base64url');
   p.sharedAt = new Date().toISOString();
@@ -1360,15 +1368,44 @@ app.get('/api/sites/:slug', (req, res) => {
  * The token is the credential: it can be revoked, it is not the slug of a
  * published site, and it stops working the moment sharing is turned off.
  */
+function activeSharedPreview(token) {
+  if (!/^[\w-]{24}$/.test(token)) return null;
+  const project = db_().projects.find(p => p.shareToken === token);
+  const owner = project && db_().users.find(user => user.id === project.userId);
+  return owner && !owner.access?.suspended && !owner.access?.sharesBlocked ? project : null;
+}
+
+function acceptsPreviewRequests(project) {
+  return customerWorkspace && canShareVisitorRequests(project) && project.sharedDemo?.acceptRequests === true;
+}
+
+app.post('/api/preview/:token/requests', (req,res) => {
+  res.set({'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'});
+  const project = activeSharedPreview(req.params.token);
+  if (!acceptsPreviewRequests(project))
+    return res.status(404).json({error:'This preview is no longer accepting requests.'});
+  if (!req.is('application/json')) return res.sendStatus(415);
+  const outcome = saveVisitorRequest(project,req.body);
+  if (outcome === 'saved') return ok(res,{saved:true});
+  const [status,error] = {
+    confirmation_required:[400,'Review and confirm the request before sending.'],
+    invalid_details:[422,'Add your name, a valid email or phone, and the request details.'],
+    request_changed:[409,'This request was already saved. Start a new request to send different details.'],
+    inbox_full:[503,'The inbox is full. Please try again later.'],
+    try_later:[429,'This preview received several requests. Please try again in a few minutes.'],
+  }[outcome];
+  return res.status(status).json({error});
+});
+
 app.get('/api/preview/:token', (req, res) => {
   res.set({'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'});
-  const p = db_().projects.find((x) => x.shareToken && x.shareToken === req.params.token);
-  const owner=p && db_().users.find(u=>u.id===p.userId);
-  if (!owner || owner.access?.suspended || owner.access?.sharesBlocked) return res.status(404).json({ error: 'This preview link is no longer active.' });
+  const p = activeSharedPreview(req.params.token);
+  if (!p) return res.status(404).json({ error: 'This preview link is no longer active.' });
   if (!p.site && !p.agent) return res.status(404).json({ error: 'This project has not been built yet.' });
   ok(res, {
     site: visibleSite(withReviewedPortraits(p.site, p)) || null,
     ...(p.sharedDemo ? {demo:p.sharedDemo} : {}),
+    acceptsRequests: acceptsPreviewRequests(p),
     agent: !customerWorkspace && !p.sharedDemo && p.agent
       ? {
           name: p.agent.name,

@@ -3,6 +3,8 @@ import React, {useState,useEffect,useRef} from 'react';
 import {Link,useRouter} from '../lib/router.jsx';
 import {post,patch} from '../lib/api.js';
 import {profileFor,welcome,reply,serviceLabels,canBook,canCancel,callIntent} from '../../shared/rehearsal.js';
+import {visitorRequestIntent,visitorRequestTypes} from '../../shared/visitorRequests.js';
+import VisitorRequest from './VisitorRequest.jsx';
 import {nextStepId} from '../../shared/visitorNextStep.js';
 import {AGENT_TEMPLATES} from '../../shared/templates.js';
 import {businessBrief} from '../../shared/businessBrief.js';
@@ -14,8 +16,10 @@ import MiaVoiceSample from './MiaVoiceSample.jsx';
 import {sharedMiaSample} from '../lib/miaAgentSamples.js';
 import '../styles/platform.css';
 
-export function Conversation({profile,callProfile=profile,projectId,shared=false,initialQuestion='',onGuide}) {
-  const [messages,setMessages]=useState(()=>initialQuestion
+export function Conversation({profile,callProfile=profile,projectId,shared=false,initialQuestion='',onGuide,sendVisitorRequest}) {
+  const initialRequest = sendVisitorRequest && visitorRequestIntent(initialQuestion);
+  const [requestType,setRequestType]=useState(initialRequest);
+  const [messages,setMessages]=useState(()=>initialQuestion && !initialRequest
     ? [{question:initialQuestion,answer:reply(profile,initialQuestion)}] : []);
   const [question,setQuestion]=useState('');
   const [booking,setBooking]=useState(false);
@@ -35,8 +39,8 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
   const history=useRef(null);
   const last=messages.at(-1)?.answer || welcome(profile);
   useEffect(()=>{
-    history.current.scrollTop=history.current.scrollHeight;
-  },[messages]);
+    if (history.current) history.current.scrollTop=history.current.scrollHeight;
+  },[messages,requestType]);
   useEffect(()=>()=>{if(!shared)window.speechSynthesis?.cancel()},[shared]);
   function listen(){
     const synth=window.speechSynthesis;
@@ -51,6 +55,12 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
   }
   function ask(value){
     if (!value.trim()) return;
+    const intent = sendVisitorRequest && visitorRequestIntent(value);
+    if (intent) {
+      setQuestion('');
+      setRequestType(intent);
+      return;
+    }
     const action = !shared && projectId && callProfile.role === 'receptionist' ? callIntent(value) : null;
     let answer = reply(profile,value);
     if (action === 'transfer') {
@@ -68,7 +78,9 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
     setBooking(!action && canBook(profile) && /\b(book|appointment|reserve|schedule|booking)\b/i.test(value));
   }
   return <div className="agent-conversation">
-    <div className="agent-heading"><span className="agent-orb" aria-hidden="true"/><div><strong>{profile.name} · {profile.role}</strong><small>{shared?'Shared demo':'Private simulation'} · No live calls</small></div></div>
+    <div className="agent-heading"><span className="agent-orb" aria-hidden="true"/><div><strong>{profile.name} · {profile.role}</strong><small>{sendVisitorRequest?'Shared preview':shared?'Shared demo':'Private simulation'} · No live calls</small></div></div>
+    {requestType ? <VisitorRequest key={requestType} type={requestType} profile={profile}
+      send={sendVisitorRequest} onClose={()=>setRequestType(null)}/> : <>
     <div className="agent-log" role="log" ref={history}>
       <p>{welcome(profile)}</p>
       {messages.map((m,i)=><React.Fragment key={i}><p className="question">{m.question}</p><p>{m.answer}</p></React.Fragment>)}
@@ -78,6 +90,10 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
       {['Services',profile.hours && 'Hours',profile.location && 'Location',profile.note && 'What should I know?',profile.ride ? 'Request a ride' : profile.nextStep?.label || (profile.bookingLink ? 'How do I book?' : canBook(profile) && 'Book a visit')].filter(Boolean).map(q=>
         <button key={q} type="button" onClick={()=>ask(q)}>{q}</button>)}
     </div>
+    {sendVisitorRequest && <div className="agent-chips" aria-label="Send a request">
+      {Object.entries(visitorRequestTypes).map(([type,{action}])=><button type="button" key={type}
+        onClick={()=>setRequestType(type)}>{action}</button>)}
+    </div>}
     {profile.nextStep && <div className="agent-chips">
       <a href={'#'+nextStepId} onClick={onGuide} className="studio-primary">Open checklist</a>
     </div>}
@@ -105,6 +121,7 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
       <MiaVoiceSample sample={sharedMiaSample} label="Recorded Mia voice sample"/>
     </div>}
     {!shared && projectId && <CallRehearsal key={projectId} profile={callProfile} projectId={projectId} handoff={handoff}/>}
+    </>}
   </div>;
 }
 
@@ -116,7 +133,7 @@ function SampleVisit(){
   </div>;
 }
 
-export function DraftAgent({profile,id,shared=false,request}){
+export function DraftAgent({profile,id,shared=false,request,sendVisitorRequest}){
   const [open,setOpen]=useState(false);
   const panel=useRef(null);
   useEffect(()=>{if(request)setOpen(true)},[request]);
@@ -126,7 +143,7 @@ export function DraftAgent({profile,id,shared=false,request}){
     document.getElementById(nextStepId)?.focus({preventScroll:true});
   }
   return <aside ref={panel} tabIndex={-1} aria-label={profile.name+' conversation'} className="draft-agent" onKeyDown={e=>{if(e.key==='Escape')setOpen(false)}}>
-    {open && <Conversation key={request?.id} profile={profile} projectId={id} shared={shared} initialQuestion={request?.question} onGuide={openGuide}/>}
+    {open && <Conversation key={request?.id} profile={profile} projectId={id} shared={shared} initialQuestion={request?.question} onGuide={openGuide} sendVisitorRequest={sendVisitorRequest}/>}
     <button className="agent-trigger" aria-expanded={open} onClick={()=>setOpen(!open)}>
       <span className="agent-orb"/>{open?'Close': 'Try '+profile.name}
     </button>

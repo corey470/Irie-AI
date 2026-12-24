@@ -1,5 +1,6 @@
 import { createElement as h } from 'react';
 import { heroPhoto, playHeroVideo } from './heroMedia.js';
+import { visitorRequestTypes } from './visitorRequests.js';
 import { nextStepId } from './visitorNextStep.js';
 
 function Ask({ mia, topic }) {
@@ -341,11 +342,12 @@ export const SCRATCH_COMPOSITION_CSS = `
 .scratch-next-step input{height:1.1rem;width:1.1rem;flex:none;margin:.2rem 0 0;accent-color:var(--accent)}
 .scratch-next-detail{display:block;width:fit-content;min-height:44px;padding:.6rem 0;text-decoration:underline!important;text-underline-offset:.2em;font-weight:600}
 .scratch-next-note{font-size:.92rem;margin-top:1rem!important}
+.scratch-request-links{display:flex;flex-wrap:wrap;gap:.4rem 1.25rem}
 .scratch-next-step .scratch-ask{margin-left:0;display:flex;width:fit-content}
 @media(max-width:760px){.scratch-next-step{grid-template-columns:1fr}}
 `;
 
-export function ScratchNextStep({ action, mia }) {
+export function ScratchNextStep({ action, mia, acceptsRequests }) {
   const headingId = nextStepId+'-title';
   return h('section',{id:nextStepId,tabIndex:-1,className:'scratch-next-step designed-wrap','aria-labelledby':headingId},
     h('div',null,h('h2',{id:headingId},action.label),h('p',null,action.intro),
@@ -360,5 +362,7 @@ export function ScratchNextStep({ action, mia }) {
       action.destination
         ? h('a',{className:'designed-cta',href:action.destination.href},action.destination.label)
         : h('p',{className:'scratch-next-note'},'Use this checklist to prepare. Confirm arrangements with the business.'),
+      acceptsRequests && h('div',{className:'scratch-request-links'},Object.values(visitorRequestTypes).map(({action:label})=>
+        h('button',{key:label,type:'button',className:'scratch-ask','data-mia-topic':label},label))),
       h(Ask,{mia,topic:action.label})));
 }

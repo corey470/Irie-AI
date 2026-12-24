@@ -1369,7 +1369,7 @@ function Footer({ s, theme }) {
 }
 
 export default function SiteRenderer(props) {
-  const { site, mia, onAsk } = props;
+  const { site, mia, onAsk, acceptsRequests } = props;
   const scene = heroScene(site?.media?.scene);
   useEffect(() => {
     if (!scene) return;
@@ -1385,7 +1385,7 @@ export default function SiteRenderer(props) {
   const contextual = onAsk && !site?.example && (visitorNextStep(site) || site?.sections?.some(s => !s.hidden &&
     (s.type === 'showcase' && s.items?.length || composition && s.type === 'services')));
   const page = authored ? <AuthoredSite site={site} template={authored} mia={contextual ? mia : undefined} onAsk={contextual ? onAsk : undefined} />
-    : site?.design ? <DesignedPage site={site} mia={contextual ? mia : undefined} /> : <TemplateSite {...props} />;
+    : site?.design ? <DesignedPage site={site} mia={contextual ? mia : undefined} acceptsRequests={contextual && acceptsRequests} /> : <TemplateSite {...props} />;
   const content = contextual && !authored ? <div style={{display:'contents'}} onClick={event => {
     const button = event.target.closest('button[data-mia-topic],button[data-mia-shortlist]');
     const question = showcaseQuestion(button);

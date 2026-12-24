@@ -246,7 +246,7 @@ ${SHOWCASE_CSS}
 
 `;
 
-export function DesignedPage({ site, includeStyles = true, stylesheet, components, mia }) {
+export function DesignedPage({ site, includeStyles = true, stylesheet, components, mia, acceptsRequests = false }) {
   const { design, animation } = site;
   const sections = orderedSections(design, site.sections.filter(s => !s.hidden));
   const frame = design.frame || {};
@@ -421,7 +421,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
         h('dt', { key: label }, label), h('dd', { key: `${label}-value` }, href ? h('a', { href }, value) : value),
       ])),
     )),
-    nextStep && h(ScratchNextStep,{action:nextStep,mia}),
+    nextStep && h(ScratchNextStep,{action:nextStep,mia,acceptsRequests}),
     ride && !services && h(Fragment,null,h(RideFleet,{photos:transportPhotos,mia}),h(RideEstimator,{mia}),h(RideStory,{questions:!sections.some(s=>s.type==='faq')})),
     ride && !visit && h(RideReviews),
   ),
