@@ -7,6 +7,25 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
 import {editableSite} from '../shared/siteEdits.js';
+import {inboxReplyContact,inboxReplyLink,inboxReplySubject} from '../shared/miaInbox.js';
+
+test('Mia inbox reply drafts use one visitor contact and preserve message text', () => {
+  const body='Thanks for the details!\nWhat days & times work?';
+  const email=inboxReplyContact('avery+quote@example.invalid');
+  const phone=inboxReplyContact('+1 (937) 555-0142');
+  const mail=new URL(inboxReplyLink(email,inboxReplySubject({type:'estimate'}),body));
+  const text=new URL(inboxReplyLink(phone,'',body));
+  assert.equal(mail.protocol,'mailto:');
+  assert.equal(decodeURIComponent(mail.pathname),'avery+quote@example.invalid');
+  assert.equal(mail.searchParams.get('subject'),'Re: Estimate request');
+  assert.equal(mail.searchParams.get('body'),body.replace('\n','\r\n'));
+  assert.equal(text.protocol,'sms:');
+  assert.equal(text.pathname,'+19375550142');
+  assert.equal(text.searchParams.get('body'),body);
+  assert.equal(inboxReplyContact('test@example.invalid?bcc=foo@example.invalid'),null);
+  assert.equal(inboxReplyContact('test,second@example.invalid'),null);
+  assert.equal(inboxReplyContact(''),null);
+});
 
 test('V1 preserves linked agents and scopes published voice to the owner-approved site',async t=>{
   const originalCwd=process.cwd(), originalEnv={...process.env}, http=globalThis.fetch;
@@ -151,6 +170,22 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   assert.equal(messages[0].source,'website-preview');
   assert.equal(messages[0].text,payload.text);
   assert.equal(messages[0].callback,payload.callback);
+  assert.equal(messages[0].status,'new');
+  const contacted={id:payload.requestId,previousStatus:'new',status:'contacted'};
+  assert.equal((await call(inboxPath,{method:'PATCH',body:contacted})).status,401);
+  assert.equal((await call(inboxPath,{method:'PATCH',body:contacted,cookie:otherCookie})).status,404);
+  // Records saved before status tracking are treated as new.
+  delete intakeProject.miaMessages[0].status;
+  assert.equal((await customer(inboxPath+'?status=new')).data.messages[0].status,'new');
+  const moved=await customer(inboxPath,contacted,'PATCH');
+  assert.equal(moved.status,200);
+  assert.equal(moved.data.message.status,'contacted');
+  assert.equal((await customer(inboxPath,contacted,'PATCH')).status,200);
+  assert.equal((await customer(inboxPath,{...contacted,status:'closed'},'PATCH')).status,409);
+  assert.equal((await customer(inboxPath,{...contacted,previousStatus:'contacted',status:'closed'},'PATCH')).status,200);
+  assert.deepEqual((await customer(inboxPath+'?status=contacted')).data.messages,[]);
+  assert.equal((await customer(inboxPath+'?status=closed')).data.messages[0].status,'closed');
+  assert.equal((await customer(inboxPath+'?status=arbitrary')).status,400);
   assert.equal(JSON.stringify((await call(requestsEnabled)).data).includes(payload.callback),false);
   assert.equal(readFileSync('data/db.json').includes(payload.text),false);
   assert.equal((await customer(sharePath,undefined,'DELETE')).status,200);
