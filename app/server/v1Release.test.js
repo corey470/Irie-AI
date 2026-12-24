@@ -157,6 +157,31 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   intakeProject.agent=structuredClone(projectById(draft.id).agent);
   const sharePath='projects/'+requestSite.id+'/share';
   const inboxPath='projects/'+requestSite.id+'/mia-messages';
+  // Recordings require owner approval, a matching saved answer and a Mia-enabled preview.
+  intakeProject.rehearsal={...intakeProject.rehearsal,name:'Mia'};
+  const clipPath='projects/'+requestSite.id+'/recordings';
+  const catalog=(await customer(clipPath)).data;
+  assert(catalog.lines.some(line=>line.id==='welcome'));
+  assert.equal((await call(clipPath,{cookie:otherCookie})).status,404);
+  const source=readFileSync(new URL('../public/audio/hero/mia.mp3',import.meta.url));
+  const upload={slot:'welcome',key:catalog.lines[0].key,updatedAt:catalog.updatedAt,confirmed:true,script:'A test greeting.',mp3:source.toString('base64')};
+  assert.equal((await customer(clipPath,{...upload,confirmed:false},'PUT')).status,409);
+  assert.equal((await customer(clipPath,{...upload,key:'another answer'},'PUT')).status,409);
+  assert.equal((await customer(clipPath,{...upload,mp3:'AAAA'},'PUT')).status,400);
+  const stored=await customer(clipPath,upload,'PUT');
+  assert.equal(stored.status,200);
+  assert.equal((await customer(clipPath,upload,'PUT')).status,409);
+  assert(!readFileSync('data/mia-clips-'+requestSite.id+'.json').includes(source.subarray(230,360)));
+  const privateAudio=stored.data.lines[0].audio;
+  assert.equal((await fetch(origin+privateAudio)).status,401);
+  assert.equal((await fetch(origin+privateAudio,{headers:{cookie:otherCookie}})).status,404);
+  assert.equal((await fetch(origin+privateAudio,{headers:{cookie}})).status,200);
+  const voiceBefore=(await customer('projects/'+requestSite.id+'/draft')).data.rehearsal;
+  assert.equal(voiceBefore.recordings[0].audio,privateAudio);
+  const oldBusiness=intakeProject.business;
+  intakeProject.business={...oldBusiness,name:'A different company'};
+  assert.equal((await fetch(origin+privateAudio,{headers:{cookie}})).status,404);
+  intakeProject.business=oldBusiness;
   const {data:shareReadback}=await customer(sharePath);
   assert(shareReadback.canAcceptRequests);
   const payload={requestId:randomUUID(),type:'estimate',name:'Fixture Visitor',callback:'delivered+visitor-alert-fixture@resend.dev',text:'Fixture request for two rooms.'};
@@ -165,7 +190,18 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   const postRequest=(path,body)=>call(path+'/requests',{body});
   const demoOnly=previewPath(await customer(sharePath,{includeDemo:true,updatedAt:shareReadback.updatedAt}));
   assert.equal((await postRequest(demoOnly,{...payload,confirmed:true})).status,404);
+  const sharedAudio=(await call(demoOnly)).data.demo.recordings[0];
+  assert.equal(sharedAudio.text,upload.script);
+  assert(sharedAudio.audio.startsWith('/api/'+demoOnly+'/recordings/'));
+  assert(!JSON.stringify(sharedAudio).includes(requestSite.id));
+  const partial=await fetch(origin+sharedAudio.audio,{headers:{range:'bytes=0-1'}});
+  assert.equal(partial.status,206);
+  assert.equal(partial.headers.get('content-type'),'audio/mpeg');
+  assert.equal((await partial.arrayBuffer()).byteLength,2);
+  assert.equal((await customer(clipPath,{...upload,updatedAt:stored.data.updatedAt},'PUT')).status,409);
+
   assert.equal((await customer(sharePath,undefined,'DELETE')).status,200);
+  assert.equal((await fetch(origin+sharedAudio.audio)).status,404);
   const requestsEnabled=previewPath(await customer(sharePath,{includeDemo:true,acceptRequests:true,updatedAt:shareReadback.updatedAt}));
   assert.equal((await call(requestsEnabled)).data.acceptsRequests,true);
   assert.equal((await postRequest(requestsEnabled,payload)).status,400);
@@ -234,6 +270,7 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   assert.equal((await postRequest(requestsEnabled,{...payload,requestId:randomUUID(),confirmed:true})).status,404);
   assert.equal((await customer(inboxPath,{id:payload.requestId},'DELETE')).data.deleted,true);
   assert.equal((await customer('projects/'+requestSite.id,undefined,'DELETE')).status,200);
+  assert.throws(()=>readFileSync('data/mia-clips-'+requestSite.id+'.json'),{code:'ENOENT'});
 
   assert.equal((await call(privatePath)).status,401);
   assert.equal((await call(privatePath,{cookie:otherCookie})).status,404);

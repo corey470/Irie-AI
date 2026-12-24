@@ -17,7 +17,8 @@ export default function OwnerSitePreview({ id }) {
   const [miaError, setMiaError] = useState('');
   const [draft, setDraft] = useState(null);
   const [talkOpen, setTalkOpen] = useState(false);
-  const session = useWebsiteMia(draft?.rehearsal?.name);
+  const voiceProfile = draft?.rehearsal && previewProfile(draft?.rehearsal,draft?.site);
+  const session = useWebsiteMia(voiceProfile?.name,voiceProfile);
   const [error, setError] = useState('');
   const site = draft?.site;
   const privateDemo = new URLSearchParams(window.location.search).get('view') === 'private-demo';
@@ -75,7 +76,7 @@ export default function OwnerSitePreview({ id }) {
         settings={miaSettings} open={talkOpen} setOpen={setTalkOpen} />
     ) : null}
     {miaError ? <p className="mia-dock" role="alert">{miaError}</p> : null}
-    {customerWorkspace && draft.rehearsal && !miaSettings && <DraftAgent profile={previewProfile(draft.rehearsal,site)} id={id} session={session}/>}
+    {customerWorkspace && draft.rehearsal && !miaSettings && <DraftAgent profile={voiceProfile} id={id} session={session}/>}
     {!freeBeta && !draft.miaPreview && !draft.rehearsal && draft.agent ? <TalkWidget agent={draft.agent} brand={site.brand} projectId={id} open={talkOpen} setOpen={setTalkOpen} /> : null}
   </>;
   return (

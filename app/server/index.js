@@ -1,3 +1,4 @@
+import {installRecordings,removeRecordings,withRecordings} from './miaRecordings.js';
 import { installRetellPilot } from './retellPilot.js';
 import { installCallRehearsal } from './callRehearsal.js';
 import {templateIssues} from './templateQuality.js';
@@ -417,7 +418,8 @@ app.get('/api/projects/:id/draft', auth, (req, res) => {
     draft = compose(draft,proposal.overrides);
   }
   ok(res, { privateDemo: !!privateDraftPreview(p), privateDemoVoice: hasPrivateDraftVoice(p), name: p.name,
-    rehearsal: customerWorkspace && p.kind==='both' && p.agent && !draft.example ? profileFor(withLinkedRehearsal(p)) : null,
+    rehearsal: customerWorkspace && p.kind==='both' && p.agent && !draft.example
+      ? withRecordings(p,profileFor(withLinkedRehearsal(p)),draft,'/api/projects/'+p.id) : null,
     site: visibleSite(withReviewedPortraits(draft, p)), miaPreview: Boolean(p.miaPreview?.agentId), agent: p.kind === 'both' && p.agent ? {
     name: p.agent.name, persona: p.agent.persona,
   } : null });
@@ -677,6 +679,7 @@ app.delete('/api/projects/:id', auth, (req, res) => {
   websiteBuilds.get(p.id)?.abort();
   removePrivateEstimateRequests(p);
   revokeDraftInvite(p);
+  removeRecordings(p);
   db.projects = db.projects.filter((project) => project.id !== p.id);
   pruneArtifacts(p,true);
   persist();
@@ -1177,7 +1180,8 @@ app.get('/api/projects/:id/share', auth, (req, res) => {
   res.setHeader('Cache-Control', 'private, no-store');
   const origin = `${req.protocol}://${req.get('host')}`;
   ok(res, { ...(customerWorkspace ? {demo:p.shareToken ? p.sharedDemo || null : demoFor(withLinkedRehearsal(p)),updatedAt:p.updatedAt,
-      canAcceptRequests:canShareVisitorRequests(p), acceptsRequests:canShareVisitorRequests(p) && p.sharedDemo?.acceptRequests === true} : {}),
+      recordedCount: withRecordings(p,p.shareToken ? p.sharedDemo : demoFor(withLinkedRehearsal(p)),p.site,'/api/projects/'+p.id)?.recordings?.length || 0,
+    canAcceptRequests:canShareVisitorRequests(p), acceptsRequests:canShareVisitorRequests(p) && p.sharedDemo?.acceptRequests === true} : {}),
     share:p.shareToken ? { url:`${origin}/preview/${p.shareToken}`, createdAt:p.sharedAt } : null });
 });
 
@@ -1376,6 +1380,17 @@ function activeSharedPreview(token) {
   return owner && !owner.access?.suspended && !owner.access?.sharesBlocked ? project : null;
 }
 
+installRecordings(app,{
+  auth,
+  owned: req=>{
+    const p=projectById(req.params.id);
+    return customerWorkspace && p && p.userId===req.user.id ? p : null;
+  },
+  shared: activeSharedPreview,
+  profile: p=>demoFor(withLinkedRehearsal(p)),
+  changed: p=>{p.updatedAt=new Date().toISOString();persist();},
+});
+
 function acceptsPreviewRequests(project) {
   return customerWorkspace && canShareVisitorRequests(project) && project.sharedDemo?.acceptRequests === true;
 }
@@ -1405,7 +1420,7 @@ app.get('/api/preview/:token', (req, res) => {
   if (!p.site && !p.agent) return res.status(404).json({ error: 'This project has not been built yet.' });
   ok(res, {
     site: visibleSite(withReviewedPortraits(p.site, p)) || null,
-    ...(p.sharedDemo ? {demo:p.sharedDemo} : {}),
+    ...(p.sharedDemo ? {demo:withRecordings(p,p.sharedDemo,p.site,'/api/preview/'+req.params.token)} : {}),
     acceptsRequests: acceptsPreviewRequests(p),
     agent: !customerWorkspace && !p.sharedDemo && p.agent
       ? {

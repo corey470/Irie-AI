@@ -6,3 +6,5 @@
 .transport-demo-panel .transport-demo-action{padding:.65rem .9rem;border-radius:10px;background:#0c5663;color:white;font-size:.88rem;font-weight:650}
 .transport-demo-panel:not(.agent-conversation)>.transport-demo-action{margin:0 1rem 1rem}
 .transport-demo-receipt{white-space:pre-wrap}
+.ride-demo-details{margin:0 1rem .8rem;padding:.75rem;border-left:3px solid #0c5663;font-size:.82rem;line-height:1.45}
+.transport-demo-panel .mia-options button{background:#0c5663;color:#fff}
