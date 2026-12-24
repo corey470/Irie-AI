@@ -13,6 +13,7 @@ export function ShareWebsite({ project, close, onShareChange }) {
   const path = '/api/projects/' + project.id;
   const [review,setReview]=useState(null);
   const [include,setInclude]=useState(false);
+  const [acceptRequests,setAcceptRequests]=useState(false);
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -29,12 +30,12 @@ export function ShareWebsite({ project, close, onShareChange }) {
     setBusy(true); setError('');
     try {
       if (url) {
-        await del(path + '/share'); setUrl(''); setInclude(false); setCopied(false); setReview(null);
+        await del(path + '/share'); setUrl(''); setInclude(false); setAcceptRequests(false); setCopied(false); setReview(null);
         onShareChange?.(false);
         setReview(await api(path+'/share'));
       }
       else {
-        const result = await post(path + '/share', include ? {includeDemo:true,updatedAt:review.updatedAt} : {});
+        const result = await post(path + '/share', include ? {includeDemo:true,updatedAt:review.updatedAt,acceptRequests} : {});
         setUrl(result.share.url);
         onShareChange?.(true);
         setReview(null);
@@ -51,8 +52,13 @@ export function ShareWebsite({ project, close, onShareChange }) {
       <p>Anyone with the link can open {project.site?'your latest website draft':'the agent demo'} without signing in. You can stop sharing at any time.</p>
       {customerWorkspace && !url && project.site && <h3>Choose what the link opens</h3>}
       {customerWorkspace && review?.demo && <div className="demo-review">
-        {!url ? <label><input type="checkbox" checked={include} onChange={e=>setInclude(e.target.checked)}/> Include a scripted demo of {review.demo.name}</label>
+        {!url ? <label><input type="checkbox" checked={include} onChange={e=>{setInclude(e.target.checked);if(!e.target.checked)setAcceptRequests(false);}}/> Include a scripted demo of {review.demo.name}</label>
           : <strong>Includes a scripted demo of {review.demo.name}</strong>}
+        {!url && include && review.canAcceptRequests && <label>
+          <input type="checkbox" checked={acceptRequests} onChange={e=>setAcceptRequests(e.target.checked)}/>
+          Let visitors send inquiries and estimate requests to Mia’s inbox
+        </label>}
+        {url && review.acceptsRequests && <p>Visitors can send requests to this project’s Mia inbox.</p>}
         <p>{review.demo.business} · {review.demo.role} · {review.demo.tone}</p>
         <p>{[review.demo.services,review.demo.hours,review.demo.location].filter(Boolean).join(' · ')}</p>
         <small>The demo uses these saved details and the visible website guide. Custom greetings, notes and messages stay private. To update the demo, stop sharing and create a new link.</small>

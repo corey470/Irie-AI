@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {once} from 'node:events';
-import {mkdirSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {Server} from 'node:net';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -118,6 +118,46 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   const {cookie:otherCookie}=await call('auth/signup',{
     body:{email:'other@example.invalid',name:'Other Customer',password:randomUUID()},
   });
+  const {data:{project:requestSite}}=await customer('projects',{kind:'both',studio:{start:'original'}});
+  const intakeProject=projectById(requestSite.id);
+  intakeProject.site=structuredClone(projectById(draft.id).site);
+  intakeProject.site.generation.model='GetDesign layout';
+  intakeProject.agent=structuredClone(projectById(draft.id).agent);
+  const sharePath='projects/'+requestSite.id+'/share';
+  const inboxPath='projects/'+requestSite.id+'/mia-messages';
+  const {data:shareReadback}=await customer(sharePath);
+  assert(shareReadback.canAcceptRequests);
+  const payload={requestId:randomUUID(),type:'estimate',name:'Fixture Visitor',callback:'reply@example.invalid',text:'Fixture request for two rooms.'};
+  assert.equal((await customer(sharePath,{acceptRequests:true})).status,409);
+  const previewPath=reply=>'preview/'+reply.data.share.token;
+  const postRequest=(path,body)=>call(path+'/requests',{body});
+  const demoOnly=previewPath(await customer(sharePath,{includeDemo:true,updatedAt:shareReadback.updatedAt}));
+  assert.equal((await postRequest(demoOnly,{...payload,confirmed:true})).status,404);
+  assert.equal((await customer(sharePath,undefined,'DELETE')).status,200);
+  const requestsEnabled=previewPath(await customer(sharePath,{includeDemo:true,acceptRequests:true,updatedAt:shareReadback.updatedAt}));
+  assert.equal((await call(requestsEnabled)).data.acceptsRequests,true);
+  assert.equal((await postRequest(requestsEnabled,payload)).status,400);
+  assert.equal((await postRequest(requestsEnabled,{...payload,callback:'bogus',confirmed:true})).status,422);
+  assert.deepEqual((await customer(inboxPath)).data.messages,[]);
+  assert.equal((await call(inboxPath)).status,401);
+  assert.equal((await call(inboxPath,{cookie:otherCookie})).status,404);
+  const receipt=await postRequest(requestsEnabled,{...payload,confirmed:true});
+  assert.deepEqual(receipt.data,{saved:true});
+  assert.deepEqual((await postRequest(requestsEnabled,{...payload,confirmed:true})).data,receipt.data);
+  assert.equal((await postRequest(requestsEnabled,{...payload,confirmed:true,text:'Changed after saving'})).status,409);
+  const {messages}= (await customer(inboxPath)).data;
+  assert.equal(messages.length,1);
+  assert.equal(messages[0].type,'estimate');
+  assert.equal(messages[0].source,'website-preview');
+  assert.equal(messages[0].text,payload.text);
+  assert.equal(messages[0].callback,payload.callback);
+  assert.equal(JSON.stringify((await call(requestsEnabled)).data).includes(payload.callback),false);
+  assert.equal(readFileSync('data/db.json').includes(payload.text),false);
+  assert.equal((await customer(sharePath,undefined,'DELETE')).status,200);
+  assert.equal((await postRequest(requestsEnabled,{...payload,requestId:randomUUID(),confirmed:true})).status,404);
+  assert.equal((await customer(inboxPath,{id:payload.requestId},'DELETE')).data.deleted,true);
+  assert.equal((await customer('projects/'+requestSite.id,undefined,'DELETE')).status,200);
+
   assert.equal((await call(privatePath)).status,401);
   assert.equal((await call(privatePath,{cookie:otherCookie})).status,404);
   assert.equal((await customer(projectPath)).data.project.privateDemo,true);

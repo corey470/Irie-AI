@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { visitorRequestTypes } from '../../shared/visitorRequests.js';
 import { api } from '../lib/api.js';
 
 export default function MiaMessageInbox({ projectId }) {
@@ -55,7 +56,7 @@ export default function MiaMessageInbox({ projectId }) {
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide inbox' : 'Open inbox'}</button>
     </div>
     {open && <>
-      <p>Messages callers confirmed with Mia. Use Test calls to rehearse.</p>
+      <p>Messages and website requests that visitors confirmed with Mia.</p>
       {full && <p role="status">The inbox is full. Remove a message to receive new ones.</p>}
       <button type="button" disabled={busy} onClick={() => setRefresh(value => value + 1)}>Refresh messages</button>
       {error && <p role="alert">{error}</p>}
@@ -69,8 +70,9 @@ export default function MiaMessageInbox({ projectId }) {
           </time>
         </div>
         <div className="call-record-message">
+          {message.source==='website-preview' && <p><strong>{visitorRequestTypes[message.type]?.label || 'Website request'}</strong> · Shared preview</p>}
           {message.callback && <small>{message.callback}</small>}
-          <p>{message.text}</p>
+          <p style={{whiteSpace:'pre-wrap'}}>{message.text}</p>
         </div>
         {removing === message.id ? <div className="agent-chips">
           <button type="button" disabled={busy} onClick={() => remove(message.id)}>Delete message</button>

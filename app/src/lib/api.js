@@ -1,8 +1,8 @@
-export async function api(path, { method = 'GET', body, headers, signal } = {}) {
+export async function api(path, { method = 'GET', body, headers, signal, credentials = 'same-origin' } = {}) {
   const res = await fetch(path, {
     method,
     signal,
-    credentials: 'same-origin',
+    credentials,
     headers: { 'content-type': 'application/json', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
