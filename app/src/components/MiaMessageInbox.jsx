@@ -106,7 +106,7 @@ export default function MiaMessageInbox({ projectId }) {
     finally { setBusy(false); }
   }
 
-  return <section className="call-rehearsal mia-inbox" aria-label="Mia message inbox">
+  return <section className="call-rehearsal mia-inbox" aria-label="Mia message inbox" data-open={open || undefined}>
     <div className="agent-functions-title">
       <h2>Mia inbox</h2>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide inbox' : 'Open inbox'}</button>
