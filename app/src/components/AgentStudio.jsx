@@ -3,6 +3,7 @@ import React, {useState,useEffect,useRef} from 'react';
 import {Link,useRouter} from '../lib/router.jsx';
 import {post,patch} from '../lib/api.js';
 import {profileFor,welcome,reply,serviceLabels,canBook,canCancel,callIntent} from '../../shared/rehearsal.js';
+import {nextStepId} from '../../shared/visitorNextStep.js';
 import {AGENT_TEMPLATES} from '../../shared/templates.js';
 import {businessBrief} from '../../shared/businessBrief.js';
 import AppointmentTest from './AppointmentTest.jsx';
@@ -13,7 +14,7 @@ import MiaVoiceSample from './MiaVoiceSample.jsx';
 import {sharedMiaSample} from '../lib/miaAgentSamples.js';
 import '../styles/platform.css';
 
-export function Conversation({profile,callProfile=profile,projectId,shared=false,initialQuestion=''}) {
+export function Conversation({profile,callProfile=profile,projectId,shared=false,initialQuestion='',onGuide}) {
   const [messages,setMessages]=useState(()=>initialQuestion
     ? [{question:initialQuestion,answer:reply(profile,initialQuestion)}] : []);
   const [question,setQuestion]=useState('');
@@ -74,9 +75,12 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
     </div>
     <div className="agent-chips">
       {serviceLabels(profile).slice(0,2).map(item=><button key={item} type="button" onClick={()=>ask('Do you offer '+item+'?')}>{item}</button>)}
-      {['Services',profile.hours && 'Hours',profile.location && 'Location',profile.note && 'What should I know?',profile.ride ? 'Request a ride' : profile.bookingLink ? 'How do I book?' : canBook(profile) && 'Book a visit'].filter(Boolean).map(q=>
+      {['Services',profile.hours && 'Hours',profile.location && 'Location',profile.note && 'What should I know?',profile.ride ? 'Request a ride' : profile.nextStep?.label || (profile.bookingLink ? 'How do I book?' : canBook(profile) && 'Book a visit')].filter(Boolean).map(q=>
         <button key={q} type="button" onClick={()=>ask(q)}>{q}</button>)}
     </div>
+    {profile.nextStep && <div className="agent-chips">
+      <a href={'#'+nextStepId} onClick={onGuide} className="studio-primary">Open checklist</a>
+    </div>}
     {profile.bookingLink && <div className="agent-chips">
       <a href={profile.bookingLink} target="_blank" rel="noreferrer" className="studio-primary">
         {profile.ride ? 'Open Book Irie Rides' : 'Continue to the business'}
@@ -117,8 +121,12 @@ export function DraftAgent({profile,id,shared=false,request}){
   const panel=useRef(null);
   useEffect(()=>{if(request)setOpen(true)},[request]);
   useEffect(()=>{if(open && request)panel.current?.focus({preventScroll:true})},[open,request]);
+  function openGuide() {
+    setOpen(false);
+    document.getElementById(nextStepId)?.focus({preventScroll:true});
+  }
   return <aside ref={panel} tabIndex={-1} aria-label={profile.name+' conversation'} className="draft-agent" onKeyDown={e=>{if(e.key==='Escape')setOpen(false)}}>
-    {open && <Conversation key={request?.id} profile={profile} projectId={id} shared={shared} initialQuestion={request?.question}/>}
+    {open && <Conversation key={request?.id} profile={profile} projectId={id} shared={shared} initialQuestion={request?.question} onGuide={openGuide}/>}
     <button className="agent-trigger" aria-expanded={open} onClick={()=>setOpen(!open)}>
       <span className="agent-orb"/>{open?'Close': 'Try '+profile.name}
     </button>

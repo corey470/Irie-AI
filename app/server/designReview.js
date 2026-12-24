@@ -1,3 +1,4 @@
+import { scratchComposition } from '../shared/getDesignBuildPlan.js';
 import {socketReview} from './reviewTransport.js';
 import { capturePage, reviewHtml, checkMotion } from './pageCapture.js';
 import { captureComponent } from './componentCapture.js';
@@ -258,9 +259,11 @@ export async function reviewDesign(input, { signal, record = () => {}, inspect =
     const controls = [...new Set(results.flatMap(r => r.interactions || []))];
     if (controls.length && !issues.size) record('Tested ' + controls.join(', '));
     if (!issues.size) return { candidate,passes,repairs,passed:true };
-    if (i || !repair || !candidate.design?.catalog) break;
+    const composition = scratchComposition(candidate);
+    if (i || !repair || !candidate.design || !(candidate.design.catalog || composition)) break;
     const d = candidate.design;
-    if (issues.has('Headline contrast') && (d.direction?.hero || d.layout) === 'cover' && !d.direction?.shade) {
+    const cover = composition==='field-guide' || (d.direction?.hero || d.layout)==='cover';
+    if (issues.has('Headline contrast') && cover && !d.direction?.shade) {
       d.direction = {...d.direction,shade:true};
       repairs.push('Darkened the cover behind the headline');
     }

@@ -1,3 +1,4 @@
+import { visitorNextStep } from '../../shared/visitorNextStep.js';
 import {specialCss} from '../../shared/specialDesign.js';
 import AuthoredSite from './AuthoredSite.jsx';
 import { authoredTemplateFor } from '../../shared/authored/index.js';
@@ -1381,8 +1382,8 @@ export default function SiteRenderer(props) {
   if (site?.design?.cinematic) return <><CinematicPage site={site} onTalk={talk} />{styles}</>;
   const authored = authoredTemplateFor(site?.design);
   const composition = scratchComposition(site);
-  const contextual = onAsk && !site?.example && site?.sections?.some(s => !s.hidden &&
-    (s.type === 'showcase' && s.items?.length || composition && s.type === 'services'));
+  const contextual = onAsk && !site?.example && (visitorNextStep(site) || site?.sections?.some(s => !s.hidden &&
+    (s.type === 'showcase' && s.items?.length || composition && s.type === 'services')));
   const page = authored ? <AuthoredSite site={site} template={authored} mia={contextual ? mia : undefined} onAsk={contextual ? onAsk : undefined} />
     : site?.design ? <DesignedPage site={site} mia={contextual ? mia : undefined} /> : <TemplateSite {...props} />;
   const content = contextual && !authored ? <div style={{display:'contents'}} onClick={event => {

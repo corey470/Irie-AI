@@ -11,7 +11,8 @@ import { createElement as h, Fragment } from 'react';
 import { SiteRiseCalendar } from './riseCalendarView.js';
 import { SitePresentation } from './sitePresentation.js';
 import { scratchComposition, usesCatalogGuide } from './getDesignBuildPlan.js';
-import { ScratchOpening, ScratchOfferings, ScratchGuide, SCRATCH_COMPOSITION_CSS } from './scratchComposition.js';
+import { ScratchOpening, ScratchOfferings, ScratchGuide, ScratchNextStep, SCRATCH_COMPOSITION_CSS } from './scratchComposition.js';
+import { visitorNextStep, nextStepId } from './visitorNextStep.js';
 import { libraryPaths } from './photoLibrary.js';
 import { hasRideJourney, ridePhotos } from './rideJourneyData.js';
 import { RideMap, RideFleet, RideCruise, RideEstimator, RideStory, RideReviews, RideContact, RideJourneyControls } from './rideJourney.js';
@@ -272,6 +273,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   const serviceSection = sections.find(section => section.type === 'services');
   const services = Boolean(serviceSection);
   const guide = sections.find(section => section.type === 'showcase');
+  const nextStep = !ride && visitorNextStep(site);
   const booking = /^https:\/\//i.test(site.booking || '') ? site.booking : null;
   const bookingAction = action || 'Book an appointment';
   const offerings = serviceDetails || business.services.map((name) => ({ name }));
@@ -279,11 +281,13 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
     ? [['#routes','Routes'],['#fleet','Fleet'],['#estimate','Estimate'],['#how-it-works','How it works'],['#reviews','Reviews'],
       ...(visit ? [['#visit','Contact']] : [])]
     : menuLinks(site, sections).map(([type,label]) => ['#'+type,label]);
+  if (nextStep) actions.push(['#'+nextStepId,nextStep.label]);
   const contact = [
     ['Phone', business.phone, call], ['Location', business.address || business.city], ['Hours', business.hours],
   ].filter(([, value]) => value);
   const target = design.destination;
   const heroLink = target === 'hide' ? null
+    : nextStep && (!target || ['auto','services','about','link','call'].includes(target)) ? ['#'+nextStepId,nextStep.label]
     : target === 'services' && services ? ['#services', action || 'See services']
     : target === 'about' && sections.some(s => s.type === 'about') ? ['#about', action || 'About us']
     : ['gallery','faq','visit','steps','pricing','reviews','showcase'].includes(target) && sections.some(s => s.type === target) ? ['#' + target, action || 'Learn more']
@@ -342,7 +346,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   includeStyles && h('style', null, DESIGNED_PAGE_CSS),
   customOpening && h('style', null, OPENING_CSS),
   css && h('style', null, css),
-  composition && h('style',null,SCRATCH_COMPOSITION_CSS),
+  (composition || nextStep) && h('style',null,SCRATCH_COMPOSITION_CSS),
   ride && h('style',null,RIDE_JOURNEY_CSS),
   ride && h(RideJourneyControls),
   !frame.hideMenu && h('header', { className: 'designed-nav designed-wrap' },
@@ -417,6 +421,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
         h('dt', { key: label }, label), h('dd', { key: `${label}-value` }, href ? h('a', { href }, value) : value),
       ])),
     )),
+    nextStep && h(ScratchNextStep,{action:nextStep,mia}),
     ride && !services && h(Fragment,null,h(RideFleet,{photos:transportPhotos,mia}),h(RideEstimator,{mia}),h(RideStory,{questions:!sections.some(s=>s.type==='faq')})),
     ride && !visit && h(RideReviews),
   ),
