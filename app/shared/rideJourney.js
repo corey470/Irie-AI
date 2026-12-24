@@ -67,7 +67,9 @@ export function RideCruise({photos,mia}) {
       ask(mia,'Port Canaveral cruise rides')));
 }
 
-export function RideEstimator({mia}) {
+export const rideSampleTopic = 'Try a sample ride request';
+
+export function RideEstimator({mia,sample}) {
   return h('section',{id:'estimate',className:'ride-chapter ride-estimate-chapter','aria-labelledby':'ride-estimate-heading'},
     h('div',{className:'ride-intro'},h('h2',{id:'ride-estimate-heading'},'Know your starting fare'),
       h('p',null,'Estimates start in the New Smyrna Beach area. Your written quote accounts for the exact route, stops and trip details.')),
@@ -87,7 +89,8 @@ export function RideEstimator({mia}) {
         h('p',{'data-trip-notes':''},'Orlando International · One way · No preference'),
         h('small',null,'Keep these details handy for the request form.'))),
     h('p',{className:'ride-fine'},'Hourly rides start at $'+hourlyRate+'/hour, with a '+hourlyMinimum+'-hour minimum and '+hourlyMileage+' miles included per hour.'),
-    h('div',{className:'ride-actions'},rideAction('Continue to Book Irie Rides'),ask(mia,'booking','Ask '+mia+' how to request a ride')));
+    h('div',{className:'ride-actions'},sample ? ask(mia,rideSampleTopic,rideSampleTopic)
+      : rideAction('Continue to Book Irie Rides'),ask(mia,'booking','Ask '+mia+' how to request a ride')));
 }
 
 export function RideStory({questions}) {
@@ -109,7 +112,12 @@ export function RideReviews() {
     h('a',{href:rideReviews,className:'scratch-ask'},'Read published reviews on Irie Proof'));
 }
 
-export function RideContact() {
+export function RideContact({sample,mia} = {}) {
+  if (sample) return h('section',{id:'visit',className:'ride-chapter ride-contact-chapter','aria-labelledby':'ride-contact-heading'},
+    h('div',{className:'ride-intro'},h('h2',{id:'ride-contact-heading'},'Try the ride request'),
+      h('p',null,'Review your sample itinerary and see the confirmation a visitor would receive.')),
+    ask(mia,rideSampleTopic,rideSampleTopic));
+
   return h('section',{id:'visit',className:'ride-chapter ride-contact-chapter','aria-labelledby':'ride-contact-heading'},
     h('div',{className:'ride-intro'},h('h2',{id:'ride-contact-heading'},'Ready when you are'),
       h('p',null,'Send your itinerary and receive the price and pickup details in writing before confirming.')),

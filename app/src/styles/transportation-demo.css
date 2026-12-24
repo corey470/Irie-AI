@@ -1,0 +1,8 @@
+.transport-demo-bar{display:flex;justify-content:space-between;gap:.5rem 1.5rem;flex-wrap:wrap;padding:.8rem max(1rem,calc((100% - 75rem)/2));background:#102b38;color:#fff;font-size:.85rem}
+.transport-demo-bar a{text-decoration:underline;text-underline-offset:.2em}
+.transport-demo-panel{background:var(--card);color:var(--foreground);border:1px solid var(--border);border-radius:20px;width:100%;max-height:calc(100dvh - 95px);overflow:auto}
+.transport-demo-panel .agent-conversation{border:0}
+.transport-demo-panel h2{font-size:1.1rem;font-weight:650}
+.transport-demo-panel .transport-demo-action{padding:.65rem .9rem;border-radius:10px;background:#0c5663;color:white;font-size:.88rem;font-weight:650}
+.transport-demo-panel:not(.agent-conversation)>.transport-demo-action{margin:0 1rem 1rem}
+.transport-demo-receipt{white-space:pre-wrap}

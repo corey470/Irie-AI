@@ -52,10 +52,17 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   });
   let voiceRequest, privateVoiceCalls=0;
   const ownerAlerts=[];
+  const visitorReceipts=[];
   globalThis.fetch=async(input,options)=>{
     const url=new URL(input instanceof Request ? input.url : input);
     if (url.href==='https://api.resend.com/emails') {
-      ownerAlerts.push({key:options.headers['Idempotency-Key'], mail:JSON.parse(options.body)});
+      const key=options.headers['Idempotency-Key'];
+      const mail=JSON.parse(options.body);
+      if (key.startsWith('mia-visitor-receipt/')) {
+        visitorReceipts.push({key,mail});
+        return Response.json({id:'receipt-fixture'});
+      }
+      ownerAlerts.push({key,mail});
       return ownerAlerts.length===1 ? new Response(null,{status:503}) : Response.json({id:'resend-fixture'});
     }
     if (url.origin==='https://api.retellai.com') {
@@ -152,7 +159,7 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   const inboxPath='projects/'+requestSite.id+'/mia-messages';
   const {data:shareReadback}=await customer(sharePath);
   assert(shareReadback.canAcceptRequests);
-  const payload={requestId:randomUUID(),type:'estimate',name:'Fixture Visitor',callback:'reply@example.invalid',text:'Fixture request for two rooms.'};
+  const payload={requestId:randomUUID(),type:'estimate',name:'Fixture Visitor',callback:'delivered+visitor-alert-fixture@resend.dev',text:'Fixture request for two rooms.'};
   assert.equal((await customer(sharePath,{acceptRequests:true})).status,409);
   const previewPath=reply=>'preview/'+reply.data.share.token;
   const postRequest=(path,body)=>call(path+'/requests',{body});
@@ -179,14 +186,15 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   assert.equal(messages[0].callback,payload.callback);
   assert.equal(messages[0].status,'new');
   assert.equal(messages[0].ownerAlert,undefined);
+  assert.equal(messages[0].visitorReceipt,undefined);
   const targetInbox=inboxPath+'?request='+payload.requestId;
   assert.equal((await customer(targetInbox)).data.messages[0].id,payload.requestId);
   assert.equal((await call(targetInbox,{cookie:otherCookie})).status,404);
-  const {processMiaOwnerAlerts}=await import('./miaOwnerAlerts.js');
-  await processMiaOwnerAlerts();
+  const {processMiaRequestEmails}=await import('./miaRequestEmails.js');
+  await processMiaRequestEmails();
   assert.equal(ownerAlerts.length,1);
   intakeProject.miaMessages[0].ownerAlert.nextAt=Date.now();
-  await processMiaOwnerAlerts();
+  await processMiaRequestEmails();
   assert.equal(ownerAlerts.length,2);
   assert.deepEqual(ownerAlerts[1],ownerAlerts[0]);
   assert.deepEqual(ownerAlerts[1].mail.to,[email]);
@@ -194,8 +202,17 @@ test('V1 preserves linked agents and scopes published voice to the owner-approve
   assert(ownerAlerts[1].mail.text.includes(process.env.IRIE_PUBLIC_ORIGIN+'/projects/'+requestSite.id+'?view=agent&request='+payload.requestId));
   for(const privateValue of [payload.name,payload.callback,payload.text]) assert(!ownerAlerts[1].mail.text.includes(privateValue));
   assert.equal(intakeProject.miaMessages[0].ownerAlert.providerId,'resend-fixture');
-  await processMiaOwnerAlerts();
+  await processMiaRequestEmails();
   assert.equal(ownerAlerts.length,2);
+  assert.equal(visitorReceipts.length,1);
+  const {key,mail}=visitorReceipts[0];
+  assert.equal(key,'mia-visitor-receipt/'+requestSite.id+'/'+payload.requestId);
+  assert.deepEqual(mail.to,[payload.callback]);
+  assert.equal(mail.subject,'We received your estimate request');
+  assert(mail.text.includes(payload.text));
+  assert.match(mail.text,/What happens next/);
+  assert(!mail.text.includes('/projects/'));
+  assert.equal(intakeProject.miaMessages[0].visitorReceipt.providerId,'receipt-fixture');
   const contacted={id:payload.requestId,previousStatus:'new',status:'contacted'};
   assert.equal((await call(inboxPath,{method:'PATCH',body:contacted})).status,401);
   assert.equal((await call(inboxPath,{method:'PATCH',body:contacted,cookie:otherCookie})).status,404);

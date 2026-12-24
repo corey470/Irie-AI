@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { persistNow, projectById } from './store.js';
 import { validReplyContact, visitorRequestLimits, visitorRequestTypes } from '../shared/visitorRequests.js';
-import { newMiaOwnerAlert, wakeMiaOwnerAlerts } from './miaOwnerAlerts.js';
+import { miaReceiptAddress, miaReceiptBusiness, newMiaEmail, wakeMiaRequestEmails } from './miaRequestEmails.js';
 import { inboxStatus, validInboxStatus, validMiaRequestId } from '../shared/miaInbox.js';
 import { runReceptionTool } from './retellReception.js';
 
@@ -61,12 +61,14 @@ export function saveVisitorRequest(project, input, now = Date.now()) {
   if (inbox.filter(message => message.source === 'website-preview' && message.savedAt > now - 10 * 60_000).length >= 20)
     return 'try_later';
 
-  writeInbox(project, [{ id:requestId, source:'website-preview', type, status:'new', ...fields, savedAt:now, ownerAlert:newMiaOwnerAlert(now) }, ...inbox]);
-  wakeMiaOwnerAlerts();
+  const entry = { id:requestId, source:'website-preview', type, status:'new', ...fields, savedAt:now, ownerAlert:newMiaEmail(now) };
+  if (miaReceiptAddress(fields.callback)) entry.visitorReceipt={...newMiaEmail(now),business:miaReceiptBusiness(project)};
+  writeInbox(project,[entry,...inbox]);
+  wakeMiaRequestEmails();
   return 'saved';
 }
 
-function inboxMessage({ownerAlert,...message}) {
+function inboxMessage({ownerAlert,visitorReceipt,...message}) {
   return {...message,status:inboxStatus(message)};
 }
 

@@ -1,3 +1,4 @@
+import { inboxReplyContact } from '../../shared/miaInbox.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { validReplyContact, visitorRequestLimits, visitorRequestTypes } from '../../shared/visitorRequests.js';
 
@@ -11,6 +12,7 @@ export default function VisitorRequest({ type, profile, send, onClose }) {
   const sending = useRef(false);
   const kind = visitorRequestTypes[type];
   const business = profile.business || 'the business';
+  const contact = inboxReplyContact(fields.callback.trim());
 
   useEffect(() => { heading.current?.focus(); },[stage]);
 
@@ -56,6 +58,7 @@ export default function VisitorRequest({ type, profile, send, onClose }) {
     <h2 ref={heading} tabIndex={-1}>{stage==='review' ? 'Review your request' : kind.label}</h2>
     {stage==='review' ? <>
       <p>I’ll share these details with {business} when you confirm.</p>
+      {contact?.channel==='email' && <p>I’ll send a confirmation copy to {contact.address}.</p>}
       <dl>
         <div><dt>Name</dt><dd>{fields.name}</dd></div>
         <div><dt>Reply contact</dt><dd>{fields.callback}</dd></div>
