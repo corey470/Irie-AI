@@ -26,6 +26,23 @@ test('a correction is checked twice and never mutates the input page', async () 
   assert.equal(review.candidate.design.headline,input.design.headline);
 });
 
+test('review repairs scratch field-guide contrast without switching its composition', async () => {
+  const page = await designWebsite('test', {
+    name:'Juniper Dark Sky', description:'A night-sky observatory for public stargazing.',
+    services:['Guided telescope sessions'], city:'Flagstaff',
+  }, {start:'original',model:'irie-template',animation:2});
+  const result = await reviewDesign(page,{inspect:async site => {
+    const html=exportSiteHtml(site);
+    assert.match(html,/data-composition="field-guide"/);
+    if (!site.design.direction?.shade) return screens(['Headline contrast']);
+    assert.match(html,/class="designed-hero scratch-hero scratch-field"/);
+    assert.match(html,/data-cover-shade="true"/);
+    return screens();
+  }});
+  assert.equal(result.passed,true);
+  assert.deepEqual(result.repairs,['Darkened the cover behind the headline']);
+});
+
 test('do not accept partial results, uncorrected failures or cancellations',async () => {
   const input = starterExample('bistro');
   const result = await reviewDesign(input,{inspect:async()=>screens(['Horizontal overflow'])});

@@ -1,5 +1,6 @@
 import { createElement as h } from 'react';
 import { heroPhoto, playHeroVideo } from './heroMedia.js';
+import { nextStepId } from './visitorNextStep.js';
 
 function Ask({ mia, topic }) {
   return mia && h('button',{type:'button',className:'scratch-ask','data-mia-topic':topic},'Ask '+mia+' about '+topic, h('span',{'aria-hidden':true},' ↗'));
@@ -22,7 +23,7 @@ export function ScratchOpening({ composition, design, photo, video, links, offer
   const hero = h(HeroMedia,{photo,video,immersive:composition==='field-guide'});
   const meta = (design.kicker || business.city) && h('p',{className:'scratch-location'},design.kicker || business.city);
   const copy = h('div',{className:'scratch-lead'},meta,h('h1',null,headline),intro && h('p',{className:'scratch-intro'},intro),links);
-  const opener = {'data-visual':Boolean(photo || video),'data-piece':'hero'};
+  const opener = {'data-visual':Boolean(photo || video),'data-piece':'hero','data-cover-shade':design.direction?.shade || undefined};
   if (composition === 'field-guide') {
     return h('section',{...opener,className:'designed-hero scratch-hero scratch-field'},hero,copy,
       services && !serviceAction && h('a',{className:'scratch-field-link',href:'#services'},sectionHeading,h('span',{'aria-hidden':true},' ↓')));
@@ -326,4 +327,38 @@ export const SCRATCH_COMPOSITION_CSS = `
  .scratch-exhibit .scratch-lead{grid-row:1}
 
 }
+
+.scratch-field[data-visual=true][data-cover-shade=true]::before{background:linear-gradient(90deg,#0b1712b8 0 58%,#0b17122e 100%),linear-gradient(0deg,#14251f,transparent 65%)}
+@media(max-width:760px){
+ .scratch-field[data-visual=true][data-cover-shade=true]::before{background:linear-gradient(0deg,#14251f,#0b1712bd 58%,#0b171285)}
+}
+.scratch-next-step{scroll-margin-top:1rem;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(1.5rem,5vw,5rem);padding:clamp(1.5rem,5vw,4rem);margin-block:clamp(2rem,6vw,5rem);border-block:1px solid var(--line)}
+.scratch-next-step h2{font:500 clamp(2.25rem,5vw,4.5rem)/1 var(--face);letter-spacing:-.035em;text-wrap:balance}
+.scratch-next-step h2+p,.scratch-next-step dl{margin-top:1rem}
+.scratch-next-step fieldset{border:0;padding:0;margin:0;min-inline-size:0}
+.scratch-next-step legend{font-weight:700;margin-bottom:.5rem;padding:0}
+.scratch-next-step label{display:flex;align-items:flex-start;gap:.65rem;min-height:44px;padding:.6rem 0;border-top:1px solid var(--line);cursor:pointer}
+.scratch-next-step input{height:1.1rem;width:1.1rem;flex:none;margin:.2rem 0 0;accent-color:var(--accent)}
+.scratch-next-detail{display:block;width:fit-content;min-height:44px;padding:.6rem 0;text-decoration:underline!important;text-underline-offset:.2em;font-weight:600}
+.scratch-next-note{font-size:.92rem;margin-top:1rem!important}
+.scratch-next-step .scratch-ask{margin-left:0;display:flex;width:fit-content}
+@media(max-width:760px){.scratch-next-step{grid-template-columns:1fr}}
 `;
+
+export function ScratchNextStep({ action, mia }) {
+  const headingId = nextStepId+'-title';
+  return h('section',{id:nextStepId,tabIndex:-1,className:'scratch-next-step designed-wrap','aria-labelledby':headingId},
+    h('div',null,h('h2',{id:headingId},action.label),h('p',null,action.intro),
+      action.facts.length>0 && h('dl',{className:'designed-contact'},action.facts.flatMap(({label,value})=>[
+        h('dt',{key:label},label),h('dd',{key:label+'-value'},value),
+      ])),
+      action.hasServices && h('a',{className:'scratch-next-detail',href:'#services'},'Review the options'),
+      action.guide && h('a',{className:'scratch-next-detail',href:action.guide.href},action.guide.label)),
+    h('div',null,
+      h('fieldset',null,h('legend',null,'Your checklist'),action.checklist.map((task,i)=>
+        h('label',{key:i},h('input',{type:'checkbox'}),h('span',null,task)))),
+      action.destination
+        ? h('a',{className:'designed-cta',href:action.destination.href},action.destination.label)
+        : h('p',{className:'scratch-next-note'},'Use this checklist to prepare. Confirm arrangements with the business.'),
+      h(Ask,{mia,topic:action.label})));
+}

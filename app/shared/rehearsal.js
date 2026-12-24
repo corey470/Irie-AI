@@ -1,8 +1,9 @@
 import { hasRideJourney, rideBooking, rideFleet, rideQuestions } from './rideJourneyData.js';
+import { visitorNextStep, asksForNextStep, nextStepReply } from './visitorNextStep.js';
 export const appointmentModes = ['off', 'book', 'book-and-cancel'];
 
 export function canBook(profile) {
-  return profile.role === 'receptionist' && profile.appointments !== 'off' && !profile.bookingLink;
+  return profile.role === 'receptionist' && profile.appointments !== 'off' && !profile.bookingLink && !profile.nextStep;
 }
 
 export function canCancel(profile) {
@@ -75,9 +76,10 @@ export function previewProfile(profile, site) {
     .filter(item=>item.name && (item.story || item.detail))
     .map(item=>({name:item.name, text:(item.story || item.detail).replace(/\|/g,' · ')}));
   const ride=hasRideJourney(site);
+  const nextStep = !ride && visitorNextStep(site);
   const requestedLink=site.design?.destination==='link' ? site.design.link : site.booking;
   let bookingLink;
-  if (site.generation?.model==='GetDesign layout' && requestedLink) {
+  if (!nextStep && site.generation?.model==='GetDesign layout' && requestedLink) {
     try {
       const url=new URL(requestedLink);
       if (url.protocol==='https:' && !url.username && !url.password) bookingLink=url.href;
@@ -86,7 +88,7 @@ export function previewProfile(profile, site) {
   if (ride) topics.push(...rideFleet.map(({label,description})=>({name:label,text:description})),
     ...rideQuestions.map(({name,detail})=>({name,text:detail})));
   const details = visible.some(section=>section.type==='services') ? site.design?.serviceDetails || [] : [];
-  return {...profile,topics,details,...(bookingLink?{bookingLink}:{}),...(ride?{bookingLink:rideBooking,ride}: {})};
+  return {...profile,topics,details,...(nextStep?{nextStep}:{}),...(bookingLink?{bookingLink}:{}),...(ride?{bookingLink:rideBooking,ride}: {})};
 }
 
 export function serviceLabels(profile) {
@@ -108,6 +110,7 @@ export function reply(p, question) {
     return p.ride
       ? 'Open Book Irie Rides to share your pickup, destination and timing. The team will review your request and confirm the fare and vehicle in writing.'
       : 'Use the link below to continue with '+(p.business || 'the business')+'.';
+  if (asksForNextStep(p.nextStep,q)) return nextStepReply(p.nextStep);
   if (/\b(price|prices|pricing|cost|costs|fees?|discounts?|available|availability|appointments? today|how long|how much)\b/.test(q)) return unknown;
   if (/\b(book|appointment|reserve|schedule|booking)\b/.test(q))
     return canBook(p) ? 'Choose a sample time below. This won’t reserve a real appointment.' : 'I can answer questions, but I don’t book visits.';

@@ -309,7 +309,11 @@ test('scratch builds carry approved FAQs and process into the site and Mia', asy
   assert.deepEqual(site.sections.find(s=>s.type==='faq').items,facts.customerQuestions);
   const profile=previewProfile({name:'Mia',role:'receptionist',appointments:'book'},site);
   assert.match(reply(profile,'Can I bring a damaged book?'),/Send photos/);
-  assert.equal(profile.bookingLink,'https://book.example.com/');
+  assert.equal(profile.nextStep.destination.href,'https://book.example.com/');
+  assert.match(reply(profile,'How do I book?'),/Continue on the business website/);
+  const withoutLink=previewProfile(profile,{...site,booking:''});
+  assert.match(reply(withoutLink,'How do I book?'),/Open the checklist/);
+  assert(!canBook(withoutLink));
   assert(!canBook(profile));
 });
 
