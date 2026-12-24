@@ -62,6 +62,7 @@ export function ShareWebsite({ project, close, onShareChange }) {
         {url && review.acceptsRequests && <p>Visitors can send requests to this project’s Mia inbox.</p>}
         <p>{review.demo.business} · {review.demo.role} · {review.demo.tone}</p>
         <p>{[review.demo.services,review.demo.hours,review.demo.location].filter(Boolean).join(' · ')}</p>
+        {review.recordedCount>0 && <p>Approved Mia recordings will play for matching answers ({review.recordedCount} available).</p>}
         <small>The demo uses these saved details and the visible website guide. Custom greetings, notes and messages stay private. To update the demo, stop sharing and create a new link.</small>
       </div>}
       {customerWorkspace && url && review && !review.demo && <p>Website only. To include Mia, stop sharing and create a new link.</p>}

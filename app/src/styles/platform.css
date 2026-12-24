@@ -127,3 +127,24 @@
 .mia-greeting {margin-left:auto;flex-shrink:0}
 .mia-greeting button {font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;min-height:38px;padding:6px 10px;border-radius:999px;border:1px solid var(--border)}
 .mia-greeting small {display:block;max-width:9rem;white-space:normal}
+.mia-clips{margin:1rem 0;border-block:1px solid var(--border);padding:1rem 0}
+.mia-clips summary{cursor:pointer;font-weight:600}
+.mia-clips p,.mia-clips small{font-size:13px;line-height:1.5;margin:.65rem 0;color:var(--muted-foreground)}
+.mia-clips blockquote{background:var(--secondary);padding:12px 14px;border-radius:12px;white-space:pre-line;overflow-wrap:anywhere}
+.mia-clips audio{display:block;max-width:100%;width:100%;height:40px}
+.mia-clips input[type=checkbox]{width:auto}
+.mia-clips button{cursor:pointer;text-align:left;font-weight:600}
+.mia-clips button:disabled{opacity:.6}
+.agent-replay{display:block;text-decoration:underline;text-underline-offset:3px;font-weight:600;margin-top:5px;cursor:pointer}
+.agent-log .agent-replay{padding:0;border:0;background:none;color:inherit}
+.mia-clips fieldset {display:grid;gap:.8rem;min-width:0;border:0;margin:.8rem 0 0;padding:0}
+.mia-clips label {display:grid;gap:.4rem;font-size:13px;font-weight:550}
+.mia-clips :is(select,textarea,input[type=file]) {display:block;min-width:0;width:100%;max-width:100%;font:inherit;font-weight:400;background:var(--input);padding:.75rem;border-radius:.75rem;border:1px solid var(--border-strong)}
+.mia-clips textarea {resize:vertical;min-height:6rem;line-height:1.5}
+.mia-clips input::file-selector-button {border:1px solid var(--border-strong);border-radius:1rem;padding:6px 10px;background:var(--card);color:var(--foreground);margin-right:.6rem;cursor:pointer}
+.mia-clips label:has(input[type=checkbox]) {display:block;font-weight:400}
+.mia-clips blockquote,.mia-clips small {margin:0}
+.mia-clips fieldset>button:not(.agent-save){justify-self:start;text-decoration:underline;text-underline-offset:3px;font-size:13px}
+.mia-clips .agent-save{text-align:center}
+.mia-clips fieldset:disabled{opacity:.6}
+.mia-clips [role=alert]{color:var(--destructive)}

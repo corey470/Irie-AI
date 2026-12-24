@@ -1,0 +1,135 @@
+import {createHash,randomUUID} from 'node:crypto';
+import {existsSync,rmSync} from 'node:fs';
+import path from 'node:path';
+import {previewProfile} from '../shared/rehearsal.js';
+import {recordingLines} from '../shared/miaReplyLibrary.js';
+import {readProtected,writeProtected} from './protectedData.js';
+
+const fileFor = project => {
+  if (!/^prj_[\w-]{12}$/.test(project.id)) throw Error('Invalid draft');
+  return path.resolve('data','mia-clips-'+project.id+'.json');
+};
+export function removeRecordings(project) {
+  rmSync(fileFor(project),{force:true});
+}
+
+// Accept short Layer III recordings only. Drop tags, artwork and trailing metadata.
+export function mp3Frames(bytes) {
+  if (!bytes.length || bytes.length>384000) return null;
+  let start=0;
+  if (bytes.toString('ascii',0,3)==='ID3') {
+    if (bytes.length<10 || bytes.subarray(6,10).some(x=>x>127)) return null;
+    start=10+bytes.subarray(6,10).reduce((n,x)=>128*n+x,0);
+  }
+  let at=start,seconds=0;
+  while (at+4<=bytes.length) {
+    if (at+128===bytes.length && bytes.toString('ascii',at,at+3)==='TAG') break;
+    const flags=bytes[at+1], code=bytes[at+2], version=(flags>>3)&3;
+    if (bytes[at]!==255 || (flags&224)!==224 || version===1 || (flags&6)!==2) return null;
+    const bitrate=(version===3 ? [0,32,40,48,56,64,80,96,112,128,160,192,224,256,320] :
+      [0,8,16,24,32,40,48,56,64,80,96,112,128,144,160])[code>>4];
+    const rate=[44100,48000,32000][(code>>2)&3]/(version===3?1:version===2?2:4);
+    if (!bitrate || !rate) return null;
+    const samples=version===3?1152:576;
+    seconds+=samples/rate;
+    at+=Math.floor(samples*125*bitrate/rate)+((code>>1)&1);
+    if (at>bytes.length || seconds>30.1) return null;
+  }
+  return seconds>=0.25 && (at===bytes.length || at+128===bytes.length && bytes.toString('ascii',at,at+3)==='TAG')
+    ? bytes.subarray(start,at) : null;
+}
+
+function inventory(project,demo,site) {
+  const profile=previewProfile(demo,site);
+  const clips=readProtected(fileFor(project),{});
+  const lines=recordingLines(profile).map(line=>{
+    const key=createHash('sha256').update(JSON.stringify([profile.business,site?.design?.business?.name,site?.brand?.name,line.id,line.label,line.text])).digest('hex');
+    const clip=clips[line.id];
+    const ready=clip?.key===key;
+    return {...line,key,version:ready ? clip.version : null,script:ready ? clip.script || line.text : line.text};
+  });
+  return {clips,lines};
+}
+
+export function withRecordings(project,demo,site,base) {
+  if (!demo || !site || !existsSync(fileFor(project))) return demo;
+  const {lines}=inventory(project,demo,site);
+  const recordings=lines.filter(line=>line.version).map(({id,version,script})=>({
+    id,text:script,audio:base+'/recordings/'+id+'/'+version,
+  }));
+  return recordings.length ? {...demo,recordings} : demo;
+}
+
+export function installRecordings(app,{auth,owned,shared,profile,changed}) {
+  const route='/api/projects/:id/recordings';
+  function unavailable(res) {return res.status(404).json({error:'Recording unavailable.'});}
+  function send(req,res,p,demo,params) {
+    if (!p || !p.site || !demo || !/^[a-z]+(?:-\d+)?$/.test(params.slot)) return unavailable(res);
+    const {clips,lines}=inventory(p,demo,p.site);
+    if (!lines.some(x=>x.id===params.slot && x.version && x.version===params.version)) return unavailable(res);
+    res.set({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin',
+      'X-Robots-Tag':'noindex','Referrer-Policy':'no-referrer','Content-Type':'audio/mpeg'});
+    const data=Buffer.from(clips[params.slot].mp3,'base64');
+    res.set('Accept-Ranges','bytes');
+    const ranges=req.headers.range && req.range(data.length);
+    if (ranges===-1) return res.status(416).set('Content-Range','bytes */'+data.length).end();
+    if (Array.isArray(ranges) && ranges.type==='bytes' && ranges.length===1) {
+      const {start,end}=ranges[0];
+      return res.status(206).set('Content-Range','bytes '+start+'-'+end+'/'+data.length).send(data.subarray(start,end+1));
+    }
+    return res.send(data);
+  }
+  app.get(route+'/:slot/:version',auth,(req,res)=>{
+    const p=owned(req);
+    return send(req,res,p,p && profile(p),req.params);
+  });
+  app.get('/api/preview/:token/recordings/:slot/:version',(req,res)=>{
+    const p=shared(req.params.token);
+    return send(req,res,p,p?.sharedDemo,req.params);
+  });
+
+  function manage(req,res){
+    res.set('Cache-Control','private, no-store');
+    const p=owned(req);
+    const demo=p && profile(p);
+    if (!demo || !p.site) return unavailable(res);
+    const {lines,clips}=inventory(p,demo,p.site);
+    const base='/api/projects/'+p.id+'/recordings/';
+    function review(){
+      return {locked:Boolean(p.shareToken),updatedAt:p.updatedAt,lines:lines.map(line=>({
+        ...line,audio:line.version ? base+line.id+'/'+line.version : null,
+      })),saved:Object.keys(clips)};
+    }
+    if(req.method==='GET' || req.method==='HEAD') return res.json(review());
+    const {slot,key,confirmed,mp3,updatedAt,script}=req.body || {};
+    if (updatedAt!==p.updatedAt) return res.status(409).json({error:'The draft changed. Refresh before editing recordings.'});
+    if (typeof slot!=='string') return unavailable(res);
+    if (req.method==='DELETE') {
+      if(!Object.hasOwn(clips,slot)) return unavailable(res);
+      delete clips[slot];
+      const prior=lines.find(line=>line.id===slot);
+      if(prior){prior.version=null;prior.script=prior.text;}
+    } else {
+      if (p.shareToken) return res.status(409).json({error:'Stop sharing before adding or replacing a recording.'});
+      const line=lines.find(item=>item.id===slot);
+      if (!line || line.key!==key || confirmed!==true) return res.status(409).json({error:'Review this business’s current answer and approve the clip.'});
+      if (!Object.hasOwn(clips,slot) && Object.keys(clips).length>=12)
+        return res.status(409).json({error:'Remove one of the 12 recordings before adding another.'});
+      if(typeof script!=='string' || !script.trim() || script.length>550 || /[\u0000-\u0008\u000B-\u001F\u007F]/.test(script))
+        return res.status(400).json({error:'Add a transcript of the recording, up to 550 characters.'});
+      const data=typeof mp3==='string' && mp3.length<=512000 ? Buffer.from(mp3,'base64') : null;
+      const frames=data && data.toString('base64')===mp3 && mp3Frames(data);
+      if(!frames) return res.status(400).json({error:'Choose an MP3 file up to 30 seconds and 384 KB.'});
+      clips[slot]={key,script:script.trim(),mp3:frames.toString('base64'),version:randomUUID()};
+      line.version=clips[slot].version;
+      line.script=clips[slot].script;
+    }
+    if(Object.keys(clips).length) writeProtected(fileFor(p),clips);
+    else removeRecordings(p);
+    changed(p);
+    return res.json(review());
+  }
+  app.get(route,auth,manage);
+  app.put(route,auth,manage);
+  app.delete(route,auth,manage);
+}
