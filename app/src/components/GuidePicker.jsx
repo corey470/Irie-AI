@@ -3,8 +3,10 @@ import {arrangements} from '../../shared/importedGuide.js';
 import {importGuide,mapGuide} from '../lib/importGuide.js';
 import {api} from '../lib/api.js';
 
-export default function GuidePicker({guide,change,onReading}) {
+export default function GuidePicker({guide,change,onReading,compact=false,preview}) {
   const serial=useRef(0);
+  const code=useRef(null);
+  const input=useRef(null);
   const [error,setError]=useState('');
   const [reading,setReading]=useState(false);
   const [candidate,setCandidate]=useState(null);
@@ -54,6 +56,54 @@ export default function GuidePicker({guide,change,onReading}) {
     onReading(false);
   }
   const style=candidate || guide;
+  useEffect(()=>{
+    preview?.(candidate);
+    return ()=>preview?.(null);
+  },[candidate,preview]);
+  if (compact) return <div className="first-guide">
+    <div className="first-bar">
+      {style ? <strong className="guide-name">{candidate ? 'Review style' : 'Style applied'}</strong>
+        : <label htmlFor="guide-address">Design reference <span>(optional)</span></label>}
+      <button type="button" className="first-upload" onClick={()=>input.current.click()} disabled={reading}>
+        <svg viewBox="0 0 20 20" width="15" height="15" stroke="currentColor" fill="none" strokeWidth="1.6" aria-hidden="true"><path d="M10 13V2M5 7l5-5 5 5M3 12v5h14v-5"/></svg>
+        Import DESIGN.md or ZIP
+      </button>
+      <input type="file" hidden aria-label="Use your own DESIGN.md or GetDesign ZIP" ref={input} accept=".md,.zip" onChange={choose}/>
+    </div>
+    {!style && <div className="first-url">
+      <input id="guide-address" type="text" inputMode="url" aria-label="Website URL for a design guide"
+        value={url} maxLength={600} placeholder="Paste a website URL" onChange={e=>{setUrl(e.target.value);setError('')}}
+        onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();generate();}}}/>
+      <button type="button" onClick={generate} disabled={reading || !url.trim()} aria-label="Generate design guide">{reading?'Reading…':'Generate guide'}</button>
+    </div>}
+    {error && <small role="alert">{error}</small>}
+    {style && <div className="guide-choice">
+      <div className="first-bar">
+        <div aria-label="Background, text and accent colors" className="first-swatches">{[style.paper,style.ink,style.accent].map((c,i)=>
+          <span key={i} style={{backgroundColor:c}} title={c} aria-label={c}/>)}</div>
+        <span className="first-family">{style.family}</span>
+        <select aria-label="Page layout" value={style.layout} onChange={e=>(candidate ? setCandidate : change)({...style,layout:e.target.value})}>
+          {Object.entries(arrangements).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+        </select>
+      </div>
+      <div className="first-bar">
+        {candidate ? <>
+          <button type="button" className="first-apply" onClick={()=>{change(candidate);clearCandidate();}}>Use this design guide</button>
+          <button type="button" onClick={clearCandidate}>Cancel guide</button>
+        </> : <button type="button" onClick={()=>change(null)}>Remove imported style</button>}
+        {reference && <button type="button" aria-haspopup="dialog" onClick={()=>code.current.showModal()}>Review DESIGN.md</button>}
+      </div>
+      {reference && <dialog className="first-dialog guide-source" ref={code} aria-label="Generated DESIGN.md">
+        <div className="first-bar"><strong>DESIGN.md</strong>
+          <a download="DESIGN.md" href={'data:text/markdown;charset=utf-8,'+encodeURIComponent(reference.markdown)}>Download DESIGN.md</a>
+          <button type="button" aria-label="Close design guide" onClick={()=>code.current.close()}>×</button>
+        </div>
+        <small>{reference.source}</small>
+        {reference.defaults.length>0 && <p>Default values: {reference.defaults.join(', ')}.</p>}
+        <pre tabIndex={0}>{reference.markdown}</pre>
+      </dialog>}
+    </div>}
+  </div>;
   return <div className="irie-stack">
     <label className="studio-field">Use your own DESIGN.md or GetDesign ZIP
       <input type="file" accept=".md,.zip" onChange={choose}/>
