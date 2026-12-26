@@ -7,7 +7,7 @@ import {post,patch} from '../lib/api.js';
 import {profileFor,welcome,serviceLabels,canBook,canCancel,callIntent} from '../../shared/rehearsal.js';
 import {visitorRequestIntent,visitorRequestTypes} from '../../shared/visitorRequests.js';
 import VisitorRequest from './VisitorRequest.jsx';
-import {nextStepId} from '../../shared/visitorNextStep.js';
+import {nextStepId,startsGuide,guideTurn} from '../../shared/visitorNextStep.js';
 import {AGENT_TEMPLATES} from '../../shared/templates.js';
 import {businessBrief} from '../../shared/businessBrief.js';
 import AppointmentTest from './AppointmentTest.jsx';
@@ -19,7 +19,9 @@ import {sharedMiaSample} from '../lib/miaAgentSamples.js';
 import '../styles/platform.css';
 
 export function Conversation({profile,callProfile=profile,projectId,shared=false,initialQuestion='',onGuide,sendVisitorRequest,greeting}) {
-  const initialRequest = sendVisitorRequest && visitorRequestIntent(initialQuestion);
+  const guide=profile.nextStep;
+  const [progress,setProgress]=useState(()=>startsGuide(guide,initialQuestion) ? {} : null);
+  const initialRequest = !progress && sendVisitorRequest && visitorRequestIntent(initialQuestion);
   const [requestType,setRequestType]=useState(initialRequest);
   const [messages,setMessages]=useState(()=>initialQuestion && !initialRequest
     ? [{question:initialQuestion,...recordedAnswer(profile,initialQuestion)}] : []);
@@ -56,10 +58,29 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
     setVoiceError('');
     synth.speak(line);
   }
+  function choose(option) {
+    greeting?.stop();
+    setQuestion('');
+    const service=progress.service || option;
+    const step=guideTurn(guide,service);
+    const summary=progress.service ? service+' · '+step.detail+': '+option : '';
+    setMessages(items=>[...items.slice(-9),{question:option,answer:summary
+      ? summary+'. '+step.finish+(sendVisitorRequest ? ' You can edit the details before sending.' : ' This is a preview. Nothing was sent.')
+      : step.second}]);
+    setProgress({service,summary});
+  }
+
   function ask(value){
     if (!value.trim()) return;
     greeting?.stop();
-    const intent = sendVisitorRequest && visitorRequestIntent(value);
+    const start=startsGuide(guide,value);
+    if(progress && !progress.summary && !start) {
+      const options=progress.service ? guideTurn(guide,progress.service).choices : guide.offerings;
+      const selected=options.find(option=>option.toLowerCase()===value.trim().toLowerCase());
+      if(selected)return choose(selected);
+    }
+    setProgress(start ? {} : null);
+    const intent = !start && sendVisitorRequest && visitorRequestIntent(value);
     if (intent) {
       setQuestion('');
       setRequestType(intent);
@@ -90,15 +111,27 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
   return <div className="agent-conversation">
     <div className="agent-heading"><span className="agent-orb" aria-hidden="true"/><div><strong>{profile.name} · {profile.role}</strong><small>{sendVisitorRequest?'Shared preview':shared?'Shared demo':'Private simulation'} · {greeting?.control ? audioLabel : 'No live calls'}</small></div>{greeting?.control}</div>
     {requestType ? <VisitorRequest key={requestType} type={requestType} profile={profile}
+      initialText={requestType===guide?.type ? progress?.summary : ''}
       send={sendVisitorRequest} onClose={()=>setRequestType(null)}/> : <>
     <div className="agent-log" role="log" ref={history}>
       <p>{profile.intro?.text || profile.recordings?.find(line=>line.id==='welcome')?.text || welcome(profile)}</p>
       {messages.map((m,i)=><React.Fragment key={i}><p className="question">{m.question}</p><p>{m.answer}{m.audio && greeting?.control &&
         <button className="agent-replay" type="button" onClick={()=>greeting.replay(m.audio)}>Replay reply</button>}</p></React.Fragment>)}
     </div>
+    {progress && <div className="agent-chips" aria-label="Next steps with Mia">
+      {progress.summary ? <>
+        {sendVisitorRequest && <button type="button" className="studio-primary"
+          onClick={()=>setRequestType(guide.type)}>{guide.type==='estimate'?'Prepare quote request':'Prepare inquiry'}</button>}
+        {guide.destination && <a href={guide.destination.href}>{guide.destination.label}</a>}
+        <button type="button" onClick={()=>ask(guide.label)}>Change choices</button>
+      </> : (progress.service ? guideTurn(guide,progress.service).choices : guide.offerings).map(option=>
+        <button key={option} type="button" onClick={()=>choose(option)}>{option}</button>)}
+      <button type="button" onClick={()=>setProgress(null)}>Other questions</button>
+    </div>}
     {messages.at(-1)?.options && <div className="agent-chips mia-options" aria-label="Reply to Mia">
       {messages.at(-1).options.map(q=><button type="button" key={q} onClick={()=>ask(q)}>{q}</button>)}
     </div>}
+    {!progress && <>
     <div className="agent-chips">
       {serviceLabels(profile).slice(0,profile.recordings?.length ? 12 : 2).map(item=><button key={item} type="button" onClick={()=>ask('Tell me about '+item)}>{item}</button>)}
       {['Services',profile.hours && 'Hours',profile.location && 'Location',profile.note && 'What should I know?',profile.ride ? 'Request a ride' : profile.nextStep?.label || (profile.bookingLink ? 'How do I book?' : canBook(profile) && 'Book a visit')].filter(Boolean).map(q=>
@@ -119,6 +152,7 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
         {profile.ride ? 'Open Book Irie Rides' : 'Continue to the business'}
       </a>
     </div>}
+    </>}
     {booking && shared && <SampleVisit/>}
     {booking && !shared && (projectId ? <AppointmentTest path={'/api/projects/'+projectId+'/appointment-test'} allowCancel={canCancel(profile)}/> : <small>Save this draft to try the test calendar.</small>)}
     <form onSubmit={e=>{e.preventDefault();ask(question)}}>
@@ -130,7 +164,7 @@ export function Conversation({profile,callProfile=profile,projectId,shared=false
         {voices.map((v,i)=><option key={v.voiceURI+i} value={v.voiceURI}>{v.name} · {v.lang}</option>)}
       </select>}
       {!shared && <button type="button" onClick={listen}>▷ Hear reply on device</button>}
-      <button type="button" onClick={()=>{greeting?.stop();setMessages([]);setBooking(false);setQuestion('');if(!shared)window.speechSynthesis?.cancel()}}>Restart</button>
+      <button type="button" onClick={()=>{greeting?.stop();setMessages([]);setProgress(null);setBooking(false);setQuestion('');if(!shared)window.speechSynthesis?.cancel()}}>Restart</button>
     </div>
     {voiceError && <small role="status">{voiceError}</small>}
     {shared && !greeting && <div className="agent-shared-voice">

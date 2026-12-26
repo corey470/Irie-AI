@@ -2,8 +2,8 @@ import { inboxReplyContact } from '../../shared/miaInbox.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { validReplyContact, visitorRequestLimits, visitorRequestTypes } from '../../shared/visitorRequests.js';
 
-export default function VisitorRequest({ type, profile, send, onClose }) {
-  const [fields, setFields] = useState({name:'',callback:'',text:''});
+export default function VisitorRequest({ type, profile, send, onClose, initialText = '' }) {
+  const [fields, setFields] = useState({name:'',callback:'',text:initialText});
   const [stage, setStage] = useState('details');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
