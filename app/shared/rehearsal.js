@@ -95,6 +95,18 @@ export function serviceLabels(profile) {
   return String(profile.services || '').split('\n').map(line=>line.split(/:\s+|\s+[—–-]\s+/)[0].trim()).filter(Boolean);
 }
 
+// Only quote a single saved line. Keep qualifications such as "from" and ranges intact.
+function listedPrice(profile, question) {
+  const matches = [];
+  for (const line of (profile.services || '').split('\n')) {
+    const priced = line.trim().match(/^(.+?)(?:\s*[:–—-]\s*|\s+)(?:(?:starting (?:at|from)|from)\s+)?\$\s*\d/i);
+    if (!priced) continue;
+    const name = words(priced[1]);
+    if (name && (' '+question+' ').includes(' '+name+' ')) matches.push(line.trim());
+  }
+  return matches.length === 1 ? matches[0] : null;
+}
+
 export function reply(p, question) {
   const q=words(question);
   const unknown='I don’t have that information yet.';
@@ -111,10 +123,15 @@ export function reply(p, question) {
       ? 'Open Book Irie Rides to share your pickup, destination and timing. The team will review your request and confirm the fare and vehicle in writing.'
       : 'Use the link below to continue with '+(p.business || 'the business')+'.';
   if (asksForNextStep(p.nextStep,q)) return nextStepReply(p.nextStep);
+  if (/\b(prices?|pricing|costs?|fees?|how much)\b/.test(q) &&
+      !/\b(discounts?|available|availability|appointments?|how long|book|reserve|schedule|cancel|off|free)\b/.test(q))
+    return listedPrice(p,q) || unknown;
   if (/\b(price|prices|pricing|cost|costs|fees?|discounts?|available|availability|appointments? today|how long|how much)\b/.test(q)) return unknown;
   if (/\b(book|appointment|reserve|schedule|booking)\b/.test(q))
     return canBook(p) ? 'Choose a sample time below. This won’t reserve a real appointment.' : 'I can answer questions, but I don’t book visits.';
   const labels=serviceLabels(p);
+  const priced = listedPrice(p,q);
+  if (priced) return priced;
   const item=labels.find(label=>(' '+q+' ').includes(' '+words(label)+' '));
   if (item) {
     const detail=(p.details || []).find(entry=>words(entry.name)===words(item))?.detail;

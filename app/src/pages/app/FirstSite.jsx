@@ -2,6 +2,7 @@ import StyleCanvas, { ViewSwitch } from '../../components/StyleCanvas.jsx';
 import GuidePicker from '../../components/GuidePicker.jsx';
 import { customerWorkspace } from '../../lib/beta.js';
 import React, { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useRouter } from '../../lib/router.jsx';
 import { api, patch, post } from '../../lib/api.js';
 import { useSession } from '../../lib/session.jsx';
@@ -45,6 +46,7 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
   const suggestions = previewLayout && descriptionInput.trim() ? suggestedPhotos(previewLayout.id,facts) : [];
   const [phone,setPhone]=useState(false);
   const [sample,setSample]=useState(0);
+  const [designOpen,setDesignOpen]=useState(false);
   const [candidate,setCandidate]=useState(null);
   const [city,setCity]=useState(savedBusiness?.city || '');
   const more=useRef(null);
@@ -109,13 +111,18 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
     <header><Link to="/" aria-label="IRiE AI home"><Logo /></Link>{customerWorkspace && <WebsiteSetupGuide talking={product === 'both'} current="website" />}<Link to="/projects">My projects <span aria-hidden="true">↗</span></Link></header>
     <section aria-labelledby="first-site-title">
       <form onSubmit={build} onInvalidCapture={event=>{
+        if (designOpen) flushSync(()=>setDesignOpen(false));
         if (more.current?.contains(event.target) && !more.current.open) more.current.showModal();
       }}>
-        <fieldset className="first-settings" disabled={!!stage} aria-label="Website details">
+        <fieldset data-panel={original ? designOpen ? "design" : "business" : "all"} className="first-settings" disabled={!!stage} aria-label="Website details">
           <div className="first-intro">
             <h1 id="first-site-title">{customerWorkspace ? product === 'both' ? 'Build your talking website' : 'Build your website' : 'Make it yours.'}</h1>
             {sourceAgent && <p>This site stays linked to {sourceAgent.rehearsal.name}. Review the business details below before building.</p>}
           </div>
+          {original && <div className="first-switch" role="group" aria-label="Builder controls">
+            <button type="button" aria-pressed={!designOpen} onClick={()=>setDesignOpen(false)}>Business details</button>
+            <button type="button" aria-pressed={designOpen} onClick={()=>setDesignOpen(true)}>Design guide{guide ? ' ✓' : ''}</button>
+          </div>}
           <div className="first-pair">
             <label>Business name<input name="business" value={business} onChange={e=>{setBusiness(e.target.value);if(!brief.trim())setSample(0)}} maxLength={100} required placeholder="Juniper Grill" /></label>
             {customerWorkspace && <label>Project type<select value={product} disabled={!!draft} onChange={e=>setProduct(e.target.value)}>

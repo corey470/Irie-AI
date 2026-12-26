@@ -231,3 +231,30 @@
 }
 @media(max-height:530px) and (min-width:921px){.first-site{height:620px}}
 @media(prefers-reduced-motion:reduce){.first-stage{transition:none}}
+
+/* Keep both panes mounted so switching preserves form values and imported styles. */
+.first-switch {display:none}
+@media(max-width:920px){
+ .first-switch {display:flex;background:var(--secondary);border-radius:10px;padding:3px}
+ .first-switch button {flex:1;min-height:36px;font-size:13px;font-weight:600;border-radius:8px}
+ .first-switch button[aria-pressed=true] {background:var(--card);color:var(--brand);box-shadow:0 1px 4px #261b3620}
+ .first-settings[data-panel=business] .first-guide,
+ .first-settings[data-panel=design]>:not(.first-switch,.first-guide),
+ .first-settings[data-panel=business] .first-intro:has(h1:only-child){display:none}
+ .first-site .first-settings[data-panel=design] .first-guide{padding-top:0;border:none}
+ .first-site:has(.first-switch) .first-stage {max-height:clamp(108px,calc(100dvh - 558px),310px);aspect-ratio:auto;height:min(47vw,310px)}
+ .first-site:has(.first-switch) .first-stage[data-phone=true]{max-height:none;height:470px}
+ .first-site:has([data-panel=design]) .first-stage[data-phone=false]{max-height:none;height:min(55vw,32dvh)}
+ .first-site:has([data-panel=business]) .first-caption span {display:none}
+ .first-site:has([data-panel=business]) .first-caption:has(a){position:absolute;right:var(--gutter);bottom:12px}
+ .first-site:has([data-panel=business]) .first-layout {position:relative}
+ .first-site:has([data-panel=business]) .first-caption a{max-width:none;background:var(--card);padding:3px 6px;border-radius:5px}
+ .first-site .first-settings[data-panel] {gap:8px;padding-block:8px}
+ .first-site .first-guide .first-bar:has(.first-apply) {flex-wrap:wrap}
+}
+@media(max-width:920px) and (max-height:760px){
+ .first-site:has([data-panel=business]) .first-offers ul {display:none}
+ .first-site:has([data-panel=business]) .first-stage[data-phone=false] {height:clamp(84px,calc(100dvh - 574px),185px)}
+ .first-site:has(.first-switch) .first-layout {padding-block:6px}
+ .first-site .first-settings[data-panel=business] {gap:6px}
+}
