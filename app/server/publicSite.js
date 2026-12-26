@@ -42,14 +42,26 @@ export function businessWebsiteUrl(input) {
 
 // Resolve each hop and pin the checked address to that request. The original
 // hostname remains in the Host header and the TLS certificate check.
-export async function fetchPublicSite(input, { accept, types, maxBytes, timeout = 12000, origin }) {
+export async function fetchPublicSite(input, { accept, types, maxBytes, timeout = 12000, origin, signal: outerSignal }) {
   let url = businessWebsiteUrl(input);
-  const signal = AbortSignal.timeout(timeout);
+  const deadline = AbortSignal.timeout(timeout);
+  const signal = outerSignal ? AbortSignal.any([deadline, outerSignal]) : deadline;
+  const resolveHost = host => new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener('abort', abort, {once:true});
+    if (signal.aborted) {
+      signal.removeEventListener('abort', abort);
+      return abort();
+    }
+    lookup(host, {all:true}).then(resolve, reject)
+      .finally(() => signal.removeEventListener('abort', abort));
+  });
   for (let redirects = 0; redirects <= 4; redirects++) {
+    signal.throwIfAborted();
     if (origin && url.origin !== origin) throw new Error('The photo is hosted on a different website.');
     const host = url.hostname.replace(/^\[|\]$/g, '');
     const family = isIP(host);
-    const answers = family ? [{ address: host, family }] : await lookup(host, { all: true });
+    const answers = family ? [{ address: host, family }] : await resolveHost(host);
     if (!answers.length || answers.some((answer) => !isPublic(answer))) {
       throw new Error('Only public business websites can be read.');
     }
