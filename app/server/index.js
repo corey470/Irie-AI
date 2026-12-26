@@ -25,6 +25,7 @@ import { localVision, hasLocalVision } from './vision.js';
 import { verifySource, hashHtml } from './verifySource.js';
 import { compose, currentProposal, fingerprint, planDirection } from './redesign.js';
 import {approvedGuide} from '../shared/importedGuide.js';
+import {generateWebsiteGuide} from './websiteGuide.js';
 import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -254,6 +255,40 @@ function auth(req, res, next) {
 }
 
 const ok = (res, data) => res.json(data);
+
+const guideRequests = new Map();
+let activeGuides = 0;
+app.post('/api/website-guide', auth, async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  if (db_().ownerSettings?.buildsPaused || req.user.access?.buildsBlocked)
+    return res.status(403).json({error:'Website builds are paused.'});
+  const url = req.body?.url;
+  if (typeof url !== 'string' || !url.trim() || url.length > 600)
+    return res.status(400).json({error:'Enter a public website address.'});
+  const now = Date.now();
+  for (const [id, entry] of guideRequests) if (!entry.active && entry.until <= now) guideRequests.delete(id);
+  const entry = guideRequests.get(req.user.id) || {until:now+60_000,count:0,active:false};
+  if (entry.active || entry.count >= 5 || activeGuides >= 3)
+    return res.status(429).json({error:'The guide reader is busy. Try again in a minute.'});
+  guideRequests.set(req.user.id, entry);
+  entry.count++;
+  entry.active = true;
+  activeGuides++;
+  const controller = new AbortController();
+  const disconnect = () => controller.abort();
+  res.once('close', disconnect);
+  try {
+    ok(res, await generateWebsiteGuide(url, undefined, controller.signal));
+  } catch (error) {
+    const message = error.code || error.name === 'AbortError' || error.name === 'TimeoutError'
+      ? 'Irie couldn’t read this website. Check the address or try another page.' : error.message;
+    if (!res.destroyed) res.status(422).json({error:message});
+  } finally {
+    res.off('close', disconnect);
+    entry.active = false;
+    activeGuides--;
+  }
+});
 
 app.post(['/api/projects/:id/build','/api/projects/:id/design-site'],auth,(req,res,next)=>{
   if(db_().ownerSettings?.buildsPaused || req.user.access?.buildsBlocked)
