@@ -1,5 +1,6 @@
 import {profileFor,canBook,canCancel} from '../../../shared/rehearsal.js';
 import {draftCommand} from '../../../shared/draftCommand.js';
+import GuidePicker from '../../components/GuidePicker.jsx';
 import AppointmentTest from '../../components/AppointmentTest.jsx';
 import { customerWorkspace, freeBeta } from '../../lib/beta.js';
 import {reviewCostLabel} from '../../../shared/reviewCosts.js';
@@ -156,6 +157,8 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const [showMiaEmbed, setShowMiaEmbed] = useState(false);
   const [connectModel, setConnectModel] = useState(false);
   const [pending, setPending] = useState('');
+  const [imported,setImported] = useState(null);
+  const guide = imported?.id===project.id ? imported.value : null;
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [since, setSince] = useState(0);
@@ -201,7 +204,8 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const designing = pending === 'redesign' || (project.websiteBuilding && activity?.operation === 'redesign');
   const building = designing || pending === 'build' || pending === 'check' || project.websiteBuilding;
   const checking = pending === 'check' || (project.websiteBuilding && activity?.operation === 'check');
-  const locked = Boolean(pending || reading || building);
+  const [guideReading,setGuideReading]=useState(false);
+  const locked = Boolean(pending || reading || building || guideReading);
   const reviewed = facts?.approved && facts?.reviewedForWebsite && (facts.reviewedJobId ?? null) === (job?.id ?? null);
   const motion = SITE_MOTION.find(({ value }) => value === setup.animation);
   const layout = siteStarter(setup.start) || SITE_STARTS[0];
@@ -552,6 +556,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
       setCanStop(true);
       try {
         const { project: current } = await post(`${projectPath}/design-site`, {
+          ...(original && templateOnly && guide ? {importedGuide:guide} : {}),
           model:templateOnly ? 'irie-template' : model, animation, direction, updatedAt:saved.updatedAt,
           templatePhoto:Boolean(cover && coverChoice === setup.start), templateArt:templateOnly && coverChoice===setup.start,
         });
@@ -736,7 +741,8 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
               {!reading && !building && phase === 'build' ? (
                 <>
                   <p>{layout.label} · Level {setup.animation} {motion.label} · {buildCost} credits</p>
-                  {reviewed && designReference && <details>
+                  {reviewed && localOriginal && <GuidePicker onReading={setGuideReading} guide={guide} change={value=>setImported({id:project.id,value})}/>}
+                  {reviewed && !guide && designReference && <details>
                     <summary>GetDesign inspiration · {designReference.label}</summary>
                     <p>{designReference.idea}</p>
                     <a href={designReference.template} target="_blank" rel="noreferrer">Website reference</a>

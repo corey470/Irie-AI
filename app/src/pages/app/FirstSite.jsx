@@ -1,3 +1,4 @@
+import GuidePicker from '../../components/GuidePicker.jsx';
 import { customerWorkspace } from '../../lib/beta.js';
 import React, { useRef, useState } from 'react';
 import { Link, useRouter } from '../../lib/router.jsx';
@@ -20,6 +21,8 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
   const [index,setIndex] = useState(() => layouts.findIndex(x => x.id === (starter?.id || (customerWorkspace ? 'original' : 'bistro'))));
   const layout = layouts[index] || layouts[0];
   const original = layout.id === 'original';
+  const [guide,setGuide]=useState(null);
+  const [readingGuide,setReadingGuide]=useState(false);
   const [motion,setMotion] = useState(2);
   const animation = original ? motion : 1;
   const cost = Math.round(10 * ANIMATION_LEVELS.find(item => item.level === animation).credits);
@@ -43,7 +46,7 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
 
   async function build(event) {
     event.preventDefault();
-    if (lock.current) return;
+    if (lock.current || readingGuide) return;
     const fields = new FormData(event.currentTarget);
     const name = fields.get('business').trim();
     if (!name || !descriptionInput.trim()) return setError('Add your business name and describe what you offer.');
@@ -72,6 +75,7 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
       setStage('Building your preview…');
       await post('/api/projects/'+project.id+'/design-site', {
         model:'irie-template', animation, updatedAt:saved.project.updatedAt,
+        ...(original && guide ? {importedGuide:guide} : {}),
         ...(!original ? {templatePhoto:true, templateArt:true} : {})
       });
       await refresh();
@@ -127,7 +131,8 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
             <label>Common questions · one per line<textarea name="customerQuestions" rows={3} maxLength={3200} placeholder="Do you take walk-ins? | Please book before visiting." /></label>
           </details>}
           <label>City (optional)<input name="city" defaultValue={savedBusiness?.city} maxLength={80} placeholder="Orlando" /></label>
-          <button className="first-build" disabled={user.credits < cost}>{stage || 'Build my preview'}</button>
+          {original && <GuidePicker onReading={setReadingGuide} guide={guide} change={setGuide}/>}
+          <button className="first-build" disabled={readingGuide || user.credits < cost}>{stage || 'Build my preview'}</button>
         </fieldset>
         <p className="first-note" role="status">{stage || (user.credits < cost ? 'You need '+cost+' credits to build this preview.' :
           'Uses '+cost+' of your '+ user.credits +' IRiE credits. No paid model calls.')}</p>
