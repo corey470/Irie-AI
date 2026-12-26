@@ -1,3 +1,4 @@
+import StyleCanvas, { ViewSwitch } from '../../components/StyleCanvas.jsx';
 import GuidePicker from '../../components/GuidePicker.jsx';
 import { customerWorkspace } from '../../lib/beta.js';
 import React, { useRef, useState } from 'react';
@@ -14,6 +15,7 @@ import WebsiteSetupGuide from '../../components/WebsiteSetupGuide.jsx';
 import { Logo } from '../../components/Ui.jsx';
 import '../../styles/first-site.css';
 
+const samples = [photos.kilnShelf, photos.mugs, photos.clay, photos.porcelain];
 const layouts = [SITE_STARTS[0], ...SITE_STARTERS.filter(item => item.hasSampleDraft)];
 export default function FirstSite({ starter, sourceAgent, initialBrief='', kind='both' }) {
   const { user, refresh } = useSession();
@@ -41,12 +43,16 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
   const plan = original && descriptionInput.trim() ? originalWebsitePlan(facts) : null;
   const previewLayout = plan ? siteStarter(plan.layout) : original ? null : layout;
   const suggestions = previewLayout && descriptionInput.trim() ? suggestedPhotos(previewLayout.id,facts) : [];
+  const [phone,setPhone]=useState(false);
+  const [sample,setSample]=useState(0);
+  const [candidate,setCandidate]=useState(null);
+  const [city,setCity]=useState(savedBusiness?.city || '');
+  const more=useRef(null);
   const lock = useRef(false);
-  const move = delta => setIndex(i => (i + delta + layouts.length) % layouts.length);
 
   async function build(event) {
     event.preventDefault();
-    if (lock.current || readingGuide) return;
+    if (lock.current || readingGuide || more.current?.open) return;
     const fields = new FormData(event.currentTarget);
     const name = fields.get('business').trim();
     if (!name || !descriptionInput.trim()) return setError('Add your business name and describe what you offer.');
@@ -87,23 +93,37 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
     }
   }
 
+  const activeStyle=original ? candidate || guide : null;
+  const sampleSite=!descriptionInput.trim() && !business.trim();
+  const travel=/\b(?:airport (?:transportation|transfer|pickup)|private (?:driver|car service)|chauffeur|cruise transfer)s?\b/i.test(descriptionInput);
+
+  const matches=suggestions.filter(src=>src!==photos.darkWave);
+  const images=sampleSite ? samples : original && travel ? [photos.rideCarnival,photos.rideBuzz,photos.ridePort] : matches;
+  const locked=!!draft || !!stage || readingGuide;
+  function chooseLayout(value) {
+    if (locked) return;
+    setSample(0);
+    setIndex(value);
+  }
   return <main className="first-site">
-    <header><Link to="/" aria-label="IRiE AI home"><Logo /></Link><Link to="/projects">My projects</Link></header>
+    <header><Link to="/" aria-label="IRiE AI home"><Logo /></Link>{customerWorkspace && <WebsiteSetupGuide talking={product === 'both'} current="website" />}<Link to="/projects">My projects <span aria-hidden="true">↗</span></Link></header>
     <section aria-labelledby="first-site-title">
-      <div className="first-intro">
-        {customerWorkspace && <WebsiteSetupGuide talking={product === 'both'} current="website" />}
-        <h1 id="first-site-title">{customerWorkspace ? product === 'both' ? 'Build your talking website' : 'Build your website' : 'Make it yours.'}</h1>
-        <p>Describe what you offer and what customers should do next. IRiE will use your details to build the site and Mia’s preview.</p>
-        {sourceAgent && <p>This site stays linked to {sourceAgent.rehearsal.name}. Review the business details below before building.</p>}
-      </div>
-      <form onSubmit={build}>
-        <fieldset disabled={!!stage}>
-          {customerWorkspace && <label>Project type<select value={product} disabled={!!draft} onChange={e=>setProduct(e.target.value)}>
-            <option value="both">Talking website with {sourceAgent?.rehearsal.name || 'Mia'}</option><option value="website">Website only</option>
-          </select></label>}
-          <label>Business name<input name="business" value={business} onChange={e=>setBusiness(e.target.value)} maxLength={100} required placeholder="Juniper Grill" /></label>
-          <label>What do you offer?<textarea name="services" required rows={3} maxLength={1250} value={brief}
-            onChange={e=>setBrief(e.target.value)} placeholder="We’re a neighborhood bistro serving smash burgers, hand-cut fries and shakes." /></label>
+      <form onSubmit={build} onInvalidCapture={event=>{
+        if (more.current?.contains(event.target) && !more.current.open) more.current.showModal();
+      }}>
+        <fieldset className="first-settings" disabled={!!stage} aria-label="Website details">
+          <div className="first-intro">
+            <h1 id="first-site-title">{customerWorkspace ? product === 'both' ? 'Build your talking website' : 'Build your website' : 'Make it yours.'}</h1>
+            {sourceAgent && <p>This site stays linked to {sourceAgent.rehearsal.name}. Review the business details below before building.</p>}
+          </div>
+          <div className="first-pair">
+            <label>Business name<input name="business" value={business} onChange={e=>{setBusiness(e.target.value);if(!brief.trim())setSample(0)}} maxLength={100} required placeholder="Juniper Grill" /></label>
+            {customerWorkspace && <label>Project type<select value={product} disabled={!!draft} onChange={e=>setProduct(e.target.value)}>
+              <option value="both">Talking website with {sourceAgent?.rehearsal.name || 'Mia'}</option><option value="website">Website only</option>
+            </select></label>}
+          </div>
+          <label>What do you offer?<textarea name="services" required rows={2} maxLength={1250} value={brief}
+            onChange={e=>{setSample(0);setBrief(e.target.value)}} placeholder="We’re a neighborhood bistro serving smash burgers, hand-cut fries and shakes." /></label>
           {brief.trim() && <div className="first-offers">
             {override===null ? <>
               <div><strong>{services.length ? 'Offerings' : 'Description only'}</strong>
@@ -114,49 +134,71 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
               <button type="button" onClick={()=>setOverride(null)}>Use detected list</button>
             </>}
           </div>}
-          {!!suggestions.length && <div className="first-photos">
-            <span>Sample images · Replace with your own in the editor</span>
-            <div>{suggestions.slice(0,6).map(src=><img key={src} alt="" src={src}/>)}</div>
-          </div>}
-          {brief.trim() && suggestions.every(src=>src===photos.darkWave) && <p className="first-note">This layout starts with graphics or text. You can add your own photos in the editor.</p>}
-          <label>Hours (optional)<input name="hours" maxLength={200} defaultValue={savedBusiness?.hoursText}/></label>
-          {original && <label>Motion<select value={motion} onChange={event=>setMotion(Number(event.target.value))}>
+          <div className="first-pair">
+            <label>City (optional)<input name="city" value={city} onChange={e=>setCity(e.target.value)} maxLength={80} placeholder="Orlando" /></label>
+            <label>Hours (optional)<input name="hours" maxLength={200} placeholder="Tue–Sat, 9–5" defaultValue={savedBusiness?.hoursText}/></label>
+          </div>
+          {original && <>
+            <button className="first-extra" aria-haspopup="dialog" type="button" onClick={()=>more.current.showModal()}>Booking, phone &amp; FAQs <span aria-hidden="true">+</span></button>
+            <dialog ref={more} onKeyDown={e=>{if(e.key==='Enter' && e.target.tagName==='INPUT'){e.preventDefault();more.current.close();}}} className="first-dialog" aria-label="More business details">
+              <div className="first-bar"><strong>More business details</strong>
+                <button type="button" aria-label="Close business details" onClick={()=>more.current.close()}>×</button>
+              </div>
+              <label>Booking or inquiry link<input name="booking" type="url" maxLength={600} placeholder="https://your-business.com/book" /></label>
+              <label>Customer phone<input name="phone" type="tel" maxLength={45} /></label>
+              <label>How it works · one step per line<textarea name="customerProcess" rows={3} maxLength={3200} placeholder="Choose a service | Tell us which option you need." /></label>
+              <label>Common questions · one per line<textarea name="customerQuestions" rows={3} maxLength={3200} placeholder="Do you take walk-ins? | Please book before visiting." /></label>
+              <button type="button" className="first-build first-done" onClick={()=>more.current.close()}>Done</button>
+            </dialog>
+          </>}
+          {original && <GuidePicker compact preview={setCandidate} onReading={setReadingGuide} guide={guide} change={setGuide}/>}
+        </fieldset>
+        <div className="first-submit">
+          {error && <p role="alert">{error}</p>}
+          {draft && !stage && <Link to={'/projects/'+draft.id}>Continue in your saved draft →</Link>}
+          <button type="submit" className="first-build" disabled={!!stage || readingGuide || user.credits < cost}>
+            {stage || 'Build my preview'} <span aria-hidden="true">→</span>
+          </button>
+          <p className="first-note" role="status">{stage || (readingGuide ? candidate ? 'Apply or cancel the design guide to continue.' : 'Reading design…'
+            : user.credits < cost ? 'You need '+cost+' credits to build this preview.' : cost+' of '+ user.credits +' IRiE credits · No paid model calls')}</p>
+        </div>
+      </form>
+      <div className="first-layout" aria-label="Design workspace" role="region">
+        <div className="first-tools">
+          <div className="first-picker">
+            <button type="button" disabled={locked} aria-label="Previous layout" onClick={()=>chooseLayout((index-1+layouts.length)%layouts.length)}>←</button>
+            <select aria-label="Website layout" disabled={locked} value={layout.id} onChange={e=>chooseLayout(layouts.findIndex(x=>x.id===e.target.value))}>
+              {layouts.map(l=><option key={l.id} value={l.id}>{l.id === 'original' ? 'Start from scratch' : l.label}</option>)}
+            </select>
+            <button type="button" disabled={locked} aria-label="Next layout" onClick={()=>chooseLayout((index+1)%layouts.length)}>→</button>
+          </div>
+          {original && <label className="first-motion">Motion<select disabled={!!stage} aria-label="Motion" value={motion} onChange={event=>setMotion(Number(event.target.value))}>
             {SITE_MOTION.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
           </select></label>}
-          {original && <details className="first-offers">
-            <summary>Booking, customer steps and questions</summary>
-            <label>Booking or inquiry link<input name="booking" type="url" maxLength={600} placeholder="https://your-business.com/book" /></label>
-            <label>Customer phone<input name="phone" type="tel" maxLength={45} /></label>
-            <label>How it works · one step per line<textarea name="customerProcess" rows={3} maxLength={3200} placeholder="Choose a service | Tell us which option you need." /></label>
-            <label>Common questions · one per line<textarea name="customerQuestions" rows={3} maxLength={3200} placeholder="Do you take walk-ins? | Please book before visiting." /></label>
-          </details>}
-          <label>City (optional)<input name="city" defaultValue={savedBusiness?.city} maxLength={80} placeholder="Orlando" /></label>
-          {original && <GuidePicker onReading={setReadingGuide} guide={guide} change={setGuide}/>}
-          <button className="first-build" disabled={readingGuide || user.credits < cost}>{stage || 'Build my preview'}</button>
-        </fieldset>
-        <p className="first-note" role="status">{stage || (user.credits < cost ? 'You need '+cost+' credits to build this preview.' :
-          'Uses '+cost+' of your '+ user.credits +' IRiE credits. No paid model calls.')}</p>
-        {error && <p role="alert">{error}</p>}
-        {draft && !stage ? <Link to={'/projects/'+draft.id}>Continue in your saved draft →</Link> :
-          !stage && (customerWorkspace ? <Link to="/projects">Explore all project types</Link> : <Link to="/projects/new">Open the full builder instead</Link>)}
-      </form>
-      <div className="first-layout">
-        <div className="first-picker">
-          <button type="button" disabled={!!draft || !!stage} aria-label="Previous layout" onClick={()=>move(-1)}>←</button>
-          <select aria-label="Website layout" disabled={!!draft || !!stage} value={layout.id} onChange={e=>setIndex(layouts.findIndex(x=>x.id===e.target.value))}>
-            {layouts.map(l=><option key={l.id} value={l.id}>{l.id === 'original' ? 'Start from scratch' : l.label}</option>)}
-          </select>
-          <button type="button" disabled={!!draft || !!stage} aria-label="Next layout" onClick={()=>move(1)}>→</button>
+          <ViewSwitch phone={phone} change={setPhone}/>
         </div>
-        {previewLayout ? <>
-          <div className="first-frame" inert><WebsitePreviewFrame src={'/starter/'+previewLayout.id} mobile={false}/></div>
-          <div className="first-caption">
-            <span aria-live="polite">{plan ? `Sample layout · GetDesign ${plan.reference.label}` : `Sample ${index} of ${layouts.length-1}`}</span>
-            <a href={plan ? plan.reference.template : '/starter/'+previewLayout.id+'?gallery=1'} target="_blank" rel="noopener noreferrer">
+        <div className="first-stage" data-phone={phone}>
+          {original ? <StyleCanvas business={business} services={services} city={city} guide={activeStyle}
+            description={parsed.description} image={images[sample] || images[0]} example={sampleSite} />
+            : <div className="first-frame" inert><WebsitePreviewFrame src={'/starter/'+previewLayout.id} mobile={phone}/></div>}
+        </div>
+        <div className="first-caption">
+          <span aria-live="polite">{original ? (activeStyle ? 'Style sample · '+activeStyle.family : sampleSite ? 'Sample site · Ceramics studio' :
+            plan ? 'Style sample · '+plan.reference.label : 'Style sample · Your business')
+            : plan ? 'Suggested layout · '+plan.reference.label : 'Sample '+index+' of '+(layouts.length-1)}</span>
+          {previewLayout && (plan || !original) && <a href={plan ? plan.reference.template : '/starter/'+previewLayout.id+'?gallery=1'} target="_blank" rel="noopener noreferrer">
               {plan ? 'View design reference ↗' : 'View full layout ↗'}
-            </a>
-          </div>
-        </> : <p role="status">Add your business details to see a layout recommendation.</p>}
+            </a>}
+        </div>
+        {images.length>0 && <div className="first-photos">
+          <div>{images.slice(0,6).map((src,i)=>original ?
+            <button type="button" key={src} aria-label={'Preview sample photo '+(i+1)} aria-pressed={i===sample}
+              onClick={()=>setSample(i)}><img src={src} alt=""/></button>
+            : <img key={src} src={src} alt=""/>)}</div>
+          <span>{sampleSite ? 'Try a different cover' : 'Sample images · Change photos in the editor'}</span>
+        </div>}
+        {brief.trim() && !images.length && <p className="first-note">Type-led sample · Add your own photos in the editor.</p>}
+        <div className="first-links">{!stage && (customerWorkspace ? <Link to="/projects">Explore all project types</Link> : <Link to="/projects/new">Open the full builder instead</Link>)}</div>
       </div>
     </section>
   </main>;
