@@ -305,7 +305,9 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
     booking && h('a', { href: booking, className: 'designed-book-nav' }, bookingAction));
   const piece = (key,slots) => renderPiece(key,pieces[key],slots,components);
   const links = (heroLink || extra) && h('div',{className:'ic-actions',key:'actions'},
-    heroLink && h('a', { className:'designed-cta', href:heroLink[0] }, heroLink[1]),
+    heroLink && (mia && nextStep?.offerings && heroLink[0]==='#'+nextStepId
+      ? h('button',{type:'button',className:'designed-cta','data-mia-topic':nextStep.label},heroLink[1])
+      : h('a', { className:'designed-cta', href:heroLink[0] }, heroLink[1])),
     extra && heroLink?.[0]!=='#'+extra.type && h('a',{className:'designed-cta ic-second',href:'#'+extra.type},second.label || extra.heading));
   const offeringId=i=>design.catalogVersion===3 && ['mono','spacex'].includes(design.catalog)?'offering-'+(i+1):undefined;
   // Where the first block already lists each offering, keep the shortcut

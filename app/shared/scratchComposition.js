@@ -372,5 +372,7 @@ export function ScratchNextStep({ action, mia, acceptsRequests }) {
         : h('p',{className:'scratch-next-note'},'Use this checklist to prepare. Confirm arrangements with the business.'),
       acceptsRequests && h('div',{className:'scratch-request-links'},Object.values(visitorRequestTypes).map(({action:label})=>
         h('button',{key:label,type:'button',className:'scratch-ask','data-mia-topic':label},label))),
-      h(Ask,{mia,topic:action.label})));
+      action.offerings && mia
+        ? h('button',{type:'button',className:'scratch-ask','data-mia-topic':action.label},'Start with '+mia+' ↗')
+        : h(Ask,{mia,topic:action.label})));
 }
