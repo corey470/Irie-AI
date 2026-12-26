@@ -35,11 +35,17 @@ export async function importGuide(file) {
 }
 
 export function mapGuide({colors:c,fonts,spacing,corners,display={}}) {
-  const family=display.fontFamily || Object.values(fonts)[0] || 'Arial';
-  const face= /brygada|serif|georgia|garamond|playfair/i.test(family)?'serif':display.fontStretch?'condensed':'sans';
-  const radius=parseInt(corners.sm || corners.small || corners.md) || 0;
-  const layout=face==='serif'?'exhibit': face==='condensed'?'job-board':radius>=6?'field-guide':'counter-menu';
-  return approvedGuide({layout,face,family,paper:c.canvas || c.background || c.paper,ink:c.ink || c.text,accent:c.accent || c.primary,
-    weight:display.fontWeight ?? 600,tracking:/^-?\d+(\.\d+)?em$/.test(display.letterSpacing)?parseFloat(display.letterSpacing):0,
-    gap:parseInt(spacing.section)||80,radius});
+  const fontStack=display.fontFamily || Object.values(fonts)[0] || 'Arial';
+  const family=typeof fontStack==='string' ? fontStack.split(',')[0].trim().replace(/^(['"])(.*)\1$/, '$2') : '';
+  const face=/(?:^|,\s*)serif$/i.test(fontStack) || /brygada|georgia|garamond|playfair|times/i.test(family)
+    ? 'serif' : /condensed|narrow/i.test(family) ? 'condensed' : 'sans';
+  const radius=toPixels(corners.sm || corners.small || corners.md) ?? 0;
+  return approvedGuide({layout:'auto',face,family,paper:c.canvas || c.background || c.paper,ink:c.ink || c.text,accent:c.accent || c.primary,
+    weight:Number(display.fontWeight ?? 600),tracking:/^-?\d+(\.\d+)?em$/.test(display.letterSpacing)?parseFloat(display.letterSpacing):0,
+    gap:toPixels(spacing.section) ?? 80,radius});
+}
+
+function toPixels(value) {
+  const length=String(value ?? '').match(/^(\d+(?:\.\d+)?)(px|rem)?$/);
+  return length ? Math.round(Number(length[1]) * (length[2]==='rem' ? 16 : 1)) : undefined;
 }

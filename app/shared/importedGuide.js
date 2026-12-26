@@ -45,7 +45,7 @@ export const guideCSS = `
 .designed-site[data-guide][data-composition] .scratch-hero h1,
 .designed-site[data-guide][data-composition] :is(h2,h3){
  font-family:var(--face)!important;font-weight:var(--weight)!important;letter-spacing:var(--guide-track);line-height:1.01}
-.designed-site[data-guide][data-composition] .scratch-hero h1{font-size:clamp(2.65rem,7.6vw,8rem);hyphens:auto}
+.designed-site[data-guide][data-composition] .scratch-hero:not(.scratch-exhibit) h1{font-size:clamp(2.65rem,7.6vw,8rem);hyphens:auto}
 .designed-site[data-guide][data-composition] :is(.designed-cta:not(.ic-second),.ride-action){
  color:var(--accent-ink)!important;background:var(--accent);border-radius:var(--radius)}
 .designed-site[data-guide][data-composition] .designed-section{padding-block:min(var(--guide-space),14vw)}
@@ -56,7 +56,6 @@ export const guideCSS = `
 .designed-site[data-guide] .scratch-field[data-visual=true]{color:white}
 .designed-site[data-guide] .scratch-counter h1{text-transform:uppercase}
 .designed-site[data-guide] .scratch-counter{border-color:var(--accent)}
-.designed-site[data-guide][data-composition]{background:var(--paper);color:var(--ink)}
 .designed-site[data-guide] .designed-nav{justify-content:space-between;gap:1rem}
 .designed-site[data-guide] .designed-nav .ic-nav{margin-inline-start:auto;flex:none}
 .designed-site[data-guide] .designed-brand{min-width:0;overflow-wrap:anywhere}
@@ -72,7 +71,7 @@ export const guideCSS = `
 .designed-site[data-guide] .scratch-counter[data-visual=false] h1{max-width:100%;font-size:clamp(3rem,11vw,12rem);line-height:.94}
 .designed-site[data-guide] .scratch-counter[data-visual=false] .scratch-intro{margin:0!important}
 .designed-site[data-guide] .scratch-counter[data-visual=false] .ic-actions{margin-top:0}
-.designed-site[data-guide] :is(.scratch-menu,.scratch-guide){background:var(--paper);color:var(--ink);border-color:var(--line)}
+.designed-site[data-guide] .scratch-menu{background:var(--paper);color:var(--ink);border-color:var(--line)}
 @media(max-width:46rem){
  .designed-site[data-guide] .scratch-dispatch-lead:not(:has(.scratch-media))::before{grid-area:2/1;width:40vw;margin:1rem 0 2rem;justify-self:end}
  .designed-site[data-guide] .designed-nav>.ic-nav{position:static}
@@ -89,4 +88,6 @@ export const guideCSS = `
  --ride-paper:var(--paper);--ride-ink:var(--ink);--ride-sea:var(--accent);--ride-line:var(--line)}
 .designed-site[data-guide][data-ride-journey] :is(.ride-cruise,.ride-estimate-chapter,.ride-total){
  background:color-mix(in srgb,var(--paper) 92%,var(--ink));color:var(--ink)}
+.designed-site[data-guide][data-ride-journey] :is(.ride-map-chapter,.ride-map-reading,.ride-contact-chapter){
+ background:var(--ink);color:var(--paper)}
 `;

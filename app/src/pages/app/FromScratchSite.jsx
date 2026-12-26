@@ -1,6 +1,7 @@
 import {profileFor,canBook,canCancel} from '../../../shared/rehearsal.js';
 import {draftCommand} from '../../../shared/draftCommand.js';
 import GuidePicker from '../../components/GuidePicker.jsx';
+import {approvedGuide} from '../../../shared/importedGuide.js';
 import AppointmentTest from '../../components/AppointmentTest.jsx';
 import { customerWorkspace, freeBeta } from '../../lib/beta.js';
 import {reviewCostLabel} from '../../../shared/reviewCosts.js';
@@ -158,7 +159,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
   const [connectModel, setConnectModel] = useState(false);
   const [pending, setPending] = useState('');
   const [imported,setImported] = useState(null);
-  const guide = imported?.id===project.id ? imported.value : null;
+  const guide = imported?.id===project.id ? imported.value : approvedGuide(project.site?.design?.importedGuide);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [since, setSince] = useState(0);
@@ -556,7 +557,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
       setCanStop(true);
       try {
         const { project: current } = await post(`${projectPath}/design-site`, {
-          ...(original && templateOnly && guide ? {importedGuide:guide} : {}),
+          ...(original && templateOnly ? {importedGuide:guide} : {}),
           model:templateOnly ? 'irie-template' : model, animation, direction, updatedAt:saved.updatedAt,
           templatePhoto:Boolean(cover && coverChoice === setup.start), templateArt:templateOnly && coverChoice===setup.start,
         });
@@ -741,7 +742,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
               {!reading && !building && phase === 'build' ? (
                 <>
                   <p>{layout.label} · Level {setup.animation} {motion.label} · {buildCost} credits</p>
-                  {reviewed && localOriginal && <GuidePicker onReading={setGuideReading} guide={guide} change={value=>setImported({id:project.id,value})}/>}
+                  {reviewed && localOriginal && <GuidePicker key={project.id} onReading={setGuideReading} guide={guide} change={value=>setImported({id:project.id,value})}/>}
                   {reviewed && !guide && designReference && <details>
                     <summary>GetDesign inspiration · {designReference.label}</summary>
                     <p>{designReference.idea}</p>
