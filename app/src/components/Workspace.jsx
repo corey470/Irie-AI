@@ -3,7 +3,7 @@ import { supportLink } from '../lib/support.js';
 import React, { useEffect, useState } from 'react';
 import { Link, useRouter } from '../lib/router.jsx';
 import { api, post } from '../lib/api.js';
-import { GETDESIGN_SETUP_PATH, MIA_CALL_HISTORY_PATH, projectPath } from '../lib/projectEntry.js';
+import { GETDESIGN_SETUP_PATH, MIA_CALL_HISTORY_PATH, projectPath, hasSiteAgent, agentPath } from '../lib/projectEntry.js';
 import { useSession, logout } from '../lib/session.jsx';
 import { Icon, NewMenu, ProjectMark } from './WorkspaceTools.jsx';
 import { Logo } from './Ui.jsx';
@@ -98,7 +98,7 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
   };
 
   const groups = [
-    { id: 'agent', label: 'Agents', items: projects.filter((p) => p.kind === 'agent') },
+    { id: 'agent', label: 'Agents', items: projects.filter((p) => p.kind === 'agent' || (customerWorkspace && hasSiteAgent(p))) },
     { id: 'website', label: 'Websites', items: projects.filter((p) => p.kind === 'website' || (!customerWorkspace && p.kind === 'both')) },
   ];
 
@@ -131,9 +131,9 @@ export default function Workspace({ active = 'home', projects: projectsProp, cur
               <Icon name="folder" />{g.label}
             </button>
             {customerWorkspace && !folded[g.id] && !g.items.length && <button className="ws-link" onClick={()=>start(g.id)}>+ {g.id==='both'?'Talking website':g.id==='agent'?'New agent':'New website'}</button>}
-            {!folded[g.id] && g.items.slice(0, 6).map(p => <Link key={p.id} to={projectPath(p)} className="ws-link"
-              aria-current={p.id === currentProject?.id ? 'page' : undefined}>
-              <ProjectMark project={p} /><span className="truncate">{p.name}</span>
+            {!folded[g.id] && g.items.slice(0, 6).map(p => <Link key={p.id} to={g.id==='agent' ? agentPath(p) : projectPath(p)} className="ws-link"
+              aria-current={p.id === currentProject?.id && (p.kind!=='both' || (g.id==='agent')===(active==='agent')) ? 'page' : undefined}>
+              <ProjectMark project={p} /><span className="truncate">{g.id==='agent' ? (p.rehearsal?.name || p.agent?.persona || 'Mia')+' · '+p.name : p.name}</span>
             </Link>)}
             {!folded[g.id] && g.items.length > 6 && <Link className="ws-link" onClick={() => setDrawerOpen(false)}
               to={'/projects?show=' + g.id + '#home-projects'}>View all {g.label.toLowerCase()}</Link>}

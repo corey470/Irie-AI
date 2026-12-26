@@ -79,3 +79,12 @@ test('site rehearsals answer a named service and use only the visible project gu
   assert.match(reply(voice,'How much do glaze workshops cost?'),/don’t have/);
   assert.match(reply(profile,'Do you offer glaze workshops?'),/Juniper Kiln offers glaze workshops/);
 });
+
+test('questions about a named service only quote the saved price and qualifiers',()=>{
+  const p={...input,services:'Curly cut $85\nBlowout: from $45\nColor\nTrim — $25–$40'};
+  assert.equal(reply(p,'How much is a blowout?'),'Blowout: from $45');
+  assert.equal(reply(p,'Curly cut'),'Curly cut $85');
+  assert.equal(reply(p,'What does a trim cost?'),'Trim — $25–$40');
+  for (const q of ['How much for color?', 'How much for a cut?', 'What is the discount price on a blowout?', 'How much for a blowout and trim?'])
+    assert.match(reply(p,q),/don’t have/);
+});

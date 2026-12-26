@@ -39,3 +39,12 @@ export function operatorEntry(user, { source, business } = {}, authPath = '/sign
 export function getDesignBusinessPath(businessId) {
   return GETDESIGN_SETUP_PATH + '?business=' + encodeURIComponent(businessId);
 }
+
+// Open the website's existing rehearsal. A linked standalone agent already has its own row.
+export function hasSiteAgent(p) {
+  return p.kind==='both' && !!p.agent && !p.linkedAgent && !p.site?.example && !!p.site;
+}
+
+export function agentPath(p) {
+  return p.kind==='both' ? '/projects/'+p.id+'?view=agent' : projectPath(p);
+}

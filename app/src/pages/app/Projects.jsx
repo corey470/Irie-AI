@@ -3,7 +3,7 @@ import { customerWorkspace, freeBeta } from '../../lib/beta.js';
 import React, { useEffect, useState } from 'react';
 import { Link, useQuery, useRouter } from '../../lib/router.jsx';
 import { api, del, patch, post } from '../../lib/api.js';
-import { GETDESIGN_SETUP_PATH, projectPath } from '../../lib/projectEntry.js';
+import { GETDESIGN_SETUP_PATH, projectPath, hasSiteAgent, agentPath } from '../../lib/projectEntry.js';
 import { useSession } from '../../lib/session.jsx';
 import { ShareWebsite } from '../../components/WebsiteSettings.jsx';
 import ProjectGalleries from '../../components/ProjectGalleries.jsx';
@@ -169,9 +169,9 @@ export default function Projects() {
   };
 
   const shown = projects.filter((p) => {
-    if (![p.name, p.business?.name, p.business?.city].some(value => value?.toLowerCase().includes(search.trim().toLowerCase()))) return false;
+    if (![p.name, p.business?.name, p.business?.city, p.rehearsal?.name].some(value => value?.toLowerCase().includes(search.trim().toLowerCase()))) return false;
     if (filter === 'both') return p.kind==='both';
-    if (filter === 'agent') return p.kind === 'agent' || (!customerWorkspace && p.kind === 'both');
+    if (filter === 'agent') return p.kind === 'agent' || (customerWorkspace ? hasSiteAgent(p) : p.kind === 'both');
     if (filter === 'website') return p.kind === 'website' || (!customerWorkspace && p.kind === 'both');
     return true;
   });
@@ -212,9 +212,9 @@ export default function Projects() {
                   onKeyDown={e => { if (e.key === 'Escape') setRenaming(null); }} />
                 <button type="submit">Save</button><button type="button" onClick={() => setRenaming(null)}>Cancel</button>
               </form> : <>
-                <Link to={projectPath(p)}>
+                <Link to={filter==='agent' && customerWorkspace ? agentPath(p) : projectPath(p)}>
                   <ProjectMark project={p} />
-                  <span className="truncate">{p.name}<small>{p.getDesign ? 'GetDesign · Private Mia' : p.kind==='agent' && p.rehearsal?.role==='assistant'?'AI assistant':KIND_LABEL[p.kind]}</small></span>
+                  <span className="truncate">{filter==='agent' && hasSiteAgent(p) ? (p.rehearsal?.name || p.agent?.persona || 'Mia')+' · '+p.name : p.name}<small>{filter==='agent' && hasSiteAgent(p) ? 'Website agent' : p.getDesign ? 'GetDesign · Private Mia' : p.kind==='agent' && p.rehearsal?.role==='assistant'?'AI assistant':KIND_LABEL[p.kind]}</small></span>
                   <span className="ws-status">{p.status === 'published' ? 'Published' : 'Draft'}</span>
                 </Link>
                 <div className="ws-more" onMouseDown={e => e.stopPropagation()}
