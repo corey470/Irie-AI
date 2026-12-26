@@ -1041,8 +1041,9 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
     return res.status(409).json({error:'Open the website studio before building.'});
   const template = siteStarter(p.studio?.start);
   const original = p.studio?.start === 'original' && model === 'irie-template';
-  const guide = original && approvedGuide(req.body.importedGuide);
-  if (req.body.importedGuide && !guide) return res.status(400).json({error:'Choose a supported style for Start from scratch.'});
+  const requestedGuide = req.body.importedGuide;
+  const guide = original && approvedGuide(requestedGuide === undefined ? p.site?.design?.importedGuide : requestedGuide);
+  if (requestedGuide != null && !guide) return res.status(400).json({error:'Choose a supported style for Start from scratch.'});
   const {run,controller,record,finish,verify} = beginReview(p,'build',cost);
   const input = structuredClone(approved);
   try {
