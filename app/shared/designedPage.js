@@ -10,6 +10,7 @@ import { heroPhoto, heroVideo, playHeroVideo } from './heroMedia.js';
 import { createElement as h, Fragment } from 'react';
 import { SiteRiseCalendar } from './riseCalendarView.js';
 import { SitePresentation } from './sitePresentation.js';
+import {approvedGuide,guideStyle,guideCSS} from './importedGuide.js';
 import { scratchComposition, usesCatalogGuide } from './getDesignBuildPlan.js';
 import { ScratchOpening, ScratchOfferings, ScratchGuide, ScratchNextStep, SCRATCH_COMPOSITION_CSS } from './scratchComposition.js';
 import { visitorNextStep, nextStepId } from './visitorNextStep.js';
@@ -259,7 +260,8 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   const servicesLayout = ({cards:'tiles',list:'rows',accordion:'accordion'})[direction.services] || design.servicesLayout;
   const [paper, ink, accent, accentInk, line] = theme ? [theme.bg,theme.ink,theme.accent,theme.accentInk,theme.line] : palettes[palette] || palettes.ink;
   const ride = rideDemo || hasRideJourney(site);
-  const composition = scratchComposition(site) || (ride ? 'service-index' : null);
+  const imported = !ride && !site.example && approvedGuide(design.importedGuide);
+  const composition = imported?.layout || scratchComposition(site) || (ride ? 'service-index' : null);
   const transportPhotos = ride ? design.rideJourneyPhotos || ridePhotos : null;
   const selectedPhoto = site.media?.image ? heroPhoto(site.media.image) : business.photo;
   const photo = ride && (!selectedPhoto || libraryPaths.has(selectedPhoto)) ? transportPhotos.buzz : selectedPhoto;
@@ -341,12 +343,14 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
     'data-contrast':design.highContrast, 'data-compact':design.compact,
     'data-opening':customOpening || undefined, 'data-long':customOpening && headline.length>32 || undefined,
     className: 'designed-site', 'data-level': animation, 'data-type': type, 'data-edition': edition, 'data-template': composition ? undefined : launch && !pieces.hero ? 'launch' : design.catalog || (css ? 'studio' : undefined),
-    style: { ...(theme ? { '--face':theme.display, '--weight':theme.displayWeight, '--radius':theme.radius } : {}), '--paper': paper, '--ink': ink, '--accent': accent, '--accent-ink': accentInk, '--line': line },
+    'data-guide':imported?.layout,
+    style: { ...(theme ? { '--face':theme.display, '--weight':theme.displayWeight, '--radius':theme.radius } : {}), '--paper': paper, '--ink': ink, '--accent': accent, '--accent-ink': accentInk, '--line': line, ...(imported ? guideStyle(imported) : {}) },
   },
   includeStyles && h('style', null, DESIGNED_PAGE_CSS),
   customOpening && h('style', null, OPENING_CSS),
   css && h('style', null, css),
   (composition || nextStep) && h('style',null,SCRATCH_COMPOSITION_CSS),
+  imported && h('style',null,guideCSS),
   ride && h('style',null,RIDE_JOURNEY_CSS),
   ride && h(RideJourneyControls),
   !frame.hideMenu && h('header', { className: 'designed-nav designed-wrap' },

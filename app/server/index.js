@@ -24,6 +24,7 @@ import { improveComponent } from './creative.js';
 import { localVision, hasLocalVision } from './vision.js';
 import { verifySource, hashHtml } from './verifySource.js';
 import { compose, currentProposal, fingerprint, planDirection } from './redesign.js';
+import {approvedGuide} from '../shared/importedGuide.js';
 import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -1040,6 +1041,8 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
     return res.status(409).json({error:'Open the website studio before building.'});
   const template = siteStarter(p.studio?.start);
   const original = p.studio?.start === 'original' && model === 'irie-template';
+  const guide = original && approvedGuide(req.body.importedGuide);
+  if (req.body.importedGuide && !guide) return res.status(400).json({error:'Choose a supported style for Start from scratch.'});
   const {run,controller,record,finish,verify} = beginReview(p,'build',cost);
   const input = structuredClone(approved);
   try {
@@ -1055,6 +1058,7 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
       site.design.presentation = {...site.design.presentation, kit, ...(video ? {video} : {})};
     }
     if (p.siteMedia) site.media = p.siteMedia;
+    if (guide) site.design.importedGuide = guide;
     if (template || original) site = await verify(site,true);
     if ((template || original) && model==='irie-template' && site.design?.templateArt) {
       const issues=templateIssues(site,original ? site.generation.layout : template.id,

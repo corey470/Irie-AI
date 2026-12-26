@@ -1,5 +1,5 @@
 import React, {useRef, useState} from 'react';
-import {clientStyle} from '../../shared/clientStyle.js';
+import {importGuide} from '../lib/importGuide.js';
 
 // Token files are licensed to the operator. Read locally, never send to Irie's
 // database, model routes or reusable starter gallery.
@@ -14,18 +14,17 @@ export default function ClientStyle({style, onChange}) {
     onChange(null);
     if(!file)return;
     try {
-      if (file.size>512*1024) throw new Error();
-      const data=clientStyle(JSON.parse(await file.text()));
+      const {display,...data}=await importGuide(file);
       if (current.current===revision) onChange(data);
     } catch {
-      if (current.current===revision) setError('Choose a GetDesign DTCG JSON file up to 512 KB with at least two colors.');
+      if (current.current===revision) setError('Choose a GetDesign ZIP (up to 16 MB), DESIGN.md or token JSON (up to 512 KB) with at least two colors.');
     }
   }
   return <fieldset className="getdesign-panel irie-stack">
     <legend>GetDesign Pro · Client style</legend>
     <p>Use your own GetDesign connection to add colors, type and spacing to this client’s brief. The file stays in this tab. Changing projects clears it.</p>
     <label className="studio-field">Design tokens (optional)
-      <input type="file" accept=".json,application/json" onChange={load}/>
+      <input type="file" accept=".json,.md,.zip,application/json" onChange={load}/>
     </label>
     {error && <p className="studio-error" role="alert">{error}</p>}
     {style && <>
