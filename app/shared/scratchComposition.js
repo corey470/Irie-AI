@@ -345,6 +345,14 @@ export const SCRATCH_COMPOSITION_CSS = `
 .scratch-request-links{display:flex;flex-wrap:wrap;gap:.4rem 1.25rem}
 .scratch-next-step .scratch-ask{margin-left:0;display:flex;width:fit-content}
 @media(max-width:760px){.scratch-next-step{grid-template-columns:1fr}}
+/* Keep long product names intact in a narrow editorial column. */
+@media(min-width:46.01rem){
+ .designed-site[data-guide][data-composition] .scratch-exhibit{
+   grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);align-items:center}
+ .designed-site[data-guide][data-composition] .scratch-exhibit h1{
+   font-size:clamp(2.35rem,5.3vw,6.5rem);line-height:1.04;word-break:normal;text-wrap:balance}
+ .designed-site[data-guide] .scratch-exhibit[data-visual=false]{grid-template-columns:1fr}
+}
 `;
 
 export function ScratchNextStep({ action, mia, acceptsRequests }) {
