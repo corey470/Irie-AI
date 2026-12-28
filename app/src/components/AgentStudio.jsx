@@ -1,3 +1,4 @@
+import MiaHandbook from './MiaHandbook.jsx';
 import MiaQuestions,{ShareQuestion} from './MiaQuestions.jsx';
 import MiaRecordings from './MiaRecordings.jsx';
 import {greetingClip,conversationReply,recordingLines} from '../../shared/miaReplyLibrary.js';
@@ -297,6 +298,8 @@ export default function AgentStudio({project,onProject,preset,role,brief='',inbo
         </>}
       </fieldset></form>
       <div>
+        {project && (project.kind==='agent' || (project.kind==='both' && project.site && !project.site.example)) &&
+          profile.name?.trim().toLowerCase()==='mia' && <MiaHandbook key={'book-'+project.id} project={project} dirty={dirty}/>}
         {project?.kind==='both' && project.site && !project.site.example && profile.name?.trim().toLowerCase()==='mia' &&
           <OwnerAnswers key={project.id} project={project} onProject={onProject} dirty={dirty}/>}
         <Conversation key={JSON.stringify([profile,project?.ownerReplies])} questionPath={project?.kind==='both' && project.site && !project.site.example ? '/api/projects/'+project.id+'/questions' : undefined}

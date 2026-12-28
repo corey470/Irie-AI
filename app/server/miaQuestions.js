@@ -4,6 +4,7 @@ import {previewProfile} from '../shared/rehearsal.js';
 
 // Both lists live in the encrypted project store. Only reviewed public wording
 // goes into a visitor profile. No visitor conversation is passed to the narrator.
+export {scope as questionScope};
 const scope=(p,demo)=>JSON.stringify([p.agentSourceId,demo?.business,p.site?.brand?.name]);
 const enabled=(p,demo)=>p?.kind==='both' && p.site && !p.site.example && demo?.name?.trim().toLowerCase()==='mia';
 // Resolve against the visitor's snapshot while a link includes Mia. Do not
@@ -76,9 +77,10 @@ export function installQuestions(app,{auth,owned,shared,profile,changed,narrator
     if (updatedAt!==p.updatedAt || !currentLink(p,req.body)) return problem(res,409,'The draft changed. Refresh questions first.');
     const entry=p.miaQuestions?.find(row=>row.id===id);
     const old=p.miaReplies?.find(row=>row.id===id);
-    if (!entry && !old) return unavailable(res);
+    const manual=id==='new' && discard!==true;
+    if (!manual && !entry && !old) return unavailable(res);
     if (discard!==true) {
-      if ((entry || old).scope!==current) return problem(res,409,'Review the current business before recording.');
+      if (!manual && (entry || old).scope!==current) return problem(res,409,'Review the current business before recording.');
       const prompt=clean(question,180);
       const script=clean(text,450);
       if (approved!==true || !prompt || replyKey(prompt).length<3 || !script || script.split(/\s+/).length>70)

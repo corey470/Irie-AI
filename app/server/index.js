@@ -1,5 +1,6 @@
 import {linkedAnswers} from './linkedAnswers.js';
 import {reviewed} from './miaQuestions.js';
+import {installHandbook} from './miaHandbook.js';
 import {installRecordings,removeRecordings,withRecordings,replyRevision} from './miaRecordings.js';
 import { installRetellPilot } from './retellPilot.js';
 import { installCallRehearsal } from './callRehearsal.js';
@@ -1434,7 +1435,7 @@ if (narrator) {
   setInterval(()=>narrator.tick().catch(()=>console.warn('Mia audio retry deferred')),800).unref();
 }
 
-installRecordings(app,{
+const miaWorkspace={
   save:persist,
   narrator,
   auth,
@@ -1442,8 +1443,12 @@ installRecordings(app,{
     const p=projectById(req.params.id);
     return customerWorkspace && p && p.userId===req.user.id ? p : null;
   },
-  shared: activeSharedPreview,
   profile: recordingProfile,
+};
+installHandbook(app,{...miaWorkspace,save:persistNow,linked:linkedAgent,projects:()=>db_().projects,users:()=>db_().users});
+installRecordings(app,{
+  ...miaWorkspace,
+  shared: activeSharedPreview,
   changed: p=>{p.updatedAt=new Date().toISOString();persist();},
 });
 
