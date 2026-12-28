@@ -29,8 +29,16 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
   const [progress,setProgress]=useState(()=>startsGuide(guide,initialQuestion) ? {} : null);
   const initialRequest = !progress && sendVisitorRequest && visitorRequestIntent(initialQuestion);
   const [requestType,setRequestType]=useState(initialRequest);
-  const [messages,setMessages]=useState(()=>initialQuestion && !initialRequest
-    ? [{question:initialQuestion,...conversationReply(profile,initialQuestion)}] : []);
+  const [turns,setMessages]=useState(()=>initialQuestion && !initialRequest
+    ? [{question:initialQuestion,followReplies:shared,...conversationReply(profile,initialQuestion)}] : []);
+  // Keep the original subject of a follow-up, even when its earlier turn
+  // leaves the log. Refresh answers without resubmitting any visitor action.
+  const messages=React.useMemo(()=>turns.map(turn=>{
+    if (!turn.followReplies || inputProfile.ride || inputProfile.scriptedResponse) return turn;
+    const fresh=conversationReply(profile,turn.question,turn.previous);
+    return {...turn,...fresh,audio:fresh.audio,subject:fresh.subject,options:fresh.options,
+      clarification:fresh.clarification,unanswered:fresh.unanswered};
+  }),[turns,inputProfile]);
   const [question,setQuestion]=useState('');
   const [booking,setBooking]=useState(false);
   const [handoff,setHandoff]=useState(null);
@@ -50,7 +58,7 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
   const last=messages.at(-1)?.answer || welcome(profile);
   useEffect(()=>{
     if (history.current) history.current.scrollTop=history.current.scrollHeight;
-  },[messages,requestType]);
+  },[turns,requestType]);
   useEffect(()=>()=>{if(!shared)window.speechSynthesis?.cancel()},[shared]);
   function listen(){
     greeting?.stop();
@@ -93,7 +101,8 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
       return;
     }
     const action = !shared && projectId && callProfile.role === 'receptionist' ? callIntent(value) : null;
-    const response=conversationReply(profile,value,messages.at(-1)?.subject);
+    const previous=messages.at(-1)?.subject;
+    const response=conversationReply(profile,value,previous);
     let answer = response.answer;
     if (action === 'transfer') {
       answer = callProfile.transferTarget ? 'I can try '+callProfile.transferTarget+'. Use Test calls below.' :
@@ -108,7 +117,7 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
     const audio=!action && response.audio;
     if (audio) greeting?.play(audio);
     if(response.update) profile.applyTripChoice(response.update);
-    setMessages(m=>[...m.slice(-9),{question:value,answer,audio,subject:action ? undefined : response.subject,options:response.options,
+    setMessages(m=>[...m.slice(-9),{question:value,answer,audio,previous,followReplies:shared && !action && !response.update,subject:action ? undefined : response.subject,options:response.options,
       clarification:!action && response.clarification,unanswered:!action && response.unanswered}]);
     setQuestion('');
     setBooking(!action && canBook(profile) && /\b(book|appointment|reserve|schedule|booking)\b/i.test(value));

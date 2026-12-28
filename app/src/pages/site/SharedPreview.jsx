@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { api } from '../../lib/api.js';
 import { Link } from '../../lib/router.jsx';
 import {Conversation,DraftAgent} from '../../components/AgentStudio.jsx';
@@ -11,10 +11,15 @@ import { Spinner } from '../../components/Ui.jsx';
 // A shared draft, opened by someone who is not signed in. The token is the
 // credential and it can be revoked; this page never exposes the account.
 export default function SharedPreview({ token }) {
+  return <VisitorSite key={token} token={token}/>;
+}
+
+function VisitorSite({token}) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [talkOpen, setTalkOpen] = useState(false);
-  const voiceProfile = data?.demo && previewProfile(data?.demo,data?.site);
+  const [revision,setRevision]=useState(null);
+  const voiceProfile = useMemo(()=>data?.demo && previewProfile(data.demo,data.site),[data?.demo,data?.site]);
   const session = useWebsiteMia(voiceProfile?.name,voiceProfile);
   const [heroTalkVisible, setHeroTalkVisible] = useState(true);
 
@@ -25,22 +30,85 @@ export default function SharedPreview({ token }) {
     return () => {
       document.title = previous;
     };
-  }, [data]);
+  }, [data?.site,data?.project]);
 
   useEffect(() => {
     let alive = true;
     fetch(`/api/preview/${encodeURIComponent(token)}`, { credentials: 'omit' })
-      .then((r) => r.json().then((body) => ({ ok: r.ok, body })))
-      .then(({ ok, body }) => {
+      .then((r) => r.json().then((body) => ({ ok: r.ok, body, initial:r.headers.get('X-Mia-Revision') })))
+      .then(({ ok, body, initial }) => {
         if (!alive) return;
         if (!ok) setError(body?.error || 'This preview link is not available.');
-        else setData(body);
+        else {setData(body);setRevision(initial)}
       })
       .catch(() => alive && setError('Could not load this preview.'));
     return () => {
       alive = false;
     };
   }, [token]);
+
+  // Preserve the site, open conversation and any in-progress request.
+  // Fetch a small conditional update, never reload the preview or play audio.
+  const talking=Boolean(session.request);
+  useEffect(()=>{
+    if (!revision) return;
+    let tag=revision;
+    let timer,active,done=false;
+    const pause=()=>{
+      clearTimeout(timer);
+      active?.abort();
+      active=null;
+    };
+    async function check(){
+      if (done || active || document.hidden || !navigator.onLine) return;
+      clearTimeout(timer);
+      const request=new AbortController();
+      active=request;
+      const timeout=setTimeout(()=>request.abort(),10000);
+      try {
+        const res=await fetch('/api/preview/'+encodeURIComponent(token)+'/replies',{
+          credentials:'omit',cache:'no-store',headers:{'If-None-Match':tag},signal:request.signal,
+        });
+        if (active!==request || res.status===304) return;
+        if (res.status===404 || res.status===410) {
+          done=true;
+          setData(null);
+          setError('This preview link is no longer active.');
+          return;
+        }
+        if (!res.ok) return;
+        const next=res.headers.get('ETag');
+        if (!next || next===tag) return;
+        const {recordings,ownerReplies}=await res.json();
+        if (active!==request || !Array.isArray(recordings) || !Array.isArray(ownerReplies)) return;
+        tag=next;
+        setData(current=>current && {...current,demo:{...current.demo,recordings,ownerReplies}});
+      } catch {
+        // A transient outage leaves the last good conversation usable.
+      } finally {
+        clearTimeout(timeout);
+        if (active===request) {
+          active=null;
+          if (!done) timer=setTimeout(check,talking?4000:15000);
+        }
+      }
+    }
+    function sync(){
+      if (document.hidden || !navigator.onLine) pause();
+      else check();
+    }
+    const events=['pageshow','focus','online','offline'];
+    for (const event of events) window.addEventListener(event,sync);
+    document.addEventListener('visibilitychange',sync);
+    if (talking) sync();
+    else timer=setTimeout(check,15000);
+    return ()=>{
+      done=true;
+      pause();
+      for (const event of events) window.removeEventListener(event,sync);
+      document.removeEventListener('visibilitychange',sync);
+    };
+  },[token,revision,talking]);
 
   useEffect(() => {
     if (!data?.voiceDemo || !(data.site?.design?.cinematic || data.site?.design?.pagePlan)) return;
@@ -49,7 +117,7 @@ export default function SharedPreview({ token }) {
     const observer = new IntersectionObserver(([entry]) => setHeroTalkVisible(entry.isIntersecting));
     observer.observe(hero);
     return () => observer.disconnect();
-  }, [data]);
+  }, [data?.site,data?.voiceDemo]);
 
   if (error) {
     return (

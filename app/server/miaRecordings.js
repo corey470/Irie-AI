@@ -1,6 +1,6 @@
 import {installQuestions,reviewed,replyProfile,sharing,currentLink} from './miaQuestions.js';
 import {createHash,randomUUID} from 'node:crypto';
-import {existsSync,rmSync} from 'node:fs';
+import {statSync,existsSync,rmSync} from 'node:fs';
 import path from 'node:path';
 import {previewProfile} from '../shared/rehearsal.js';
 import {recordingLines} from '../shared/miaReplyLibrary.js';
@@ -71,6 +71,17 @@ export function storeAutomatic(p,profile,wanted,script,bytes,hash,digest) {
   writeProtected(fileFor(p),clips);
 }
 
+// Each approval changes the reviewed wording. The offline recorder writes
+// versioned clips later, without necessarily touching the project's timestamp.
+// Check just the file metadata when visitors already have the latest replies.
+export function replyRevision(p) {
+  if (!p?.site || p.sharedDemo?.name?.trim().toLowerCase()!=='mia') return null;
+  const stat=statSync(fileFor(p),{bigint:true,throwIfNoEntry:false});
+  const rows=reviewed(p,p.sharedDemo).ownerReplies || [];
+  const marker=[rows,p.site?.design?.business?.name,p.site?.brand?.name,p.miaMutedSlots,stat && [String(stat.ino),String(stat.mtimeNs),String(stat.size)]];
+  return '"'+createHash('sha256').update(JSON.stringify(marker)).digest('hex')+'"';
+}
+
 export function withRecordings(project,demo,site,base) {
   if (!demo || !site) return demo;
   demo=reviewed(project,demo);
@@ -113,6 +124,16 @@ export function installRecordings(app,{auth,owned,shared,profile,changed,narrato
   app.get(route+'/:slot/:version',auth,(req,res)=>{
     const p=owned(req);
     return send(req,res,p,p && replyProfile(p,profile),req.params);
+  });
+  app.get('/api/preview/:token/replies',(req,res)=>{
+    res.set({'Cache-Control':'private, no-store','X-Robots-Tag':'noindex','Referrer-Policy':'no-referrer'});
+    const p=shared(req.params.token);
+    const tag=replyRevision(p);
+    if (!tag) return unavailable(res);
+    res.set('ETag',tag);
+    if (req.get('If-None-Match')===tag) return res.status(304).end();
+    const demo=withRecordings(p,p.sharedDemo,p.site,'/api/preview/'+req.params.token);
+    return res.json({recordings:demo.recordings || [],ownerReplies:demo.ownerReplies || []});
   });
   app.get('/api/preview/:token/recordings/:slot/:version',(req,res)=>{
     const p=shared(req.params.token);
