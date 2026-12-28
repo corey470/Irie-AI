@@ -1,3 +1,4 @@
+import {lessonKey} from '../../shared/lessonKey.js';
 import React,{useEffect,useState} from 'react';
 import {api} from '../lib/api.js';
 
@@ -18,8 +19,9 @@ export function ShareQuestion({path,question,shared}){
   </div>;
 }
 
-export default function MiaQuestions({project,onProject,dirty,onSaved}){
+export default function MiaQuestions({project,onProject,dirty,onSaved,draftReply,clearDraft}){
   const path='/api/projects/'+project.id+'/questions';
+  const panel=React.useRef(null);
   const [data,setData]=useState(null);
   const [selected,setSelected]=useState(null);
   const [question,setQuestion]=useState('');
@@ -44,6 +46,26 @@ export default function MiaQuestions({project,onProject,dirty,onSaved}){
     finally{setBusy(false)}
   }
   useEffect(()=>{load()},[path]);
+  useEffect(()=>{
+    if (!draftReply || !data || dirty) return;
+    const draft=draftReply;
+    if(!panel.current) return;
+    clearDraft();
+    if(draft.site!==project.id || draft.linkRevision!==data.linkRevision || draft.scope!==data.businessScope ||
+       draft.updatedAt!==project.updatedAt || draft.updatedAt!==data.updatedAt || selected) {
+      setError('The business, draft or shared link changed. Finish any edit and reopen the owner answer.');
+      return;
+    }
+    const matches=row=>!row.obsolete && lessonKey(row.question)===lessonKey(draft.question);
+    const current=data.replies.find(matches) || data.questions.find(r=>!r.privateTest && matches(r));
+    edit(current || {id:'new'});
+    const source=current?.question||draft.question;
+    setQuestion(source.length>180?'':source);
+    setText(draft.text);
+    setNotice('Private answer from '+draft.business+'. Edit the public wording, then approve it for this business.');
+    panel.current.open=true;
+    panel.current.scrollIntoView({block:'start'});
+  },[draftReply,data,dirty,project.id,project.updatedAt]);
   async function update(row,discard=false){
     setBusy(true);
     setError('');
@@ -62,8 +84,8 @@ export default function MiaQuestions({project,onProject,dirty,onSaved}){
     }catch(e){setError(e.message)}
     finally{setBusy(false)}
   }
-  return <details className="mia-clips mia-inbox" onToggle={e=>{if(e.currentTarget.open && !selected && !busy)load()}}>
-    <summary>Unanswered questions{data ? ' · '+data.questions.length+' new' : ''}</summary>
+  return <details ref={panel} className="mia-clips mia-inbox" onToggle={e=>{if(e.currentTarget.open && !selected && !busy)load()}}>
+    <summary>Unanswered questions{data ? ' · '+data.questions.length+' to review' : ''}</summary>
     <div className="mia-inbox-head">
       <small>Only questions people choose to send appear here. Visitors can’t see this inbox.</small>
       <button type="button" disabled={busy || !!selected} onClick={load}>Refresh</button>
@@ -83,16 +105,18 @@ export default function MiaQuestions({project,onProject,dirty,onSaved}){
         <label>Mia’s answer
           <textarea rows={4} maxLength={450} value={text} onChange={e=>{setText(e.target.value);setApproved(false)}}/>
         </label>
+        <small>{text.length} / 450 characters · {text.trim()?text.trim().split(/\s+/).length:0} / 70 words</small>
         <small>Use up to 70 words. Remove personal details. Keep the original wording if you want Mia to match it.</small>
+        <p>Review for <strong>{project.business?.name || project.name}</strong>. This updates only this website’s reply.</p>
         <label><input type="checkbox" checked={approved} onChange={e=>setApproved(e.target.checked)}/> I approve this question and answer for {data.live?'everyone with the current link':'visitors'}.</label>
-        <button className="agent-save" type="button" disabled={!approved || !question.trim() || !text.trim()} onClick={()=>update(selected)}>
+        <button className="agent-save" type="button" disabled={!approved || !question.trim() || !text.trim() || text.length>450 || text.trim().split(/\s+/).length>70} onClick={()=>update(selected)}>
           {data.live ? (data.localVoice?'Update link and record reply':'Update link') : data.localVoice?'Save and record reply':'Save reply'}</button>
         <button type="button" onClick={()=>edit(null)}>Cancel</button>
       </> : <>
         <button type="button" disabled={data.replies.length>=6} onClick={()=>edit({id:'new'})}>Write a visitor reply</button>
         {!data.questions.length && <p>No questions waiting.</p>}
         {data.questions.map(row=><div className="mia-inbox-row" key={row.id}>
-          <small>{row.privateTest?'Private test':'Visitor'} · {new Date(row.created).toLocaleDateString()}</small>
+          <small>{row.occurrences??1} submissions · {row.privateTest?'Private test':'Visitor'} · {new Date(row.lastSeen??row.created).toLocaleDateString()}</small>
           <strong>{row.question}</strong>
           <div><button type="button" disabled={row.obsolete} onClick={()=>edit(row)}>Add reply</button>
             <button type="button" onClick={()=>update(row,true)}>Dismiss</button></div>

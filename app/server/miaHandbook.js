@@ -1,3 +1,4 @@
+import {lessonKey} from '../shared/lessonKey.js';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {profileFor} from '../shared/rehearsal.js';
 import {reviewed,replyProfile,questionScope} from './miaQuestions.js';
@@ -65,12 +66,16 @@ export function installHandbook(app,{auth,owned,linked,profile,projects,users,sa
       const snapshot=replyProfile(p,profile);
       const answers=reviewed(p,snapshot)?.ownerReplies || [];
       const approved=answers.map(({question,text})=>'### '+question+'\n\n'+text).join('\n\n');
-      const waiting=(p.miaQuestions || []).filter(row=>!row.privateTest && row.scope===questionScope(p,snapshot)).slice(0,12).map(row=>row.question);
+      const inbox=(p.miaQuestions || []).filter(row=>!row.privateTest && row.scope===questionScope(p,snapshot))
+        .sort((a,b)=>(b.occurrences??1)-(a.occurrences??1) || (b.lastSeen??b.created)-(a.lastSeen??a.created));
+      const waiting=inbox.slice(0,12).map(row=>row.question);
+      const repeats=inbox.slice(0,12).map(row=>row.occurrences??1);
       const lines=[book.body];
       if (approved) lines.push('## Approved visitor replies for this website\n\n'+approved);
       const invitation=book.invite?.expires>now() ? {expires:book.invite.expires,questions:book.invite.questions} : null;
       return {business:demo.business,revision:book.revision,body:book.body,limit,
-        markdown:lines.join('\n\n').trimEnd()+'\n',pending:book.pending,invitation,waiting,
+        markdown:lines.join('\n\n').trimEnd()+'\n',pending:book.pending.map(row=>({...row,canDraft:row.site===p.id && p.kind==='both'
+          && row.scope===questionScope(p,snapshot) && row.linkRevision===(p.sharedAt||null)})),invitation,waiting,repeats,
         history:book.history.map(({body,...row})=>row),approved:answers};
     };
     if (req.method==='GET'||req.method==='HEAD') {
@@ -86,8 +91,10 @@ export function installHandbook(app,{auth,owned,linked,profile,projects,users,sa
       if (!Array.isArray(questions) || !questions.length || questions.length>8 ||
           questions.some(q=>!valid(q,240)||!q.trim()||/[\n\r]/.test(q))) return fail(res,400,'Use one to eight short questions, one per line.');
       if (book.pending.length>=12) return fail(res,409,'Review the pending submissions first.');
+      if(new Set(questions.map(lessonKey)).size!==questions.length || questions.some(q=>!lessonKey(q)))
+        return fail(res,400,'Ask each question once. Merge repeated questions before sharing.');
       token=randomBytes(32).toString('base64url');
-      next.invite={digest:hash(token),expires:now()+lifetime,questions:questions.map(s=>s.trim()),site:p.id};
+      next.invite={digest:hash(token),expires:now()+lifetime,questions:questions.map(s=>s.trim()),site:p.id,scope:questionScope(p,replyProfile(p,profile)),linkRevision:p.sharedAt||null};
     }else if(action==='revoke'){
       delete next.invite;
     }else if(action==='dismiss'){
@@ -130,7 +137,7 @@ export function installHandbook(app,{auth,owned,linked,profile,projects,users,sa
     if(answers===undefined)return res.json({business:resolve(p).demo.business,questions:invite.questions});
     if(!Array.isArray(answers) || answers.length!==invite.questions.length || !answers.some(a=>typeof a==='string' && a.trim()) ||
       answers.some(a=>!valid(a,900)))return fail(res,400,'Answer at least one question. Keep each answer under 900 characters.');
-    book.pending=[{id:randomUUID(),at:stamp(),questions:invite.questions,answers:answers.map(s=>s.trim())},...book.pending];
+    book.pending=[{id:randomUUID(),at:stamp(),site:p.id,scope:invite.scope,linkRevision:invite.linkRevision,questions:invite.questions,answers:answers.map(s=>s.trim())},...book.pending];
     delete book.invite;
     book.revision=randomUUID();
     save();

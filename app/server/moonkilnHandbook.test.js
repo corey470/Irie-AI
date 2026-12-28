@@ -47,6 +47,7 @@ test('Moonkiln operator controls the linked file, owner suggestions and approved
   const saved=await call(a,{action:'save',revision:start.revision,body});
   assert.equal((await call(s)).body,body);
   const questions=['How do the lockers work?'];
+  await call(s,{revision:saved.revision,action:'invite',questions:[questions[0],'Please '+questions[0]]},'studio',400);
   const invite=await call(s,{revision:saved.revision,action:'invite',questions});
   assert.deepEqual(await brief(invite.token),{business:business.name,questions});
   assert(!JSON.stringify(rows).includes(invite.token));
@@ -56,6 +57,11 @@ test('Moonkiln operator controls the linked file, owner suggestions and approved
   await call(a,{action:'save',revision:invite.revision,body:'Stale'},'studio',409);
   const pending=await call(a);
   assert.equal(pending.pending.length,1);
+  assert.equal((await call(s)).pending[0].canDraft,true);
+  assert.equal(pending.pending[0].canDraft,false);
+  assert.equal((await call(s)).pending[0].scope,(await call(inbox)).businessScope);
+  assert.equal((await call(inbox)).replies.length,0);
+  assert(!JSON.stringify(await call(inbox)).includes('front desk'));
   assert.equal(pending.body,body);
   assert(!JSON.stringify(reviewed(site,profileFor(site))).includes('front desk'));
   const update=await call(s,{action:'save',id:pending.pending[0].id,revision:pending.revision,body:body+'\nUse the front desk'});

@@ -225,6 +225,7 @@ export function DraftAgent({profile,id,shared=false,session,sendVisitorRequest,q
 export default function AgentStudio({project,onProject,preset,role,brief='',inboxRequest=''}) {
   const {navigate}=useRouter();
   const standalone=!project || project.kind==='agent';
+  const [ownerDraft,setOwnerDraft]=useState(null);
   const [agentId,setAgentId]=useState(project?.agentPreset || preset?.id || 'business');
   const [profile,setProfile]=useState(()=>project ? profileFor(project) : {
     ...profileFor({}),appointments:'book-and-cancel',role:role || 'receptionist',description:brief,services:businessBrief(brief).services.join('\n')
@@ -299,9 +300,9 @@ export default function AgentStudio({project,onProject,preset,role,brief='',inbo
       </fieldset></form>
       <div>
         {project && (project.kind==='agent' || (project.kind==='both' && project.site && !project.site.example)) &&
-          profile.name?.trim().toLowerCase()==='mia' && <MiaHandbook key={'book-'+project.id} project={project} dirty={dirty}/>}
+          profile.name?.trim().toLowerCase()==='mia' && <MiaHandbook onDraft={setOwnerDraft} key={'book-'+project.id} project={project} dirty={dirty}/>}
         {project?.kind==='both' && project.site && !project.site.example && profile.name?.trim().toLowerCase()==='mia' &&
-          <OwnerAnswers key={project.id} project={project} onProject={onProject} dirty={dirty}/>}
+          <OwnerAnswers draftReply={ownerDraft?.site===project.id?ownerDraft:null} clearDraft={()=>setOwnerDraft(null)} key={project.id} project={project} onProject={onProject} dirty={dirty}/>}
         <Conversation key={JSON.stringify([profile,project?.ownerReplies])} questionPath={project?.kind==='both' && project.site && !project.site.example ? '/api/projects/'+project.id+'/questions' : undefined}
           profile={{...profile,ownerReplies:project?.ownerReplies}} callProfile={project ? profileFor(project) : profile} projectId={project?.id}/>
         {project?.kind === 'both' && <MiaMessageInbox key={project.id} projectId={project.id} focusRequest={inboxRequest}/>}

@@ -76,8 +76,14 @@ test('Moonkiln visitor opt-in, private review, offline audio, share lock and ret
   assert.equal(scripts.length,0);
   assert(!JSON.stringify(withRecordings(p,demo,p.site,project)).includes(question));
   await api(inbox,undefined,401,false);
+  await api(link,{...body,question:'Please, '+question.toLowerCase()},200,false);
+  assert.equal(p.miaQuestions.length,1);
+  assert.equal(p.miaQuestions[0].occurrences,3);
+  assert.equal(p.miaQuestions[0].privateTest,false);
+  assert(!JSON.stringify(await poll()).includes('occurrences'));
   const list=await api(inbox);
   assert.equal(list.questions.length,1);
+  assert.equal(list.questions[0].occurrences,3);
   const draft={id:list.questions[0].id,question:prompt,text,updatedAt:list.updatedAt,approved:true};
   await api(inbox,draft,409,true,'PATCH');
   p.sharedAt='first-share';

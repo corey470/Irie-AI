@@ -1,0 +1,12 @@
+.owner-teach { display:grid; gap:16px; min-width:0; overflow-wrap:anywhere; }
+.owner-teach h2 { margin:0; font-size:clamp(1.3rem,4vw,1.8rem); line-height:1.23; letter-spacing:-.025em; }
+.owner-teach .lesson-row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.owner-teach small { font-size:.91rem; line-height:1.5; }
+.owner-teach label { display:grid; gap:7px; min-width:0; }
+.owner-teach textarea { box-sizing:border-box; width:100%; min-width:0; padding:12px; border-radius:10px; font:inherit; line-height:1.45; resize:vertical; }
+.owner-teach button { width:auto; min-height:44px; padding:10px 16px; border-radius:10px; border:1px solid currentColor; background:transparent; color:inherit; cursor:pointer; font-weight:650; }
+.owner-teach button.lesson-primary { background:var(--owner-accent,#164539); color:white; border:1px solid transparent; }
+.owner-teach button:focus-visible { outline:3px solid #ba8115; outline-offset:3px; }
+.owner-teach button:disabled { opacity:.55; cursor:default; }
+.owner-teach .lesson-recap { border-bottom:1px solid #80808050; padding-bottom:14px; }
+.owner-teach .lesson-recap p { white-space:pre-line; margin:6px 0; }
