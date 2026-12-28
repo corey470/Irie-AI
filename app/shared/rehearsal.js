@@ -13,7 +13,7 @@ export function canCancel(profile) {
 // Owner rehearsal settings stay private. No transcript, provider or generated claims.
 export function profileFor(project) {
   const saved = project.rehearsal || {};
-  const business = project.business || {};
+  const business = project.linkedAgent?.business || project.business || {};
   return {
     role: saved.role === 'assistant' ? 'assistant' : 'receptionist',
     name: saved.name || project.agent?.persona || 'Mia',
@@ -69,6 +69,16 @@ export function welcome(p) {
 
 const words = value => String(value || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 
+// Only use the reviewed ride destination, never arbitrary links in visitor notes.
+export function rideHandoff(profile) {
+  if (profile.bookingLink || !/^irie transportation$/i.test(profile.business?.trim())) return profile;
+  const destination=rideBooking.replace(/^https:\/\//,'');
+  const mentioned=(profile.description || '').split(/\s+/).some(word=>
+    word.replace(/^https:\/\//i,'').replace(/[.!?,]$/,'')===destination);
+  if (!mentioned) return profile;
+  return {...profile,ride:true,bookingLink:rideBooking};
+}
+
 export function previewProfile(profile, site) {
   if (!site) return profile;
   const visible = (site.sections || []).filter(section=>!section.hidden);
@@ -116,12 +126,15 @@ export function reply(p, question) {
   if (topic?.text) return topic.text;
   if (/\b(hours|open|closed?)\b/.test(q)) return p.hours || 'Opening hours haven’t been added to this preview.';
   if (/\b(address|located|location)\b/.test(q) || /^(where are you|where is the office)\b/.test(q)) return p.location || unknown;
-  if (p.ride && /\b(fares?|prices?|pricing|costs?|quote|estimate|how much)\b/.test(q))
-    return 'The trip estimator shows starting fares. Send your route and pickup time through Book Irie Rides for a written quote.';
-  if (p.bookingLink && /\b(book|booking|request a ride|request my ride|reserve|schedule|appointment)\b/.test(q))
+  if (p.bookingLink && /\b(book|request (?:a|my) ride|ride request|bookings?|reservation|reserve|schedule|appointment)\b/.test(q))
     return p.ride
       ? 'Open Book Irie Rides to share your pickup, destination and timing. The team will review your request and confirm the fare and vehicle in writing.'
       : 'Use the link below to continue with '+(p.business || 'the business')+'.';
+  if (p.ride && /\b(fares?|prices?|pricing|costs?|quote|estimate|how much)\b/.test(q)) {
+    const price=listedPrice(p,q);
+    if (price && !/\b(discounts?|available|availability|how long|cancel|off|free)\b/.test(q)) return price;
+    return 'The trip estimator shows starting fares. Send your route and pickup time through Book Irie Rides for a written quote.';
+  }
   if (asksForNextStep(p.nextStep,q)) return nextStepReply(p.nextStep);
   if (/\b(prices?|pricing|costs?|fees?|how much)\b/.test(q) &&
       !/\b(discounts?|available|availability|appointments?|how long|book|reserve|schedule|cancel|off|free)\b/.test(q))

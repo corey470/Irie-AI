@@ -4,7 +4,7 @@ import {examples,sampleServices} from '../../shared/agentExamples.js';
 import React, {useState,useEffect,useRef} from 'react';
 import {Link,useRouter} from '../lib/router.jsx';
 import {post,patch} from '../lib/api.js';
-import {profileFor,welcome,serviceLabels,canBook,canCancel,callIntent} from '../../shared/rehearsal.js';
+import {rideHandoff,profileFor,welcome,serviceLabels,canBook,canCancel,callIntent} from '../../shared/rehearsal.js';
 import {visitorRequestIntent,visitorRequestTypes} from '../../shared/visitorRequests.js';
 import VisitorRequest from './VisitorRequest.jsx';
 import {nextStepId,startsGuide,guideTurn} from '../../shared/visitorNextStep.js';
@@ -18,7 +18,8 @@ import MiaVoiceSample from './MiaVoiceSample.jsx';
 import {sharedMiaSample} from '../lib/miaAgentSamples.js';
 import '../styles/platform.css';
 
-export function Conversation({profile,callProfile=profile,projectId,shared=false,initialQuestion='',onGuide,sendVisitorRequest,greeting}) {
+export function Conversation({profile:inputProfile,callProfile=inputProfile,projectId,shared=false,initialQuestion='',onGuide,sendVisitorRequest,greeting}) {
+  const profile=rideHandoff(inputProfile);
   const guide=profile.nextStep;
   const [progress,setProgress]=useState(()=>startsGuide(guide,initialQuestion) ? {} : null);
   const initialRequest = !progress && sendVisitorRequest && visitorRequestIntent(initialQuestion);
@@ -241,7 +242,7 @@ export default function AgentStudio({project,onProject,preset,role,brief='',inbo
     <div className="agent-columns">
       <form onSubmit={save} className="agent-fields"><fieldset disabled={busy}>
         {linked ? <>
-          <p>This draft answers with this website’s details.</p>
+          <p>{linked.usesAgentFacts ? 'This draft uses the linked agent’s business details. Edit them under Agents.' : 'The business names differ, so this draft uses the website’s details.'}</p>
           <AgentFunctions profile={profile} linkedAgent={linked} savedProject/>
           <Link className="studio-secondary" to={'/projects/'+linked.id}>Open linked agent</Link>
         </> : <>

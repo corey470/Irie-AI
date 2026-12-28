@@ -489,13 +489,18 @@ function linkedAgent(project) {
     source.rehearsal && !source.getDesign ? source : null;
 }
 
-function withLinkedRehearsal(project) {
-  const source = customerWorkspace && linkedAgent(project);
+function withLinkedRehearsal(project, source = customerWorkspace && linkedAgent(project)) {
   if (!source) return project;
-  // The website remains the source for business facts. Custom instructions or
-  // greetings can contain client-specific details and stay with the source.
+  // Project answers at read time. Never persist the source business over the page
+  // or forward its private greeting, notes, history or connection settings.
+  const {business,description,services,location,hours}=profileFor(source);
+  // The same persona can also be used as a template for an unrelated business.
+  const sameBusiness=business && business.trim().toLowerCase()===project.business?.name?.trim().toLowerCase();
+  const facts=sameBusiness
+    ? {name:business,description,services:services.split('\n'),city:location,hoursText:hours}
+    : project.business;
   const {name,role,tone,appointments,transferTarget,takeMessages} = source.rehearsal;
-  return {...project, rehearsal:{name,role,tone,appointments,transferTarget,takeMessages}};
+  return {...project, business:facts, rehearsal:{name,role,tone,appointments,transferTarget,takeMessages}};
 }
 
 function touchDraft(project) {
@@ -2425,9 +2430,10 @@ function projectPublic(p) {
   const source = customerWorkspace && linkedAgent(p);
   const proposal = currentProposal(p);
   const {screens,...comparison} = proposal?.comparison || {};
+  const answers=withLinkedRehearsal(p,source);
   return {
-    rehearsal:withLinkedRehearsal(p).rehearsal,
-    linkedAgent:source ? {id:source.id,name:source.rehearsal.name,projectName:source.name} : null,
+    rehearsal:answers.rehearsal,
+    linkedAgent:source ? {id:source.id,name:source.rehearsal.name,projectName:source.name,usesAgentFacts:answers.business!==p.business,...(answers.business!==p.business ? {business:answers.business} : {})} : null,
     linkedWebsites:customerWorkspace && p.kind === 'agent' ? projectsFor(p.userId)
       .filter(site => site.agentSourceId === p.id)
       .map(site => ({id:site.id,name:site.name})) : [],

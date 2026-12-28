@@ -88,3 +88,24 @@ test('questions about a named service only quote the saved price and qualifiers'
   for (const q of ['How much for color?', 'How much for a cut?', 'What is the discount price on a blowout?', 'How much for a blowout and trim?'])
     assert.match(reply(p,q),/don’t have/);
 });
+
+test('linked transportation drafts use the saved fare and the same external handoff as Agents', async()=>{
+  const {rideHandoff}=await import('../shared/rehearsal.js');
+  const {rideBooking}=await import('../shared/rideJourneyData.js');
+  const facts={name:'IRiE Transportation',description:'Request a ride at '+rideBooking+'.',
+    services:['MCO from $150 for New Smyrna Beach pickups'],city:'New Smyrna Beach',hoursText:'By request'};
+  const site={design:{business:facts,destination:'link',link:rideBooking},generation:{model:'GetDesign layout'}};
+  const source=profileFor({business:facts,rehearsal:input});
+  const linked=profileFor({linkedAgent:{business:facts},business:{name:'Old',services:['MCO $90']},rehearsal:input});
+  assert.deepEqual(linked,source);
+  for (const profile of [rideHandoff(source),previewProfile(linked,site)]) {
+    assert.equal(reply(profile,'How much is a ride to MCO?'),facts.services[0]);
+    assert.equal(reply(profile,'What is the MCO fare?'),facts.services[0]);
+    assert.doesNotMatch(reply(profile,'How much for XYZ?'),/150/);
+    assert.equal(profile.bookingLink,rideBooking);
+    for (const question of ['How do I book a ride?', 'Request a ride']) {
+      assert.match(reply(profile,question),/Book Irie Rides/);
+    }
+  }
+  assert.equal(rideHandoff({...source,description:rideBooking+'.example.com'}).bookingLink,undefined);
+});
