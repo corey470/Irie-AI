@@ -47,3 +47,39 @@ test('Moonkiln will not quote unsaved offers, policies, totals or a hidden intro
   assert(!recordingLines(hidden).some(line=>line.id==='about'));
   assert(!recordedAnswer(hidden,'Do you have anything for beginners?').answer.includes(about.body));
 });
+
+test('Moonkiln learns unfamiliar service names and vocabulary from visible copy alone',()=>{
+  const revision={...studio,services:'Dawn session $72 including materials\nTwilight session from $91 including refreshments',
+    description:'Make a keepsake at Dawn, or decorate a platter at Twilight.',
+    topics:[{name:'What should I wear to Dawn?',text:'Wear your studio apron.'},
+      {name:'Can I park nearby?',text:'Use the marked studio lot.'}]};
+  const lines=recordingLines(revision).map(({id,text})=>({id,text,audio:id}));
+  const type=(q,last)=>recordedAnswer({...revision,recordings:lines},q,last?.subject);
+  const early=type('I’d love to make a keepsake. What would I pay?');
+  assert.equal(early.audio,'service-0');
+  assert.match(type('What comes with that?',early).answer,/materials/);
+  const clothes=type('What do I wear?',early);
+  assert.equal(clothes.audio,'topic-0');
+  assert.equal(type('How much was that again?',clothes).audio,'service-0');
+  const later=type('And decorating a platter?',early);
+  assert.equal(later.audio,'service-1');
+  assert.match(type('What’s the fee for that?',later).answer,/from \$91/);
+  assert.equal(type('How much for a session?').audio,'services');
+  assert.equal(type('Is there parking nearby?').audio,'topic-1');
+  assert.equal(type('What’s the cancellation fee for Dawn?').audio,undefined);
+  assert.equal(type('Can I still get the wheel class?').audio,undefined);
+  assert.doesNotMatch(type('How much?',ask('Wheel class?')).answer,/\$65/);
+  const changed={...revision,services:revision.services.replace('$72','$75')};
+  assert.match(recordedAnswer(changed,'What does the keepsake cost?').answer,/\$75/);
+});
+
+test('Moonkiln picks an offering by its saved inclusions and protects unsupported follow-ups',()=>{
+  for(const [q,slot] of [['Which one comes with firing?','service-0'],['How much for the one with the bowl?','service-1'],
+    ['How much would a birthday celebration cost?', 'service-2'],['Can I get directions?', 'location']])
+    assert.equal(ask(q).audio,slot,q);
+  for(const q of ['Can I get a refund for that?', 'What if I have nine guests?', 'How much does shipping cost?', 'How much for an advanced sculpture class?', 'Is lunch included?']) {
+    const result=ask(q,ask('Tell me about the wheel'));
+    assert.equal(result.audio,undefined,q);
+    assert.doesNotMatch(result.answer,/\$|Yes,/,q);
+  }
+});
