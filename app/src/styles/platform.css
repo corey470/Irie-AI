@@ -164,3 +164,17 @@
 .mia-inbox blockquote {margin:0}
 
 .agent-log .mia-reply-update {display:block;font-size:12px;font-weight:600;line-height:1.5;margin-bottom:3px}
+
+.mia-book fieldset {margin-top:1rem;overflow-wrap:anywhere}
+.mia-book fieldset details {display:grid;gap:.6rem}
+.mia-book fieldset summary {margin-bottom:.65rem}
+.mia-book textarea {font:14px/1.5 ui-monospace,monospace}
+.mia-book [role=alert],.mia-brief [role=alert] {color:var(--destructive,#ad3546)}
+.mia-brief {width:min(100% - 2rem,38rem);margin:6vh auto;overflow-wrap:anywhere;line-height:1.5}
+.mia-brief form,.mia-brief label {display:grid;gap:.6rem}
+.mia-brief form {gap:1.25rem;margin:1.5rem 0}
+.mia-brief h1,.mia-brief p {margin:0}
+.mia-brief label {font-weight:600}
+.mia-brief textarea {width:100%;border:1px solid var(--border);background:var(--card);color:inherit;padding:12px;border-radius:12px;resize:vertical;font-family:inherit;font-size:16px;line-height:1.45;font-weight:400}
+.mia-brief button {color:var(--background);background:var(--foreground);border-radius:10px;padding:14px;cursor:pointer}
+.mia-brief button:disabled {opacity:.55;cursor:default}

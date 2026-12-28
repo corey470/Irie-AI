@@ -1,3 +1,4 @@
+import {BusinessInterview} from './components/MiaHandbook.jsx';
 import Workspace from './components/Workspace.jsx';
 import RetellPilot from './components/RetellPilot.jsx';
 import {Link} from './lib/router.jsx';
@@ -193,6 +194,7 @@ function Shell() {
 const Admin = React.lazy(()=>import('./pages/Admin.jsx'));
 
 export default function App() {
+  if (window.location.pathname==='/mia-brief') return <BusinessInterview/>;
   if (/^\/admin\/?$/.test(window.location.pathname)) {
     return <React.Suspense fallback={<main>Loading dashboard…</main>}><Admin /></React.Suspense>;
   }

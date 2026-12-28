@@ -47,6 +47,8 @@ export function installBeta(app) {
     if (req.method==='POST' && /^\/guest-preview\/prj_[\w-]{12}\/(?:session|voice\/call)\/?$/.test(req.path)) return next();
     if (['GET','HEAD'].includes(req.method) && /^\/preview\/[\w-]{24}\/replies\/?$/.test(req.path)) return next();
     if (req.method==='POST' && /^\/preview\/[\w-]{24}\/(?:requests|questions)\/?$/.test(req.path)) return next();
+    if (req.method==='POST' && req.path==='/mia-brief') return next();
+    if (['GET','HEAD','POST'].includes(req.method) && /^\/projects\/prj_[\w-]{12}\/mia-book\/?$/.test(req.path)) return next();
     if (['GET','HEAD','POST','PATCH'].includes(req.method) && /^\/projects\/prj_[\w-]{12}\/questions\/?$/.test(req.path)) return next();
     if (['GET','HEAD','POST','PUT','DELETE'].includes(req.method) && /^\/projects\/prj_[\w-]{12}\/recordings\/?$/.test(req.path)) return next();
     if (['GET','HEAD'].includes(req.method) && /^\/(?:projects\/prj_[\w-]{12}|preview\/[\w-]{24})\/recordings\/[a-z]+(?:-\d+)?\/[a-f0-9-]{36}\/?$/.test(req.path)) return next();

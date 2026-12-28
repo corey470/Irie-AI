@@ -7,14 +7,14 @@ export function ShareQuestion({path,question,shared}){
     setStatus('Sending…');
     try{
       const result=await api(path,{method:'POST',credentials:shared?'omit':'same-origin',body:{question,consent:true}});
-      setStatus(result?.saved ? 'Saved for the owner to review.' : 'Couldn’t confirm delivery.');
+      setStatus(result?.saved ? 'Saved for Mia’s operator to review.' : 'Couldn’t confirm delivery.');
     }catch(e){setStatus(e.message)}
   }
   if (!path) return null;
   return <div className="mia-unknown">
-    <small>Send just this question to the owner to improve Mia’s replies. Leave out contact details.</small>
+    <small>Send just this question to Mia’s operator to improve Mia’s replies. Leave out contact details.</small>
     {status ? <small role="status">{status}</small> :
-      <button type="button" onClick={send}>{shared?'Send question to owner':'Save to unanswered questions'}</button>}
+      <button type="button" onClick={send}>{shared?'Send question for review':'Save to unanswered questions'}</button>}
   </div>;
 }
 
@@ -74,9 +74,9 @@ export default function MiaQuestions({project,onProject,dirty,onSaved}){
     {notice && <p role="status">{notice}</p>}
     {data && <fieldset disabled={busy || dirty}>
       {selected ? <>
-        <small>{selected.text?'Saved question':'Private submission'}</small>
-        <blockquote>{selected.question}</blockquote>
-        {!selected.text && <button type="button" onClick={()=>{setQuestion(selected.question.slice(0,180));setApproved(false)}}>Use submitted wording</button>}
+        <small>{selected.id==='new'?'Operator reply':selected.text?'Saved question':'Private submission'}</small>
+        {selected.question && <blockquote>{selected.question}</blockquote>}
+        {selected.question && !selected.text && <button type="button" onClick={()=>{setQuestion(selected.question.slice(0,180));setApproved(false)}}>Use submitted wording</button>}
         <label>Public question
           <input value={question} maxLength={180} placeholder="Write a question anyone could ask" onChange={e=>{setQuestion(e.target.value);setApproved(false)}}/>
         </label>
@@ -89,6 +89,7 @@ export default function MiaQuestions({project,onProject,dirty,onSaved}){
           {data.live ? (data.localVoice?'Update link and record reply':'Update link') : data.localVoice?'Save and record reply':'Save reply'}</button>
         <button type="button" onClick={()=>edit(null)}>Cancel</button>
       </> : <>
+        <button type="button" disabled={data.replies.length>=6} onClick={()=>edit({id:'new'})}>Write a visitor reply</button>
         {!data.questions.length && <p>No questions waiting.</p>}
         {data.questions.map(row=><div className="mia-inbox-row" key={row.id}>
           <small>{row.privateTest?'Private test':'Visitor'} · {new Date(row.created).toLocaleDateString()}</small>
