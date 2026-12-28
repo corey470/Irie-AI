@@ -113,7 +113,7 @@ export function createNarrator({projects,profile,save,render=renderLine,now=Date
         return;
       }
       const pending=lines.filter(row=>(!task.answersOnly || row.id.startsWith('answer-')) && !row.version && !p.miaMutedSlots?.includes(row.id));
-      // Owner-approved answers have six dedicated slots, independent of the
+      // Operator-approved answers have dedicated slots, independent of the
       // twelve standard replies. A full service menu cannot starve the inbox.
       const inUse=Object.entries(clips).filter(([id,clip])=>!id.startsWith('answer-') && !clip.generated).length+
         lines.filter(l=>!l.id.startsWith('answer-') && l.version && clips[l.id].generated).length;

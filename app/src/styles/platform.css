@@ -178,3 +178,10 @@
 .mia-brief textarea {width:100%;border:1px solid var(--border);background:var(--card);color:inherit;padding:12px;border-radius:12px;resize:vertical;font-family:inherit;font-size:16px;line-height:1.45;font-weight:400}
 .mia-brief button {color:var(--background);background:var(--foreground);border-radius:10px;padding:14px;cursor:pointer}
 .mia-brief button:disabled {opacity:.55;cursor:default}
+.mia-knowledge .mia-training {display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
+.mia-knowledge .mia-training h4 {margin:0}
+.mia-knowledge textarea,.mia-knowledge input:not([type=checkbox]) {min-width:0;font-size:16px}
+.mia-knowledge [type=checkbox] {accent-color:currentColor}
+.mia-knowledge .mia-inbox-row {white-space:normal;overflow-wrap:anywhere}
+.mia-knowledge .mia-training summary {font-size:.9rem}
+.mia-knowledge .mia-training button:disabled {opacity:.55}

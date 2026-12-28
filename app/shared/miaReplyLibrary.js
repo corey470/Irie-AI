@@ -1,4 +1,4 @@
-import {welcome,reply,serviceLabels} from './rehearsal.js';
+import {welcome,reply,serviceLabels,callIntent} from './rehearsal.js';
 
 // Only prompts the visitor can see. Never record an arbitrary visitor's message.
 export function recordingLines(p) {
@@ -170,14 +170,33 @@ export function conversationReply(profile,question,previous) {
   return {...result,answer:clarificationPrompts[slot],audio:'/audio/mia/'+slot+'.mp3',clarification:undefined};
 }
 
+// Exact reviewed alternatives only. Keep qualifiers, quantities and negation.
+export function matchingReply(rows,key) {
+  if (!key) return;
+  return rows?.find(row=>replyKey(row.question)===key || row.aliases?.some(q=>replyKey(q)===key));
+}
+
+// A reviewed, specific question can correct an inferred service match.
+// Keep structured actions, core facts and explicit menu prompts authoritative.
+export function teachable(p,question){
+  const key=replyKey(question);
+  if (!key || p.ride || p.scriptedResponse || callIntent(key) ||
+      /\b(book|booking|reserve|schedule|appointment|cancel|message|quote|estimate|hours|address|location)\b/.test(key))
+    return false;
+  if (['about','services','where are you','where is the office'].includes(key)) return false;
+  const subject=key.replace(/^tell me about /,'');
+  if (serviceLabels(p).some(label=>replyKey(label)===subject || replyKey(pricedName(label) || '')===subject)) return false;
+  if (p.topics?.some(topic=>replyKey(topic.name)===subject)) return false;
+  return !recordingLines({...p,ownerReplies:[]}).some(line=>replyKey(line.question)===key);
+}
+
 export function recordedAnswer(p,question,previous) {
   const result=lookup(p,question,previous);
   if (p.ride || p.scriptedResponse || p.name?.trim().toLowerCase()!=='mia') return result;
-  const uncertain=result.answer===unknown || /^which service/i.test(result.answer) || result.choices;
-  if (uncertain) {
+  if (p.ownerReplies?.length) {
     const key=replyKey(question);
-    const approved=p.ownerReplies?.find(row=>key && replyKey(row.question)===key);
-    if (approved) {
+    const approved=matchingReply(p.ownerReplies,key);
+    if (approved && teachable(p,question)) {
       const clip=p.recordings?.find(row=>row.id===approved.id);
       return {answer:clip?.text || approved.text,audio:clip?.audio};
     }

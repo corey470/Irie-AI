@@ -71,6 +71,37 @@ test('Moonkiln operator controls the linked file, owner suggestions and approved
   await call(inbox,{...reply,approved:true},'studio',200,'PATCH');
   assert.equal(recordedAnswer(reviewed(site,profileFor(site)),reply.question).answer,reply.text);
   assert((await call(s+'?download=1')).includes(reply.text));
+  const approve=(batch,status=200)=>call(inbox,{id:'new',approved:true,updatedAt:site.updatedAt,batch},'studio',status,'PATCH');
+  const library=Array.from({length:64},(_,i)=>({
+    question:'Does Moonkiln have glaze sample '+(i+1)+'?',
+    aliases:['Can I see glaze sample '+(i+1)+'?'],
+    text:'Ask at the studio desk for sample '+(i+1)+'.',
+  }));
+  const current=()=>reviewed(site,profileFor(site));
+  await approve([{...library[0],aliases:[reply.question]}],409);
+  await approve([library[0],{...library[1],text:'private@example.invalid'}],400);
+  await approve([{...library[0],aliases:['Hours']}],409);
+  await approve(library.slice(0,17),400);
+  assert.equal(current().ownerReplies.length,1);
+  await call(inbox,{question:library[0].aliases[0],consent:true});
+  assert.equal((await call(inbox)).questions.length,1);
+  for(let i=0;i<63;i+=16) await approve(library.slice(i,Math.min(63,i+16)));
+  assert.equal((await call(inbox)).questions.length,0);
+  assert.equal(current().ownerReplies.length,64);
+  await approve([library[63]],409);
+  for(const row of library.slice(0,63)){
+    assert.equal(recordedAnswer(current(),'Please '+row.aliases[0]).answer,row.text);
+    assert.equal(recordedAnswer(current(),row.question).answer,row.text);
+  }
+  assert(!recordedAnswer(current(),'Can I see glaze sample 64?').answer.includes('sample 63.'));
+  assert(!recordedAnswer(current(),'Can I see glaze sample 63 for free?').answer.includes('sample 63.'));
+  assert((await call(s+'?download=1')).includes('> Can I see glaze sample 63?'));
+  const lastRow=current().ownerReplies.find(row=>row.question===library[62].question);
+  await call(inbox,{id:lastRow.id,updatedAt:site.updatedAt,approved:true,question:lastRow.question,
+    aliases:['Can I try sample 63?'],text:'That sample has retired.'},'studio',200,'PATCH');
+  assert.equal(recordedAnswer(current(),'Can I try sample 63?').answer,'That sample has retired.');
+  assert(!recordedAnswer(current(),lastRow.aliases[0]).answer.includes('retired'));
+  assert(!JSON.stringify(current()).includes('Internal decision'));
   const restored=await call(a,{action:'restore',id:update.history[0].id,revision:update.revision});
   assert.equal(restored.body,body);
   const first=await call(a,{action:'invite',revision:restored.revision,questions});

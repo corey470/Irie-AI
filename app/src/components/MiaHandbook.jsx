@@ -59,6 +59,10 @@ export default function MiaHandbook({project,dirty,onDraft}){
     <button type="button" disabled={busy || dirty} onClick={()=>request()}>Check for updates</button>
     {book && <fieldset disabled={busy || dirty}>
       <strong>{book.business}</strong>
+      {book.approved.length>0 && <details>
+        <summary>What Mia can tell visitors on this website ({book.approved.length})</summary>
+        {book.approved.map(row=><blockquote key={row.id}><strong>{row.question}</strong><br/>{row.text}</blockquote>)}
+      </details>}
       {book.waiting.length>0 && <details><summary>Visitor questions to investigate ({book.waiting.length})</summary>
         {book.waiting.map((q,i)=><blockquote key={i}>{q} · {book.repeats?.[i]??1} submissions</blockquote>)}</details>}
       <details>
@@ -76,6 +80,8 @@ export default function MiaHandbook({project,dirty,onDraft}){
         <button type="button" disabled={!questions.trim() || edited} onClick={()=>request('invite')}>
           {book.invitation?'Replace current link':'Create one-use link'}</button>
         {book.invitation && <>
+          <strong>Questions on the active form</strong>
+          <ol>{book.invitation.questions.map((q,i)=><li key={i}>{q}</li>)}</ol>
           <p>Anyone with this link can answer once until {new Date(book.invitation.expires).toLocaleString()}. Copy it now. Only the questions and business name are visible.</p>
           {link && <label>Private question link<input readOnly value={link} onFocus={e=>e.target.select()}/></label>}
           <button type="button" disabled={edited} onClick={()=>request('revoke')}>Withdraw link</button>
@@ -96,13 +102,18 @@ export default function MiaHandbook({project,dirty,onDraft}){
       {review && <small>Verify dates and exceptions. Remove sensitive information before saving this interview.</small>}
       <button type="button" className="agent-save" disabled={!edited || !body.trim() || body.length>book.limit} onClick={()=>request('save',review)}>Save MIA.md</button>
       {(edited || review) && <button type="button" onClick={()=>{setBody(book.body);setReview('')}}>Discard edits</button>}
+      <small>The Markdown download includes private notes. Keep it in your workspace.</small>
       <a href={path+'?download=1'} download="MIA.md">Download saved MIA.md</a>
       {book.history.length>0 && <details><summary>Previous versions</summary>
         {book.history.map(row=><button key={row.id} type="button" disabled={edited} onClick={()=>{
           if(confirm('Restore this version of the private notes?'))request('restore',row.id)
         }}>Restore version replaced {new Date(row.at).toLocaleString()}</button>)}
       </details>}
-      {project.kind==='both' && <small>Open Unanswered questions below to write or update a visitor reply. Only the question and answer you approve go to visitors.</small>}
+      {project.kind==='both' && <button type="button" disabled={edited} onClick={e=>{
+        const panel=e.currentTarget.closest('.mia-book').parentElement.querySelector('.mia-knowledge');
+        if(panel){panel.open=true;panel.querySelector('summary').focus();panel.scrollIntoView({block:'start'})}
+      }}>Review visitor replies for this website</button>}
+      {project.kind==='agent' && <small>Open a linked website’s Mia tab to approve answers for its visitors.</small>}
     </fieldset>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}

@@ -1,6 +1,7 @@
 import {lessonKey} from '../shared/lessonKey.js';
 import {randomUUID} from 'node:crypto';
-import {recordedAnswer,replyKey} from '../shared/miaReplyLibrary.js';
+import {maxBatch,maxPhrases,maxReplies} from '../shared/miaApproved.js';
+import {recordedAnswer,replyKey,matchingReply,teachable} from '../shared/miaReplyLibrary.js';
 import {previewProfile} from '../shared/rehearsal.js';
 
 // Both lists live in the encrypted project store. Only reviewed public wording
@@ -24,8 +25,10 @@ export function currentLink(p,body) {
 export function reviewed(p,demo) {
   if (!enabled(p,demo)) return demo;
   const replies=(p.miaReplies || []).filter(r=>r.scope===scope(p,demo))
-    .map(({id,question,text})=>({id,question,text}));
-  return replies.length ? {...demo,ownerReplies:replies} : demo;
+    .map(({id,question,text,aliases})=>({id,question,text,...(aliases?.length?{aliases} : {})}));
+  if (!replies.length && !demo.ownerReplies) return demo;
+  const {ownerReplies,...base}=demo;
+  return replies.length ? {...base,ownerReplies:replies} : base;
 }
 
 const clean=(value,max)=>typeof value==='string' && value.length<=max &&
@@ -78,7 +81,7 @@ export function installQuestions(app,{auth,owned,shared,profile,changed,narrator
     const demo=p && replyProfile(p,profile);
     if (!enabled(p,demo)) return unavailable(res);
     const current=scope(p,demo);
-    const review=()=>res.json({updatedAt:p.updatedAt,businessScope:current,...sharing(p),localVoice:!!narrator,
+    const review=()=>res.json({updatedAt:p.updatedAt,businessScope:current,...sharing(p),localVoice:!!narrator,practice:previewProfile(demo,p.site),
       questions:[...(p.miaQuestions || [])].sort((a,b)=>Number(a.scope!==current)-Number(b.scope!==current) ||
         Number(!!a.privateTest)-Number(!!b.privateTest) || (b.occurrences??1)-(a.occurrences??1) ||
         (b.lastSeen??b.created)-(a.lastSeen??a.created)).map(({scope,...row})=>({...row,obsolete:scope!==current})),
@@ -92,19 +95,41 @@ export function installQuestions(app,{auth,owned,shared,profile,changed,narrator
     if (!manual && !entry && !old) return unavailable(res);
     if (discard!==true) {
       if (!manual && (entry || old).scope!==current) return problem(res,409,'Review the current business before recording.');
-      const prompt=clean(question,180);
-      const script=clean(text,450);
-      if (approved!==true || !prompt || replyKey(prompt).length<3 || !script || script.split(/\s+/).length>70)
-        return problem(res,400,'Review a public question and a reply up to 70 words. Leave out links and personal details.');
-      if (!old && (p.miaReplies || []).length>=6)
-        return problem(res,409,'Remove a saved custom reply before adding another. You can keep six.');
+      // Validate the entire batch before changing any question, clip or reply.
+      const batch=req.body.batch;
+      if (batch!==undefined && (!manual || !Array.isArray(batch) || !batch.length || batch.length>maxBatch))
+        return problem(res,400,'Add between one and '+maxBatch+' new replies at a time.');
+      const rows=batch || [{question,text,aliases:req.body.aliases ?? old?.aliases ?? []}];
       const replies=(p.miaReplies || []).filter(row=>row.id!==id);
-      if (replies.some(row=>row.scope===current && replyKey(row.question)===replyKey(prompt)) ||
-          !recordedAnswer(previewProfile(demo,p.site),prompt).unanswered)
-        return problem(res,409,'Mia already answers this question. Choose a more specific question.');
-      const slot=old?.id || 'answer-'+String(parseInt(randomUUID().slice(0,12),16));
-      p.miaReplies=[{id:slot,scope:current,question:prompt,text:script},...replies];
-      p.miaMutedSlots=p.miaMutedSlots?.filter(v=>v!==slot);
+      if (replies.length+rows.length>maxReplies)
+        return problem(res,409,'This website can keep '+maxReplies+' replies. Edit or remove an existing answer first.');
+      const additions=[];
+      const profile=previewProfile(demo,p.site);
+      const keys=new Set();
+      const active=replies.filter(r=>r.scope===current);
+      for (const [i,row] of rows.entries()) {
+        const prompt=clean(row?.question,180);
+        const script=clean(row?.text,450);
+        const input=row?.aliases===undefined?[]:row.aliases;
+        if (approved!==true || !prompt || !script || script.split(/\s+/).length>70 ||
+            !Array.isArray(input) || input.length>maxPhrases)
+          return problem(res,400,'Reply '+(i+1)+': approve a question and a reply up to 70 words. Leave out links and personal details.');
+        const aliases=input.map(q=>clean(q,180));
+        for (const phrase of [prompt,...aliases]){
+          const key=phrase && replyKey(phrase);
+          if (!key || key.length<3) return problem(res,400,'Review the wording in reply '+(i+1)+'. Use short questions without personal details.');
+          if (keys.has(key) || matchingReply(active,key) ||
+              !teachable(profile,phrase))
+            return problem(res,409,'Reply '+(i+1)+' overlaps an existing answer or repeats a question. Edit that answer or change the wording.');
+          keys.add(key);
+        }
+        const slot=old?.id || 'answer-'+String(parseInt(randomUUID().slice(0,12),16));
+        additions.push({id:slot,scope:current,question:prompt,text:script,...(aliases.length?{aliases}:{})});
+      }
+      p.miaReplies=[...additions,...replies];
+      p.miaMutedSlots=p.miaMutedSlots?.filter(v=>!additions.some(row=>row.id===v));
+      // A reviewed alternative can also resolve a pending, opted-in question.
+      p.miaQuestions=p.miaQuestions?.filter(row=>row.scope!==current || !keys.has(replyKey(row.question)));
     } else if (old) {
       if (p.shareToken) return problem(res,409,'Stop sharing before removing a saved answer.');
       forget(p,id);

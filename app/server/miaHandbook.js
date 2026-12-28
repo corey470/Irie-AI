@@ -1,5 +1,6 @@
 import {lessonKey} from '../shared/lessonKey.js';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
+import {formatReplies} from '../shared/miaApproved.js';
 import {profileFor} from '../shared/rehearsal.js';
 import {reviewed,replyProfile,questionScope} from './miaQuestions.js';
 
@@ -65,7 +66,7 @@ export function installHandbook(app,{auth,owned,linked,profile,projects,users,sa
     const disclose=()=>{
       const snapshot=replyProfile(p,profile);
       const answers=reviewed(p,snapshot)?.ownerReplies || [];
-      const approved=answers.map(({question,text})=>'### '+question+'\n\n'+text).join('\n\n');
+      const approved=formatReplies(answers);
       const inbox=(p.miaQuestions || []).filter(row=>!row.privateTest && row.scope===questionScope(p,snapshot))
         .sort((a,b)=>(b.occurrences??1)-(a.occurrences??1) || (b.lastSeen??b.created)-(a.lastSeen??a.created));
       const waiting=inbox.slice(0,12).map(row=>row.question);
