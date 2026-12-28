@@ -135,8 +135,8 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
     {!progress && <>
     <div className="agent-chips">
       {serviceLabels(profile).slice(0,profile.recordings?.length ? 12 : 2).map(item=><button key={item} type="button" onClick={()=>ask('Tell me about '+item)}>{item}</button>)}
-      {['Services',profile.hours && 'Hours',profile.location && 'Location',profile.note && 'What should I know?',profile.ride ? 'Request a ride' : profile.nextStep?.label || (profile.bookingLink ? 'How do I book?' : canBook(profile) && 'Book a visit')].filter(Boolean).map(q=>
-        <button key={q} type="button" onClick={()=>ask(q)}>{q}</button>)}
+      {[profile.recordings?.some(line=>line.id==='services') && /\b(?:class|lesson|workshop|course)\b/i.test(profile.services) ? 'Classes and prices' : 'Services',profile.hours && 'Hours',profile.location && 'Location',profile.note && 'What should I know?',profile.ride ? 'Request a ride' : profile.nextStep?.label || (profile.bookingLink ? 'How do I book?' : canBook(profile) && 'Book a visit')].filter(Boolean).map(q=>
+        <button key={q} type="button" onClick={()=>ask(q==='Classes and prices' ? 'Services' : q)}>{q}</button>)}
       {profile.recordings?.filter(line=>line.id==='about' || line.id.startsWith('topic-') ||
         (line.id==='booking' && !profile.ride && profile.nextStep)).map(line=>
         <button key={line.id} type="button" onClick={()=>ask(line.question)}>{line.label}</button>)}

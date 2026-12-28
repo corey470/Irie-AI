@@ -1216,7 +1216,7 @@ app.get('/api/projects/:id/share', auth, (req, res) => {
   res.setHeader('Cache-Control', 'private, no-store');
   const origin = `${req.protocol}://${req.get('host')}`;
   ok(res, { ...(customerWorkspace ? {demo:p.shareToken ? p.sharedDemo || null : demoFor(withLinkedRehearsal(p)),updatedAt:p.updatedAt,
-      recordedCount: withRecordings(p,p.shareToken ? p.sharedDemo : demoFor(withLinkedRehearsal(p)),p.site,'/api/projects/'+p.id)?.recordings?.length || 0,
+      recordedCount: withRecordings(p,p.shareToken ? p.sharedDemo : recordingProfile(p),p.site,'/api/projects/'+p.id)?.recordings?.length || 0,
     canAcceptRequests:canShareVisitorRequests(p), acceptsRequests:canShareVisitorRequests(p) && p.sharedDemo?.acceptRequests === true} : {}),
     share:p.shareToken ? { url:`${origin}/preview/${p.shareToken}`, createdAt:p.sharedAt } : null });
 });
@@ -1416,6 +1416,14 @@ function activeSharedPreview(token) {
   return owner && !owner.access?.suspended && !owner.access?.sharesBlocked ? project : null;
 }
 
+// The draft's recording editor needs the same greeting as its owner preview.
+// Keep private notes and call settings out of scripts and public snapshots.
+function recordingProfile(p) {
+  const answers=withLinkedRehearsal(p,{ownerPreview:true});
+  const demo=demoFor(answers);
+  return demo && answers.rehearsal?.greeting ? {...demo,greeting:answers.rehearsal.greeting} : demo;
+}
+
 installRecordings(app,{
   auth,
   owned: req=>{
@@ -1423,7 +1431,7 @@ installRecordings(app,{
     return customerWorkspace && p && p.userId===req.user.id ? p : null;
   },
   shared: activeSharedPreview,
-  profile: p=>demoFor(withLinkedRehearsal(p)),
+  profile: recordingProfile,
   changed: p=>{p.updatedAt=new Date().toISOString();persist();},
 });
 
