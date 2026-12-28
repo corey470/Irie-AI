@@ -98,7 +98,9 @@ export function previewProfile(profile, site) {
   if (ride) topics.push(...rideFleet.map(({label,description})=>({name:label,text:description})),
     ...rideQuestions.map(({name,detail})=>({name,text:detail})));
   const details = visible.some(section=>section.type==='services') ? site.design?.serviceDetails || [] : [];
-  return {...profile,topics,details,...(nextStep?{nextStep}:{}),...(bookingLink?{bookingLink}:{}),...(ride?{bookingLink:rideBooking,ride}: {})};
+  // A shared site can answer from its visible copy. Keep private rehearsal notes out.
+  const description=visible.find(s=>s.type==='about')?.body || profile.description;
+  return {...profile,description,topics,details,...(nextStep?{nextStep}:{}),...(bookingLink?{bookingLink}:{}),...(ride?{bookingLink:rideBooking,ride}: {})};
 }
 
 export function serviceLabels(profile) {
