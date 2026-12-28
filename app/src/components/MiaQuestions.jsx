@@ -76,13 +76,14 @@ export default function MiaQuestions({project,onProject,dirty,onSaved}){
       {selected ? <>
         <small>{selected.text?'Saved question':'Private submission'}</small>
         <blockquote>{selected.question}</blockquote>
+        {!selected.text && <button type="button" onClick={()=>{setQuestion(selected.question.slice(0,180));setApproved(false)}}>Use submitted wording</button>}
         <label>Public question
           <input value={question} maxLength={180} placeholder="Write a question anyone could ask" onChange={e=>{setQuestion(e.target.value);setApproved(false)}}/>
         </label>
         <label>Mia’s answer
           <textarea rows={4} maxLength={450} value={text} onChange={e=>{setText(e.target.value);setApproved(false)}}/>
         </label>
-        <small>Use up to 70 words. Leave out personal details. Mia uses this wording for matching questions.</small>
+        <small>Use up to 70 words. Remove personal details. Keep the original wording if you want Mia to match it.</small>
         <label><input type="checkbox" checked={approved} onChange={e=>setApproved(e.target.checked)}/> I approve this question and answer for visitors.</label>
         <button className="agent-save" type="button" disabled={!approved || !question.trim() || !text.trim() || data.locked} onClick={()=>update(selected)}>
           {data.localVoice?'Save and record reply':'Save reply'}</button>

@@ -155,6 +155,21 @@ export function replyKey(q) {
   return normalize(q).replace(/^(?:hi |hey |hello |please |can you tell me |could you tell me )+/, '').replace(/ please$/,'').trim();
 }
 
+// These three fixed questions use the same offline narrator as the reply
+// library. No visitor message goes into speech synthesis.
+const clarificationPrompts={
+  choose:'Which service do you mean?',
+  price:'Which service would you like a price for?',
+  rephrase:'I don’t have that information yet. Could you tell me a little more?',
+};
+
+export function conversationReply(profile,question,previous) {
+  const result=recordedAnswer(profile,question,previous);
+  if (!result.clarification || !profile.recordings?.length) return result;
+  const slot=result.options ? (priceQuestion.test(normalize(question)) ? 'price' : 'choose') : 'rephrase';
+  return {...result,answer:clarificationPrompts[slot],audio:'/audio/mia/'+slot+'.mp3',clarification:undefined};
+}
+
 export function recordedAnswer(p,question,previous) {
   const result=lookup(p,question,previous);
   if (p.ride || p.scriptedResponse || p.name?.trim().toLowerCase()!=='mia') return result;
