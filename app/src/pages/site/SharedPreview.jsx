@@ -102,7 +102,7 @@ export default function SharedPreview({ token }) {
         </div>
       )}
 
-      {data.demo ? (data.site ? <DraftAgent shared profile={voiceProfile} session={session} sendVisitorRequest={sendVisitorRequest}/> : null) : data.voiceDemo ? (
+      {data.demo ? (data.site ? <DraftAgent shared questionPath={'/api/preview/'+encodeURIComponent(token)+'/questions'} profile={voiceProfile} session={session} sendVisitorRequest={sendVisitorRequest}/> : null) : data.voiceDemo ? (
         <MiaCallPanel endpoint={`/api/preview/${encodeURIComponent(token)}/mia`} businessName={data.site.brand?.name || name}
           settings={{ demoOnly: true }} launcher={!(data.site.design?.cinematic || data.site.design?.pagePlan) || !heroTalkVisible} open={talkOpen} setOpen={setTalkOpen} />
       ) : <div className="demo-float" style={data.site?.design?.cinematic ? {

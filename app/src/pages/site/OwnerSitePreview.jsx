@@ -86,7 +86,7 @@ export default function OwnerSitePreview({ id }) {
         settings={miaSettings} open={talkOpen} setOpen={setTalkOpen} />
     ) : null}
     {miaError ? <p className="mia-dock" role="alert">{miaError}</p> : null}
-    {customerWorkspace && draft.rehearsal && !miaSettings && <DraftAgent profile={voiceProfile} id={id} session={session}/>}
+    {customerWorkspace && draft.rehearsal && !miaSettings && <DraftAgent questionPath={!privateDemo ? projectPath+'/questions' : undefined} profile={voiceProfile} id={id} session={session}/>}
     {!freeBeta && !draft.miaPreview && !draft.rehearsal && draft.agent ? <TalkWidget agent={draft.agent} brand={site.brand} projectId={id} open={talkOpen} setOpen={setTalkOpen} /> : null}
   </>;
   return (

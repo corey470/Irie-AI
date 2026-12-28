@@ -1,4 +1,4 @@
-import {greetingClip,recordedAnswer} from '../../shared/miaReplyLibrary.js';
+import {greetingClip,conversationReply} from '../../shared/miaReplyLibrary.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { sharedMiaSample } from '../lib/miaAgentSamples.js';
 
@@ -69,7 +69,7 @@ export function useWebsiteMia(name,profile) {
   const intro=greetingClip(profile);
 
   function open(question = '') {
-    const clip=question && profile ? recordedAnswer(profile,question).audio : null;
+    const clip=question && profile ? conversationReply(profile,question).audio : null;
     if (clip) greeting.play(clip);
     else if (request) greeting.stop();
     else greeting.play(intro?.audio);

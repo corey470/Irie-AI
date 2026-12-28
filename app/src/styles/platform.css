@@ -148,3 +148,17 @@
 .mia-clips .agent-save{text-align:center}
 .mia-clips fieldset:disabled{opacity:.6}
 .mia-clips [role=alert]{color:var(--destructive)}
+
+/* Keep the visitor's opt-in inside the scrolling conversation on small screens. */
+.mia-unknown,.mia-inbox-row {display:grid;gap:8px;overflow-wrap:anywhere}
+.mia-unknown {padding:8px 12px 12px;font-size:14px;line-height:1.45}
+.mia-unknown button,.mia-clips.mia-inbox button:not(.agent-save) {width:fit-content;background:transparent;border:1px solid currentColor;color:inherit;border-radius:16px;font-size:13px;padding:7px 12px;cursor:pointer}
+.mia-inbox-head button {flex:none;white-space:nowrap}
+.mia-inbox-head,.mia-inbox-row div {display:flex;gap:10px;align-items:center;justify-content:space-between}
+.mia-inbox fieldset {min-width:0;border:none;margin:0;padding:0;display:grid;gap:12px}
+.mia-inbox label {display:block;font-size:14px}
+.mia-inbox input:not([type=checkbox]),.mia-inbox textarea {display:block;color:inherit;background:transparent;border:1px solid var(--border);border-radius:9px;width:100%;padding:10px;margin-top:6px;resize:vertical}
+.mia-inbox-row {padding-block:12px;border-top:1px solid var(--border)}
+.mia-inbox-row small {margin:0}
+.mia-inbox button:disabled {cursor:default}
+.mia-inbox blockquote {margin:0}

@@ -1,0 +1,94 @@
+import {randomUUID} from 'node:crypto';
+import {recordedAnswer,replyKey} from '../shared/miaReplyLibrary.js';
+import {previewProfile} from '../shared/rehearsal.js';
+
+// Both lists live in the encrypted project store. Only reviewed public wording
+// goes into a visitor profile. No visitor conversation is passed to the narrator.
+const scope=(p,demo)=>JSON.stringify([p.agentSourceId,demo?.business,p.site?.brand?.name]);
+const enabled=(p,demo)=>p?.kind==='both' && p.site && !p.site.example && demo?.name?.trim().toLowerCase()==='mia';
+export function reviewed(p,demo) {
+  if (!enabled(p,demo)) return demo;
+  const replies=(p.miaReplies || []).filter(r=>r.scope===scope(p,demo))
+    .map(({id,question,text})=>({id,question,text}));
+  return replies.length ? {...demo,ownerReplies:replies} : demo;
+}
+
+const clean=(value,max)=>typeof value==='string' && value.length<=max &&
+  !/[\p{Cc}\p{Cf}@]|https?:|www\.|(?:\d[\s.()+-]*){7}/iu.test(value) && value.trim().replace(/\s+/g,' ');
+const problem=(res,status,error)=>res.status(status).json({error});
+const unavailable=res=>problem(res,404,'This question inbox is unavailable.');
+
+export function installQuestions(app,{auth,owned,shared,profile,changed,narrator,save,forget}) {
+  const path='/api/projects/:id/questions';
+  function collect(p,demo,req,res,privateTest) {
+    res.set('Cache-Control','private, no-store');
+    if (!enabled(p,demo)) return unavailable(res);
+    const question=clean(req.body?.question,250);
+    if (!req.is('application/json') || req.body?.consent!==true || !question || replyKey(question).length<3)
+      return problem(res,400,'Use a short question without links or contact details.');
+    if (!recordedAnswer(previewProfile(reviewed(p,demo),p.site),question).unanswered)
+      return problem(res,409,'Mia has an answer for that question. Refresh to try it.');
+    const inbox=p.miaQuestions || [];
+    const now=Date.now();
+    const key=replyKey(question);
+    const current=scope(p,demo);
+    const prior=inbox.find(row=>row.scope===current && replyKey(row.question)===key);
+    if (prior) return res.json({saved:true});
+    if (inbox.length>=40 || inbox.filter(row=>now-row.created<60000).length>=6)
+      return problem(res,429,'Mia’s inbox is busy. Please try again later.');
+    p.miaQuestions=[{id:randomUUID(),question,created:now,privateTest,scope:current},...inbox];
+    save();
+    return res.json({saved:true});
+  }
+  app.post('/api/preview/:token/questions',(req,res)=>{
+    const p=shared(req.params.token);
+    return collect(p,p?.sharedDemo,req,res,false);
+  });
+  app.post(path,auth,(req,res)=>{
+    const p=owned(req);
+    return collect(p,p && profile(p),req,res,true);
+  });
+
+  function manage(req,res) {
+    res.set('Cache-Control','private, no-store');
+    const p=owned(req);
+    const demo=p && profile(p);
+    if (!enabled(p,demo)) return unavailable(res);
+    const current=scope(p,demo);
+    const review=()=>res.json({updatedAt:p.updatedAt,locked:!!p.shareToken,localVoice:!!narrator,
+      questions:(p.miaQuestions || []).map(({scope,...row})=>({...row,obsolete:scope!==current})),
+      replies:(p.miaReplies || []).map(({scope,...row})=>({...row,obsolete:scope!==current}))});
+    if (req.method==='GET' || req.method==='HEAD') return review();
+    const {id,updatedAt,discard,question,text,approved}=req.body || {};
+    if (updatedAt!==p.updatedAt) return problem(res,409,'The draft changed. Refresh questions first.');
+    const entry=p.miaQuestions?.find(row=>row.id===id);
+    const old=p.miaReplies?.find(row=>row.id===id);
+    if (!entry && !old) return unavailable(res);
+    if (discard!==true) {
+      if (p.shareToken || (entry || old).scope!==current) return problem(res,409,'Stop sharing and review the current business before recording.');
+      const prompt=clean(question,180);
+      const script=clean(text,450);
+      if (approved!==true || !prompt || replyKey(prompt).length<3 || !script || script.split(/\s+/).length>70)
+        return problem(res,400,'Review a public question and a reply up to 70 words. Leave out links and personal details.');
+      if (!old && (p.miaReplies || []).length>=6)
+        return problem(res,409,'Remove a saved custom reply before adding another. You can keep six.');
+      const replies=(p.miaReplies || []).filter(row=>row.id!==id);
+      if (replies.some(row=>row.scope===current && replyKey(row.question)===replyKey(prompt)) ||
+          !recordedAnswer(previewProfile(demo,p.site),prompt).unanswered)
+        return problem(res,409,'Mia already answers this question. Choose a more specific question.');
+      const slot=old?.id || 'answer-'+String(parseInt(randomUUID().slice(0,12),16));
+      p.miaReplies=[{id:slot,scope:current,question:prompt,text:script},...replies];
+      p.miaMutedSlots=p.miaMutedSlots?.filter(v=>v!==slot);
+    } else if (old) {
+      if (p.shareToken) return problem(res,409,'Stop sharing before removing a saved answer.');
+      forget(p,id);
+      p.miaReplies=p.miaReplies.filter(row=>row.id!==id);
+    }
+    if (entry) p.miaQuestions=p.miaQuestions.filter(row=>row.id!==id);
+    if (discard===true && entry) save();
+    else changed(p);
+    return review();
+  }
+  app.get(path,auth,manage);
+  app.patch(path,auth,manage);
+}

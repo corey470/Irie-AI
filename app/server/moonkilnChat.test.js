@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {recordedAnswer,recordingLines} from '../shared/miaReplyLibrary.js';
+import {recordedAnswer,recordingLines,conversationReply} from '../shared/miaReplyLibrary.js';
 import {previewProfile} from '../shared/rehearsal.js';
 
 const about={type:'about',body:'Beginners learn to throw clay on the wheel, glaze a bowl or host a pottery party. Clay, tools and firing are included.'};
@@ -81,5 +81,34 @@ test('Moonkiln picks an offering by its saved inclusions and protects unsupporte
     const result=ask(q,ask('Tell me about the wheel'));
     assert.equal(result.audio,undefined,q);
     assert.doesNotMatch(result.answer,/\$|Yes,/,q);
+  }
+});
+
+test('Moonkiln clarifies vague questions and accepts typed service choices',()=>{
+  const price=ask('How much?');
+  assert.match(price.clarification,/Which service/);
+  assert.equal(price.options.length,3);
+  assert.equal(ask('The one with the bowl',price).audio,'service-1');
+  const lost=ask('Do you have lockers for bags?');
+  assert(lost.unanswered);
+  assert.match(lost.clarification,/\?$/);
+  assert.equal(ask('Hours').unanswered,undefined);
+  assert.equal(ask('Glaze workshop?').clarification,undefined);
+});
+
+test('Moonkiln prompts for the service even when the menu is a rewritten voice script',()=>{
+  const profile={...studio,recordings:recordings.map(r=>({...r,audio:'/recordings/'+r.id+'/version',
+    text:r.id==='services'?'Moonkiln offers wheel classes, workshops and private parties.':r.text}))};
+  assert.match(recordedAnswer(profile,'How much?').clarification,/Which service/);
+});
+
+test('Moonkiln clarification uses fixed recordings only with a talking profile',()=>{
+  const profile={...studio,recordings};
+  for (const [question,slot] of [['How much?', 'price'], ['Wheel or glaze?', 'choose'], ['Is there secure storage?', 'rephrase']]){
+    const answer=conversationReply(profile,question);
+    assert.equal(answer.audio,'/audio/mia/'+slot+'.mp3',question);
+    assert.match(answer.answer,/\?$/);
+    assert(answer.unanswered);
+    assert.equal(conversationReply(studio,question).audio,undefined);
   }
 });

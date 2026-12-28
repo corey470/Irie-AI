@@ -1,5 +1,6 @@
+import MiaQuestions,{ShareQuestion} from './MiaQuestions.jsx';
 import MiaRecordings from './MiaRecordings.jsx';
-import {greetingClip,recordedAnswer,recordingLines} from '../../shared/miaReplyLibrary.js';
+import {greetingClip,conversationReply,recordingLines} from '../../shared/miaReplyLibrary.js';
 import {examples,sampleServices} from '../../shared/agentExamples.js';
 import React, {useState,useEffect,useRef} from 'react';
 import {Link,useRouter} from '../lib/router.jsx';
@@ -18,9 +19,10 @@ import MiaVoiceSample from './MiaVoiceSample.jsx';
 import {sharedMiaSample} from '../lib/miaAgentSamples.js';
 import '../styles/platform.css';
 
-export function Conversation({profile:inputProfile,callProfile=inputProfile,projectId,shared=false,initialQuestion='',onGuide,sendVisitorRequest,greeting}) {
+export function Conversation({profile:inputProfile,callProfile=inputProfile,projectId,shared=false,initialQuestion='',onGuide,sendVisitorRequest,greeting,questionPath}) {
   const profile=rideHandoff(inputProfile);
   const guide=profile.nextStep;
+  const inbox=profile.name?.trim().toLowerCase()==='mia' ? questionPath : null;
   // Saved clips carry only text and audio. Derive button labels and prompts
   // from the same visible site facts used to create the clips.
   const prompts=recordingLines(profile).filter(line=>profile.recordings?.some(clip=>clip.id===line.id));
@@ -28,7 +30,7 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
   const initialRequest = !progress && sendVisitorRequest && visitorRequestIntent(initialQuestion);
   const [requestType,setRequestType]=useState(initialRequest);
   const [messages,setMessages]=useState(()=>initialQuestion && !initialRequest
-    ? [{question:initialQuestion,...recordedAnswer(profile,initialQuestion)}] : []);
+    ? [{question:initialQuestion,...conversationReply(profile,initialQuestion)}] : []);
   const [question,setQuestion]=useState('');
   const [booking,setBooking]=useState(false);
   const [handoff,setHandoff]=useState(null);
@@ -91,7 +93,7 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
       return;
     }
     const action = !shared && projectId && callProfile.role === 'receptionist' ? callIntent(value) : null;
-    const response=recordedAnswer(profile,value,messages.at(-1)?.subject);
+    const response=conversationReply(profile,value,messages.at(-1)?.subject);
     let answer = response.answer;
     if (action === 'transfer') {
       answer = callProfile.transferTarget ? 'I can try '+callProfile.transferTarget+'. Use Test calls below.' :
@@ -106,7 +108,8 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
     const audio=!action && response.audio;
     if (audio) greeting?.play(audio);
     if(response.update) profile.applyTripChoice(response.update);
-    setMessages(m=>[...m.slice(-9),{question:value,answer,audio,subject:action ? undefined : response.subject,options:response.options}]);
+    setMessages(m=>[...m.slice(-9),{question:value,answer,audio,subject:action ? undefined : response.subject,options:response.options,
+      clarification:!action && response.clarification,unanswered:!action && response.unanswered}]);
     setQuestion('');
     setBooking(!action && canBook(profile) && /\b(book|appointment|reserve|schedule|booking)\b/i.test(value));
   }
@@ -120,7 +123,11 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
     <div className="agent-log" role="log" ref={history}>
       <p>{greetingClip(profile)?.text || welcome(profile)}</p>
       {messages.map((m,i)=><React.Fragment key={i}><p className="question">{m.question}</p><p>{m.answer}{m.audio && greeting?.control &&
-        <button className="agent-replay" type="button" onClick={()=>greeting.replay(m.audio)}>Replay reply</button>}</p></React.Fragment>)}
+        <button className="agent-replay" type="button" onClick={()=>greeting.replay(m.audio)}>Replay reply</button>}</p>
+        {m.clarification && <p>{m.clarification}</p>}
+        {m.unanswered && i===messages.length-1 && inbox &&
+          <ShareQuestion key={i+':'+m.question} path={inbox} question={m.question} shared={shared}/>}
+      </React.Fragment>)}
     </div>
     {progress && <div className="agent-chips" aria-label="Next steps with Mia">
       {progress.summary ? <>
@@ -135,7 +142,7 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
     {messages.at(-1)?.options && <div className="agent-chips mia-options" aria-label="Reply to Mia">
       {messages.at(-1).options.map(q=><button type="button" key={q} onClick={()=>ask(q)}>{q}</button>)}
     </div>}
-    {!progress && <>
+    {!progress && !messages.at(-1)?.unanswered && <>
     <div className="agent-chips">
       {serviceLabels(profile).slice(0,profile.recordings?.length ? 12 : 2).map(item=><button key={item} type="button" onClick={()=>ask('Tell me about '+item)}>{item}</button>)}
       {[profile.recordings?.some(line=>line.id==='services') && /\b(?:class|lesson|workshop|course)\b/i.test(profile.services) ? 'Classes and prices' : 'Services',profile.hours && 'Hours',profile.location && 'Location',profile.note && 'What should I know?',profile.ride ? 'Request a ride' : profile.nextStep?.label || (profile.bookingLink ? 'How do I book?' : canBook(profile) && 'Book a visit')].filter(Boolean).map(q=>
@@ -188,7 +195,7 @@ function SampleVisit(){
   </div>;
 }
 
-export function DraftAgent({profile,id,shared=false,session,sendVisitorRequest}){
+export function DraftAgent({profile,id,shared=false,session,sendVisitorRequest,questionPath}){
   const {request,open,close,greeting}=session;
   const panel=useRef(null);
   useEffect(()=>{if(request && !visitorRequestIntent(request.question))panel.current?.focus({preventScroll:true})},[request]);
@@ -197,7 +204,7 @@ export function DraftAgent({profile,id,shared=false,session,sendVisitorRequest})
     document.getElementById(nextStepId)?.focus({preventScroll:true});
   }
   return <aside ref={panel} tabIndex={-1} aria-label={profile.name+' conversation'} className="draft-agent" onKeyDown={e=>{if(e.key==='Escape')close()}}>
-    {request && <Conversation key={request.id} greeting={greeting} profile={profile} projectId={id} shared={shared} initialQuestion={request?.question} onGuide={openGuide} sendVisitorRequest={sendVisitorRequest}/>}
+    {request && <Conversation key={request.id} greeting={greeting} profile={profile} projectId={id} shared={shared} initialQuestion={request?.question} onGuide={openGuide} questionPath={questionPath} sendVisitorRequest={sendVisitorRequest}/>}
     <button className="agent-trigger" aria-expanded={Boolean(request)} onClick={()=>request ? close() : open()}>
       <span className="agent-orb"/>{request?'Close': 'Try '+profile.name}
     </button>
@@ -271,7 +278,8 @@ export default function AgentStudio({project,onProject,preset,role,brief='',inbo
         <AgentFunctions profile={profile} onChange={change} savedProject={Boolean(project)}/>
         {linkedSites.length > 0 && <section className="agent-links">
           <h2>Linked websites</h2>
-          <ul>{linkedSites.map(site=><li key={site.id}><Link to={'/projects/'+site.id}>{site.name}</Link></li>)}</ul>
+          <ul>{linkedSites.map(site=><li key={site.id}><Link to={'/projects/'+site.id}>{site.name}</Link>{' '}
+            <Link to={'/projects/'+site.id+'?view=agent'}>Review Mia’s questions</Link></li>)}</ul>
         </section>}
         <button className="agent-save" type="submit">{busy?'Saving…':project?'Save agent':'Create agent'}</button>
         {status && <small role="status">{status}</small>}{error && <p role="alert">{error}</p>}
@@ -280,10 +288,20 @@ export default function AgentStudio({project,onProject,preset,role,brief='',inbo
       </fieldset></form>
       <div>
         {project?.kind==='both' && project.site && !project.site.example && profile.name?.trim().toLowerCase()==='mia' &&
-          <MiaRecordings key={project.id} project={project} onProject={onProject} dirty={dirty}/>}
-        <Conversation key={JSON.stringify(profile)} profile={profile} callProfile={project ? profileFor(project) : profile} projectId={project?.id}/>
+          <OwnerAnswers key={project.id} project={project} onProject={onProject} dirty={dirty}/>}
+        <Conversation key={JSON.stringify([profile,project?.ownerReplies])} questionPath={project?.kind==='both' && project.site && !project.site.example ? '/api/projects/'+project.id+'/questions' : undefined}
+          profile={{...profile,ownerReplies:project?.ownerReplies}} callProfile={project ? profileFor(project) : profile} projectId={project?.id}/>
         {project?.kind === 'both' && <MiaMessageInbox key={project.id} projectId={project.id} focusRequest={inboxRequest}/>}
       </div>
     </div>
   </div>;
+}
+
+
+function OwnerAnswers(props) {
+  const [revision,refresh]=useState(0);
+  return <>
+    <MiaQuestions {...props} onSaved={()=>refresh(n=>n+1)}/>
+    <MiaRecordings {...props} revision={revision}/>
+  </>;
 }
