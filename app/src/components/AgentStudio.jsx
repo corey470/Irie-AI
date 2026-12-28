@@ -88,7 +88,7 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
       return;
     }
     const action = !shared && projectId && callProfile.role === 'receptionist' ? callIntent(value) : null;
-    const response=recordedAnswer(profile,value);
+    const response=recordedAnswer(profile,value,messages.at(-1)?.subject);
     let answer = response.answer;
     if (action === 'transfer') {
       answer = callProfile.transferTarget ? 'I can try '+callProfile.transferTarget+'. Use Test calls below.' :
@@ -103,7 +103,7 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
     const audio=!action && response.audio;
     if (audio) greeting?.play(audio);
     if(response.update) profile.applyTripChoice(response.update);
-    setMessages(m=>[...m.slice(-9),{question:value,answer,audio,options:response.options}]);
+    setMessages(m=>[...m.slice(-9),{question:value,answer,audio,subject:action ? undefined : response.subject,options:response.options}]);
     setQuestion('');
     setBooking(!action && canBook(profile) && /\b(book|appointment|reserve|schedule|booking)\b/i.test(value));
   }
@@ -157,7 +157,7 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
     {booking && shared && <SampleVisit/>}
     {booking && !shared && (projectId ? <AppointmentTest path={'/api/projects/'+projectId+'/appointment-test'} allowCancel={canCancel(profile)}/> : <small>Save this draft to try the test calendar.</small>)}
     <form onSubmit={e=>{e.preventDefault();ask(question)}}>
-      <input aria-label="Visitor question" placeholder="Ask as a visitor…" maxLength={250} value={question} onChange={e=>setQuestion(e.target.value)}/>
+      <input aria-label="Visitor question" placeholder="Ask in your own words…" maxLength={250} value={question} onChange={e=>setQuestion(e.target.value)}/>
       <button type="submit" disabled={!question.trim()}>Ask</button>
     </form>
     <div className="agent-chips">
