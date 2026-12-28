@@ -24,6 +24,26 @@ export function useMiaGreeting(name, sample=sharedMiaSample.audio, recordings) {
 
   useEffect(() => pause, [name]);
 
+  // A phone can suspend audio mid-reply. Keep the replay target and mute
+  // preference, but let the visitor decide when to start playing again.
+  useEffect(()=>{
+    if (!enabled) return;
+    function quiet(){
+      if (!player.current) return;
+      pause();
+      setStatus('idle');
+    }
+    function visibility(){if(document.hidden)quiet()}
+    document.addEventListener('visibilitychange',visibility);
+    document.addEventListener('freeze',quiet);
+    window.addEventListener('pagehide',quiet);
+    return ()=>{
+      document.removeEventListener('visibilitychange',visibility);
+      document.removeEventListener('freeze',quiet);
+      window.removeEventListener('pagehide',quiet);
+    };
+  },[enabled]);
+
   function play(src=sample) {
     if (!enabled || !src) return;
     pause();
