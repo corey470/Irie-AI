@@ -32,8 +32,9 @@ function pricedName(label) {
 }
 
 const unknown='I don’t have that information yet.';
-const subjectFor=label=>normalize(pricedName(label) || label);
 const normalize=text=>String(text).toLowerCase().replace(/['’]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+
+const subjectFor=label=>normalize(pricedName(label) || label);
 
 // Match only subjects in this site's menu. A follow-up carries a service name,
 // never a previous price, transcript or visitor input from another session.
@@ -47,7 +48,7 @@ function visitorIntent(p,q,previous) {
   const hours=/\b(hours|open|closed?|what (?:days?|time) (?:can i|do you)|when can i (?:visit|come|stop|swing|drop)|weekends?|saturday|sunday|monday|tuesday|wednesday|thursday|friday)\b/.test(q);
   const location=/\b(address|located|location|directions|where (?:are you|can i find|is your|is the studio|do i go)|how (?:do|can) i get (?:there|to you))\b/.test(q);
   if (/\b(book|booking|reserve|schedule|appointment|cancel|message|quote|estimate)\b/.test(q)) return;
-  if (/\b(discounts?|specials?|deals?|available|availability|free|refunds?|how long|duration|when is|total|deposit|off|tax|cheaper|instead|not|extra|additional|coupons?|online|age|kids?|children|bring|parking|pets?|allergies|how many|how soon|sold out|slots?|spots?|tomorrow|tonight|next week|\d+ (?:people|guests|friends)|for \d+)\b/.test(q))
+  if (/\b(discounts?|specials?|deals?|available|availability|free|refunds?|how long|duration|per group|sold separately|any room|walk ins?|how old|cancellations?|gift cards?|when is|total|deposit|off|tax|cheaper|instead|not|extra|additional|coupons?|online|age|kids?|children|bring|parking|pets?|allergies|how many|how soon|sold out|slots?|spots?|tomorrow|tonight|next week|\d+ (?:people|guests|friends)|for \d+)\b/.test(q))
     return {answer:unknown};
   if (hours && !price && !included && (!classes || !/\b(class|lesson|workshop|party|wheel|glaze)\b/.test(q)))
     return {id:'hours'};
@@ -67,11 +68,11 @@ function visitorIntent(p,q,previous) {
     return terms.length && terms.every(term=>tokens.has(term));
   });
   if (matches.length>1) return {id:'services'};
-  // A bare category is only specific if exactly one offering has that type.
-  if (!matches.length && /^(?:and |what about |how much (?:is |for )?|tell me about )?(?:the |a )?(?:workshop|lesson|class|course)(?: please)?$/.test(query)) {
-    const kind=query.match(/\b(workshop|lesson|class|course)\b/)[0];
-    const options=names.filter(name=>name.split(' ').includes(kind));
-    if (options.length===1 && !price && /^(?:and|what about|tell me about)/.test(query)) matches.push(options[0]);
+  // Only narrow a short category reference if the category is unique.
+  const category=query.match(/^(?:and|what about|tell me about) (?:the |a )?(workshop|lesson|class|course)(?: please)?$/)?.[1];
+  if (!matches.length && category) {
+    const options=names.filter(name=>name.split(' ').includes(category));
+    if (options.length===1) matches.push(options[0]);
   }
   const followUp=/^(?:(?:and|so|ok|okay|then) )?(?:how much(?: is (?:it|that)| does (?:it|that) cost| for that)?|what(?:s| is) (?:the )?(?:price|cost|included)|what (?:does (?:that|it) (?:cost|include)|comes with (?:it|that)|do i get)|is (?:clay|firing|a bowl|that) included|tell me more)(?: please)?$/.test(q);
   const subject=matches[0] || (followUp && names.includes(previous) ? previous : undefined);
@@ -83,10 +84,11 @@ function visitorIntent(p,q,previous) {
   }
   if (!labels.length) return;
   if (followUp && included) return {answer:'Which service do you mean? '+labels.join(' · ')};
+  if (beginner && !price && !included) return {id:'services'};
   if (followUp || /\b(what (?:do you|can i) (?:guys )?(?:offer|teach|do|try|choose from)$|what are (?:my|your|the) options|what kind of (?:classes|workshops) do you (?:have|offer)|what classes do you (?:have|offer|teach)|what do you (?:guys )?charge|how much does it cost|what have you got)\b/.test(q)
       || (classes && (/^(?:(?:what|which) )?(?:(?:are|do) )?(?:(?:your|the|a) )?(?:class|workshop|lesson|course)? ?(?:prices|fees|rates|options|pricing|class|workshop|lesson|course)(?: do you (?:offer|have|teach))?$/.test(query)
         || /^how much (?:are|do|is|does) (?:your |the |a )?(?:class|workshop|lesson)(?: cost)?$/.test(query)
-        || /\b(?:try pottery|learn pottery|classes do you have|what can i make)\b/.test(q) || beginner)))
+        || /\b(?:try pottery|learn pottery|classes do you have|what can i make)\b/.test(q))))
     return {id:'services'};
 }
 
@@ -111,7 +113,7 @@ export function recordedAnswer(p, question, previous) {
   const subject=service && subjectFor(serviceLabels(p)[service[1]]);
   if (direct && !service) return {answer:direct.text,audio:direct.audio};
   const fallback=direct ? {answer:direct.text,audio:direct.audio,subject} : {answer,subject};
-  if (p.ride || (answer!==unknown && !service) || service && question==='Tell me about '+approved.label) return fallback;
+  if (p.ride || (answer!==unknown && !service) || (service && question==='Tell me about '+approved.label)) return fallback;
   const intent=visitorIntent(p,normalize(question),previous);
   if (!intent || intent.answer) return intent || fallback;
   const ids=intent.quote ? [intent.id.replace('service-', 'price-'),intent.id] : [intent.id];

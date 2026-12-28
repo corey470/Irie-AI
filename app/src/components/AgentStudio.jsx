@@ -1,5 +1,5 @@
 import MiaRecordings from './MiaRecordings.jsx';
-import {greetingClip,recordedAnswer} from '../../shared/miaReplyLibrary.js';
+import {greetingClip,recordedAnswer,recordingLines} from '../../shared/miaReplyLibrary.js';
 import {examples,sampleServices} from '../../shared/agentExamples.js';
 import React, {useState,useEffect,useRef} from 'react';
 import {Link,useRouter} from '../lib/router.jsx';
@@ -21,6 +21,9 @@ import '../styles/platform.css';
 export function Conversation({profile:inputProfile,callProfile=inputProfile,projectId,shared=false,initialQuestion='',onGuide,sendVisitorRequest,greeting}) {
   const profile=rideHandoff(inputProfile);
   const guide=profile.nextStep;
+  // Saved clips carry only text and audio. Derive button labels and prompts
+  // from the same visible site facts used to create the clips.
+  const prompts=recordingLines(profile).filter(line=>profile.recordings?.some(clip=>clip.id===line.id));
   const [progress,setProgress]=useState(()=>startsGuide(guide,initialQuestion) ? {} : null);
   const initialRequest = !progress && sendVisitorRequest && visitorRequestIntent(initialQuestion);
   const [requestType,setRequestType]=useState(initialRequest);
@@ -137,7 +140,7 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
       {serviceLabels(profile).slice(0,profile.recordings?.length ? 12 : 2).map(item=><button key={item} type="button" onClick={()=>ask('Tell me about '+item)}>{item}</button>)}
       {[profile.recordings?.some(line=>line.id==='services') && /\b(?:class|lesson|workshop|course)\b/i.test(profile.services) ? 'Classes and prices' : 'Services',profile.hours && 'Hours',profile.location && 'Location',profile.note && 'What should I know?',profile.ride ? 'Request a ride' : profile.nextStep?.label || (profile.bookingLink ? 'How do I book?' : canBook(profile) && 'Book a visit')].filter(Boolean).map(q=>
         <button key={q} type="button" onClick={()=>ask(q==='Classes and prices' ? 'Services' : q)}>{q}</button>)}
-      {profile.recordings?.filter(line=>line.id==='about' || line.id.startsWith('topic-') ||
+      {prompts.filter(line=>line.id==='about' || line.id.startsWith('topic-') ||
         (line.id==='booking' && !profile.ride && profile.nextStep)).map(line=>
         <button key={line.id} type="button" onClick={()=>ask(line.question)}>{line.label}</button>)}
     </div>
