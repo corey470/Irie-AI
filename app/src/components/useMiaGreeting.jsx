@@ -1,9 +1,9 @@
-import {recordedAnswer} from '../../shared/miaReplyLibrary.js';
+import {greetingClip,recordedAnswer} from '../../shared/miaReplyLibrary.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { sharedMiaSample } from '../lib/miaAgentSamples.js';
 
 // Only user gestures start the recording. Never open a microphone or a call here.
-export function useMiaGreeting(name) {
+export function useMiaGreeting(name, sample=sharedMiaSample.audio) {
   const player = useRef(null);
   const [status, setStatus] = useState('idle');
   const muted = useRef(false);
@@ -24,8 +24,8 @@ export function useMiaGreeting(name) {
 
   useEffect(() => pause, [name]);
 
-  function play(src=sharedMiaSample.audio) {
-    if (!enabled) return;
+  function play(src=sample) {
+    if (!enabled || !src) return;
     pause();
     lastClip.current=src;
     if (muted.current) return;
@@ -50,12 +50,12 @@ export function useMiaGreeting(name) {
       setStatus('idle');
     } else {
       muted.current=false;
-      play(lastClip.current || sharedMiaSample.audio);
+      play(lastClip.current || sample);
     }
   }
 
   const playing = status === 'playing';
-  const control = enabled && <div className="mia-greeting">
+  const control = enabled && (sample || lastClip.current) && <div className="mia-greeting">
     <button type="button" onClick={toggle}>{playing ? 'Mute Mia' : 'Hear Mia'}</button>
     {status === 'blocked' && <small role="status">Audio unavailable. Tap Hear Mia to retry.</small>}
   </div>;
@@ -64,13 +64,15 @@ export function useMiaGreeting(name) {
 
 export function useWebsiteMia(name,profile) {
   const [request, setRequest] = useState(null);
-  const greeting = useMiaGreeting(name);
+  // A generic voice sample must not contradict a saved, text-only greeting.
+  const greeting = useMiaGreeting(name,profile?.greeting ? null : sharedMiaSample.audio);
+  const intro=greetingClip(profile);
 
   function open(question = '') {
     const clip=question && profile ? recordedAnswer(profile,question).audio : null;
     if (clip) greeting.play(clip);
     else if (request) greeting.stop();
-    else greeting.play(profile?.intro?.audio || profile?.recordings?.find(line=>line.id==='welcome')?.audio);
+    else greeting.play(intro?.audio);
     setRequest(previous => ({question, id:(previous?.id || 0) + 1}));
   }
 

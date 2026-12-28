@@ -1,3 +1,4 @@
+import {linkedAnswers} from './linkedAnswers.js';
 import {installRecordings,removeRecordings,withRecordings} from './miaRecordings.js';
 import { installRetellPilot } from './retellPilot.js';
 import { installCallRehearsal } from './callRehearsal.js';
@@ -455,7 +456,7 @@ app.get('/api/projects/:id/draft', auth, (req, res) => {
   }
   ok(res, { privateDemo: !!privateDraftPreview(p), privateDemoVoice: hasPrivateDraftVoice(p), name: p.name,
     rehearsal: customerWorkspace && p.kind==='both' && p.agent && !draft.example
-      ? withRecordings(p,profileFor(withLinkedRehearsal(p)),draft,'/api/projects/'+p.id) : null,
+      ? withRecordings(p,profileFor(withLinkedRehearsal(p,{ownerPreview:true})),draft,'/api/projects/'+p.id) : null,
     site: visibleSite(withReviewedPortraits(draft, p)), miaPreview: Boolean(p.miaPreview?.agentId), agent: p.kind === 'both' && p.agent ? {
     name: p.agent.name, persona: p.agent.persona,
   } : null });
@@ -489,18 +490,8 @@ function linkedAgent(project) {
     source.rehearsal && !source.getDesign ? source : null;
 }
 
-function withLinkedRehearsal(project, source = customerWorkspace && linkedAgent(project)) {
-  if (!source) return project;
-  // Project answers at read time. Never persist the source business over the page
-  // or forward its private greeting, notes, history or connection settings.
-  const {business,description,services,location,hours}=profileFor(source);
-  // The same persona can also be used as a template for an unrelated business.
-  const sameBusiness=business && business.trim().toLowerCase()===project.business?.name?.trim().toLowerCase();
-  const facts=sameBusiness
-    ? {name:business,description,services:services.split('\n'),city:location,hoursText:hours}
-    : project.business;
-  const {name,role,tone,appointments,transferTarget,takeMessages} = source.rehearsal;
-  return {...project, business:facts, rehearsal:{name,role,tone,appointments,transferTarget,takeMessages}};
+function withLinkedRehearsal(project, options, source=customerWorkspace && linkedAgent(project)) {
+  return linkedAnswers(project,source,options);
 }
 
 function touchDraft(project) {
@@ -2430,7 +2421,7 @@ function projectPublic(p) {
   const source = customerWorkspace && linkedAgent(p);
   const proposal = currentProposal(p);
   const {screens,...comparison} = proposal?.comparison || {};
-  const answers=withLinkedRehearsal(p,source);
+  const answers=withLinkedRehearsal(p,{ownerPreview:true},source);
   return {
     rehearsal:answers.rehearsal,
     linkedAgent:source ? {id:source.id,name:source.rehearsal.name,projectName:source.name,usesAgentFacts:answers.business!==p.business,...(answers.business!==p.business ? {business:answers.business} : {})} : null,

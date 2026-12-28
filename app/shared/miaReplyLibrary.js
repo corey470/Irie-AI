@@ -37,3 +37,9 @@ export function recordedAnswer(p, question) {
   const match=approved && p.recordings.find(clip=>clip.id===approved.id);
   return match ? {answer:match.text,audio:match.audio} : {answer};
 }
+
+// Text and playback must agree even if an older recording is still cached.
+export function greetingClip(profile) {
+  const clip=profile?.intro || profile?.recordings?.find(line=>line.id==='welcome');
+  return profile?.greeting && clip?.text!==profile.greeting ? undefined : clip;
+}
