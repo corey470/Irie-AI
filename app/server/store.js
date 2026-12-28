@@ -14,10 +14,14 @@ function load() {
 
 let db = load();
 let flushTimer = null;
+let beforeSnapshot;
+export function observeDraftSaves(listener) { beforeSnapshot=listener; }
 
 export function persistNow() {
   clearTimeout(flushTimer);
   flushTimer = null;
+  // The audio job and the changes it describes are durable in one snapshot.
+  beforeSnapshot?.();
   writeProtected(DB_PATH, db);
 }
 

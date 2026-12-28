@@ -1,0 +1,15 @@
+[Unit]
+Description=IRiE local Mia private recording socket (%i)
+After=docker.service
+Requires=docker.service
+
+[Socket]
+ListenStream=/var/lib/docker/volumes/%i/_data/.mia-render/voice.sock
+SocketMode=0600
+ExecStartPost=/usr/bin/chown 1000:1000 /var/lib/docker/volumes/%i/_data/.mia-render/voice.sock
+DirectoryMode=0755
+RemoveOnStop=yes
+Backlog=5
+
+[Install]
+WantedBy=multi-user.target

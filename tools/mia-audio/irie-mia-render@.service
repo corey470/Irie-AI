@@ -1,0 +1,29 @@
+[Unit]
+Description=IRiE local Mia MP3 renderer (%i)
+Requires=irie-mia-render@%i.socket
+After=irie-mia-render@%i.socket
+
+[Service]
+Type=simple
+DynamicUser=yes
+User=irie-mia-render
+ExecStart=/usr/bin/python3 -IB /opt/irie/moon-mia/render.py
+WorkingDirectory=/opt/irie/moon-mia
+Environment=HOME=/tmp OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 HF_HUB_OFFLINE=1
+StandardOutput=null
+StandardError=null
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+LimitCORE=0
+TasksMax=48
+CPUQuota=180%
+MemoryMax=2304M
+RuntimeMaxSec=2h
