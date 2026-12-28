@@ -50,7 +50,7 @@ export default function MiaRecordings({project,onProject,dirty,revision}) {
     setBusy(true);
     setError('');
     try {
-      const body=method==='GET'?undefined:{slot:id,updatedAt:library.updatedAt,
+      const body=method==='GET'?undefined:{slot:id,updatedAt:library.updatedAt,live:library.live,linkRevision:library.linkRevision,
         ...(method==='PUT'?{key:line.key,confirmed,mp3:audio,script:script ?? line.script}:{})};
       const saved=await api(path,{method,body});
       setLibrary(saved);
@@ -62,14 +62,16 @@ export default function MiaRecordings({project,onProject,dirty,revision}) {
   }
   return <details className="mia-clips" onToggle={event=>{
     setOpened(event.currentTarget.open);
+    if(event.currentTarget.open && !dirty && !busy && !audio && script===null && library?.updatedAt===project.updatedAt) run('GET');
   }}>
     <summary>Recorded replies {library && ' · '+library.lines.filter(row=>row.audio).length+' ready'}</summary>
+    {library?.live && <p>Editing the shared version. Approved recordings replace the current audio on this same link. Visitors can refresh to hear them.</p>}
     {library?.automatic ? <>
-      <p>When you build or edit your website, Mia records the greeting and replies from saved details. Current uploads stay in place. No credits used.</p>
+      <p>Mia fills in missing replies from saved details. Current uploads stay in place. No credits used.</p>
       {preparing && <p role="status">Preparing recordings. Visitors can read replies while the clips finish.</p>}
       {library.automatic==='partial' && <p>Some replies are text only. Check for long answers or a full recording library.</p>}
       {library.automatic==='retry' && <p role="status">Recording paused. Saved replies are still available.</p>}
-      {!library.locked && !preparing && library.lines.length>0 && library.lines.some(row=>!row.audio) &&
+      {!preparing && library.lines.length>0 && library.lines.some(row=>!row.audio) &&
         <button type="button" className="studio-secondary" disabled={dirty || busy} onClick={()=>run('POST')}>Prepare missing recordings</button>}
     </> : <p>Upload a greeting or a reply for a matching question. Other answers stay in text.</p>}
     {library && !library.lines.length && <p>Set the agent’s name to Mia and save the draft first.</p>}
@@ -80,14 +82,13 @@ export default function MiaRecordings({project,onProject,dirty,revision}) {
             {library.lines.map(item=><option key={item.id} value={item.id}>{item.label}{item.audio?' · Recorded':''}</option>)}
           </select>
         </label>
-        {library.locked ? <blockquote>{line.script}</blockquote> : <label>Words Mia will say
+        <label>Words Mia will say
           <textarea rows={3} maxLength={550} value={script ?? line.script}
             onChange={e=>{setScript(e.target.value);setConfirmed(false);}}/>
-        </label>}
+        </label>
         <small>Start with your website’s answer or write it in your own words. Match the recording exactly. This text goes on the shared site.</small>
         {line.audio && <><audio key={line.audio} controls preload="none" src={line.audio} aria-label="Saved recording"/>
-          <button type="button" onClick={()=>run('DELETE',line.id)}>Remove recording</button></>}
-        {library.locked ? <small>Stop sharing before changing recordings. Removing a clip takes it off the shared link.</small> : <>
+          <button type="button" onClick={()=>{if(!library.live || window.confirm('Remove this recording from the current preview link?'))run('DELETE',line.id)}}>Remove recording</button></>}
           <label>Choose MP3 · Up to 30 seconds, 384 KB
             <input key={line.id+line.version} type="file" accept="audio/mpeg,.mp3" onChange={e=>choose(e.target.files[0])}/>
           </label>
@@ -96,7 +97,6 @@ export default function MiaRecordings({project,onProject,dirty,revision}) {
             <label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I have permission to share this recording and it matches the answer above. Anyone with a preview link that includes Mia can hear it.</label>
             <button type="button" className="agent-save" disabled={!confirmed || !(script ?? line.script).trim()} onClick={()=>run('PUT',line.id)}>{line.audio?'Replace recording':'Save recording'}</button>
           </>}
-        </>}
       </>}
       {stale.map(id=><button key={id} type="button" onClick={()=>run('DELETE',id)}>Remove outdated clip · {id}</button>)}
       <small>If the business or answer changes, the old clip stops playing. Review the site preview to hear Mia.</small>

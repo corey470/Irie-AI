@@ -6,6 +6,19 @@ import {previewProfile} from '../shared/rehearsal.js';
 // goes into a visitor profile. No visitor conversation is passed to the narrator.
 const scope=(p,demo)=>JSON.stringify([p.agentSourceId,demo?.business,p.site?.brand?.name]);
 const enabled=(p,demo)=>p?.kind==='both' && p.site && !p.site.example && demo?.name?.trim().toLowerCase()==='mia';
+// Resolve against the visitor's snapshot while a link includes Mia. Do not
+// let private changes to the linked agent or greeting reach the shared audio.
+export function replyProfile(p,profile) {
+  return p.shareToken && p.sharedDemo ? p.sharedDemo : profile(p);
+}
+export function sharing(p) {
+  return {live:!!(p.shareToken && p.sharedDemo),linkRevision:p.shareToken ? p.sharedAt || null : null};
+}
+export function currentLink(p,body) {
+  const {live,linkRevision}=sharing(p);
+  return live===(body?.live===true) && linkRevision===(body?.linkRevision ?? null);
+}
+
 export function reviewed(p,demo) {
   if (!enabled(p,demo)) return demo;
   const replies=(p.miaReplies || []).filter(r=>r.scope===scope(p,demo))
@@ -52,20 +65,20 @@ export function installQuestions(app,{auth,owned,shared,profile,changed,narrator
   function manage(req,res) {
     res.set('Cache-Control','private, no-store');
     const p=owned(req);
-    const demo=p && profile(p);
+    const demo=p && replyProfile(p,profile);
     if (!enabled(p,demo)) return unavailable(res);
     const current=scope(p,demo);
-    const review=()=>res.json({updatedAt:p.updatedAt,locked:!!p.shareToken,localVoice:!!narrator,
+    const review=()=>res.json({updatedAt:p.updatedAt,...sharing(p),localVoice:!!narrator,
       questions:(p.miaQuestions || []).map(({scope,...row})=>({...row,obsolete:scope!==current})),
       replies:(p.miaReplies || []).map(({scope,...row})=>({...row,obsolete:scope!==current}))});
     if (req.method==='GET' || req.method==='HEAD') return review();
     const {id,updatedAt,discard,question,text,approved}=req.body || {};
-    if (updatedAt!==p.updatedAt) return problem(res,409,'The draft changed. Refresh questions first.');
+    if (updatedAt!==p.updatedAt || !currentLink(p,req.body)) return problem(res,409,'The draft changed. Refresh questions first.');
     const entry=p.miaQuestions?.find(row=>row.id===id);
     const old=p.miaReplies?.find(row=>row.id===id);
     if (!entry && !old) return unavailable(res);
     if (discard!==true) {
-      if (p.shareToken || (entry || old).scope!==current) return problem(res,409,'Stop sharing and review the current business before recording.');
+      if ((entry || old).scope!==current) return problem(res,409,'Review the current business before recording.');
       const prompt=clean(question,180);
       const script=clean(text,450);
       if (approved!==true || !prompt || replyKey(prompt).length<3 || !script || script.split(/\s+/).length>70)
@@ -86,7 +99,12 @@ export function installQuestions(app,{auth,owned,shared,profile,changed,narrator
     }
     if (entry) p.miaQuestions=p.miaQuestions.filter(row=>row.id!==id);
     if (discard===true && entry) save();
-    else changed(p);
+    else {
+      changed(p);
+      // The narrator normally pauses on share. Only an approved edit may
+      // initiate this limited pass while the same link is active.
+      if (!discard && p.shareToken) narrator?.enqueue(p,{answersOnly:true});
+    }
     return review();
   }
   app.get(path,auth,manage);

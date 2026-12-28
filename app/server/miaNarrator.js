@@ -1,4 +1,4 @@
-import {reviewed} from './miaQuestions.js';
+import {reviewed,replyProfile} from './miaQuestions.js';
 // Website builds never wait on speech. Only saved reply scripts reach this
 // private local socket. No visitor input, provider connection or microphone.
 import net from 'node:net';
@@ -69,7 +69,7 @@ export function createNarrator({projects,profile,save,render=renderLine,now=Date
       if (initial) continue;
       let lines;
       try {
-        const demo=profile(p);
+        const demo=replyProfile(p,profile);
         lines=demo ? recordingLines(previewProfile(reviewed(p,demo),p.site)) : [];
       } catch {
         // A malformed legacy draft must never prevent another account's save.
@@ -77,25 +77,26 @@ export function createNarrator({projects,profile,save,render=renderLine,now=Date
       }
       if (!lines.length) {delete p.miaAudio;continue;}
       const hash=digest(lines);
-      if (p.miaAudio?.hash===hash && (p.miaAudio.state==='paused')===!!p.shareToken) continue;
+      if (p.miaAudio?.hash===hash && !!p.shareToken===(p.miaAudio.state==='paused' || !!p.miaAudio.shared)) continue;
       p.miaAudio={hash,state:p.shareToken?'paused':'waiting',due:now()+1800,attempt:0};
     }
     for (const id of observed.keys()) if (!current.has(id)) observed.delete(id);
   }
 
-  function enqueue(p) {
-    if (!valid(p) || p.shareToken) return false;
-    const demo=profile(p);
+  function enqueue(p,{answersOnly=false}={}) {
+    if (!valid(p)) return false;
+    const demo=replyProfile(p,profile);
     const lines=demo && recordingLines(previewProfile(reviewed(p,demo),p.site));
     if (!lines?.length) return false;
-    p.miaAudio={hash:digest(lines),state:'waiting',due:now(),attempt:0};
+    p.miaAudio={hash:digest(lines),state:'waiting',due:now(),attempt:0,
+      shared:!!p.shareToken,answersOnly};
     save();
     return true;
   }
 
   async function tick() {
     if (running) return;
-    const p=projects().filter(item=>valid(item) && !item.shareToken &&
+    const p=projects().filter(item=>valid(item) && !!item.shareToken===!!item.miaAudio?.shared &&
       ['waiting','retry'].includes(item.miaAudio?.state) && item.miaAudio.due<=now())
       .sort((a,b)=>a.miaAudio.due-b.miaAudio.due)[0];
     if (!p) return;
@@ -103,11 +104,15 @@ export function createNarrator({projects,profile,save,render=renderLine,now=Date
     const task=p.miaAudio;
     if (task.state==='retry') {task.state='waiting';task.failed=[];}
     try {
-      const demo=profile(p);
+      const demo=replyProfile(p,profile);
       if (!demo) {delete p.miaAudio;save();return;}
       const {lines,clips}=inventory(p,demo,p.site);
-      if(digest(lines)!==task.hash) {enqueue(p);return;}
-      const pending=lines.filter(row=>!row.version && !p.miaMutedSlots?.includes(row.id));
+      if (digest(lines)!==task.hash) {
+        if (p.shareToken) {task.state='paused';save();}
+        else enqueue(p);
+        return;
+      }
+      const pending=lines.filter(row=>(!task.answersOnly || row.id.startsWith('answer-')) && !row.version && !p.miaMutedSlots?.includes(row.id));
       // Owner-approved answers have six dedicated slots, independent of the
       // twelve standard replies. A full service menu cannot starve the inbox.
       const inUse=Object.entries(clips).filter(([id,clip])=>!id.startsWith('answer-') && !clip.generated).length+
@@ -127,8 +132,8 @@ export function createNarrator({projects,profile,save,render=renderLine,now=Date
         // happen during inference. Re-read the inventory before committing.
         const bytes=await render(script);
         const latest=projects().find(row=>row.id===p.id);
-        if (!valid(latest) || latest!==p || p.miaAudio!==task || p.shareToken) return;
-        const fresh=profile(p);
+        if (!valid(latest) || latest!==p || p.miaAudio!==task || !!p.shareToken!==!!task.shared) return;
+        const fresh=replyProfile(p,profile);
         if(!fresh)return;
         storeAutomatic(p,fresh,wanted,script,bytes,task.hash,digest);
       }

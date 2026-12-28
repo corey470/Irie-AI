@@ -1,4 +1,4 @@
-import {installQuestions,reviewed} from './miaQuestions.js';
+import {installQuestions,reviewed,replyProfile,sharing,currentLink} from './miaQuestions.js';
 import {createHash,randomUUID} from 'node:crypto';
 import {existsSync,rmSync} from 'node:fs';
 import path from 'node:path';
@@ -60,11 +60,11 @@ export function storeAutomatic(p,profile,wanted,script,bytes,hash,digest) {
   const {lines,clips}=inventory(p,profile,p.site);
   const current=lines.find(line=>line.id===wanted.id);
   if (!current || current.key!==wanted.key || current.version || p.miaMutedSlots?.includes(wanted.id) ||
-      p.shareToken || digest(lines)!==hash) return;
+      (p.shareToken && p.sharedDemo!==profile) || digest(lines)!==hash) return;
   const frames=bytes.length<=384000 && mp3Frames(bytes);
   if (!frames) throw Error('Invalid recording from local voice');
   for(const [id,clip] of Object.entries(clips)) {
-    if (clip.generated && !lines.some(line=>line.id===id && line.version)) delete clips[id];
+    if (!p.shareToken && clip.generated && !lines.some(line=>line.id===id && line.version)) delete clips[id];
   }
   if(!Object.hasOwn(clips,wanted.id) && !wanted.id.startsWith('answer-') && standardCount(clips)>=12)return;
   clips[wanted.id]={key:current.key,script,mp3:frames.toString('base64'),version:randomUUID(),generated:true};
@@ -112,7 +112,7 @@ export function installRecordings(app,{auth,owned,shared,profile,changed,narrato
   }
   app.get(route+'/:slot/:version',auth,(req,res)=>{
     const p=owned(req);
-    return send(req,res,p,p && profile(p),req.params);
+    return send(req,res,p,p && replyProfile(p,profile),req.params);
   });
   app.get('/api/preview/:token/recordings/:slot/:version',(req,res)=>{
     const p=shared(req.params.token);
@@ -122,12 +122,12 @@ export function installRecordings(app,{auth,owned,shared,profile,changed,narrato
   function manage(req,res){
     res.set('Cache-Control','private, no-store');
     const p=owned(req);
-    const demo=p && profile(p);
+    const demo=p && replyProfile(p,profile);
     if (!demo || !p.site) return unavailable(res);
     const {lines,clips}=inventory(p,demo,p.site);
     const base='/api/projects/'+p.id+'/recordings/';
     function review(){
-      return {locked:Boolean(p.shareToken),updatedAt:p.updatedAt,
+      return {...sharing(p),updatedAt:p.updatedAt,
         automatic:narrator ? p.miaAudio?.state || 'available' : null,
         lines:lines.map(line=>({
         ...line,audio:line.version ? base+line.id+'/'+line.version : null,
@@ -135,12 +135,12 @@ export function installRecordings(app,{auth,owned,shared,profile,changed,narrato
     }
     if(req.method==='GET' || req.method==='HEAD') return res.json(review());
     if (req.method==='POST') {
-      if (p.shareToken || !narrator || !narrator.enqueue(p))
-        return res.status(409).json({error:'Use an unshared talking draft with Mia to prepare recordings.'});
+      if (!currentLink(p,req.body) || !narrator || !narrator.enqueue(p))
+        return res.status(409).json({error:'Refresh the recording list and check that the site uses Mia.'});
       return res.json(review());
     }
     const {slot,key,confirmed,mp3,updatedAt,script}=req.body || {};
-    if (updatedAt!==p.updatedAt) return res.status(409).json({error:'The draft changed. Refresh before editing recordings.'});
+    if (updatedAt!==p.updatedAt || !currentLink(p,req.body)) return res.status(409).json({error:'The draft changed. Refresh before editing recordings.'});
     if (typeof slot!=='string') return unavailable(res);
     if (req.method==='DELETE') {
       if(!Object.hasOwn(clips,slot)) return unavailable(res);
@@ -150,7 +150,6 @@ export function installRecordings(app,{auth,owned,shared,profile,changed,narrato
       const prior=lines.find(line=>line.id===slot);
       if(prior){prior.version=null;prior.script=prior.text;}
     } else {
-      if (p.shareToken) return res.status(409).json({error:'Stop sharing before adding or replacing a recording.'});
       const line=lines.find(item=>item.id===slot);
       if (!line || line.key!==key || confirmed!==true) return res.status(409).json({error:'Review this business’s current answer and approve the clip.'});
       if (!Object.hasOwn(clips,slot) && !slot.startsWith('answer-') && standardCount(clips)>=12)

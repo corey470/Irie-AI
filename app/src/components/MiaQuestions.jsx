@@ -48,7 +48,7 @@ export default function MiaQuestions({project,onProject,dirty,onSaved}){
     setBusy(true);
     setError('');
     try{
-      const saved=await api(path,{method:'PATCH',body:{id:row.id,updatedAt:data.updatedAt,discard,
+      const saved=await api(path,{method:'PATCH',body:{id:row.id,updatedAt:data.updatedAt,live:data.live,linkRevision:data.linkRevision,discard,
         ...(!discard ? {question,text,approved} : {})}});
       setData(saved);
       edit(null);
@@ -57,7 +57,7 @@ export default function MiaQuestions({project,onProject,dirty,onSaved}){
         onSaved();
       }
       setNotice(discard ? 'Removed.' : saved.localVoice ?
-        'Reply saved. Open Recorded replies to check the recording as it finishes.' :
+        saved.live ? 'The same link now shows the new answer. Refresh after the recording finishes to hear it.' : 'Reply saved. Open Recorded replies to check the recording as it finishes.' :
         'Text saved. Upload the matching MP3 in Recorded replies.');
     }catch(e){setError(e.message)}
     finally{setBusy(false)}
@@ -68,7 +68,7 @@ export default function MiaQuestions({project,onProject,dirty,onSaved}){
       <small>Only questions people choose to send appear here. Visitors can’t see this inbox.</small>
       <button type="button" disabled={busy || !!selected} onClick={load}>Refresh</button>
     </div>
-    {data?.locked && <p>Stop sharing the website before changing Mia’s public replies.</p>}
+    {data?.live && <p>Visitors will see approved replies on the same link when they refresh. Audio follows when it’s ready.</p>}
     {dirty && <p>Save your business changes first.</p>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
@@ -84,24 +84,24 @@ export default function MiaQuestions({project,onProject,dirty,onSaved}){
           <textarea rows={4} maxLength={450} value={text} onChange={e=>{setText(e.target.value);setApproved(false)}}/>
         </label>
         <small>Use up to 70 words. Remove personal details. Keep the original wording if you want Mia to match it.</small>
-        <label><input type="checkbox" checked={approved} onChange={e=>setApproved(e.target.checked)}/> I approve this question and answer for visitors.</label>
-        <button className="agent-save" type="button" disabled={!approved || !question.trim() || !text.trim() || data.locked} onClick={()=>update(selected)}>
-          {data.localVoice?'Save and record reply':'Save reply'}</button>
+        <label><input type="checkbox" checked={approved} onChange={e=>setApproved(e.target.checked)}/> I approve this question and answer for {data.live?'everyone with the current link':'visitors'}.</label>
+        <button className="agent-save" type="button" disabled={!approved || !question.trim() || !text.trim()} onClick={()=>update(selected)}>
+          {data.live ? (data.localVoice?'Update link and record reply':'Update link') : data.localVoice?'Save and record reply':'Save reply'}</button>
         <button type="button" onClick={()=>edit(null)}>Cancel</button>
       </> : <>
         {!data.questions.length && <p>No questions waiting.</p>}
         {data.questions.map(row=><div className="mia-inbox-row" key={row.id}>
           <small>{row.privateTest?'Private test':'Visitor'} · {new Date(row.created).toLocaleDateString()}</small>
           <strong>{row.question}</strong>
-          <div><button type="button" disabled={row.obsolete || data.locked} onClick={()=>edit(row)}>Add reply</button>
+          <div><button type="button" disabled={row.obsolete} onClick={()=>edit(row)}>Add reply</button>
             <button type="button" onClick={()=>update(row,true)}>Dismiss</button></div>
         </div>)}
         {data.replies.length>0 && <h4>Saved replies · {data.replies.length} of 6</h4>}
         {data.replies.map(row=><div className="mia-inbox-row" key={row.id}>
           <strong>{row.question}</strong>
           <small>{row.obsolete?'Inactive · Business changed':row.text}</small>
-          <div><button type="button" disabled={row.obsolete || data.locked} onClick={()=>edit(row)}>Edit reply</button>
-            <button type="button" disabled={data.locked} onClick={()=>{if(window.confirm('Remove this answer and its recording?'))update(row,true)}}>Remove reply</button></div>
+          <div><button type="button" disabled={row.obsolete} onClick={()=>edit(row)}>Edit reply</button>
+            <button type="button" disabled={!!data.linkRevision} title={data.linkRevision?'Stop sharing to remove the entire answer. You can edit it here.':undefined} onClick={()=>{if(window.confirm('Remove this answer and its recording?'))update(row,true)}}>Remove reply</button></div>
         </div>)}
       </>}
     </fieldset>}
