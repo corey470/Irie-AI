@@ -62,16 +62,24 @@ test('Moonkiln visitor opt-in, private review, offline audio, share lock and ret
   assert.equal(list.questions.length,1);
   const draft={id:list.questions[0].id,question:prompt,text,updatedAt:list.updatedAt,approved:true};
   await api(inbox,draft,409,true,'PATCH');
-  delete p.shareToken;delete p.sharedDemo;
+  p.sharedAt='first-share';
+  p.sharedDemo={...demo};
+  demo.greeting='A private draft greeting.';
+  demo.hours='Confidential draft hours';
+  const consent={live:true,linkRevision:p.sharedAt};
+  Object.assign(draft,consent);
+  await api(inbox,{...draft,linkRevision:'older-share'},409,true,'PATCH');
   await api(inbox,{...draft,approved:false},400,true,'PATCH');
   await api(inbox,{...draft,updatedAt:'old'},409,true,'PATCH');
   const saved=await api(inbox,draft,200,true,'PATCH');
   assert.equal(saved.questions.length,0);
   assert.equal(scripts.length,0);
-  const read=()=>withRecordings(p,demo,p.site,project);
+  const read=()=>withRecordings(p,p.sharedDemo,p.site,link.slice(0,-10));
   assert.equal(recordedAnswer(read(),prompt).answer,text);
   for(let i=0;i<18;i++){time+=4000;await narrator.tick()}
-  assert(scripts.includes(text));
+  assert.deepEqual(scripts,[text]);
+  assert(!JSON.stringify(read()).includes('Confidential draft hours'));
+  assert.equal(p.shareToken,token);
   assert(!scripts.includes(question));
   const result=recordedAnswer(read(),'Please do you have lockers for bags?');
   assert.equal(result.answer,text);
@@ -80,8 +88,38 @@ test('Moonkiln visitor opt-in, private review, offline audio, share lock and ret
   assert(!JSON.stringify(read()).includes(question));
   assert(!recordedAnswer(read(),'Do you have lockers for ten bags?').audio);
   await api(inbox,{...draft,id:saved.replies[0].id,text:'Ask at the Moonkiln desk.',updatedAt:saved.updatedAt},200,true,'PATCH');
-  await api(result.audio,undefined,404);
+  await api(result.audio,undefined,404,false);
+  assert.equal(p.shareToken,token);
   assert(!recordedAnswer(read(),prompt).audio);
   assert.equal(recordedAnswer(read(),prompt).answer,'Ask at the Moonkiln desk.');
+  for(let i=0;i<8;i++){time+=4000;await narrator.tick()}
+  const revised=recordedAnswer(read(),prompt);
+  assert(revised.audio && revised.audio!==result.audio);
+  assert.equal((await api(revised.audio,undefined,200,false)).byteLength,mp3.length);
+  assert.equal(p.shareToken,token);
+  assert.equal(scripts.length,2);
+  const route=project+'/recordings';
+  const library=await api(route);
+  assert(library.live);
+  assert(!JSON.stringify(library).includes('Confidential draft hours'));
+  const welcome=library.lines.find(line=>line.id==='welcome');
+  const upload={slot:welcome.id,key:welcome.key,confirmed:true,script:'Hello from Moonkiln!',mp3:mp3.toString('base64'),
+    updatedAt:library.updatedAt,...consent};
+  await api(route,upload,401,false,'PUT');
+  await api(route,{...upload,confirmed:false},409,true,'PUT');
+  await api(route,{...upload,live:false},409,true,'PUT');
+  await api(route,upload,200,true,'PUT');
+  const first=read().recordings.find(a=>a.id==='welcome');
+  assert.equal(first.text,upload.script);
+  const next=await api(route,{...upload,updatedAt:p.updatedAt,script:'Welcome to Moonkiln!'},200,true,'PUT');
+  const second=read().recordings.find(a=>a.id==='welcome');
+  assert.notEqual(first.audio,second.audio);
+  await api(first.audio,undefined,404,false);
+  assert.equal((await api(second.audio,undefined,200,false)).byteLength,mp3.length);
+  assert.equal(p.shareToken,token);
+  await api(route,{updatedAt:next.updatedAt,...consent},200);
+  for(let i=0;i<18;i++){time+=4000;await narrator.tick()}
+  assert(!scripts.some(s=>s.includes('Confidential draft hours') || s.includes('private draft greeting')));
+  assert.equal(read().recordings.find(a=>a.id==='welcome').audio,second.audio);
   assert(!recordedAnswer(withRecordings({...p,agentSourceId:'changed'},demo,p.site,project),prompt).audio);
 });
