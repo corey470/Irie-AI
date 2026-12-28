@@ -57,7 +57,7 @@ export default function MiaQuestions({project,onProject,dirty,onSaved}){
         onSaved();
       }
       setNotice(discard ? 'Removed.' : saved.localVoice ?
-        saved.live ? 'The same link now shows the new answer. Refresh after the recording finishes to hear it.' : 'Reply saved. Open Recorded replies to check the recording as it finishes.' :
+        saved.live ? 'Answer saved. Open chats will pick up the recording automatically.' : 'Reply saved. Open Recorded replies to check the recording as it finishes.' :
         'Text saved. Upload the matching MP3 in Recorded replies.');
     }catch(e){setError(e.message)}
     finally{setBusy(false)}
@@ -68,7 +68,7 @@ export default function MiaQuestions({project,onProject,dirty,onSaved}){
       <small>Only questions people choose to send appear here. Visitors can’t see this inbox.</small>
       <button type="button" disabled={busy || !!selected} onClick={load}>Refresh</button>
     </div>
-    {data?.live && <p>Visitors will see approved replies on the same link when they refresh. Audio follows when it’s ready.</p>}
+    {data?.live && <p>Open chats update automatically. Visitors can read approved answers first and play the recording when it’s ready.</p>}
     {dirty && <p>Save your business changes first.</p>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}

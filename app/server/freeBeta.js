@@ -45,6 +45,7 @@ export function installBeta(app) {
     if (['GET','HEAD','POST','DELETE'].includes(req.method) && /^\/projects\/prj_[\w-]{12}\/draft\/invite\/?$/.test(req.path)) return next();
     if (['GET','HEAD'].includes(req.method) && /^\/guest-preview\/prj_[\w-]{12}\/(?:session|html)\/?$/.test(req.path)) return next();
     if (req.method==='POST' && /^\/guest-preview\/prj_[\w-]{12}\/(?:session|voice\/call)\/?$/.test(req.path)) return next();
+    if (['GET','HEAD'].includes(req.method) && /^\/preview\/[\w-]{24}\/replies\/?$/.test(req.path)) return next();
     if (req.method==='POST' && /^\/preview\/[\w-]{24}\/(?:requests|questions)\/?$/.test(req.path)) return next();
     if (['GET','HEAD','POST','PATCH'].includes(req.method) && /^\/projects\/prj_[\w-]{12}\/questions\/?$/.test(req.path)) return next();
     if (['GET','HEAD','POST','PUT','DELETE'].includes(req.method) && /^\/projects\/prj_[\w-]{12}\/recordings\/?$/.test(req.path)) return next();

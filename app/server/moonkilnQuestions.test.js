@@ -44,12 +44,30 @@ test('Moonkiln visitor opt-in, private review, offline audio, share lock and ret
   const inbox=project+'/questions';
   const token='moonkiln'.repeat(3);
   const link='/api/preview/'+token+'/questions';
+  const updates=link.replace('/questions','/replies');
+  const poll=async(tag,expected=200)=>{
+    const res=await fetch(base+updates,{headers:tag ? {'If-None-Match':tag} : {}});
+    assert.equal(res.status,expected);
+    assert.match(res.headers.get('cache-control'),/no-store/);
+    if (expected!==200) return;
+    const next=res.headers.get('etag');
+    assert(next && next!==tag);
+    const payload=await res.json();
+    assert.deepEqual(Object.keys(payload).sort(),['ownerReplies','recordings']);
+    assert(!JSON.stringify(payload).includes(question));
+    assert(!JSON.stringify(payload).includes('Confidential draft hours'));
+    return {tag:next,...payload};
+  };
   const question='Are there storage lockers by the kiln?';
   const body={question,consent:true};
   const prompt='Do you have lockers for bags?';
   const text='Moonkiln has lockers by the front desk.';
+  await poll(null,404);
   await api(link,body,404,false);
   p.shareToken=token;p.sharedDemo=demo;
+  const empty=await poll();
+  assert.deepEqual(empty.ownerReplies,[]);
+  await poll(empty.tag,304);
   await api(link,{question},400,false);
   await api(link,{...body,question:'Call me at 555-555-0110'},400,false);
   await api(link,{...body,question:'Hours'},409,false);
@@ -71,7 +89,11 @@ test('Moonkiln visitor opt-in, private review, offline audio, share lock and ret
   await api(inbox,{...draft,linkRevision:'older-share'},409,true,'PATCH');
   await api(inbox,{...draft,approved:false},400,true,'PATCH');
   await api(inbox,{...draft,updatedAt:'old'},409,true,'PATCH');
+  await poll(empty.tag,304); // Private review and raw submissions never leak into the feed.
   const saved=await api(inbox,draft,200,true,'PATCH');
+  const pending=await poll(empty.tag);
+  assert.equal(pending.ownerReplies[0].text,text);
+  assert.equal(pending.recordings.length,0);
   assert.equal(saved.questions.length,0);
   assert.equal(scripts.length,0);
   const read=()=>withRecordings(p,p.sharedDemo,p.site,link.slice(0,-10));
@@ -83,17 +105,25 @@ test('Moonkiln visitor opt-in, private review, offline audio, share lock and ret
   assert(!scripts.includes(question));
   const result=recordedAnswer(read(),'Please do you have lockers for bags?');
   assert.equal(result.answer,text);
+  const ready=await poll(pending.tag);
+  await poll(ready.tag,304);
+  assert.equal(ready.recordings[0].audio,result.audio);
   assert.match(result.audio,/recordings\/answer-/);
   assert.equal((await api(result.audio)).byteLength,mp3.length);
   assert(!JSON.stringify(read()).includes(question));
   assert(!recordedAnswer(read(),'Do you have lockers for ten bags?').audio);
   await api(inbox,{...draft,id:saved.replies[0].id,text:'Ask at the Moonkiln desk.',updatedAt:saved.updatedAt},200,true,'PATCH');
+  const replaced=await poll(ready.tag);
+  assert(!JSON.stringify(replaced).includes(result.audio));
+  assert.equal(replaced.recordings.length,0);
   await api(result.audio,undefined,404,false);
   assert.equal(p.shareToken,token);
   assert(!recordedAnswer(read(),prompt).audio);
   assert.equal(recordedAnswer(read(),prompt).answer,'Ask at the Moonkiln desk.');
   for(let i=0;i<8;i++){time+=4000;await narrator.tick()}
   const revised=recordedAnswer(read(),prompt);
+  const latest=await poll(replaced.tag);
+  assert.equal(latest.recordings[0].audio,revised.audio);
   assert(revised.audio && revised.audio!==result.audio);
   assert.equal((await api(revised.audio,undefined,200,false)).byteLength,mp3.length);
   assert.equal(p.shareToken,token);
@@ -114,6 +144,7 @@ test('Moonkiln visitor opt-in, private review, offline audio, share lock and ret
   const next=await api(route,{...upload,updatedAt:p.updatedAt,script:'Welcome to Moonkiln!'},200,true,'PUT');
   const second=read().recordings.find(a=>a.id==='welcome');
   assert.notEqual(first.audio,second.audio);
+  assert((await poll(latest.tag)).recordings.some(row=>row.audio===second.audio));
   await api(first.audio,undefined,404,false);
   assert.equal((await api(second.audio,undefined,200,false)).byteLength,mp3.length);
   assert.equal(p.shareToken,token);
@@ -121,5 +152,7 @@ test('Moonkiln visitor opt-in, private review, offline audio, share lock and ret
   for(let i=0;i<18;i++){time+=4000;await narrator.tick()}
   assert(!scripts.some(s=>s.includes('Confidential draft hours') || s.includes('private draft greeting')));
   assert.equal(read().recordings.find(a=>a.id==='welcome').audio,second.audio);
+  delete p.shareToken;
+  await poll(latest.tag,404);
   assert(!recordedAnswer(withRecordings({...p,agentSourceId:'changed'},demo,p.site,project),prompt).audio);
 });

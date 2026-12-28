@@ -162,3 +162,5 @@
 .mia-inbox-row small {margin:0}
 .mia-inbox button:disabled {cursor:default}
 .mia-inbox blockquote {margin:0}
+
+.agent-log .mia-reply-update {display:block;font-size:12px;font-weight:600;line-height:1.5;margin-bottom:3px}

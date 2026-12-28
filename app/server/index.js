@@ -1,6 +1,6 @@
 import {linkedAnswers} from './linkedAnswers.js';
 import {reviewed} from './miaQuestions.js';
-import {installRecordings,removeRecordings,withRecordings} from './miaRecordings.js';
+import {installRecordings,removeRecordings,withRecordings,replyRevision} from './miaRecordings.js';
 import { installRetellPilot } from './retellPilot.js';
 import { installCallRehearsal } from './callRehearsal.js';
 import {templateIssues} from './templateQuality.js';
@@ -1474,6 +1474,8 @@ app.get('/api/preview/:token', (req, res) => {
   const p = activeSharedPreview(req.params.token);
   if (!p) return res.status(404).json({ error: 'This preview link is no longer active.' });
   if (!p.site && !p.agent) return res.status(404).json({ error: 'This project has not been built yet.' });
+  const revision=replyRevision(p);
+  if (revision) res.set('X-Mia-Revision',revision);
   ok(res, {
     site: visibleSite(withReviewedPortraits(p.site, p)) || null,
     ...(p.sharedDemo ? {demo:withRecordings(p,p.sharedDemo,p.site,'/api/preview/'+req.params.token)} : {}),

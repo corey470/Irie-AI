@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { sharedMiaSample } from '../lib/miaAgentSamples.js';
 
 // Only user gestures start the recording. Never open a microphone or a call here.
-export function useMiaGreeting(name, sample=sharedMiaSample.audio) {
+export function useMiaGreeting(name, sample=sharedMiaSample.audio, recordings) {
   const player = useRef(null);
   const [status, setStatus] = useState('idle');
   const muted = useRef(false);
@@ -43,6 +43,15 @@ export function useMiaGreeting(name, sample=sharedMiaSample.audio) {
     audio.play().catch(() => finish('blocked'));
   }
 
+  // Never restart sound in the background. Repoint the last replay target
+  // when its immutable recording URL is replaced or withdrawn.
+  const prior=useRef(recordings);
+  useEffect(()=>{
+    const clip=prior.current?.find(row=>row.audio===lastClip.current);
+    prior.current=recordings;
+    if (clip) lastClip.current=recordings?.find(row=>row.id===clip.id)?.audio || null;
+  },[recordings]);
+
   function toggle() {
     if(status==='playing') {
       muted.current=true;
@@ -65,7 +74,7 @@ export function useMiaGreeting(name, sample=sharedMiaSample.audio) {
 export function useWebsiteMia(name,profile) {
   const [request, setRequest] = useState(null);
   // A generic voice sample must not contradict a saved, text-only greeting.
-  const greeting = useMiaGreeting(name,profile?.greeting ? null : sharedMiaSample.audio);
+  const greeting = useMiaGreeting(name,profile?.greeting ? null : sharedMiaSample.audio,profile?.recordings);
   const intro=greetingClip(profile);
 
   function open(question = '') {
