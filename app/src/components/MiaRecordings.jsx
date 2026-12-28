@@ -65,7 +65,7 @@ export default function MiaRecordings({project,onProject,dirty,revision}) {
     if(event.currentTarget.open && !dirty && !busy && !audio && script===null && library?.updatedAt===project.updatedAt) run('GET');
   }}>
     <summary>Recorded replies {library && ' · '+library.lines.filter(row=>row.audio).length+' ready'}</summary>
-    {library?.live && <p>Editing the shared version. Approved recordings replace the current audio on this same link. Visitors can refresh to hear them.</p>}
+    {library?.live && <p>Editing the shared version. New recordings appear on the same link, including in open chats. Visitors choose when to play them.</p>}
     {library?.automatic ? <>
       <p>Mia fills in missing replies from saved details. Current uploads stay in place. No credits used.</p>
       {preparing && <p role="status">Preparing recordings. Visitors can read replies while the clips finish.</p>}
