@@ -24,6 +24,16 @@ export default function OwnerSitePreview({ id }) {
   const privateDemo = new URLSearchParams(window.location.search).get('view') === 'private-demo';
   const projectPath = `/api/projects/${encodeURIComponent(id)}`;
   const miaPath = `${projectPath}/mia`;
+  // Refresh a freshly built draft without reloading the page or interrupting a conversation.
+  useEffect(()=>{
+    if(draft?.miaAudioState!=='waiting' || privateDemo || !user) return;
+    let active=true;
+    const timer=setTimeout(()=>api(projectPath+'/draft'+window.location.search)
+      .then(next=>{if(active)setDraft(current=>current===draft ? {...current,
+        rehearsal:next.rehearsal,miaAudioState:next.miaAudioState} : current);})
+      .catch(()=>{}),4100);
+    return ()=>{active=false;clearTimeout(timer);};
+  },[draft,privateDemo,user,projectPath]);
 
   useEffect(() => {
     if (!user) return;

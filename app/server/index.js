@@ -20,7 +20,8 @@ import {reviewPage} from './pageCapture.js';
 import { improvePage } from './pageDesign.js';
 import { enterQueue, canResume, saveArtifact, readArtifact, pruneArtifacts } from './designJobs.js';
 import {checkStorage} from './protectedData.js';
-import {sessionLifetime, persistNow} from './store.js';
+import {createNarrator,localVoiceInstalled} from './miaNarrator.js';
+import {sessionLifetime, observeDraftSaves, persistNow} from './store.js';
 import { improveComponent } from './creative.js';
 import { localVision, hasLocalVision } from './vision.js';
 import { verifySource, hashHtml } from './verifySource.js';
@@ -455,6 +456,7 @@ app.get('/api/projects/:id/draft', auth, (req, res) => {
     draft = compose(draft,proposal.overrides);
   }
   ok(res, { privateDemo: !!privateDraftPreview(p), privateDemoVoice: hasPrivateDraftVoice(p), name: p.name,
+    miaAudioState: narrator && p.kind==='both' && !draft.example ? p.miaAudio?.state || null : null,
     rehearsal: customerWorkspace && p.kind==='both' && p.agent && !draft.example
       ? withRecordings(p,profileFor(withLinkedRehearsal(p,{ownerPreview:true})),draft,'/api/projects/'+p.id) : null,
     site: visibleSite(withReviewedPortraits(draft, p)), miaPreview: Boolean(p.miaPreview?.agentId), agent: p.kind === 'both' && p.agent ? {
@@ -1424,7 +1426,15 @@ function recordingProfile(p) {
   return demo && answers.rehearsal?.greeting ? {...demo,greeting:answers.rehearsal.greeting} : demo;
 }
 
+const narrator=customerWorkspace && localVoiceInstalled() ?
+  createNarrator({projects:()=>db_().projects,profile:recordingProfile,save:persist}) : null;
+if (narrator) {
+  observeDraftSaves(narrator.observe);
+  setInterval(()=>narrator.tick().catch(()=>console.warn('Mia audio retry deferred')),800).unref();
+}
+
 installRecordings(app,{
+  narrator,
   auth,
   owned: req=>{
     const p=projectById(req.params.id);

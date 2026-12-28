@@ -24,6 +24,13 @@ export default function MiaRecordings({project,onProject,dirty}) {
     if(opened && !dirty && library?.updatedAt!==project.updatedAt) run('GET');
   },[opened,dirty,project.updatedAt]);
 
+  const preparing=library?.automatic==='waiting';
+  useEffect(()=>{
+    if(!opened || dirty || !preparing || busy || audio || script!==null)return;
+    const timer=setInterval(()=>run('GET'),3500);
+    return ()=>clearInterval(timer);
+  },[opened,dirty,preparing,busy,audio,script]);
+
   async function choose(file) {
     clear();
     if (!file) return;
@@ -49,7 +56,7 @@ export default function MiaRecordings({project,onProject,dirty}) {
       setLibrary(saved);
       setScript(null);
       clear();
-      if(method!=='GET')onProject({...project,updatedAt:saved.updatedAt});
+      if(method==='PUT' || method==='DELETE')onProject({...project,updatedAt:saved.updatedAt});
     } catch (failure) {setError(failure.message);}
     finally {setBusy(false);}
   }
@@ -57,7 +64,14 @@ export default function MiaRecordings({project,onProject,dirty}) {
     setOpened(event.currentTarget.open);
   }}>
     <summary>Recorded replies {library && ' · '+library.lines.filter(row=>row.audio).length+' ready'}</summary>
-    <p>Add your business’s voice to Mia. Upload a greeting or a reply for a matching question. Other answers stay in text.</p>
+    {library?.automatic ? <>
+      <p>When you build or edit your website, Mia records the greeting and replies from saved details. Current uploads stay in place. No credits used.</p>
+      {preparing && <p role="status">Preparing recordings. Visitors can read replies while the clips finish.</p>}
+      {library.automatic==='partial' && <p>Some replies are text only. Check for long answers or a full recording library.</p>}
+      {library.automatic==='retry' && <p role="status">Recording paused. Saved replies are still available.</p>}
+      {!library.locked && !preparing && library.lines.length>0 && library.lines.some(row=>!row.audio) &&
+        <button type="button" className="studio-secondary" disabled={dirty || busy} onClick={()=>run('POST')}>Prepare missing recordings</button>}
+    </> : <p>Upload a greeting or a reply for a matching question. Other answers stay in text.</p>}
     {library && !library.lines.length && <p>Set the agent’s name to Mia and save the draft first.</p>}
     {library && <fieldset disabled={busy || dirty}>
       {line && <>

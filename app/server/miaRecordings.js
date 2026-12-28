@@ -39,16 +39,33 @@ export function mp3Frames(bytes) {
     ? bytes.subarray(start,at) : null;
 }
 
-function inventory(project,demo,site) {
+export function inventory(project,demo,site) {
   const profile=previewProfile(demo,site);
   const clips=readProtected(fileFor(project),{});
   const lines=recordingLines(profile).map(line=>{
     const key=createHash('sha256').update(JSON.stringify([profile.business,site?.design?.business?.name,site?.brand?.name,line.id,line.label,line.text])).digest('hex');
     const clip=clips[line.id];
-    const ready=clip?.key===key;
+    const ready=clip?.key===key && !(clip.generated && project.miaMutedSlots?.includes(line.id));
     return {...line,key,version:ready ? clip.version : null,script:ready ? clip.script || line.text : line.text};
   });
   return {clips,lines};
+}
+
+// Never write an asynchronous result against a stale answer or over a manual
+// replacement. This runs synchronously after the renderer yields back to Node.
+export function storeAutomatic(p,profile,wanted,script,bytes,hash,digest) {
+  const {lines,clips}=inventory(p,profile,p.site);
+  const current=lines.find(line=>line.id===wanted.id);
+  if (!current || current.key!==wanted.key || current.version || p.miaMutedSlots?.includes(wanted.id) ||
+      p.shareToken || digest(lines)!==hash) return;
+  const frames=bytes.length<=384000 && mp3Frames(bytes);
+  if (!frames) throw Error('Invalid recording from local voice');
+  for(const [id,clip] of Object.entries(clips)) {
+    if (clip.generated && !lines.some(line=>line.id===id && line.version)) delete clips[id];
+  }
+  if(!Object.hasOwn(clips,wanted.id) && Object.keys(clips).length>=12)return;
+  clips[wanted.id]={key:current.key,script,mp3:frames.toString('base64'),version:randomUUID(),generated:true};
+  writeProtected(fileFor(p),clips);
 }
 
 export function withRecordings(project,demo,site,base) {
@@ -60,7 +77,7 @@ export function withRecordings(project,demo,site,base) {
   return recordings.length ? {...demo,recordings} : demo;
 }
 
-export function installRecordings(app,{auth,owned,shared,profile,changed}) {
+export function installRecordings(app,{auth,owned,shared,profile,changed,narrator}) {
   const route='/api/projects/:id/recordings';
   function unavailable(res) {return res.status(404).json({error:'Recording unavailable.'});}
   function send(req,res,p,demo,params) {
@@ -96,17 +113,26 @@ export function installRecordings(app,{auth,owned,shared,profile,changed}) {
     const {lines,clips}=inventory(p,demo,p.site);
     const base='/api/projects/'+p.id+'/recordings/';
     function review(){
-      return {locked:Boolean(p.shareToken),updatedAt:p.updatedAt,lines:lines.map(line=>({
+      return {locked:Boolean(p.shareToken),updatedAt:p.updatedAt,
+        automatic:narrator ? p.miaAudio?.state || 'available' : null,
+        lines:lines.map(line=>({
         ...line,audio:line.version ? base+line.id+'/'+line.version : null,
       })),saved:Object.keys(clips)};
     }
     if(req.method==='GET' || req.method==='HEAD') return res.json(review());
+    if (req.method==='POST') {
+      if (p.shareToken || !narrator || !narrator.enqueue(p))
+        return res.status(409).json({error:'Use an unshared talking draft with Mia to prepare recordings.'});
+      return res.json(review());
+    }
     const {slot,key,confirmed,mp3,updatedAt,script}=req.body || {};
     if (updatedAt!==p.updatedAt) return res.status(409).json({error:'The draft changed. Refresh before editing recordings.'});
     if (typeof slot!=='string') return unavailable(res);
     if (req.method==='DELETE') {
       if(!Object.hasOwn(clips,slot)) return unavailable(res);
       delete clips[slot];
+      if (narrator && lines.some(item=>item.id===slot))
+        p.miaMutedSlots=[...new Set([...(p.miaMutedSlots||[]),slot])];
       const prior=lines.find(line=>line.id===slot);
       if(prior){prior.version=null;prior.script=prior.text;}
     } else {
@@ -120,6 +146,7 @@ export function installRecordings(app,{auth,owned,shared,profile,changed}) {
       const data=typeof mp3==='string' && mp3.length<=512000 ? Buffer.from(mp3,'base64') : null;
       const frames=data && data.toString('base64')===mp3 && mp3Frames(data);
       if(!frames) return res.status(400).json({error:'Choose an MP3 file up to 30 seconds and 384 KB.'});
+      if (p.miaMutedSlots) p.miaMutedSlots=p.miaMutedSlots.filter(id=>id!==slot);
       clips[slot]={key,script:script.trim(),mp3:frames.toString('base64'),version:randomUUID()};
       line.version=clips[slot].version;
       line.script=clips[slot].script;
@@ -130,6 +157,7 @@ export function installRecordings(app,{auth,owned,shared,profile,changed}) {
     return res.json(review());
   }
   app.get(route,auth,manage);
+  if (narrator) app.post(route,auth,manage);
   app.put(route,auth,manage);
   app.delete(route,auth,manage);
 }
