@@ -169,7 +169,8 @@ export function recordedAnswer(p,question,previous) {
   }
   const labels=result.choices || serviceLabels(p);
   const price=priceQuestion.test(normalize(question));
-  const general=result.answer===reply(p,'Services') || result.audio==='services';
+  const general=result.answer===reply(p,'Services') ||
+    p.recordings?.some(row=>row.id==='services' && row.audio && row.audio===result.audio);
   if (labels.length>1 && (result.choices || /^which service/i.test(result.answer) || (price && general && !result.subject))) {
     const prompt=price ? 'Which service would you like a price for?' : 'Which service do you mean?';
     return {...result,clarification:prompt,options:labels.slice(0,6),unanswered:true};

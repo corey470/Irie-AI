@@ -95,3 +95,9 @@ test('Moonkiln clarifies vague questions and accepts typed service choices',()=>
   assert.equal(ask('Hours').unanswered,undefined);
   assert.equal(ask('Glaze workshop?').clarification,undefined);
 });
+
+test('Moonkiln prompts for the service even when the menu is a rewritten voice script',()=>{
+  const profile={...studio,recordings:recordings.map(r=>({...r,audio:'/recordings/'+r.id+'/version',
+    text:r.id==='services'?'Moonkiln offers wheel classes, workshops and private parties.':r.text}))};
+  assert.match(recordedAnswer(profile,'How much?').clarification,/Which service/);
+});

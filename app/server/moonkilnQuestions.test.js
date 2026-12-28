@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import {installBeta} from './freeBeta.js';
 import {once} from 'node:events';
 import {randomBytes} from 'node:crypto';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -26,6 +27,7 @@ test('Moonkiln visitor opt-in, private review, offline audio, share lock and ret
     render:async script=>{scripts.push(script);return mp3}});
   const app=express();
   app.use(express.json());
+  installBeta(app);
   installRecordings(app,{auth:(req,res,next)=>req.headers.owner==='moonkiln'?next():res.sendStatus(401),
     shared:token=>p.shareToken===token ? p : null,owned:req=>req.params.id===p.id?p:null,
     profile:()=>demo,changed:()=>{p.updatedAt=String(++time);narrator.observe()},save:()=>{},narrator});
@@ -40,13 +42,14 @@ test('Moonkiln visitor opt-in, private review, offline audio, share lock and ret
     if(status===200)return res.headers.get('content-type').includes('audio') ? res.arrayBuffer() : res.json();
   };
   const inbox=project+'/questions';
-  const link='/api/preview/moonkiln/questions';
+  const token='moonkiln'.repeat(3);
+  const link='/api/preview/'+token+'/questions';
   const question='Are there storage lockers by the kiln?';
   const body={question,consent:true};
   const prompt='Do you have lockers for bags?';
   const text='Moonkiln has lockers by the front desk.';
   await api(link,body,404,false);
-  p.shareToken='moonkiln';p.sharedDemo=demo;
+  p.shareToken=token;p.sharedDemo=demo;
   await api(link,{question},400,false);
   await api(link,{...body,question:'Call me at 555-555-0110'},400,false);
   await api(link,{...body,question:'Hours'},409,false);
