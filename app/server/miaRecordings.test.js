@@ -14,7 +14,8 @@ test('business replies use the matching transcript for both the prompt and a typ
   assert(!recordingLines({...profile,name:'Jo'}).length);
   const recordings=[{id:'service-0',text:'Which airport?',audio:'/approved.mp3'}];
   for(const query of ['Do you offer airport transfers?','Tell me about Airport transfers','Airport transfers']){
-    assert.deepEqual(recordedAnswer({...profile,recordings},query),{answer:'Which airport?',audio:'/approved.mp3'});
+    const {answer,audio}=recordedAnswer({...profile,recordings},query);
+    assert.deepEqual({answer,audio},{answer:'Which airport?',audio:'/approved.mp3'});
   }
   assert.equal(recordedAnswer({...profile,recordings},'Hours').answer,'Weekends');
   assert(!recordedAnswer({...profile,recordings},'Is there a discount on airport transfers?').audio);

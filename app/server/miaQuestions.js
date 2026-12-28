@@ -1,3 +1,4 @@
+import {lessonKey} from '../shared/lessonKey.js';
 import {randomUUID} from 'node:crypto';
 import {recordedAnswer,replyKey} from '../shared/miaReplyLibrary.js';
 import {previewProfile} from '../shared/rehearsal.js';
@@ -44,13 +45,21 @@ export function installQuestions(app,{auth,owned,shared,profile,changed,narrator
       return problem(res,409,'Mia has an answer for that question. Refresh to try it.');
     const inbox=p.miaQuestions || [];
     const now=Date.now();
-    const key=replyKey(question);
+    // Keep private tests and visitor reports independent. This key groups
+    // operator work only. Visitor playback still requires an approved match.
+    const key=lessonKey(question);
     const current=scope(p,demo);
-    const prior=inbox.find(row=>row.scope===current && replyKey(row.question)===key);
-    if (prior) return res.json({saved:true});
+    const prior=inbox.find(row=>row.scope===current && !!row.privateTest===privateTest &&
+      (key ? lessonKey(row.question)===key : replyKey(row.question)===replyKey(question)));
+    if (prior) {
+      prior.occurrences=Math.min(1000000,(prior.occurrences??1)+1);
+      prior.lastSeen=now;
+      save();
+      return res.json({saved:true});
+    }
     if (inbox.length>=40 || inbox.filter(row=>now-row.created<60000).length>=6)
       return problem(res,429,'Mia’s inbox is busy. Please try again later.');
-    p.miaQuestions=[{id:randomUUID(),question,created:now,privateTest,scope:current},...inbox];
+    p.miaQuestions=[{id:randomUUID(),question,created:now,occurrences:1,lastSeen:now,privateTest,scope:current},...inbox];
     save();
     return res.json({saved:true});
   }
@@ -69,8 +78,10 @@ export function installQuestions(app,{auth,owned,shared,profile,changed,narrator
     const demo=p && replyProfile(p,profile);
     if (!enabled(p,demo)) return unavailable(res);
     const current=scope(p,demo);
-    const review=()=>res.json({updatedAt:p.updatedAt,...sharing(p),localVoice:!!narrator,
-      questions:(p.miaQuestions || []).map(({scope,...row})=>({...row,obsolete:scope!==current})),
+    const review=()=>res.json({updatedAt:p.updatedAt,businessScope:current,...sharing(p),localVoice:!!narrator,
+      questions:[...(p.miaQuestions || [])].sort((a,b)=>Number(a.scope!==current)-Number(b.scope!==current) ||
+        Number(!!a.privateTest)-Number(!!b.privateTest) || (b.occurrences??1)-(a.occurrences??1) ||
+        (b.lastSeen??b.created)-(a.lastSeen??a.created)).map(({scope,...row})=>({...row,obsolete:scope!==current})),
       replies:(p.miaReplies || []).map(({scope,...row})=>({...row,obsolete:scope!==current}))});
     if (req.method==='GET' || req.method==='HEAD') return review();
     const {id,updatedAt,discard,question,text,approved}=req.body || {};

@@ -1,3 +1,4 @@
+import TeachConversation from './TeachConversation.jsx';
 import React,{useEffect,useState} from 'react';
 import {api} from '../lib/api.js';
 
@@ -9,7 +10,7 @@ const prompts=[
   'When should Mia take a message for your team?',
 ].join('\n');
 
-export default function MiaHandbook({project,dirty}){
+export default function MiaHandbook({project,dirty,onDraft}){
   const path='/api/projects/'+project.id+'/mia-book';
   const [book,setBook]=useState(null);
   const [body,setBody]=useState('');
@@ -59,10 +60,16 @@ export default function MiaHandbook({project,dirty}){
     {book && <fieldset disabled={busy || dirty}>
       <strong>{book.business}</strong>
       {book.waiting.length>0 && <details><summary>Visitor questions to investigate ({book.waiting.length})</summary>
-        {book.waiting.map((q,i)=><blockquote key={i}>{q}</blockquote>)}</details>}
+        {book.waiting.map((q,i)=><blockquote key={i}>{q} · {book.repeats?.[i]??1} submissions</blockquote>)}</details>}
       <details>
         <summary>Ask the business owner</summary>
-        <p>Use these prompts in conversation or send a private form. Include only questions the business can see.</p>
+        <p>Send a one-use interview. The owner can listen to each question and speak or type a correction. Include only questions the business can see.</p>
+        {book.waiting.length>0 && <button type="button" disabled={!!edited} onClick={()=>{
+          if (!questions.trim() || confirm('Replace the interview draft with the most frequent visitor questions?')) {
+            setQuestions(book.waiting.slice(0,8).map(q=>q.slice(0,240)).join('\\n'));
+          }
+        }}>Use top visitor questions</button>}
+        <small>Read and edit every prompt first. Remove customer information before sharing.</small>
         <label>One question per line · up to 8
           <textarea rows={7} maxLength={1927} value={questions} onChange={e=>setQuestions(e.target.value)}/>
         </label>
@@ -76,7 +83,10 @@ export default function MiaHandbook({project,dirty}){
       </details>
       {book.pending.map(row=><section key={row.id}>
         <h4>Owner answers · {new Date(row.at).toLocaleDateString()}</h4>
-        {row.questions.map((q,i)=>row.answers[i] && <blockquote key={i}><strong>{q}</strong><br/>{row.answers[i]}</blockquote>)}
+        {row.questions.map((q,i)=>row.answers[i] && <blockquote key={i}><strong>{q}</strong><br/>{row.answers[i]}
+          {onDraft && row.canDraft && <div><button type="button" disabled={!!edited || !!review}
+            onClick={()=>onDraft({business:book.business,question:q,text:row.answers[i],linkRevision:row.linkRevision,site:project.id,scope:row.scope,updatedAt:project.updatedAt})}>
+            Review as a visitor reply</button></div>}</blockquote>)}
         <button type="button" disabled={!!review} onClick={()=>reviewAnswers(row)}>Review in MIA.md</button>
         <button type="button" disabled={!!edited || !!review} onClick={()=>{if(confirm('Discard these answers?'))request('dismiss',row.id)}}>Dismiss</button>
       </section>)}
@@ -102,41 +112,33 @@ export default function MiaHandbook({project,dirty}){
 export function BusinessInterview(){
   const [token]=useState(()=>location.hash.slice(1));
   const [brief,setBrief]=useState(null);
-  const [answers,setAnswers]=useState([]);
+
   const [error,setError]=useState('');
   const [done,setDone]=useState(false);
   const [busy,setBusy]=useState(false);
   useEffect(()=>{
     let active=true;
     api('/api/mia-brief',{method:'POST',credentials:'omit',body:{token}}).then(data=>{
-      if(active){setBrief(data);setAnswers(data.questions.map(()=>''))}
+      if(active){setBrief(data);}
     }).catch(e=>{if(active)setError(e.message)});
     return ()=>{active=false};
   },[token]);
-  async function send(e){
-    e.preventDefault();
+  async function send(answers){
     setBusy(true);
     setError('');
     try{
       await api('/api/mia-brief',{method:'POST',credentials:'omit',body:{token,answers}});
       history.replaceState(null,'','/mia-brief');
       setDone(true);
-      setAnswers([]);
+      setBrief(null);
     }catch(e){setError(e.message)}
     finally{setBusy(false)}
   }
   return <main className="mia-brief">
     <strong>IRiE AI · Business interview</strong>
     {done ? <p role="status">Thank you. Your operator will review your answers before Mia uses them. You can close this page.</p> :
-      brief ? <form onSubmit={send}>
-        <h1>{brief.business}</h1>
-        <p>Help Mia answer your customers. Answer what you know and skip the rest. Leave out passwords and personal customer information.</p>
-        {brief.questions.map((q,i)=><label key={i}>{q}
-          <textarea rows={3} maxLength={900} value={answers[i]} onChange={e=>setAnswers(answers.map((v,j)=>i===j?e.target.value:v))}/>
-        </label>)}
-        <small>This link works once. Your operator reviews every change before it reaches visitors.</small>
-        <button disabled={busy || !answers.some(a=>a.trim())}>{busy?'Sending…':'Send for review'}</button>
-      </form> : !error && <p>Opening questions…</p>}
+      brief ? <TeachConversation agent="Mia" questions={brief.questions} business={brief.business}
+        submit={send} busy={busy} limit={900}/> : !error && <p>Opening questions…</p>}
     {error && <p role="alert">{error}</p>}
   </main>;
 }
