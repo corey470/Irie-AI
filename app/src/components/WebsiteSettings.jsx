@@ -272,7 +272,7 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
         </div>
       </>}
       {tab === 'Agent' && (project.kind === 'both' ? <>
-        {project.linkedAgent ? <p>Linked to <Link to={'/projects/'+project.linkedAgent.id}>{project.linkedAgent.name}</Link>. This site supplies the business facts.</p> :
+        {project.linkedAgent ? <p>Linked to <Link to={'/projects/'+project.linkedAgent.id}>{project.linkedAgent.name}</Link>. {project.linkedAgent.usesAgentFacts ? 'Business details come from the linked agent.' : 'This website supplies its own facts because the business names differ.'}</p> :
           <p>{project.agent ? 'Configure your agent and try a private conversation.' : 'Finish the business review and build the website to create your agent.'}</p>}
         {project.agent && <button className="studio-primary" disabled={dirty || busy} onClick={onAgentSettings}>{project.linkedAgent ? 'View agent and functions' : 'Configure agent'}</button>}
         {customerWorkspace && project.status === 'draft' && site && !site.example && <>
@@ -282,7 +282,7 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
         </>}
         <button className="studio-secondary" disabled={dirty || busy} onClick={() => quickActions('booking')}>Appointments</button>
       </> : <>
-        <p>Prepare a web agent for this draft. Your agent will use the website’s business details.</p>
+        <p>Prepare a web agent for this draft. Use a linked agent’s saved details when business names match. Otherwise Mia uses this website’s details.</p>
         <div className="irie-actions">
           <button className="studio-primary" disabled={busy || dirty || !site || (customerWorkspace && site.example) || project.status === 'published'} onClick={() => attach()}>{customerWorkspace?'Add Mia':'Web Agent'}</button>
           <button className="studio-secondary" disabled={busy || dirty || (customerWorkspace && site?.example) || project.status === 'published'} onClick={chooseAgent}>{customerWorkspace?'Link an existing agent':'Existing Agent'}</button>

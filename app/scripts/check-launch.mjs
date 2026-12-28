@@ -132,7 +132,7 @@ try {
   assert(!(await slots()).includes(start));
   assert.equal((await call(path+'/publish',{})).status,beta?503:402);
   if (beta) {
-    const rehearsal={name:'June',role:'assistant',tone:'Warm',business:'Studio',note:'Private rehearsal only'};
+    const rehearsal={name:'June',role:'assistant',tone:'Warm',business:'Studio',services:'MCO from $150 for New Smyrna Beach pickups',note:'Private rehearsal only'};
     const standalone=await call('projects',{kind:'agent',rehearsal});
     const agentPath='projects/'+standalone.project.id;
     assert.equal((await call(agentPath+'/share',{})).status,503);
@@ -155,6 +155,8 @@ try {
     assert.equal(draft.rehearsal.business,'Juniper Junction');
     assert.equal(draft.rehearsal.name,'June');
     assert.equal(draft.rehearsal.note,'');
+    assert.equal(attached.project.business.name,'Juniper Junction');
+    assert.equal(attached.project.linkedAgent.business,undefined);
     assert.equal(attached.project.linkedAgent.id,standalone.project.id);
     assert.equal((await call(agentPath,null,'DELETE')).status,409);
     assert.equal((await call(path+'/rehearsal',{rehearsal,updatedAt:attached.project.updatedAt},'PATCH')).status,409);
@@ -163,12 +165,15 @@ try {
     const agentCalls=agentPath+'/call-rehearsal';
     assert.equal((await call(agentCalls,{})).status,403);
     assert.equal((await call(callsPath,null,'GET',true)).status,401);
-    const renamed={...rehearsal,name:'Mia',role:'receptionist',appointments:'book-and-cancel',transferTarget:'Front desk',takeMessages:true};
+    const renamed={...rehearsal,business:'Juniper Junction',name:'Mia',role:'receptionist',appointments:'book-and-cancel',transferTarget:'Front desk',takeMessages:true};
     const updatedAgent=await call(agentPath+'/rehearsal',{rehearsal:renamed,updatedAt:standalone.project.updatedAt},'PATCH');
     assert.equal(updatedAgent.status,200);
     assert.equal(updatedAgent.project.linkedWebsites[0].id,project.id);
     const linkedDraft=await call(path+'/draft');
     assert.equal(linkedDraft.rehearsal.name,'Mia');
+    assert.equal(linkedDraft.rehearsal.services,renamed.services);
+    assert.equal(linkedDraft.rehearsal.note,'');
+    assert.equal((await call(path)).project.linkedAgent.business.services[0],renamed.services);
     assert.equal(linkedDraft.rehearsal.appointments,'book-and-cancel');
     assert.equal(linkedDraft.rehearsal.business,'Juniper Junction');
     assert.equal(linkedDraft.rehearsal.transferTarget,'Front desk');
@@ -544,7 +549,7 @@ try {
         '/projects/'+linkedSite.id);
       const privateNote='Private client handoff note';
       await visit.getByLabel('Agent name').fill('Robin');
-      await visit.getByLabel('Hours',{exact:true}).fill('Internal office hours');
+      await visit.getByLabel('Hours',{exact:true}).fill('Sunday 10 to 3');
       await visit.getByLabel('What should visitors know?').fill(privateNote);
       await visit.getByRole('button',{name:'Save agent'}).click();
       await visit.getByText('Saved to this draft').waitFor();
@@ -552,8 +557,7 @@ try {
       const linkedPreview=visit.frameLocator('.website-builder-frame iframe').first();
       await linkedPreview.getByRole('button',{name:'Try Robin'}).click();
       await linkedPreview.getByRole('button',{name:'Hours',exact:true}).click();
-      await linkedPreview.locator('.agent-log').getByText(/Monday to Friday/).waitFor();
-      assert(!await linkedPreview.locator('.agent-log').getByText('Internal office hours').count());
+      await linkedPreview.locator('.agent-log').getByText('Sunday 10 to 3').waitFor();
       await shot('linkedAgent');
 
       // Test a fresh login rather than relying on the previous page or an open iframe.
