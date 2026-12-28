@@ -1,7 +1,7 @@
 import React, {useEffect,useState} from 'react';
 import {api} from '../lib/api.js';
 
-export default function MiaRecordings({project,onProject,dirty}) {
+export default function MiaRecordings({project,onProject,dirty,revision}) {
   const [library,setLibrary]=useState(null);
   const [slot,setSlot]=useState('welcome');
   const [audio,setAudio]=useState('');
@@ -22,7 +22,7 @@ export default function MiaRecordings({project,onProject,dirty}) {
   const [opened,setOpened]=useState(false);
   useEffect(()=>{
     if(opened && !dirty && library?.updatedAt!==project.updatedAt) run('GET');
-  },[opened,dirty,project.updatedAt]);
+  },[opened,dirty,project.updatedAt,revision]);
 
   const preparing=library?.automatic==='waiting';
   useEffect(()=>{

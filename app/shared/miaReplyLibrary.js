@@ -24,6 +24,8 @@ export function recordingLines(p) {
   (p.topics || []).slice(0,16).forEach(({name},i)=>add('topic-'+i,name,'Tell me about '+name));
   if (p.bookingLink) add('booking','Booking','How do I book?');
   if (p.nextStep) add('next',p.nextStep.label,p.nextStep.label);
+  for (const {id,question,text} of p.ownerReplies || [])
+    lines.push({id,label:question,question,text});
   return lines;
 }
 
@@ -124,7 +126,7 @@ function visitorIntent(p,q,previous) {
   const beginner=/\b(beginners?|new to this|first timers?|never (?:done this|tried|touched|used)|no experience|just starting out)\b/.test(q);
   if (beginner && !price && !included && /\b(beginners?|first timers?|no experience|newcomers?)\b/i.test(p.description || ''))
     return {id:'about'};
-  if (choices.length>1) return {id:'services'};
+  if (choices.length>1) return {id:'services',choices:choices.map(row=>row.label)};
   if (!item && price && !follow && !/^how much (?:are|do|is|does) (?:your |the |a )?(?:class(?:es)?|workshops?|lessons?)(?: cost)?$/.test(q)
       && !/^(?:what (?:are )?(?:your |the )?(?:class |workshop |lesson )?(?:prices|rates|fees)|what do you (?:guys )?charge|pricing|prices|fees|rates)$/.test(q))
     return {answer:unknown};
@@ -147,8 +149,38 @@ function visitorIntent(p,q,previous) {
     return {id:'services'};
 }
 
+// Only the owner's reviewed wording is used for matching. Preserve numbers,
+// negation and qualifiers. Do not match an unrelated question by one keyword.
+export function replyKey(q) {
+  return normalize(q).replace(/^(?:hi |hey |hello |please |can you tell me |could you tell me )+/, '').replace(/ please$/,'').trim();
+}
+
+export function recordedAnswer(p,question,previous) {
+  const result=lookup(p,question,previous);
+  if (p.ride || p.scriptedResponse || p.name?.trim().toLowerCase()!=='mia') return result;
+  const uncertain=result.answer===unknown || /^which service/i.test(result.answer) || result.choices;
+  if (uncertain) {
+    const key=replyKey(question);
+    const approved=p.ownerReplies?.find(row=>key && replyKey(row.question)===key);
+    if (approved) {
+      const clip=p.recordings?.find(row=>row.id===approved.id);
+      return {answer:clip?.text || approved.text,audio:clip?.audio};
+    }
+  }
+  const labels=result.choices || serviceLabels(p);
+  const price=priceQuestion.test(normalize(question));
+  const general=result.answer===reply(p,'Services') || result.audio==='services';
+  if (labels.length>1 && (result.choices || /^which service/i.test(result.answer) || (price && general && !result.subject))) {
+    const prompt=price ? 'Which service would you like a price for?' : 'Which service do you mean?';
+    return {...result,clarification:prompt,options:labels.slice(0,6),unanswered:true};
+  }
+  if (result.answer!==unknown) return result;
+  const prompt=labels.length ? 'Could you say a little more or name the service you’re asking about?' : 'Could you ask that another way?';
+  return {...result,clarification:prompt,unanswered:true};
+}
+
 // Match the final answer, including a typed question that resolves to the same facts.
-export function recordedAnswer(p, question, previous) {
+function lookup(p, question, previous) {
   const script=p.scriptedResponse?.(question);
   const answer=reply(p,question);
   if (script) return {...script,answer:script.includeDetails && answer!=='I don’t have that information yet.'
@@ -175,11 +207,11 @@ export function recordedAnswer(p, question, previous) {
   const ids=intent.quote ? [intent.id.replace('service-', 'price-'),intent.id] : [intent.id];
   for (const id of ids) {
     const clip=recordings.find(c=>c.id===id && lines.some(line=>line.id===id));
-    if (clip) return {answer:clip.text,audio:clip.audio,subject:intent.subject};
+    if (clip) return {answer:clip.text,audio:clip.audio,subject:intent.subject,choices:intent.choices};
   }
   const line=lines.find(line=>ids.includes(line.id));
   const fact={hours:p.hours,location:p.location,about:p.description,services:serviceLabels(p).join(' · ')}[intent.id];
-  return {answer:intent.answer || intent.quote || line?.text || fact || unknown,subject:intent.subject};
+  return {answer:intent.answer || intent.quote || line?.text || fact || unknown,subject:intent.subject,choices:intent.choices};
 }
 
 // Text and playback must agree even if an older recording is still cached.

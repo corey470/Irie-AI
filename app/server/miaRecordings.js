@@ -1,3 +1,4 @@
+import {installQuestions,reviewed} from './miaQuestions.js';
 import {createHash,randomUUID} from 'node:crypto';
 import {existsSync,rmSync} from 'node:fs';
 import path from 'node:path';
@@ -39,8 +40,10 @@ export function mp3Frames(bytes) {
     ? bytes.subarray(start,at) : null;
 }
 
+export const standardCount=clips=>Object.keys(clips).filter(id=>!id.startsWith('answer-')).length;
+
 export function inventory(project,demo,site) {
-  const profile=previewProfile(demo,site);
+  const profile=previewProfile(reviewed(project,demo),site);
   const clips=readProtected(fileFor(project),{});
   const lines=recordingLines(profile).map(line=>{
     const key=createHash('sha256').update(JSON.stringify([profile.business,site?.design?.business?.name,site?.brand?.name,line.id,line.label,line.text])).digest('hex');
@@ -63,13 +66,15 @@ export function storeAutomatic(p,profile,wanted,script,bytes,hash,digest) {
   for(const [id,clip] of Object.entries(clips)) {
     if (clip.generated && !lines.some(line=>line.id===id && line.version)) delete clips[id];
   }
-  if(!Object.hasOwn(clips,wanted.id) && Object.keys(clips).length>=12)return;
+  if(!Object.hasOwn(clips,wanted.id) && !wanted.id.startsWith('answer-') && standardCount(clips)>=12)return;
   clips[wanted.id]={key:current.key,script,mp3:frames.toString('base64'),version:randomUUID(),generated:true};
   writeProtected(fileFor(p),clips);
 }
 
 export function withRecordings(project,demo,site,base) {
-  if (!demo || !site || !existsSync(fileFor(project))) return demo;
+  if (!demo || !site) return demo;
+  demo=reviewed(project,demo);
+  if (!existsSync(fileFor(project))) return demo;
   const {lines}=inventory(project,demo,site);
   const recordings=lines.filter(line=>line.version).map(({id,version,script})=>({
     id,text:script,audio:base+'/recordings/'+id+'/'+version,
@@ -77,7 +82,16 @@ export function withRecordings(project,demo,site,base) {
   return recordings.length ? {...demo,recordings} : demo;
 }
 
-export function installRecordings(app,{auth,owned,shared,profile,changed,narrator}) {
+export function installRecordings(app,{auth,owned,shared,profile,changed,narrator,save}) {
+  installQuestions(app,{auth,owned,shared,profile,changed,narrator,save,forget:(p,id)=>{
+    const clips=readProtected(fileFor(p),{});
+    if (Object.hasOwn(clips,id)) {
+      delete clips[id];
+      if (Object.keys(clips).length) writeProtected(fileFor(p),clips);
+      else removeRecordings(p);
+    }
+    p.miaMutedSlots=p.miaMutedSlots?.filter(slot=>slot!==id);
+  }});
   const route='/api/projects/:id/recordings';
   function unavailable(res) {return res.status(404).json({error:'Recording unavailable.'});}
   function send(req,res,p,demo,params) {
@@ -139,7 +153,7 @@ export function installRecordings(app,{auth,owned,shared,profile,changed,narrato
       if (p.shareToken) return res.status(409).json({error:'Stop sharing before adding or replacing a recording.'});
       const line=lines.find(item=>item.id===slot);
       if (!line || line.key!==key || confirmed!==true) return res.status(409).json({error:'Review this business’s current answer and approve the clip.'});
-      if (!Object.hasOwn(clips,slot) && Object.keys(clips).length>=12)
+      if (!Object.hasOwn(clips,slot) && !slot.startsWith('answer-') && standardCount(clips)>=12)
         return res.status(409).json({error:'Remove one of the 12 recordings before adding another.'});
       if(typeof script!=='string' || !script.trim() || script.length>550 || /[\u0000-\u0008\u000B-\u001F\u007F]/.test(script))
         return res.status(400).json({error:'Add a transcript of the recording, up to 550 characters.'});

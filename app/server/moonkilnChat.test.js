@@ -83,3 +83,15 @@ test('Moonkiln picks an offering by its saved inclusions and protects unsupporte
     assert.doesNotMatch(result.answer,/\$|Yes,/,q);
   }
 });
+
+test('Moonkiln clarifies vague questions and accepts typed service choices',()=>{
+  const price=ask('How much?');
+  assert.match(price.clarification,/Which service/);
+  assert.equal(price.options.length,3);
+  assert.equal(ask('The one with the bowl',price).audio,'service-1');
+  const lost=ask('Do you have lockers for bags?');
+  assert(lost.unanswered);
+  assert.match(lost.clarification,/\?$/);
+  assert.equal(ask('Hours').unanswered,undefined);
+  assert.equal(ask('Glaze workshop?').clarification,undefined);
+});

@@ -1,4 +1,5 @@
 import {linkedAnswers} from './linkedAnswers.js';
+import {reviewed} from './miaQuestions.js';
 import {installRecordings,removeRecordings,withRecordings} from './miaRecordings.js';
 import { installRetellPilot } from './retellPilot.js';
 import { installCallRehearsal } from './callRehearsal.js';
@@ -1434,6 +1435,7 @@ if (narrator) {
 }
 
 installRecordings(app,{
+  save:persist,
   narrator,
   auth,
   owned: req=>{
@@ -2441,6 +2443,7 @@ function projectPublic(p) {
   const {screens,...comparison} = proposal?.comparison || {};
   const answers=withLinkedRehearsal(p,{ownerPreview:true},source);
   return {
+    ownerReplies:p.miaReplies?.length ? reviewed(p,recordingProfile(p))?.ownerReplies : undefined,
     rehearsal:answers.rehearsal,
     linkedAgent:source ? {id:source.id,name:source.rehearsal.name,projectName:source.name,usesAgentFacts:answers.business!==p.business,...(answers.business!==p.business ? {business:answers.business} : {})} : null,
     linkedWebsites:customerWorkspace && p.kind === 'agent' ? projectsFor(p.userId)

@@ -1,3 +1,4 @@
+import {reviewed} from './miaQuestions.js';
 // Website builds never wait on speech. Only saved reply scripts reach this
 // private local socket. No visitor input, provider connection or microphone.
 import net from 'node:net';
@@ -69,7 +70,7 @@ export function createNarrator({projects,profile,save,render=renderLine,now=Date
       let lines;
       try {
         const demo=profile(p);
-        lines=demo ? recordingLines(previewProfile(demo,p.site)) : [];
+        lines=demo ? recordingLines(previewProfile(reviewed(p,demo),p.site)) : [];
       } catch {
         // A malformed legacy draft must never prevent another account's save.
         continue;
@@ -85,7 +86,7 @@ export function createNarrator({projects,profile,save,render=renderLine,now=Date
   function enqueue(p) {
     if (!valid(p) || p.shareToken) return false;
     const demo=profile(p);
-    const lines=demo && recordingLines(previewProfile(demo,p.site));
+    const lines=demo && recordingLines(previewProfile(reviewed(p,demo),p.site));
     if (!lines?.length) return false;
     p.miaAudio={hash:digest(lines),state:'waiting',due:now(),attempt:0};
     save();
@@ -107,10 +108,12 @@ export function createNarrator({projects,profile,save,render=renderLine,now=Date
       const {lines,clips}=inventory(p,demo,p.site);
       if(digest(lines)!==task.hash) {enqueue(p);return;}
       const pending=lines.filter(row=>!row.version && !p.miaMutedSlots?.includes(row.id));
-      const inUse=Object.values(clips).filter(clip=>!clip.generated).length+
-        lines.filter(l=>l.version && clips[l.id].generated).length;
+      // Owner-approved answers have six dedicated slots, independent of the
+      // twelve standard replies. A full service menu cannot starve the inbox.
+      const inUse=Object.entries(clips).filter(([id,clip])=>!id.startsWith('answer-') && !clip.generated).length+
+        lines.filter(l=>!l.id.startsWith('answer-') && l.version && clips[l.id].generated).length;
       const wanted=pending.find(row=>!task.failed?.includes(row.id) &&
-        (clips[row.id] && !clips[row.id].generated || inUse<12));
+        (row.id.startsWith('answer-') || (clips[row.id] && !clips[row.id].generated) || inUse<12));
       if (!wanted) {
         task.state=pending.length ? 'partial' : 'ready';
         save();
