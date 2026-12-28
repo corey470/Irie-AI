@@ -1,5 +1,5 @@
 import MiaRecordings from './MiaRecordings.jsx';
-import {recordedAnswer} from '../../shared/miaReplyLibrary.js';
+import {greetingClip,recordedAnswer} from '../../shared/miaReplyLibrary.js';
 import {examples,sampleServices} from '../../shared/agentExamples.js';
 import React, {useState,useEffect,useRef} from 'react';
 import {Link,useRouter} from '../lib/router.jsx';
@@ -115,7 +115,7 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
       initialText={requestType===guide?.type ? progress?.summary : ''}
       send={sendVisitorRequest} onClose={()=>setRequestType(null)}/> : <>
     <div className="agent-log" role="log" ref={history}>
-      <p>{profile.intro?.text || profile.recordings?.find(line=>line.id==='welcome')?.text || welcome(profile)}</p>
+      <p>{greetingClip(profile)?.text || welcome(profile)}</p>
       {messages.map((m,i)=><React.Fragment key={i}><p className="question">{m.question}</p><p>{m.answer}{m.audio && greeting?.control &&
         <button className="agent-replay" type="button" onClick={()=>greeting.replay(m.audio)}>Replay reply</button>}</p></React.Fragment>)}
     </div>
