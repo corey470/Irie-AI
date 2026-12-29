@@ -1,5 +1,33 @@
 # Mia production build notes
 
+## 2026-12-29 · Unified customer release
+
+GitHub’s main, staging and production branches use the same release tree. The release tag is `workspace-2026-12-29`. Check the installed SHA against the tag, the last finished deployment and both application pins. The production host is [ai.irielaunch.com](https://ai.irielaunch.com) and the staging host is [stage-irie-ai.coreysteward.com](https://stage-irie-ai.coreysteward.com). Earlier revision numbers below describe earlier releases.
+
+### What shipped in this build
+
+- Reconciled the stage and production histories. Preserved production website onboarding, sharing state, saved setup guidance, the operator interview handoff and context-aware practice. The previous production code pinned before this release was `7625de3`, with two documentation commits on top. The previous staging tip was `7066510`.
+- The business handbook shares verified operator notes between a matching website and linked agent. Visitors can receive only structured facts and separately approved public replies. Owner forms expire after 72 hours or one submission. The operator reviews dictated or typed answers. An interview never grants workspace access.
+- Mia supports guided interviews, alternate wording and private practice. Each website can keep 64 approved replies with five alternative questions per reply. Approve up to 16 additions together. Pause, backgrounding and cancellation release the active turn. The owner reviews text before submission. A real microphone is still a separate device check. [Operator steps](docs/OWNER_TEACHING.md)
+- Finished the operator checkout’s 20-file brand board and painting work against the current renderer, editor, history and archive. In a first build expand **Brand colors and direction**. Change colors later under **Look**. Enter six-digit hex colors. The private brief is limited to 450 characters. Website colors can be exported. The private brief is excluded from the public design. Template builds still use the on-hold path without a paid model.
+- The separate Mac appointment rehearsal stays outside the public image. No new call route, payment action or model permission is included. Do not add private comparison notes, account data, speech-service credentials or generated build folders to GitHub.
+
+### Evidence
+
+The server suite passed 209 tests including 33 Moonkiln checks. The builder regression covers 23 template layouts and color edits, content edits, invalid colors and private brief exclusion. The release media check verified 114 demo assets. Held signup, site creation, editing, ZIP export, sharing, agent linking and recovery passed in a temporary local workspace. The browser checks use 390 and 1440 pixel views and exercise the brand board. The V1 and legacy checks use subscription fixtures. They do not charge a customer. Repaired the old legacy launch test so it follows the real talking-site link through signup.
+
+### Deployment and rollback
+
+Stage first. Verify application health, held provider routes, the current JS bundle, website setup and interview entry before promoting the exact same artifact revision. Run the protected production backup first. Keep staging and production storage separate. For rollback use the previous environment-specific commit from the release record. Roll back the code pin without deleting or replacing a customer volume. These changes add optional fields to existing drafts. Keep billing, public live voice, paid AI and fal paused. [Operational checks](docs/LAUNCH_CHECKS.md) · [Encrypted data recovery](docs/PROTECTED_DATA.md)
+
+### Repository closeout
+
+The website setup guide and latest Mia engine are on the same Git history. The owner interview branch and earlier experiments are ancestors of the release. Keep main as the source checkout and the two application branches as deployment targets. No separate feature branch is needed to reproduce this build.
+
+Before promotion the existing encrypted backup and inventory checks passed. The off-host copy passed integrity and freshness checks. The scheduled copy runs on the operator Mac. Its last automated run had reported a freshness failure. The server snapshot timer was disabled at review time. Confirm the intended recurring schedule before relying on automatic recovery. This release does not alter backup retention or timer settings.
+
+Read the sections below as dated records.
+
 ## December 29, 2026 · Downloads checkout review
 
 Production 7625de3 and staging 4ce326d both passed the container health check. The public owner interview served the production bundle. The Mac checkout in Downloads follows GitHub main at 366f0d4. Use the production branch above for the live service.

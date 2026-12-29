@@ -1,16 +1,28 @@
 # Irie AI
 
-**Build AI receptionists and one-page websites for local businesses — with a
-voice on them that answers, books and tells the truth.**
+[Production](https://ai.irielaunch.com) · [Staging](https://stage-irie-ai.coreysteward.com) · [Build notes](BUILD_NOTES.md) · [Operator walkthrough](docs/OWNER_TEACHING.md)
 
-A guided chat asks the few questions that matter. A deterministic generator
-writes the site copy, the layout and the receptionist's prompt. You review the
-facts before anything goes live. Then the site talks.
+Build a website, connect Mia to the same business, and teach her what to tell visitors. A business contact can answer a private interview without getting a workspace login. The operator reviews the wording before it reaches the website.
 
-> A regular AI website is a one-off payment. A website with a receptionist
-> attached is a service you can keep selling.
+**Release status.** GitHub `main` is the source of truth. Promote the same tested commit to `codex/irie-ai-coolify-stage` and `codex/irie-ai-production-billing`. Both deployment targets use explicit commit pins. Confirm the running revision and public bundle before calling a release complete.
 
----
+**Active holds.** Live hosted voice, billing, paid model calls and fal generation remain disabled. Operators can build a template draft, set brand colors, practice with Mia and share a visitor preview. Browser speech for private interviews and practice depends on the browser and its permissions. See the [release controls](docs/V1_RELEASE.md) for the difference between private practice and live service.
+
+### Reproduce the release checks
+
+Run from `app/` with Node 22, dependencies installed from the lockfile and Chrome available. Use a clean environment and the synthetic provider fixtures.
+
+```sh
+npm ci
+node --test --test-concurrency=3 server/*.test.js
+npm run build
+node scripts/check-release-media.mjs dist
+node scripts/check-launch.mjs --beta
+node scripts/check-launch.mjs --v1
+node scripts/check-launch.mjs
+```
+
+The sections below describe the original workspace, optional provider integrations and product history. Use the current build notes and the runtime holds to determine which features customers can use today.
 
 ## What it is
 

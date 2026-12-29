@@ -4,7 +4,7 @@ Corey controls the published wording. The owner gets a private interview link. S
 
 ### Mia
 
-[Production](https://ai.irielaunch.com) runs 7625de3 on codex/irie-ai-production-billing. Staging runs 4ce326d on a separate history. Open the business’s linked website and Mia, then MIA.md, Visitor questions and Ask the business owner. Use top visitor questions, review the prompts and create a one-use link. Check for updates after submission. Review as a visitor reply opens a private draft. Check the business and public wording, tick approval and update the link. Verify the answer in the shared chat. Saving internal notes and publishing replies are separate actions.
+[Production](https://ai.irielaunch.com) and [staging](https://stage-irie-ai.coreysteward.com) follow the [same release notes](../BUILD_NOTES.md). Open the business’s linked website and Mia, then MIA.md, Visitor questions and Ask the business owner. Use top visitor questions, review the prompts and create a one-use link. Check for updates after submission. Review as a visitor reply opens a private draft. Check the business and public wording, tick approval and update the link. Verify the answer in the shared chat. Saving internal notes and publishing replies are separate actions.
 
 ### Production evidence and operator checks · December 29, 2026
 
