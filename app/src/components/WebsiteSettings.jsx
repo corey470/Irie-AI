@@ -9,7 +9,7 @@ import { getPresentation, SITE_PRESENTATIONS } from '../../shared/sitePresentati
 import { Dialog, Icon } from './WorkspaceTools.jsx';
 import WebsitePreviewFrame from './WebsitePreviewFrame.jsx';
 
-export function ShareWebsite({ project, close, onShareChange }) {
+export function ShareWebsite({ project, close }) {
   const path = '/api/projects/' + project.id;
   const [review,setReview]=useState(null);
   const [include,setInclude]=useState(false);
@@ -31,13 +31,11 @@ export function ShareWebsite({ project, close, onShareChange }) {
     try {
       if (url) {
         await del(path + '/share'); setUrl(''); setInclude(false); setAcceptRequests(false); setCopied(false); setReview(null);
-        onShareChange?.(false);
         setReview(await api(path+'/share'));
       }
       else {
         const result = await post(path + '/share', include ? {includeDemo:true,updatedAt:review.updatedAt,acceptRequests} : {});
         setUrl(result.share.url);
-        onShareChange?.(true);
         setReview(null);
         const saved = await api(path + '/share');
         setReview(saved);
@@ -49,7 +47,7 @@ export function ShareWebsite({ project, close, onShareChange }) {
   return <Dialog label="Share a preview" close={close}>
     <section className="ws-share irie-stack">
       <header><h2>Share {project.name}</h2><button className="ws-icon" onClick={close} aria-label="Close"><Icon name="close" /></button></header>
-      <p>Anyone with the link can open {project.site?'your latest website draft':'the agent demo'} without signing in. You can stop sharing at any time.</p>
+      <p>Anyone with the link can see {project.site?'the latest website draft':'the agent demo'} until you stop sharing.</p>
       {customerWorkspace && !url && project.site && <h3>Choose what the link opens</h3>}
       {customerWorkspace && review?.demo && <div className="demo-review">
         {!url ? <label><input type="checkbox" checked={include} onChange={e=>{setInclude(e.target.checked);if(!e.target.checked)setAcceptRequests(false);}}/> Include a scripted demo of {review.demo.name}</label>
@@ -71,8 +69,7 @@ export function ShareWebsite({ project, close, onShareChange }) {
           try { await navigator.clipboard.writeText(url); setCopied(true); }
           catch { setError('Select the link and copy it.'); }
         }}>{copied ? 'Copied' : 'Copy link'}</button><a href={url} target="_blank" rel="noreferrer">Open preview ↗</a></div></>}
-      <button className={url ? 'studio-secondary' : 'studio-primary'} disabled={busy || loading || (!url && customerWorkspace && (!review || !project.site && !include))}
-        onClick={change}>{loading ? 'Checking link…' : url ? 'Stop sharing' : 'Get preview link'}</button>
+      <button className="studio-secondary" disabled={busy || loading || (!url && customerWorkspace && (!review || !project.site && !include))} onClick={change}>{loading ? 'Checking link…' : url ? 'Stop sharing' : 'Get preview link'}</button>
       {project.site && <>
         <h3>Export website files</h3>
         <a className="studio-primary" href={path + '/export?format=zip'}>Download website ZIP</a>

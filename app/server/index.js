@@ -2462,7 +2462,6 @@ function projectPublic(p) {
     chat: p.chat, step: p.step, createdAt: p.createdAt, updatedAt: p.updatedAt, publishedAt: p.publishedAt || null,
     privateDemo: Boolean(privateDraftPreview(p)),
     privateDemoVoice: hasPrivateDraftVoice(p),
-    hasPreviewLink: Boolean(p.shareToken),
     publishedKind: p.status === 'published' ? p.publishedIdentity?.kind || null : null,
     publicMiaEnabled: p.kind === 'both' && publicMiaEnabled(),
     retell: p.retell || null,

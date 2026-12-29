@@ -12,7 +12,6 @@ import { businessBrief, websiteDescription } from '../../../shared/businessBrief
 import { ANIMATION_LEVELS } from '../../../shared/templates.js';
 import { SITE_MOTION, SITE_STARTERS, SITE_STARTS, siteStarter } from '../../../shared/websiteStudio.js';
 import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
-import WebsiteSetupGuide from '../../components/WebsiteSetupGuide.jsx';
 import { Logo } from '../../components/Ui.jsx';
 import '../../styles/first-site.css';
 
@@ -108,7 +107,7 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
     setIndex(value);
   }
   return <main className="first-site">
-    <header><Link to="/" aria-label="IRiE AI home"><Logo /></Link>{customerWorkspace && <WebsiteSetupGuide talking={product === 'both'} current="website" />}<Link to="/projects">My projects <span aria-hidden="true">↗</span></Link></header>
+    <header><Link to="/" aria-label="IRiE AI home"><Logo /></Link><Link to="/projects">My projects <span aria-hidden="true">↗</span></Link></header>
     <section aria-labelledby="first-site-title">
       <form onSubmit={build} onInvalidCapture={event=>{
         if (designOpen) flushSync(()=>setDesignOpen(false));
