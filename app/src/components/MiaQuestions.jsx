@@ -134,7 +134,7 @@ export default function MiaQuestions({project,onProject,dirty,onSaved,draftReply
         </div>)}
         {data.replies.length>0 && <>
           <h4>Saved replies · {data.replies.length} of {maxReplies}</h4>
-          <ReplySearch rows={data.replies.filter(r=>!r.obsolete)} profile={data.practice}/>
+          <ReplySearch panel={panel} key={data.updatedAt} rows={data.replies.filter(r=>!r.obsolete)} profile={data.practice}/>
           <label>Find a saved reply<input type="search" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
           {!matches.length && <small>No matching replies.</small>}
         </>}

@@ -1,5 +1,7 @@
 import React,{useState} from 'react';
 import {readReplies,maxBatch,maxReplies,formatReplies} from '../../shared/miaApproved.js';
+import {businessTurn} from '../../shared/mia/flows.js';
+import {useMiaSession} from './useMiaSession.js';
 import {recordedAnswer} from '../../shared/miaReplyLibrary.js';
 
 export function ReplyBatch({data,onSave,onCancel}){
@@ -35,19 +37,36 @@ export function ReplyBatch({data,onSave,onCancel}){
       </label>
       {error && <p role="alert">{error}</p>}
       <button type="button" disabled={!raw.trim()} onClick={inspect}>Review replies</button>
-    </>}
     <button type="button" onClick={onCancel}>Cancel</button>
+    </>}
   </section>;
 }
 
-export function ReplySearch({rows,profile}){
+export function ReplySearch({rows,profile,panel}){
   const [input,setInput]=useState('');
-  const result=input.trim()?recordedAnswer({...profile,ownerReplies:rows},input):null;
+  const [turns,setTurns]=useState([]);
+  const {engine,audio,phase,idle,partial,message}=useMiaSession(
+    (words,prior)=>businessTurn({...profile,ownerReplies:rows},words,prior),
+    (words,result)=>setTurns(previous=>[...previous.slice(-3),{words,answer:result.reply}]),panel
+  );
+  const result=!turns.length && input.trim()?recordedAnswer({...profile,ownerReplies:rows},input):null;
   return <section className="mia-training">
     <label>Test a visitor question
-      <input value={input} maxLength={250} onChange={e=>setInput(e.target.value)} placeholder="Type the words a visitor might use"/>
+      <input disabled={!idle} value={input} maxLength={250} onChange={e=>setInput(e.target.value)} placeholder="Type the words a visitor might use"/>
     </label>
     {result && <p role="status">{result.clarification || result.answer}</p>}
+    <div className="mia-inbox-row mia-practice">
+        <strong>Private conversation practice</strong>
+        <small>Ask a follow-up about the same service. Only this practice chat keeps the context.</small>
+        {audio.voice && audio.mic && <small>Your browser may process speech online. Leave out personal details. Tap Pause or say “Stop listening” between questions.</small>}
+        {turns.map(({words,answer},i)=><div key={i}><small>{words}</small><div>{answer}</div></div>)}
+        <small role="status">{message || partial || ({listening:'Listening…',speaking:'Mia is speaking',finishing:'Finishing…',thinking:'Checking replies…',paused:'Paused'})[phase]}</small>
+        {idle && <button type="button" disabled={!input.trim()} onClick={()=>{engine.current.send(input);setInput('')}}>Ask in conversation</button>}
+        {idle && audio.voice && audio.mic && <button type="button" onClick={()=>engine.current.start({prompt:'What would you like to ask?',initial:engine.current.context})}>Practice by voice</button>}
+        {!idle && <button type="button" onClick={()=>engine.current.pause()}>Pause conversation</button>}
+        {phase==='listening' && <button type="button" onClick={()=>engine.current.finish()}>Finish question</button>}
+        {turns.length>0 && <button type="button" onClick={()=>{engine.current.reset();setTurns([])}}>Clear practice</button>}
+      </div>
     <details><summary>Copy approved replies as Markdown</summary>
       <textarea readOnly rows={6} aria-label="Approved replies only" onFocus={e=>e.target.select()} value={formatReplies(rows)}/>
     </details>

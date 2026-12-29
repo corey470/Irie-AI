@@ -121,7 +121,16 @@ export default function MiaHandbook({project,dirty,onDraft}){
 }
 
 export function BusinessInterview(){
-  const [token]=useState(()=>location.hash.slice(1));
+  const [token,setToken]=useState(()=>location.hash.slice(1));
+  useEffect(()=>{
+    const change=()=>setToken(location.hash.slice(1));
+    window.addEventListener('hashchange',change);
+    return ()=>window.removeEventListener('hashchange',change);
+  },[]);
+  return <InterviewLink key={token} token={token}/>;
+}
+
+function InterviewLink({token}){
   const [brief,setBrief]=useState(null);
 
   const [error,setError]=useState('');
@@ -135,11 +144,12 @@ export function BusinessInterview(){
     return ()=>{active=false};
   },[token]);
   async function send(answers){
+    if(busy || location.hash.slice(1)!==token)return;
     setBusy(true);
     setError('');
     try{
       await api('/api/mia-brief',{method:'POST',credentials:'omit',body:{token,answers}});
-      history.replaceState(null,'','/mia-brief');
+      if(location.hash.slice(1)===token)history.replaceState(null,'','/mia-brief');
       setDone(true);
       setBrief(null);
     }catch(e){setError(e.message)}
