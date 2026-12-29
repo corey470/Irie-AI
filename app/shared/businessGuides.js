@@ -5,6 +5,11 @@ import {bestSubject} from './businessIntent.js';
 // Each scene stays attached to its own visitor question, even when reordered.
 // Only the customer's actual list becomes the service menu.
 const guides = [
+  [/\b(?:interior (?:home |house |residential )?paint(?:ing|ers?)|paint(?:ing)? (?:interior walls|room interiors))\b/i,
+    'Painting services','See painting services','Plan your paint project','interiorPaint',[
+      ['Rooms','What needs paint?','List the rooms and surfaces to include, from walls to trim.'],
+      ['Color','Choose the finish','Look at color samples in the room during the day and under its lights.'],
+      ['Timing','Get ready to talk scope','Gather photos of each room and note any dates that matter.']]],
   ...visitorGuides,
   [/\b(?:history walks?|historic(?:al)? walking tours?|(?:old town|market district|neighborhood history) (?:walking )?tours?|storefront history)\b/i,
     'Walking tours','Explore the walks','Plan your walking route',null,[

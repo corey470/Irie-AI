@@ -1,3 +1,4 @@
+import BrandBoardFields from './BrandBoardFields.jsx';
 import { customerWorkspace, freeBeta } from '../lib/beta.js';
 import PageOutline, { GalleryPhotos } from './PageOutline.jsx';
 import React, { useEffect, useState } from 'react';
@@ -189,6 +190,7 @@ export default function WebsiteSettings({ agentTab, project, setup, onProject, o
         <PageOutline {...{site,values,update,field,save,busy,dirty}} />
       </> : <p>Build a page or start with a finished template to edit its content.</p>)}
       {tab === 'Look' && <>
+        {values && <BrandBoardFields value={values.brandBoard} disabled={busy} onChange={brandBoard=>update({brandBoard})} />}
         <h3>Build</h3>
         <div className="irie-actions">
           <button className="studio-secondary" disabled={busy || dirty} aria-pressed={mode === 'scratch'} onClick={() => { setMode('scratch'); onChoose('original'); }}>Start from scratch</button>

@@ -72,6 +72,7 @@ import { FAL_ASSETS, FAL_ASSET_FILE } from './fal.js';
 import { businessWebsiteUrl } from './publicSite.js';
 import { AGENT_TEMPLATES, ANIMATION_LEVELS, TEMPLATES } from '../shared/templates.js';
 import { contentRevision, restoreContent } from './contentHistory.js';
+import { cleanBrandBoard } from '../shared/brandBoard.js';
 import { editSite, visibleSite } from '../shared/siteEdits.js';
 import {curatedStarter} from './curatedStarters.js';
 import { normaliseStudio, siteStarter } from '../shared/websiteStudio.js';
@@ -1065,6 +1066,9 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
     return res.status(409).json({ error: 'Review and approve the business details before building.' });
   }
   const { model, direction } = req.body || {};
+  let brandBoard;
+  try { brandBoard = req.body?.brandBoard === undefined ? p.site?.design?.brandBoard : cleanBrandBoard(req.body.brandBoard); }
+  catch (error) { return res.status(400).json({error:error.message}); }
   const animation = Number(req.body?.animation);
   const level = ANIMATION_LEVELS.find((item) => item.level === animation);
   if (typeof model !== 'string' || !model.trim() || !level) return res.status(400).json({ error: 'Choose a model and a motion level.' });
@@ -1086,7 +1090,7 @@ app.post('/api/projects/:id/design-site', auth, async (req, res) => {
       : model === 'irie-template' ? 'Composing the selected template from approved details' : 'Generating the design from approved details');
     const useTemplatePhoto = req.body.templatePhoto === true && !p.siteMedia?.image && !p.siteMedia?.video;
     let site = await designWebsite(req.user.id, input, { model, animation, direction, start:p.studio?.start,
-      booking:p.studio?.booking, signal:controller.signal, useTemplatePhoto, templateArt:req.body.templateArt===true,
+      booking:p.studio?.booking, signal:controller.signal, useTemplatePhoto, templateArt:req.body.templateArt===true, brandBoard,
       hasCustomMedia:Boolean(p.siteMedia?.image || p.siteMedia?.video || p.siteMedia?.scene) });
     site = withRiseCalendar(site, p.studio);
     if (p.site?.design?.presentation) {

@@ -21,10 +21,12 @@ export function useOpening(site, photo) {
   return d.catalog === 'optimus' ? !photo || d.templateArt : Boolean(photo);
 }
 
-export function opening({design, photo, links, sections, example, offerings}) {
+export function opening({design, photo, links, sections, example, offerings, sample}) {
   const {intro, headline, catalog: id, kicker} = design;
   const image = (src, alt = '') => h('img', {src, alt, fetchPriority: 'high'});
-  const media = (src = photo) => h('figure', {className: 'designed-hero-media scene'}, image(src));
+  const media = (src = photo) => h('figure', {className: 'designed-hero-media scene'},
+    image(src, sample && src === photo ? 'A painter applying color with a roller to an interior wall' : ''),
+    sample && src === photo && h('figcaption',{className:'paint-sample'},sample));
   const label = (text) => text && h('span', {className: 'plate'}, text);
   const caption = (text) => label(example ? text : kicker);
   const list = sections.some((s) => s.type === 'services') ? offerings.slice(0, 3) : [];

@@ -326,7 +326,7 @@ try {
       if(process.env.QA) await visit.screenshot({path:join(process.env.QA,name+width+'.png')});
       assert(await visit.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflow');
     };
-    const begin=customerWorkspace?visit.getByRole('button',{name:'Start project'}):visit.locator('.home-actions').getByText('Start free');
+    const begin=customerWorkspace?visit.getByRole('button',{name:'Start project'}):visit.locator('.home-actions').getByRole('link',{name:'Build my talking website'});
     await begin.waitFor();
     await shot('home');
     if(customerWorkspace) {
@@ -346,14 +346,14 @@ try {
     }
     if(customerWorkspace) await visit.getByLabel('Describe your business').fill('We serve fresh pancakes.');
     await begin.click();
-    await visit.waitForURL(customerWorkspace?'**/signup?kind=both&quick=1&idea=*':'**/signup?quick=1');
+    await visit.waitForURL(customerWorkspace?'**/signup?kind=both&quick=1&idea=*':'**/signup?quick=1&kind=both');
     const customer=randomUUID()+'@example.invalid';
     const password=randomUUID();
     await visit.locator('input[autocomplete=name]').fill('Demo Customer');
     await visit.locator('input[type=email]').fill(customer);
     await visit.locator('input[type=password]').fill(password);
     await visit.getByRole('button',{name:'Create account'}).click();
-    await visit.waitForURL(customerWorkspace?'**/projects/new?kind=both&quick=1&idea=*':'**/projects/new?quick=1');
+    await visit.waitForURL(customerWorkspace?'**/projects/new?kind=both&quick=1&idea=*':'**/projects/new?kind=both&quick=1');
     if(customerWorkspace) assert.equal(await visit.getByLabel('What do you offer?').inputValue(),'We serve fresh pancakes.');
     const selector=visit.getByLabel('Website layout');
     assert.equal(await selector.locator('option').count(),24);
@@ -372,6 +372,11 @@ try {
       ['/site-images/bistro/hero.webp','/site-images/bistro/1.webp','/library/sliders.webp','/library/shake.webp']);
     await visit.getByLabel('City (optional)').fill('Orlando');
     await visit.frameLocator('.first-frame iframe').locator('h1').first().waitFor();
+    await visit.getByText('Brand colors and direction',{exact:true}).click();
+    await visit.getByLabel('Primary color',{exact:true}).fill('#763151');
+    await visit.getByLabel('Supporting color',{exact:true}).fill('#F1E4DA');
+    await visit.getByLabel('Visual brief',{exact:true}).fill('Private studio styling reference');
+    await visit.getByText('Brand colors and direction',{exact:true}).click();
     await shot('first');
     const result=visit.waitForResponse(r=>r.url().endsWith('/design-site'),{timeout:45000});
     await visit.getByRole('button',{name:'Build my preview'}).click();
@@ -381,6 +386,8 @@ try {
     assert.equal(project.name,'Juniper Grill');
     assert.equal(credits,44);
     assert.equal(project.site.generation.model,'Template layout');
+    assert.equal(project.site.design.brandBoard.primary,'#763151');
+    assert.equal(project.site.design.brandBoard.secondary,'#f1e4da');
     assert.equal(project.site.design.headline,'Weekend brunch');
     assert.deepEqual(project.site.design.serviceDetails[0],{name:'Smash burgers',detail:'two patties'});
     assert.equal(project.site.design.serviceDetails[2].name,'Vanilla shakes');

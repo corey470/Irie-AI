@@ -6,14 +6,40 @@ import {photos,libraryPaths} from '../shared/photoLibrary.js';
 import {suggestedPhotos} from '../shared/templatePhotos.js';
 import {briefs} from '../scripts/customerBriefs.mjs';
 import {SITE_STARTERS,starterExample} from '../shared/websiteStudio.js';
-import {editableSite,editSite} from '../shared/siteEdits.js';
+import {editableSite,editSite,visibleSite} from '../shared/siteEdits.js';
 import {designWebsite} from './websiteDesign.js';
 import {verifySource} from './verifySource.js';
 import {reviewPage,reviewHtml} from './pageCapture.js';
 import {reviewWebsiteFacts} from './websiteFacts.js';
+import { cleanBrandBoard } from '../shared/brandBoard.js';
+import { templateIssues } from './templateQuality.js';
 
 const build=(start,input,opts={})=>designWebsite('qa',input,{
   model:'irie-template',start,animation:1,useTemplatePhoto:true,templateArt:true,...opts
+});
+test('an interior painting brief uses painting art and carries an editable brand board into the export',async()=>{
+  const facts=reviewWebsiteFacts({name:'DezzyRae’s',city:'New Smyrna Beach and Central Florida',
+    description:'We offer interior home painting.',services:['Interior home painting']});
+  const brandBoard=cleanBrandBoard({primary:'#A52132',secondary:'#F4D6D5',direction:'Private painting mood and reference'});
+  assert.throws(()=>cleanBrandBoard({primary:'#fff; color:red'}),/six-digit/);
+  for(const {id} of SITE_STARTERS){
+    const site=await build(id,facts,{brandBoard});
+    assert.equal(site.sections.find(s=>s.type==='services').heading,'Painting services',id);
+    assert.deepEqual(templateIssues(site,id,facts),[],id);
+    assert.deepEqual(site.design.brandBoard,brandBoard,id);
+    const html=reviewHtml(site);
+    assert.match(html,/#a52132/);
+    assert.doesNotMatch(html,/Private painting mood and reference/);
+    if(id==='bistro'){
+      assert.equal(site.design.business.photo,photos.interiorPaint);
+      assert.match(html,/Illustrative sample · interior painting/);
+      assert.doesNotMatch(html,/Design services/);
+      const edited=editSite(site,{...editableSite(site),brandBoard:{primary:'#803753'}});
+      assert.match(reviewHtml(edited),/#803753/);
+      assert.equal(visibleSite(site).design.brandBoard.direction,undefined);
+      await verifySource(reviewPage(site),html);
+    }
+  }
 });
 test('a business description retains the full story and separates what is offered',async()=>{
   const [name,raw]=briefs.bistro;

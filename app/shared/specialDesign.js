@@ -1,3 +1,5 @@
+import { brandBoardCss } from './brandBoard.js';
+
 // Preserve the authored document, native motion and scene controls. Only the
 // reviewed presentation of a selected region is replaced.
 export function specialDesign(site) {
@@ -40,5 +42,8 @@ export function specialCss(pieces={}) {
 }
 export function styledDocument(html,design) {
   const css=specialCss(design.special);
-  return css?html.replace('</head>',()=>'<style id="irie-region-styles">'+css+'</style></head>'):html;
+  const branding = (design.sourceTemplate || design.pagePlan || design.cinematic) && brandBoardCss(design.brandBoard);
+  if (!css && !branding) return html;
+  return html.replace('</head>',()=> (css ? '<style id="irie-region-styles">'+css+'</style>' : '')+
+    (branding ? '<style>'+branding+'</style>' : '')+'</head>');
 }

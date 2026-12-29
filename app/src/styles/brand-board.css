@@ -1,0 +1,8 @@
+.brand-board {display:grid;min-width:0;gap:.65rem;border:1px solid var(--border);border-radius:.75rem;padding:.9rem}
+.brand-board legend {padding-inline:.35rem;font-weight:650}
+.brand-board-colors {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10.25rem),1fr));gap:.65rem}
+.brand-board-color {display:grid;grid-template-columns:minmax(0,1fr) 2.5rem;gap:.4rem;align-items:end}
+.brand-board label {display:grid;gap:.25rem;min-width:0}
+.brand-board :is(input[type=text],textarea) {width:100%;padding:.55rem .65rem;border:1px solid var(--border);border-radius:.5rem;background:var(--card);color:var(--foreground)}
+.brand-board input[type=color],.first-site .brand-board input[type=color] {width:2.5rem;height:2.5rem;padding:.18rem;border:1px solid var(--border);border-radius:.45rem;cursor:pointer}
+.brand-board p {font-size:.82rem;margin:0}

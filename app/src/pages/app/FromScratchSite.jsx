@@ -673,7 +673,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
             ))}
             {phase!=='redesign' && turns.length === 0 && job?.url ? <p className="irie-answer">{job.url}</p> : null}
             <div className="irie-current">
-              <h1>{phase === 'redesign' ? designing ? 'Checking the new design' : project.proposal ? 'Compare designs' : 'Change the design' : phase === 'source' && project.site?.example && !reading ? `${project.site.templateLabel} is ready to explore.` : reading ? 'Reading the business website' : checking ? 'Checking your website' : building ? 'Building your website' : questions[phase]}</h1>
+              <h1>{phase === 'redesign' ? designing ? 'Checking the new design' : project.proposal ? 'Compare designs' : 'Change the design' : phase === 'source' && project.site?.example && !reading ? `${project.site.templateLabel} is ready to explore.` : reading ? 'Reading the business website' : checking ? 'Checking your website' : building ? 'Building your website' : phase === 'done' && project.site?.generation?.model === 'Template layout' ? 'Your template draft is ready.' : questions[phase]}</h1>
               {reading || building ? (
                 <div className="irie-progress" role="status"><span />{reading ? 'Reading and extracting details' : designing ? 'Preparing a private preview' : checking ? 'Checking the saved draft' : 'Writing and composing the site'} · {elapsed}s
                   {building && (canStop || project.websiteBuilding) ? <button type="button" className="irie-quiet" onClick={stop}>Stop</button> : null}
@@ -750,6 +750,7 @@ export default function FromScratchSite({ project, onProject, onBuilt, initialDi
               ) : null}
               {!reading && !building && phase === 'done' ? (
                 <>
+                  {project.site?.generation?.model === 'Template layout' && freeBeta && <p>Built from your details and a template. Stock illustrations and sample photos can be replaced in Edit page.</p>}
                   {customerWorkspace ? <>
                     <p>Type a new headline, intro or site title below. You can also hide or show a section{talking?' and edit the agent’s greeting':''}.</p>
                     <div className="irie-actions">

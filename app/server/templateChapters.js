@@ -50,6 +50,7 @@ export function templateCopy(facts) {
   const pair=second && sentences.length>1 && first.length<15 && first.length+second.length<=26 && !/[&]/.test(first+second)
     ? first+' & '+second : '';
   const title=guide && ({
+    'Painting services':'Interior painting for your home',
     'Plumbing services':'Plumbing and repair', 'Device repair':'Device repair',
     'Live events':'Live brass', 'Coastal projects':'Coastal conservation',
     'Pilates classes':'Pilates classes',
@@ -66,7 +67,8 @@ export function templateCopy(facts) {
     const list=businessBrief(sentence).services;
     return !list.length || list.some(label=>!services.includes(label));
   }).join(' ');
-  return {topic,headline,heading,intro:summary || intro || [name,city].filter(Boolean).join(' · '),
+  const paintingIntro = heading === 'Painting services' && (city ? `Serving ${city}.` : 'Plan the rooms, colors and finish for your next paint project.');
+  return {topic,headline,heading,intro:paintingIntro || summary || intro || [name,city].filter(Boolean).join(' · '),
     body,details,plan};
 }
 

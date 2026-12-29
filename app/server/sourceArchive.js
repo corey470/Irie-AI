@@ -39,6 +39,7 @@ export function sourceArchive(site, html) {
       ...(visitorNextStep(site) || usesCatalogGuide(site) ? {generation:{model:site.generation.model}} : {}),
       design:{ rideJourneyPhotos:site.design.rideJourneyPhotos, presentation:site.design.presentation, templateArt:site.design.templateArt, frame:site.design.frame, pageOrder:site.design.pageOrder, palette:site.design.palette, art:site.design.art, components:site.design.components, direction:site.design.direction, catalog, catalogVersion, layout, type, edition, servicesLayout, headline, intro, action,
         destination, link, secondary, serviceDetails, kicker, highContrast, compact,
+        brandBoard:site.design.brandBoard,heroSample:site.design.heroSample,
         business:{name, city, address, phone, hours, services, photo, chapter:business.chapter} } };
     const assets = new Map();
     // Preserve MIME types for the offline renderer. Never resolve user-supplied paths.
@@ -56,7 +57,7 @@ export function sourceArchive(site, html) {
     files['src/direction.css'] = strToU8([directionCss(site.design.direction),artCss(site.design.art)].filter(Boolean).join('\n'));
     if (site.design.art?.fontData) files['licenses/InstrumentSerif-OFL.txt']=publicAsset('fonts/instrument-serif/OFL.txt');
     for (const [file,content] of Object.entries(componentFiles(site.design.components))) files[file] = strToU8(content);
-    for (const file of ['pageOutline','layoutTree','components','artDirection','designedPage','catalogOpenings','heroMedia','photoLibrary','riseCalendar','riseCalendarView','catalogBlocks','projectShowcase','sitePresentation','getDesignBuildPlan','importedGuide','scratchComposition','visitorRequests','visitorNextStep','rideJourney','rideJourneyData','rideJourneyRuntime','rideJourneyStyle']) {
+    for (const file of ['pageOutline','layoutTree','components','artDirection','brandBoard','designedPage','catalogOpenings','heroMedia','photoLibrary','riseCalendar','riseCalendarView','catalogBlocks','projectShowcase','sitePresentation','getDesignBuildPlan','importedGuide','scratchComposition','visitorRequests','visitorNextStep','rideJourney','rideJourneyData','rideJourneyRuntime','rideJourneyStyle']) {
       files['src/' + file + '.js'] = read('shared/' + file + '.js');
     }
     files['src/templates.js'] = strToU8('export const templateById = () => (' + JSON.stringify({ theme:templateById(catalog).theme }) + ');\n');

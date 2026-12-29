@@ -1,9 +1,11 @@
 import { editableSite, editSite } from '../shared/siteEdits.js';
+import { emptyBrandBoard } from '../shared/brandBoard.js';
 
 // A revision keeps only the prior photo slots affected by this edit. Entry source
 // indexes also need their original context when items move or are removed.
 export function contentRevision(site, next) {
   const undo = {};
+  if (site.design.heroSample !== next.design.heroSample) undo.heroSample=site.design.heroSample ?? null;
   if (site.design.roadPhotos!==next.design.roadPhotos) undo.landscapes=site.design.roadPhotos || null;
   for (const key of ['photo','chapter']) {
     if (site.design.business?.[key] !== next.design.business?.[key]) undo[key] = site.design.business?.[key] ?? null;
@@ -30,14 +32,15 @@ export function restoreContent(site, history, revision) {
       if (undo[key]===null) delete business[key];
       else business[key]=undo[key];
     }
-    current={...current,design:{...current.design,business,...('landscapes' in undo ? {roadPhotos:undo.landscapes} : {})},
+    current={...current,design:{...current.design,business,...('landscapes' in undo ? {roadPhotos:undo.landscapes} : {}),
+      ...('heroSample' in undo ? {heroSample:undo.heroSample} : {})},
       ...(undo.image ? {media:{...current.media,image:undo.image}} : {}),
       sections:current.sections.map(s=>{
         if(s.type==='gallery' && undo.gallery) return {...s,photos:undo.gallery};
         if(s.type==='showcase' && undo.showcase) return {...s,items:undo.showcase.items,photo:undo.showcase.photo};
         return s;
       })};
-    if(entry.id===revision) return editSite(current,entry.content);
+    if(entry.id===revision) return editSite(current,{brandBoard:emptyBrandBoard,...entry.content});
   }
   throw Error('This version is no longer available.');
 }

@@ -1,3 +1,4 @@
+import { brandBoardCss } from '../../shared/brandBoard.js';
 import { visitorNextStep } from '../../shared/visitorNextStep.js';
 import {specialCss} from '../../shared/specialDesign.js';
 import AuthoredSite from './AuthoredSite.jsx';
@@ -1378,8 +1379,11 @@ export default function SiteRenderer(props) {
 
   const styles=site?.design?.special && <style>{specialCss(site.design.special)}</style>;
   const talk = props.onTalk || (onAsk && (() => onAsk('')));
-  if (site?.design?.pagePlan) return <><PlannedWebsite site={site} onTalk={talk} />{styles}</>;
-  if (site?.design?.cinematic) return <><CinematicPage site={site} onTalk={talk} />{styles}</>;
+  if (site?.design?.pagePlan || site?.design?.cinematic) {
+    const Page = site.design.pagePlan ? PlannedWebsite : CinematicPage;
+    const branding = brandBoardCss(site.design.brandBoard);
+    return <><Page site={site} onTalk={talk} />{styles}{branding && <style>{branding}</style>}</>;
+  }
   const authored = authoredTemplateFor(site?.design);
   const composition = scratchComposition(site);
   const contextual = onAsk && !site?.example && (visitorNextStep(site) || site?.sections?.some(s => !s.hidden &&

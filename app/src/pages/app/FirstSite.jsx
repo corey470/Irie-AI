@@ -13,6 +13,8 @@ import { ANIMATION_LEVELS } from '../../../shared/templates.js';
 import { SITE_MOTION, SITE_STARTERS, SITE_STARTS, siteStarter } from '../../../shared/websiteStudio.js';
 import WebsitePreviewFrame from '../../components/WebsitePreviewFrame.jsx';
 import { Logo } from '../../components/Ui.jsx';
+import BrandBoardFields from '../../components/BrandBoardFields.jsx';
+import { emptyBrandBoard } from '../../../shared/brandBoard.js';
 import '../../styles/first-site.css';
 
 const samples = [photos.kilnShelf, photos.mugs, photos.clay, photos.porcelain];
@@ -30,6 +32,7 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
   const cost = Math.round(10 * ANIMATION_LEVELS.find(item => item.level === animation).credits);
   const [error,setError] = useState('');
   const [stage,setStage] = useState('');
+  const [brandBoard,setBrandBoard]=useState(emptyBrandBoard);
   const [draft,setDraft] = useState(null);
   const savedBusiness=sourceAgent?.business;
   const [brief,setBrief] = useState(savedBusiness?.description || savedBusiness?.services?.join('\n') || initialBrief);
@@ -81,7 +84,7 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
       setDraft(saved.project);
       setStage('Building your preview…');
       await post('/api/projects/'+project.id+'/design-site', {
-        model:'irie-template', animation, updatedAt:saved.project.updatedAt,
+        model:'irie-template', animation, brandBoard, updatedAt:saved.project.updatedAt,
         ...(original && guide ? {importedGuide:guide} : {}),
         ...(!original ? {templatePhoto:true, templateArt:true} : {})
       });
@@ -157,6 +160,9 @@ export default function FirstSite({ starter, sourceAgent, initialBrief='', kind=
               <button type="button" className="first-build first-done" onClick={()=>more.current.close()}>Done</button>
             </dialog>
           </>}
+          <details className="first-note"><summary>Brand colors and direction</summary>
+            <BrandBoardFields value={brandBoard} onChange={setBrandBoard} disabled={!!stage} />
+          </details>
           {original && <GuidePicker compact preview={setCandidate} onReading={setReadingGuide} guide={guide} change={setGuide}/>}
         </fieldset>
         <div className="first-submit">

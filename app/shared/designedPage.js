@@ -2,6 +2,7 @@ import { orderedSections, menuLinks } from './pageOutline.js';
 import {Showcase,SHOWCASE_CSS} from './projectShowcase.js';
 import {opening,useOpening,OPENING_CSS} from './catalogOpenings.js';
 import { artCss } from './layoutTree.js';
+import { brandBoardCss } from './brandBoard.js';
 import { componentCss, renderPiece } from './components.js';
 import { directionCss } from './artDirection.js';
 import { Plans, Collection, CatalogSteps, CATALOG_CSS } from './catalogBlocks.js';
@@ -47,6 +48,7 @@ export const DESIGNED_PAGE_CSS = `
 .designed-nav nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.55rem clamp(.6rem,3vw,2rem);font-size:.86rem}
 .designed-nav nav a:hover,.designed-contact a:hover{text-decoration:underline;text-underline-offset:.22em}
 .designed-hero{margin-block:clamp(1rem,4vw,3.75rem) 0;display:grid;grid-template-columns:1.05fr .95fr;background:var(--accent);color:var(--accent-ink);isolation:isolate;position:relative;overflow:hidden}
+.designed-hero .paint-sample{position:absolute;right:.65rem;bottom:.65rem;z-index:2;margin:0;padding:.32rem .5rem;border-radius:.2rem;background:#fff9f0;color:#291b16;font:500 .7rem/1.25 system-ui,sans-serif}
 .designed-hero[data-layout="type"]{grid-template-columns:1fr;min-height:min(35rem,75svh)}
 .designed-hero[data-layout="poster"]{grid-template-columns:1fr}
 .designed-hero[data-layout="poster"] .designed-hero-media{order:-1;min-height:0;aspect-ratio:2.15/1}
@@ -255,6 +257,10 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   const { business, headline, intro, palette, type, edition, serviceDetails, action } = design;
   const direction = design.direction || {};
   const pieces = design.components || {};
+  const branding = brandBoardCss(design.brandBoard);
+  const sample = !site.media?.image && !site.media?.video ? design.heroSample : '';
+  const still = () => h(Fragment,null,h('img',{src:photo,alt:sample?'A painter applying color with a roller to an interior wall':'',fetchPriority:'high'}),
+    sample && h('figcaption',{className:'paint-sample'},sample));
   const css = stylesheet ?? [directionCss(direction),artCss(design.art),...Object.entries(pieces).map(([key,spec])=>componentCss(key,spec))].filter(Boolean).join('\n');
   const layout = ({left:'split',right:'split',center:'type',cover:'cover'})[direction.hero] || design.layout;
   const servicesLayout = ({cards:'tiles',list:'rows',accordion:'accordion'})[direction.services] || design.servicesLayout;
@@ -344,12 +350,14 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
     'data-hero':pieces.hero ? undefined : direction.hero,'data-headings':direction.type,'data-colors':direction.palette,
     'data-services':services && !pieces.services ? direction.services : undefined,
     'data-contrast':design.highContrast, 'data-compact':design.compact,
+    'data-brand-board': branding ? 'custom' : undefined,
     'data-opening':customOpening || undefined, 'data-long':customOpening && headline.length>32 || undefined,
     className: 'designed-site', 'data-level': animation, 'data-type': type, 'data-edition': edition, 'data-template': composition ? undefined : launch && !pieces.hero ? 'launch' : design.catalog || (css ? 'studio' : undefined),
     'data-guide':imported?.layout,
     style: { ...(theme ? { '--face':theme.display, '--weight':theme.displayWeight, '--radius':theme.radius } : {}), '--paper': paper, '--ink': ink, '--accent': accent, '--accent-ink': accentInk, '--line': line, ...(imported ? guideStyle(imported) : {}) },
   },
   includeStyles && h('style', null, DESIGNED_PAGE_CSS),
+  branding && h('style', null, branding),
   customOpening && h('style', null, OPENING_CSS),
   css && h('style', null, css),
   (composition || nextStep) && h('style',null,SCRATCH_COMPOSITION_CSS),
@@ -362,7 +370,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
   ),
   h('main', { id: 'top' },
     composition ? h(ScratchOpening,{composition,design,photo,video,links,offerings,services,sectionHeading:serviceSection?.heading,serviceAction:heroLink?.[0]==='#services'}) :
-    customOpening ? opening({design,photo,links,sections,example:site.example,offerings}) :
+    customOpening ? opening({design,photo,links,sections,example:site.example,offerings,sample}) :
     pieces.hero ? h('section',{className:'designed-hero designed-wrap','data-piece':'hero','data-layout':'custom'},
       piece('hero',{
         title:h('div',{className:'designed-hero-copy',key:'title'},
@@ -373,7 +381,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
             h('ol',{className:'release-track','aria-label':'Example release stages'},
               ['Build','Test','Preview','Deploy'].map((stage,i)=>h('li',{key:i},stage))))
           : links,
-        photo:photo && h('figure',{key:'photo',className:'designed-hero-media'},h('img',{src:photo,alt:'',fetchPriority:'high'}))
+        photo:photo && h('figure',{key:'photo',className:'designed-hero-media'},still())
       })) :
     h('section', { className: 'designed-hero designed-wrap', 'data-brand': business.name, 'data-layout': layout },
       h('div', { className: 'designed-hero-copy' },
@@ -385,7 +393,7 @@ export function DesignedPage({ site, includeStyles = true, stylesheet, component
       direction.hero !== 'center' && (layout !== 'type' || site.media) && (video || photo) && h('figure', { className: 'designed-hero-media' },
         video ? h('video', { src: video, poster: photo || undefined, controls: !backdrop, muted: true, playsInline: true, preload: 'metadata',
           'aria-label': 'Hero video', ...(backdrop ? { 'data-hero-background': '', loop: true, ref: playHeroVideo } : {}) })
-          : h('img', { src: photo, alt: '', fetchPriority: 'high' })),
+          : still()),
     ),
     !shortcutsAtEnd && shortcuts,
     !composition && !customOpening && design.catalogVersion===3 && design.catalog==='optimus' && sections.some(s=>s.type==='gallery') &&

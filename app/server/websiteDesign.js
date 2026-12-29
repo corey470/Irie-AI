@@ -4,6 +4,7 @@ import {presentationPlan} from '../shared/sitePresentation.js';
 import {originalWebsitePlan,templatePhotos} from '../shared/templatePhotos.js';
 import {templateCopy,dressTemplate} from './templateChapters.js';
 import {composeStarter} from './curatedStarters.js';
+import {photos} from '../shared/photoLibrary.js';
 import {approvedShowcase,visitorGuide} from '../shared/showcaseExamples.js';
 import {isFalModel} from '../shared/studioModels.js';
 import { chatJson } from './llm.js';
@@ -239,7 +240,7 @@ function withPresentation(site, facts) {
   return {...site,design:{...site.design,presentation:{kit:'auto',reference:plan.id}}};
 }
 
-export async function designWebsite(userId, approved, { model, animation, direction, start = 'original', booking = '', signal, useTemplatePhoto=false, templateArt=false, hasCustomMedia=false }) {
+export async function designWebsite(userId, approved, { model, animation, direction, start = 'original', booking = '', signal, useTemplatePhoto=false, templateArt=false, brandBoard, hasCustomMedia=false }) {
   const original = model === 'irie-template' && start === 'original' ? originalWebsitePlan(approved) : null;
   const facts = reviewedBusiness(original?.business || approved);
   const layoutId = original?.layout || start;
@@ -271,6 +272,8 @@ export async function designWebsite(userId, approved, { model, animation, direct
     const page = siteFromDesign(facts,{data,provider:'irie',providerLabel:'Irie',model:original ? 'GetDesign layout' : 'Template layout'},
       {animation,start:layoutId,booking});
     dressTemplate(page,layoutId,copy,images);
+    if (brandBoard) page.design.brandBoard = brandBoard;
+    if (images?.hero === photos.interiorPaint) page.design.heroSample = 'Illustrative sample · interior painting';
     page.generation.direction = '';
     if (original) {
       page.templateLabel = 'Designed from scratch';
@@ -302,7 +305,7 @@ export async function designWebsite(userId, approved, { model, animation, direct
       reviews: material.reviews.map(({ quote, author }) => ({ quote, author })),
       usefulLinks: material.links.filter(link => link.verified || link.action === 'booking').map(({ action, title }) => ({ action, title })),
     },
-    startingPoint: starter?.design || start, animation, direction: designDirection,
+    startingPoint: starter?.design || start, animation, direction: designDirection, brandBoard,
     designReference: getDesignBuildPlan(facts).idea,
     ...(start === 'original' ? { visualDirections: visualDirections.map(({ id, markdown }) => ({ id, markdown })) } : {}),
   });
@@ -310,6 +313,7 @@ export async function designWebsite(userId, approved, { model, animation, direct
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const site = siteFromDesign(facts, await chatJson(userId, options), { animation, start, booking });
+      if (brandBoard) site.design.brandBoard=brandBoard;
       site.generation.direction = designDirection;
       const result = withPresentation(site,facts);
       return starter ? composeStarter(result) : result;

@@ -1,3 +1,4 @@
+import { cleanBrandBoard, emptyBrandBoard } from './brandBoard.js';
 import { orderedSections, menuLinks, usesEntryImages } from './pageOutline.js';
 import { presentationVideo, SITE_PRESENTATIONS } from './sitePresentation.js';
 
@@ -8,6 +9,7 @@ export function editableSite(site) {
   const standard = !design.sourceTemplate && !design.cinematic && !design.pagePlan;
   const signal=design.sourceTemplate?.startsWith('signal-bloom@');
   return {
+    brandBoard:{...emptyBrandBoard,...design.brandBoard},
     ...(design.sourceTemplate==='open-road@1' ? {footerNote:design.footerNote || ''} : {}),
     ...(standard || signal ? {frame:{brand:'',footer:'',hideMenu:false,hideFooter:false,labels:{},...design.frame}} : {}),
     ...(design.sourceTemplate?.startsWith('signal-bloom@') && site.example && design.sample ? {release:design.sample} : {}),
@@ -68,6 +70,7 @@ export function editSite(site, changes) {
     throw new Error('Reload the website before editing it.');
   }
   const design = { ...site.design, headline:field(changes.headline, 160, true), intro:field(changes.intro, 800) };
+  if (changes.brandBoard !== undefined) design.brandBoard = cleanBrandBoard(changes.brandBoard);
   const meta = { ...site.meta, title:field(changes.title, 180), description:field(changes.description, 500) };
   applyOutline(site, design, base, changes);
   if (changes.presentation) {
@@ -91,7 +94,10 @@ export function editSite(site, changes) {
   if (changes.cover && (site.media?.image || design.business?.photo) && (base.frame || design.sourceTemplate) && !media?.video && !media?.scene) {
     const photo = uploadedPhoto(changes.cover);
     if (media?.image) media = {...media,image:photo};
-    else design.business = {...design.business,photo};
+    else {
+      design.business = {...design.business,photo};
+      delete design.heroSample;
+    }
   }
   const sections = site.sections.map((s, i) => {
     const next = changes.sections[i];
@@ -172,6 +178,10 @@ export function editSite(site, changes) {
 }
 
 export function visibleSite(site) {
+  if (site?.design?.brandBoard?.direction) {
+    const {primary,secondary}=site.design.brandBoard;
+    site={...site,design:{...site.design,brandBoard:{primary,secondary}}};
+  }
   const frame=site?.design?.frame;
   if (frame) {
     const labels=Object.fromEntries(Object.entries(frame.labels || {}).filter(([key])=>site.sections.some(s=>s.type===key && !s.hidden)));

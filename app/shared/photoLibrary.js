@@ -4,7 +4,7 @@ const photo = name => '/library/'+name+'.webp';
 export const photos = {
   ...Object.fromEntries((
     'batWalk batDetector radioBench pierogiPlate cherryPierogi cargoParcels mediationTable guestRoom fireplace '+
-    'museumCaptions tattooPoppies '+
+    'museumCaptions tattooPoppies interiorPaint '+
     'scentNotes poolGate glassLight stairPlan massageRoom massageOil motorCharge venueTour forestRide '+
     'trailRide saddle desertRide perfume incense vials outboard marineCell dockMotor '+
     'glasshouse ceremonyGarden reception groomVan dogBath dogTrim comedy micNight theaterSeats '+
