@@ -65,7 +65,7 @@ export function ReplySearch({rows,profile,panel}){
         {idle && audio.voice && audio.mic && <button type="button" onClick={()=>engine.current.start({prompt:'What would you like to ask?',initial:engine.current.context})}>Practice by voice</button>}
         {!idle && <button type="button" onClick={()=>engine.current.pause()}>Pause conversation</button>}
         {phase==='listening' && <button type="button" onClick={()=>engine.current.finish()}>Finish question</button>}
-        {turns.length>0 && <button type="button" onClick={()=>{engine.current.reset();setTurns([])}}>Clear practice</button>}
+        {turns.length>0 && <button type="button" onClick={()=>{engine.current.reset();setInput('');setTurns([])}}>Clear practice</button>}
       </div>
     <details><summary>Copy approved replies as Markdown</summary>
       <textarea readOnly rows={6} aria-label="Approved replies only" onFocus={e=>e.target.select()} value={formatReplies(rows)}/>

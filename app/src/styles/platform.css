@@ -187,6 +187,8 @@
 .mia-knowledge .mia-training button:disabled {opacity:.55}
 .mia-training .mia-practice {display:flex;flex-wrap:wrap;gap:.65rem;align-items:center}
 .mia-training .mia-practice > :is(strong,div,small) {width:100%;overflow-wrap:anywhere}
-.mia-training .mia-practice > div {border-inline-start:2px solid var(--border);padding-inline-start:12px}
+.mia-training .mia-practice > div {display:block;box-sizing:border-box;border-inline-start:2px solid var(--border);padding-inline-start:12px}
+.mia-training .mia-practice > div > small {display:block;font-weight:600;color:inherit}
+.mia-training .mia-practice > div > div {display:block}
 .mia-training .mia-practice > div div {margin-top:.25rem;line-height:1.4}
 .mia-training .mia-practice > button {min-height:44px}
