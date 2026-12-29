@@ -4,9 +4,10 @@ Corey controls the published wording. The owner gets a private interview link. S
 
 ### Mia
 
-[Production](https://ai.irielaunch.com) runs af251fd on codex/irie-ai-production-billing. Staging runs 538a994 on a separate history. Open the business’s linked website and Mia, then MIA.md, Visitor questions and Ask the business owner. Use top visitor questions, review the prompts and create a one-use link. Check for updates after submission. Review as a visitor reply opens a private draft. Check the business and public wording, tick approval and update the link. Verify the answer in the shared chat. Saving internal notes and publishing replies are separate actions.
+[Production](https://ai.irielaunch.com) runs 7625de3 on codex/irie-ai-production-billing. Staging runs 4ce326d on a separate history. Open the business’s linked website and Mia, then MIA.md, Visitor questions and Ask the business owner. Use top visitor questions, review the prompts and create a one-use link. Check for updates after submission. Review as a visitor reply opens a private draft. Check the business and public wording, tick approval and update the link. Verify the answer in the shared chat. Saving internal notes and publishing replies are separate actions.
 
-### Evidence and remaining checks
+### Production evidence and operator checks · December 29, 2026
 
-Chrome at 390 and 1440 pixels with isolated test businesses grouped two questions into one, opened an interview in a separate browser context, accepted simulated speech and an edit, submitted privately and completed operator approval. Mia used the real handbook and question handlers with an in-memory business and component test page. The production interview pages rejected invalid links on both widths. Both VPS containers passed health checks. Physical microphone permissions, actual speech transcription, and a signed-in production walkthrough with a designated test business remain unverified. Never put private interview links in this handoff.
+On the signed-in Moonkiln Pottery Demo draft, a separate owner session submitted a typed locker policy. The operator reviewed and saved it privately in MIA.md. Mia detected an existing visitor answer and declined a duplicate. An unused two-question invitation opened for phone testing. Generate a fresh invitation after expiration. Never store the private link in source control.
 
+For the next check, use a new visitor question in the draft. Edit the wording, approve for visitors, save and verify the answer in private practice. Check the transcript on a physical phone, including corrections, numbers and exceptions. Hands-free speech depends on browser support. Only the operator can publish a visitor answer. See [build notes](../BUILD_NOTES.md).
