@@ -1,6 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {readProtected} from './protectedData.js';
-import {reviewed} from './miaQuestions.js';
+import {withRecordings} from './miaRecordings.js';
 import {previewProfile} from '../shared/rehearsal.js';
 import {recordingLines,conversationReply} from '../shared/miaReplyLibrary.js';
 
@@ -20,8 +20,12 @@ export function pilotFor(p){
 
 // Snapshot only visitor-ready lines. Never forward raw visitor text or the handbook.
 export function studioLines(p,demo){
-  const profile=previewProfile(reviewed(p,demo),p.site);
-  return recordingLines(profile).filter(row=>row.question && row.text.length<=450 &&
+  const profile=previewProfile(withRecordings(p,demo,p.site,'/api/projects/'+p.id),p.site);
+  // A saved narration script can override the base card text. The checksum
+  // must cover the actual visitor wording, including these corrections.
+  return recordingLines(profile).map(row=>({
+    ...row,text:profile.recordings?.find(clip=>clip.id===row.id)?.text || row.text
+  })).filter(row=>row.question && row.text.length<=450 &&
     !['booking','next'].includes(row.id) && conversationReply(profile,row.question).answer===row.text);
 }
 

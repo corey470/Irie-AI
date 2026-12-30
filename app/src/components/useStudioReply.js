@@ -8,7 +8,7 @@ export function useStudioReply(projectId,profile,turn,greeting){
   player.current=greeting;
   useEffect(()=>{
     if(!projectId || !turn)return;
-    const line=recordingLines(profile).find(l=>l.question && l.text===turn.answer);
+    const line=recordingLines(profile).find(l=>l.question && (profile.recordings?.find(c=>c.id===l.id)?.text || l.text)===turn.answer);
     let active=true, url;
     const controller=new AbortController();
     function fallback(){

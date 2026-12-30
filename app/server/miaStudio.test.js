@@ -93,3 +93,16 @@ test('Owner draft only, no arbitrary text, no stale reply and local fallback on 
   assert.deepEqual(await (await call(q)).json(),{source:'local'});
   assert.equal(attempts,3);
 })
+
+test('An owner narration overrides the base answer and invalidates a stale approval',async()=>{
+  const {inventory}=await import('./miaRecordings.js');
+  const profile={...demo,hours:'Open from noon until six.'};
+  const base=inventory(project,profile,project.site).lines.find(x=>x.id==='hours');
+  const script='Please come in between noon and six.';
+  writeProtected('data/mia-clips-'+project.id+'.json',{hours:{key:base.key,version:'saved',script}});
+  const spoken=studioLines(project,profile).find(x=>x.id==='hours');
+  assert.equal(spoken.text,script);
+  assert.notEqual(revision(spoken),revision(base));
+  profile.hours='Now closed all day.';
+  assert.notEqual(studioLines(project,profile).find(x=>x.id==='hours')?.text,script);
+});
