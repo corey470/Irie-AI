@@ -192,3 +192,5 @@
 .mia-training .mia-practice > div > div {display:block}
 .mia-training .mia-practice > div div {margin-top:.25rem;line-height:1.4}
 .mia-training .mia-practice > button {min-height:44px}
+
+.draft-agent .mia-studio-status {color:var(--muted-foreground);font-size:12px;line-height:1.4;overflow-wrap:anywhere}

@@ -1,3 +1,4 @@
+import {pilotFor,installStudio} from './miaStudio.js';
 import {linkedAnswers} from './linkedAnswers.js';
 import {reviewed} from './miaQuestions.js';
 import {installHandbook} from './miaHandbook.js';
@@ -234,7 +235,7 @@ if (hostedPreview) {
 }
 app.get('/admin',(_req,res,next)=>{
   res.set({'Cache-Control':'private, no-store','X-Frame-Options':'DENY','X-Robots-Tag':'noindex, nofollow',
-    'Content-Security-Policy':"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
+    'Content-Security-Policy':"default-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
     'Referrer-Policy':'no-referrer'});
   next();
 });
@@ -458,7 +459,7 @@ app.get('/api/projects/:id/draft', auth, (req, res) => {
     if (!proposal || proposal.id !== req.query.proposal) return res.status(409).json({error:'This proposal is no longer available.'});
     draft = compose(draft,proposal.overrides);
   }
-  ok(res, { privateDemo: !!privateDraftPreview(p), privateDemoVoice: hasPrivateDraftVoice(p), name: p.name,
+  ok(res, { studioPilot: !req.query.proposal && customerWorkspace && !!pilotFor(p), privateDemo: !!privateDraftPreview(p), privateDemoVoice: hasPrivateDraftVoice(p), name: p.name,
     miaAudioState: narrator && p.kind==='both' && !draft.example ? p.miaAudio?.state || null : null,
     rehearsal: customerWorkspace && p.kind==='both' && p.agent && !draft.example
       ? withRecordings(p,profileFor(withLinkedRehearsal(p,{ownerPreview:true})),draft,'/api/projects/'+p.id) : null,
@@ -1449,6 +1450,7 @@ const miaWorkspace={
   },
   profile: recordingProfile,
 };
+installStudio(app,miaWorkspace);
 installHandbook(app,{...miaWorkspace,save:persistNow,linked:linkedAgent,projects:()=>db_().projects,users:()=>db_().users});
 installRecordings(app,{
   ...miaWorkspace,
@@ -2454,6 +2456,7 @@ function projectPublic(p) {
   const {screens,...comparison} = proposal?.comparison || {};
   const answers=withLinkedRehearsal(p,{ownerPreview:true},source);
   return {
+    studioPilot:customerWorkspace && !!pilotFor(p),
     ownerReplies:p.miaReplies?.length ? reviewed(p,recordingProfile(p))?.ownerReplies : undefined,
     rehearsal:answers.rehearsal,
     linkedAgent:source ? {id:source.id,name:source.rehearsal.name,projectName:source.name,usesAgentFacts:answers.business!==p.business,...(answers.business!==p.business ? {business:answers.business} : {})} : null,

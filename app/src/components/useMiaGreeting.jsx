@@ -91,7 +91,7 @@ export function useMiaGreeting(name, sample=sharedMiaSample.audio, recordings) {
   return {play, stop, control, replay:src=>{muted.current=false;play(src);}};
 }
 
-export function useWebsiteMia(name,profile) {
+export function useWebsiteMia(name,profile,studioPilot=false) {
   const [request, setRequest] = useState(null);
   // A generic voice sample must not contradict a saved, text-only greeting.
   const greeting = useMiaGreeting(name,profile?.greeting ? null : sharedMiaSample.audio,profile?.recordings);
@@ -99,7 +99,8 @@ export function useWebsiteMia(name,profile) {
 
   function open(question = '') {
     const clip=question && profile ? conversationReply(profile,question).audio : null;
-    if (clip) greeting.play(clip);
+    if (question && studioPilot) greeting.stop();
+    else if (clip) greeting.play(clip);
     else if (request) greeting.stop();
     else greeting.play(intro?.audio);
     setRequest(previous => ({question, id:(previous?.id || 0) + 1}));

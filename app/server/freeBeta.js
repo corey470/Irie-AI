@@ -35,6 +35,7 @@ export function installBeta(app) {
     return res.redirect(302,'https://ai.irielaunch.com'+req.originalUrl);
   });
   app.use('/api',(req,res,next)=>{
+    if(req.method==='POST' && /^\/projects\/prj_[\w-]{12}\/studio-reply$/.test(req.path))return next();
     res.set('Cache-Control','private, no-store');
     // Preserve signature verification for Stripe deliveries. No checkout,
     // portal, provider setup, generation or live voice endpoints are exposed.

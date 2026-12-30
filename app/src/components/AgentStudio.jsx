@@ -1,3 +1,4 @@
+import {useStudioReply} from './useStudioReply.js';
 import MiaHandbook from './MiaHandbook.jsx';
 import MiaQuestions,{ShareQuestion} from './MiaQuestions.jsx';
 import MiaRecordings from './MiaRecordings.jsx';
@@ -20,7 +21,7 @@ import MiaVoiceSample from './MiaVoiceSample.jsx';
 import {sharedMiaSample} from '../lib/miaAgentSamples.js';
 import '../styles/platform.css';
 
-export function Conversation({profile:inputProfile,callProfile=inputProfile,projectId,shared=false,initialQuestion='',onGuide,sendVisitorRequest,greeting,questionPath}) {
+export function Conversation({studioPilot=false,profile:inputProfile,callProfile=inputProfile,projectId,shared=false,initialQuestion='',onGuide,sendVisitorRequest,greeting,questionPath}) {
   const profile=rideHandoff(inputProfile);
   const guide=profile.nextStep;
   const inbox=profile.name?.trim().toLowerCase()==='mia' ? questionPath : null;
@@ -41,6 +42,8 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
     return {...turn,...fresh,updated,audio:fresh.audio,subject:fresh.subject,options:fresh.options,
       clarification:fresh.clarification,unanswered:fresh.unanswered};
   }),[turns,inputProfile]);
+  const studio=useStudioReply(studioPilot && !shared && projectId,profile,turns.at(-1),greeting);
+  const studioTurn=studio?.audio && messages.at(-1)?.answer===turns.at(-1)?.answer ? studio.audio : null;
   const [question,setQuestion]=useState('');
   const [booking,setBooking]=useState(false);
   const [handoff,setHandoff]=useState(null);
@@ -117,7 +120,7 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
     if (action === 'transfer' && callProfile.transferTarget || action === 'message' && callProfile.takeMessages)
       setHandoff({action});
     const audio=!action && response.audio;
-    if (audio) greeting?.play(audio);
+    if (audio && !studioPilot) greeting?.play(audio);
     if(response.update) profile.applyTripChoice(response.update);
     setMessages(m=>[...m.slice(-9),{question:value,answer,audio,previous,replySource:shared && !action && !response.update && inputProfile,subject:action ? undefined : response.subject,options:response.options,
       clarification:!action && response.clarification,unanswered:!action && response.unanswered}]);
@@ -127,14 +130,15 @@ export function Conversation({profile:inputProfile,callProfile=inputProfile,proj
   const recorded=profile.scriptedResponse || profile.recordings?.some(clip=>clip.id!=='welcome');
   const audioLabel=recorded ? 'Recorded replies + text' : 'Recorded greeting · Text replies';
   return <div className="agent-conversation">
-    <div className="agent-heading"><span className="agent-orb" aria-hidden="true"/><div><strong>{profile.name} · {profile.role}</strong><small>{sendVisitorRequest?'Shared preview':shared?'Shared demo':'Private simulation'} · {greeting?.control ? audioLabel : 'No live calls'}</small></div>{greeting?.control}</div>
+    <div className="agent-heading"><span className="agent-orb" aria-hidden="true"/><div><strong>{profile.name} · {profile.role}</strong><small>{sendVisitorRequest?'Shared preview':shared?'Shared demo':'Private simulation'} · {studioPilot ? 'Studio voice + local replies' : greeting?.control ? audioLabel : 'No live calls'}</small></div>{greeting?.control}</div>
+    {studio && <small className="mia-studio-status" role="status">{studio.label}</small>}
     {requestType ? <VisitorRequest key={requestType} type={requestType} profile={profile}
       initialText={requestType===guide?.type ? progress?.summary : ''}
       send={sendVisitorRequest} onClose={()=>setRequestType(null)}/> : <>
     <div className="agent-log" role="log" ref={history}>
       <p>{greetingClip(profile)?.text || welcome(profile)}</p>
-      {messages.map((m,i)=><React.Fragment key={i}><p className="question">{m.question}</p><p>{m.updated && <small className="mia-reply-update">Updated reply</small>}{m.answer}{m.audio && greeting?.control &&
-        <button className="agent-replay" type="button" onClick={()=>greeting.replay(m.audio)}>Replay reply</button>}</p>
+      {messages.map((m,i)=><React.Fragment key={i}><p className="question">{m.question}</p><p>{m.updated && <small className="mia-reply-update">Updated reply</small>}{m.answer}{((i===messages.length-1 && studioTurn) || m.audio) && greeting?.control &&
+        <button className="agent-replay" type="button" onClick={()=>greeting.replay((i===messages.length-1 && studioTurn) || m.audio)}>Replay reply</button>}</p>
         {m.clarification && <p>{m.clarification}</p>}
         {m.unanswered && i===messages.length-1 && inbox &&
           <ShareQuestion key={i+':'+m.question} path={inbox} question={m.question} shared={shared}/>}
@@ -206,7 +210,7 @@ function SampleVisit(){
   </div>;
 }
 
-export function DraftAgent({profile,id,shared=false,session,sendVisitorRequest,questionPath}){
+export function DraftAgent({studioPilot=false,profile,id,shared=false,session,sendVisitorRequest,questionPath}){
   const {request,open,close,greeting}=session;
   const panel=useRef(null);
   useEffect(()=>{if(request && !visitorRequestIntent(request.question))panel.current?.focus({preventScroll:true})},[request]);
@@ -215,7 +219,7 @@ export function DraftAgent({profile,id,shared=false,session,sendVisitorRequest,q
     document.getElementById(nextStepId)?.focus({preventScroll:true});
   }
   return <aside ref={panel} tabIndex={-1} aria-label={profile.name+' conversation'} className="draft-agent" onKeyDown={e=>{if(e.key==='Escape')close()}}>
-    {request && <Conversation key={request.id} greeting={greeting} profile={profile} projectId={id} shared={shared} initialQuestion={request?.question} onGuide={openGuide} questionPath={questionPath} sendVisitorRequest={sendVisitorRequest}/>}
+    {request && <Conversation studioPilot={studioPilot} key={request.id} greeting={greeting} profile={profile} projectId={id} shared={shared} initialQuestion={request?.question} onGuide={openGuide} questionPath={questionPath} sendVisitorRequest={sendVisitorRequest}/>}
     <button className="agent-trigger" aria-expanded={Boolean(request)} onClick={()=>request ? close() : open()}>
       <span className="agent-orb"/>{request?'Close': 'Try '+profile.name}
     </button>
@@ -303,7 +307,7 @@ export default function AgentStudio({project,onProject,preset,role,brief='',inbo
           profile.name?.trim().toLowerCase()==='mia' && <MiaHandbook onDraft={setOwnerDraft} key={'book-'+project.id} project={project} dirty={dirty}/>}
         {project?.kind==='both' && project.site && !project.site.example && profile.name?.trim().toLowerCase()==='mia' &&
           <OwnerAnswers draftReply={ownerDraft?.site===project.id?ownerDraft:null} clearDraft={()=>setOwnerDraft(null)} key={project.id} project={project} onProject={onProject} dirty={dirty}/>}
-        <Conversation key={JSON.stringify([profile,project?.ownerReplies])} questionPath={project?.kind==='both' && project.site && !project.site.example ? '/api/projects/'+project.id+'/questions' : undefined}
+        <Conversation studioPilot={project?.studioPilot && !dirty} key={JSON.stringify([profile,project?.ownerReplies])} questionPath={project?.kind==='both' && project.site && !project.site.example ? '/api/projects/'+project.id+'/questions' : undefined}
           profile={{...profile,ownerReplies:project?.ownerReplies}} callProfile={project ? profileFor(project) : profile} projectId={project?.id}/>
         {project?.kind === 'both' && <MiaMessageInbox key={project.id} projectId={project.id} focusRequest={inboxRequest}/>}
       </div>
