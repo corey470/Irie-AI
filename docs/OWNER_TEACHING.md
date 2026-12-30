@@ -1,5 +1,9 @@
 ## Owner teaching release · December 28, 2026
 
+### Moonkiln voice test · 2026-12-30
+
+Open Moonkiln Pottery Demo → talking website → draft preview → Try Mia. Test Hours and ask about borrowing the cobalt apron. Check the source label above the conversation. “Voice Studio · Approved reply” confirms the approved text and audio came back from the VPS. A local label means Mia kept the existing recording or text. After changing approved wording, check the new answer in practice and renew its Studio approval before expecting the voice label. [Deployment and fallback evidence](../BUILD_NOTES.md).
+
 Corey controls the published wording. The owner gets a private interview link. Send it directly after removing identifying details from the prompts. A browser may process speech online. Check exceptions, names, charges and dates before approving any answer.
 
 ### Mia

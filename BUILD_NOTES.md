@@ -1,5 +1,17 @@
 # Mia production build notes
 
+## 2026-12-30 · Moonkiln Pottery Demo and Mia on Voice Studio
+
+The production pilot uses application code fd1df06 and [IRiE AI Voice Studio](https://irieaivoice.irielaunch.com/) 323b962 on the VPS. The earlier pilot 27b475a could serve the workshop apron reply but failed the script check for three saved narrations. Use fd1df06 or later. The previous release without the bridge was 2ba05e4.
+
+**Operator check.** Sign in, select the Moonkiln Pottery Demo talking website, open the draft preview and choose Try Mia. Ask Hours, Location, Classes and prices, then “Can I borrow a cobalt apron for the raku workshop?” The approved policy tells the visitor to ask at the blue shelf and return the apron before leaving. Replay reply starts the audio after a browser playback restriction.
+
+**Approval boundary.** The pilot runs in the signed-in owner draft for one site and its linked Mia. The server checks ownership and the reviewed answer version. It sends the matching standard question to a dedicated, action-free Studio website practice assistant. The browser keeps the visitor's wording local for this lookup. Studio signs speech lines only after an exact FAQ match in approved-only mode. The proxy compares the full reply against the current visitor text and keeps the credential in protected storage. The saved recording script takes precedence over the card text. A change requires a new review of the matching Studio FAQ and the pilot approval digest. Other sites, shared previews and real phone routing keep their prior paths.
+
+**Failure and rollback.** A mismatch, missing approval, busy service or timeout keeps the existing answer on screen. The visitor can use a saved clip if available or read the text. To pause the demo, switch off the enabled flag through the protected store and reload the private preview. To retire it, revoke the dedicated demo application in Studio. Keep credentials, project IDs and interview links out of source control. Keep Studio and IRiE AI data separate.
+
+**Evidence.** IRiE AI passed 212 server tests and the production build. Studio passed type checking, the practice scope test, existing FAQ routing checks and private dialogue checks. I tested the production owner draft in Chrome at 1686 × 819 and 390 × 844. All four replies matched the approved wording and showed Studio audio with replay at both sizes. The VPS returned nonempty 24 kHz mono WAV for each. With the pilot disabled, both sizes retained saved audio for hours and text for the apron. The next question used Studio after restoration without a page reload. The phone check used a mobile viewport. Physical handset speaker and microphone checks remain unverified. The visitor interaction uses typed questions and spoken replies.
+
 ## 2026-12-29 · Unified customer release
 
 GitHub’s main, staging and production branches use the same release tree. The release tag is `workspace-2026-12-29`. Check the installed SHA against the tag, the last finished deployment and both application pins. The production host is [ai.irielaunch.com](https://ai.irielaunch.com) and the staging host is [stage-irie-ai.coreysteward.com](https://stage-irie-ai.coreysteward.com). Earlier revision numbers below describe earlier releases.
